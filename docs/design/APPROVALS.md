@@ -12,7 +12,7 @@ Chrome before building); the rehearsal's frames before and after:
 
 | Surface | Asks | Answers with |
 |---|---|---|
-| Agents panel row (kittymux hook, kittymux typed prompt, T3 Code request) | the tool and its command or file | `AskAnswer`: Deny · Allow (or Hold to allow) |
+| Agents panel row (the agent's own hook, kittymux hook, kittymux typed prompt, T3 Code request) | the tool and its command or file | `AskAnswer`: Deny · Allow (or Hold to allow) |
 | The agents capsule's hover menu (split island) | a row "Needs you", its command under it | the row opens the Agents panel at that ask |
 | The island's agent moment | "Claude · rice  Needs you  +2" | tap goes there, pull down opens the panel |
 | The password prompt's island side (`Island.authPending`) | a lock in the needs-you colour | click brings the prompt to this screen |

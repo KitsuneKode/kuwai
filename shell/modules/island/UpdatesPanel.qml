@@ -33,7 +33,7 @@ FocusScope {
     property alias restartOpen: restartRow.open
     property alias preflightOpen: preflight.open
     readonly property real ceiling: Island.room(Island.canBack) - Theme.s5 - Theme.s4
-    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" && runSlot.item ? runSlot.item.wantH
+    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "undo" && undoSlot.item ? undoSlot.item.wantH : view === "run" && runSlot.item ? runSlot.item.wantH
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
 
     // A result only keeps the run view when this session actually started the job.
@@ -62,7 +62,7 @@ FocusScope {
         else { Updates.approve(pkg); go("list"); }
     }
     // The island's Back row leads back to the list from a review (or a result).
-    readonly property bool deep: view === "review" || view === "pkgs" || (view === "run" && !Updates.running && !!Updates.result)
+    readonly property bool deep: view === "review" || view === "pkgs" || view === "undo" || (view === "run" && !Updates.running && !!Updates.result)
     property var packages: null
     function syncBack() {
         if (deep) { Island.innerBack = () => { if (up.view === "run") Updates.result = null; up.go("list"); }; Island.innerBackLabel = "Software Update"; }
@@ -89,6 +89,7 @@ FocusScope {
         view = v;
         if (v === "list" && up.opener) { const o = up.opener; up.opener = null; Qt.callLater(() => { if (o && o.visible) o.forceActiveFocus(Qt.TabFocusReason); }); }
         else if (v === "review" && keyed) Qt.callLater(() => { if (reviewSlot.item.approveButton.enabled) reviewSlot.item.approveButton.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
+        else if (v === "undo" && keyed) Qt.callLater(() => { if (undoSlot.item) undoSlot.item.takeKeys(); });
         else if (v !== "list" && keyed) up.forceActiveFocus();
         if (Theme.reduceMotion) return;
         enterSpring.value = Math.min(enterSpring.value, 0.4);
@@ -117,11 +118,11 @@ FocusScope {
 
     Keys.onPressed: event => {
         Island.noteKey();
-        if (event.key === Qt.Key_Escape && (view === "review" || view === "pkgs")) { go("list"); event.accepted = true; }
+        if (event.key === Qt.Key_Escape && (view === "review" || view === "pkgs" || view === "undo")) { go("list"); event.accepted = true; }
         else if (event.key === Qt.Key_Escape && view === "run" && !Updates.running && Updates.result) { Updates.result = null; go("list"); event.accepted = true; }
         else if (event.key === Qt.Key_F5 && view === "list") { if (!event.isAutoRepeat) Updates.check(); event.accepted = true; }
     }
-    readonly property var keyMap: ({ home: view === "review" ? (reviewSlot.item ? reviewSlot.item.approveButton : null) : view === "list" ? (runBtn.visible && runBtn.enabled ? runBtn : refresh) : null,
+    readonly property var keyMap: ({ home: view === "undo" ? (undoSlot.item ? undoSlot.item.goButton : null) : view === "review" ? (reviewSlot.item ? reviewSlot.item.approveButton : null) : view === "list" ? (runBtn.visible && runBtn.enabled ? runBtn : refresh) : null,
         more: view === "list" ? [{ k: ["F5"], t: "Check again" }, { k: ["menu"], t: "A package's menu" }] : [] })
 
     readonly property real enter: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, enterSpring.value))
@@ -591,36 +592,9 @@ FocusScope {
 
             AgentUpdatesCard { id: agentsCard }
 
-            Card {
-                visible: !!Updates.data && !Updates.handedOff
-                Item {
-                    width: parent.width; height: Math.max(Theme.sp(34), steadyWords.implicitHeight)
-                    Icon { id: steadyMark; anchors.verticalCenter: parent.verticalCenter; name: "clock-counter-clockwise"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
-                    Column {
-                        id: steadyWords
-                        x: Math.max(32, steadyMark.width + Theme.s3); anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - x - steadyToggle.width - Theme.s3
-                        spacing: 1
-                        Label { text: "Steady updates"; size: Theme.tCallout; weight: Theme.wSemibold }
-                        Label {
-                            width: parent.width; wrapMode: Text.Wrap
-                            readonly property string pin: Updates.channelInfo.pin || ""
-                            text: Updates.steady && pin
-                                ? "Arch packages as of " + Qt.formatDate(new Date(pin.replace(/\//g, "-") + "T12:00:00"), "d MMM") + " · security fixes at once"
-                                : "Arch packages " + Updates.channelInfo.days + " days behind, security fixes at once"
-                            size: Theme.tFootnote; color: Theme.textTertiary
-                        }
-                    }
-                    Toggle {
-                        id: steadyToggle
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        label: "Steady updates"
-                        on: Updates.steady
-                        enabled: !Updates.running
-                        onToggled: Updates.setSteady(!Updates.steady)
-                    }
-                }
-            }
+            SteadyCard {}
+
+            UndoRow { onChosen: { Updates.undo.load(); up.go("undo"); } }
 
             Button {
                 icon: "package"
@@ -696,6 +670,15 @@ FocusScope {
         visible: wanted
         sourceComponent: UpdatesReview { panel: up }
         opacity: up.view === "review" ? up.enter : 0
+        x: (1 - up.enter) * Theme.s2
+        width: parent.width; height: parent.height
+    }
+    Later {
+        id: undoSlot
+        wanted: up.view === "undo"
+        visible: wanted
+        sourceComponent: UndoReview { onClosed: up.go("list") }
+        opacity: up.view === "undo" ? up.enter : 0
         x: (1 - up.enter) * Theme.s2
         width: parent.width; height: parent.height
     }

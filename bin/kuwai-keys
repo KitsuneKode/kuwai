@@ -180,6 +180,37 @@ def protected_chords() -> tuple[set[str], set[str]]:
     return fixed, locks
 
 
+def moved(rest: list[str], over: dict[str, dict[str, str]]) -> str:
+    """ACTION KEYS NAME, one after another, put into `over`; why not, when one can't be."""
+    fixed, locks = protected_chords()
+    for i in range(0, len(rest), 3):
+        aid, keys, text = rest[i], rest[i + 1].strip(), clean(rest[i + 2])
+        if not AID.match(aid):
+            return f"not an action: {aid!r}"
+        dest = chord(keys)
+        if keys and not dest:
+            return f"not a chord: {keys!r} (e.g. \"SUPER + CTRL + E\")"
+        aid = normalize(aid)
+        if aid in fixed or dest in fixed:
+            return "a hold shortcut cannot be moved or replaced"
+        if dest in locks and dest != aid:
+            return "Lock cannot be replaced"
+        if not keys and (text == "Lock" or aid in locks):
+            return "Lock always keeps a shortcut; give it another one instead"
+        if dest == aid:
+            over.pop(aid, None)
+        else:
+            over[aid] = {"keys": keys, "text": text}
+    taken: dict[str, str] = {}
+    for aid, o in over.items():
+        c = chord(o["keys"]) if o["keys"] else None
+        if c and c in taken:
+            return f"{o['keys']} would run two actions: {over[taken[c]]['text']} and {o['text']}"
+        if c:
+            taken[c] = aid
+    return ""
+
+
 def main(argv: list[str]) -> int:
     no_apply = "--no-apply" in argv
     as_json = "--json" in argv
@@ -218,32 +249,9 @@ def main(argv: list[str]) -> int:
         rest = args[1:]
         if not rest or len(rest) % 3:
             return fail("usage: kuwai keys set ACTION KEYS NAME [ACTION KEYS NAME …]")
-        fixed, locks = protected_chords()
-        for i in range(0, len(rest), 3):
-            aid, keys, text = rest[i], rest[i + 1].strip(), clean(rest[i + 2])
-            if not AID.match(aid):
-                return fail(f"not an action: {aid!r}")
-            dest = chord(keys)
-            if keys and not dest:
-                return fail(f"not a chord: {keys!r} (e.g. \"SUPER + CTRL + E\")")
-            aid = normalize(aid)
-            if aid in fixed or dest in fixed:
-                return fail("a hold shortcut cannot be moved or replaced")
-            if dest in locks and dest != aid:
-                return fail("Lock cannot be replaced")
-            if not keys and (text == "Lock" or aid in locks):
-                return fail("Lock always keeps a shortcut; give it another one instead")
-            if dest == aid:
-                over.pop(aid, None)
-            else:
-                over[aid] = {"keys": keys, "text": text}
-        taken: dict[str, str] = {}
-        for aid, o in over.items():
-            c = chord(o["keys"]) if o["keys"] else None
-            if c and c in taken:
-                return fail(f"{o['keys']} would run two actions: {over[taken[c]]['text']} and {o['text']}")
-            if c:
-                taken[c] = aid
+        why = moved(rest, over)
+        if why:
+            return fail(why)
     elif cmd == "reset":
         for aid in args[1:]:
             over.pop(normalize(aid), None)

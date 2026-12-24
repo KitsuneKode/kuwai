@@ -46,6 +46,7 @@ kuwai-sandbox-session act k7q2 -- apply 0123456789ab
 kuwai-sandbox-session scenario act-nav
 kuwai-sandbox-session scenario agent-desktop
 kuwai-sandbox-session scenario agent-notice
+kuwai-sandbox-session scenario agent-answer
 kuwai-sandbox-session scenario lock-keys
 kuwai-sandbox-session scenario lock-over
 kuwai-sandbox-session scenario share-cover

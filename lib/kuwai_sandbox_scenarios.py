@@ -19,6 +19,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario keyboard-walk [...]
     kuwai-sandbox-session scenario agent-desktop [...]
     kuwai-sandbox-session scenario agent-notice [...]
+    kuwai-sandbox-session scenario agent-answer [...]
     kuwai-sandbox-session scenario share-cover [...]
     kuwai-sandbox-session scenario live-no-answer [...]
 """
@@ -1740,6 +1741,196 @@ def scenario_agent_notice(sb):
     sb.step("ended", ends)
 
 
+PRETEND_AGENT = r"""#!/usr/bin/python3
+import json, os, subprocess, sys, time
+proof, name = "/run/k/proof", os.path.basename(sys.argv[0])
+kuwai = open(proof + "/kuwai").read()
+print(subprocess.run([kuwai, "agents", "connect", name, "--answer"], capture_output=True, text=True).stdout, flush=True)
+home = {"claude": ".claude/settings.json", "codex": ".codex/hooks.json"}[name]
+hook = json.load(open(os.path.expanduser("~/" + home)))["hooks"]["PermissionRequest"][0]["hooks"][0]
+open(f"{proof}/{name}.ready", "w").close()
+n = 1
+while not os.path.exists(proof + "/end"):
+    want = f"{proof}/{name}.{n}"
+    if not os.path.exists(want):
+        time.sleep(0.05)
+        continue
+    command, began = open(want).read(), time.monotonic()
+    print(f"\n{name} wants to run: {command}", flush=True)
+    said = {"session_id": "s1", "transcript_path": "/tmp/t.jsonl", "cwd": os.getcwd(), "permission_mode": "default", "hook_event_name": "PermissionRequest",
+            "tool_name": "Bash", "tool_input": {"command": command, "description": "Publish the branch"}}
+    out = subprocess.run(["sh", "-c", hook["command"]], input=json.dumps(said), capture_output=True, text=True, timeout=hook["timeout"])
+    behavior = json.loads(out.stdout)["hookSpecificOutput"]["decision"]["behavior"] if out.stdout else ""
+    print({"allow": "  Allowed from the island. Running it.", "deny": "  Denied from the island."}.get(behavior, "  Do you want to proceed?\n  1. Yes\n  2. No"), flush=True)
+    with open(want + ".tmp", "w") as f:
+        json.dump({"code": out.returncode, "said": out.stdout, "err": out.stderr, "took": time.monotonic() - began}, f)
+    os.rename(want + ".tmp", want + ".done")
+    n += 1
+"""
+
+
+def scenario_agent_answer(sb):
+    """An agent in a terminal that isn't kitty asks through its real hook: allowed and denied from the island, and left to its own terminal when you are or go there."""
+    from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
+    _meta, rt, state, _ctl = load_live_sandbox(sandbox_base_dir(), sb.sid)
+    proof = rt / "proof"
+    proof.mkdir(exist_ok=True)
+    (proof / "kuwai").write_text(str(Path(state["worktree"]) / "bin/kuwai"), encoding="utf-8")
+    for name in ("claude", "codex"):
+        (proof / name).write_text(PRETEND_AGENT, encoding="utf-8")
+        (proof / name).chmod(0o755)
+    count = {}
+    sb.whole = True
+
+    def answers():
+        return json.loads(sb.ipc("agents", "state"))["answers"]
+
+    def windows():
+        return sb.call("hypr", sb.sid, "clients").get("data") or []
+
+    def front():
+        shown = sb.call("hypr", sb.sid, "activewindow").get("data") or {}
+        return shown.get("title_untrusted") or shown.get("title") or ""
+
+    def terminal(who):
+        sb.call("launch", sb.sid, "--timeout", 12, "--", "ghostty", "--gtk-single-instance=false", f"--title={who}", "--confirm-close-surface=false", "-e", f"/run/k/proof/{who}")
+        sb.wait(f"{who}'s window in front", lambda: front() == who and (proof / f"{who}.ready").exists(), timeout=15)
+
+    def asks(who, command):
+        n = count[who] = count.get(who, 0) + 1
+        (proof / f"{who}.tmp").write_text(command, encoding="utf-8")
+        (proof / f"{who}.tmp").rename(proof / f"{who}.{n}")
+        return proof / f"{who}.{n}.done"
+
+    def told(done, timeout=8.0):
+        sb.wait("the agent to go on", done.exists, timeout=timeout)
+        got = json.loads(done.read_text(encoding="utf-8"))
+        if got["code"] != 0 or got["err"]:
+            raise ScenarioFailed(f"the hook failed: {got}")
+        return got
+
+    def decision(got):
+        return json.loads(got["said"])["hookSpecificOutput"] if got["said"] else None
+
+    def button(name):
+        def there():
+            found = sb.find(name)
+            return found[0] if found and found[0][2] > 0 else None
+        return _stable_box(sb, there, name, timeout=6.0)
+
+    def card():
+        sb.wait("the question", lambda: answers()["asking"] == 1, timeout=6)
+        if not _island_state(sb).startswith("agents"):
+            sb.ipc("island", "open", "agents")
+
+    def connected():
+        terminal("claude")
+        terminal("codex")
+        got = sb.wait("the island to answer for both", lambda: (lambda a: a if len(a["from"]) == 2 else None)(answers()), timeout=8)
+        return {"answers": got["from"]}
+
+    def in_front():
+        got = told(asks("codex", "npm publish"))
+        if got["said"] or got["took"] > 3:
+            raise ScenarioFailed(f"the window in front was not left to answer: {got}")
+        return {"took_ms": round(got["took"] * 1000)}
+
+    waiting = {}
+
+    def asked():
+        waiting["done"] = asks("claude", "git push --force origin main")
+        card()
+        button("ask-hold")
+        if sb.find("ask-allow"):
+            raise ScenarioFailed("a dangerous command can be allowed with one click")
+
+    def short_press():
+        x, y = sb.to_global(button("ask-hold"))
+        sb.click(x, y)
+        sb.input("key", "Return")
+        time.sleep(1)
+        if waiting["done"].exists():
+            raise ScenarioFailed("a click or plain Enter answered")
+        card()
+
+    def held():
+        x, y = sb.to_global(button("ask-hold"))
+        sb.drag(x, y, x + 1, y, 1600)
+        got = told(waiting["done"])
+        if decision(got) != {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}:
+            raise ScenarioFailed(f"the agent was told {got['said']!r}")
+        return {"agent_got": got["said"].strip()}
+
+    def denied():
+        done = asks("claude", "rm -rf build")
+        card()
+        x, y = sb.to_global(button("ask-deny"))
+        sb.click(x, y)
+        got = told(done)
+        if decision(got)["decision"]["behavior"] != "deny":
+            raise ScenarioFailed(f"the agent was told {got['said']!r}")
+        return {"agent_got": got["said"].strip()}
+
+    def live_card():
+        sb.ipc("island", "close")
+        sb.wait("the panel to close", lambda: _island_state(sb) == "none", timeout=4)
+        done = asks("claude", "make test")
+        sb.wait("the question", lambda: answers()["asking"] == 1, timeout=6)
+        for _tap in range(4):
+            sb.ipc("test", "live", "press")
+            sb.ipc("test", "live", "let-go")
+            time.sleep(0.4)
+            seen = json.loads(sb.ipc("test", "live", ""))
+            if seen["showing"] and "claude" in seen["at"]:
+                break
+        x, y = sb.to_global(button("ask-hold"))
+        sb.capture("the-live-card")
+        sb.drag(x, y, x + 1, y, 1600)
+        if (decision(told(done)) or {}).get("decision") != {"behavior": "allow"}:
+            raise ScenarioFailed("the live card's answer didn't arrive")
+
+    def to_terminal():
+        done = asks("claude", "make release")
+        card()
+        button("ask-allow")
+        time.sleep(0.5)
+        if done.exists():
+            raise ScenarioFailed("it didn't wait")
+        sb.capture("before-going-there")
+        sb.ipc("island", "close")
+        box = next(c for c in windows() if (c.get("title_untrusted") or c.get("title")) == "claude")
+        sb.click(box["at"][0] + box["size"][0] / 2.0, box["at"][1] + box["size"][1] - 60)
+        sb.wait("the terminal in front", lambda: front() == "claude")
+        came = time.monotonic()
+        got = told(done, timeout=4)
+        if got["said"] or answers()["asking"]:
+            raise ScenarioFailed(f"still held after you went there: {got}")
+        return {"let_go_ms": round((time.monotonic() - came) * 1000)}
+
+    def locked():
+        done = asks("codex", "make deploy")
+        sb.wait("the question", lambda: answers()["asking"] == 1, timeout=6)
+        sb.ipc("lock", "lock")
+        if told(done)["said"] or told(asks("codex", "make deploy again"))["said"]:
+            raise ScenarioFailed("something was decided behind the lock")
+        sb.wait("the lock to be up", lambda: sb.ipc("lock", "state") == "locked", timeout=10)
+
+    def ends():
+        (proof / "end").touch()
+
+    sb.park()
+    sb.step("two-agents-connected", connected)
+    sb.step("own-window-in-front-asks-itself", in_front)
+    sb.step("the-island-asks", asked)
+    sb.step("a-click-is-not-enough", short_press)
+    sb.step("held-and-allowed", held)
+    sb.step("denied", denied)
+    sb.step("held-in-the-live-card", live_card)
+    sb.step("going-to-the-terminal", to_terminal)
+    sb.step("locked-while-it-waits", locked)
+    sb.step("ended", ends)
+
+
 def scenario_lock_keys(sb):
     """The lock screen by keyboard and pointer: groups, the power menu, the waking key, a screen that leaves and comes back."""
     from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
@@ -2126,6 +2317,7 @@ SCENARIOS = {
     "act-nav": scenario_act_nav,
     "agent-desktop": scenario_agent_desktop,
     "agent-notice": scenario_agent_notice,
+    "agent-answer": scenario_agent_answer,
     "lock-keys": scenario_lock_keys,
     "lock-over": scenario_lock_over,
     "share-cover": scenario_share_cover,

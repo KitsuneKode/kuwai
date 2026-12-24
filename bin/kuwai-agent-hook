@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from typing import Any
 
 MAX_STDIN_BYTES = 65536
+MAX_ASK_BYTES = 1 << 20
 ACTIVE_TTL_S = 1800
 QUIET_S = 600
 BUSY = ("working", "goal", "waiting", "blocked", "woke")
@@ -30,6 +31,7 @@ ENDED = ("done", "failed", "limited")
 REPEAT_S = 60
 EXIT_S = 10
 HOOK_LIMIT_S = 5
+ANSWER_LIMIT_S = 50
 
 WINDOW_CLASSES = {
     "cursor": "^(cursor|Cursor)$",
@@ -146,14 +148,14 @@ def clean_line(text: str, limit: int = 120) -> str:
     return (s[: limit - 1] + "…") if len(s) > limit else s
 
 
-def read_stdin_json() -> dict[str, Any]:
+def read_stdin_json(most: int = MAX_STDIN_BYTES) -> dict[str, Any]:
     if sys.stdin is None or sys.stdin.isatty():
         return {}
     try:
-        raw = sys.stdin.read(MAX_STDIN_BYTES + 1)
+        raw = sys.stdin.read(most + 1)
     except OSError:
         return {}
-    if not raw or len(raw) > MAX_STDIN_BYTES:
+    if not raw or len(raw) > most:
         return {}
     try:
         parsed = json.loads(raw)
@@ -473,7 +475,9 @@ def terminal(args):
 
 
 def handle_hook(args: argparse.Namespace) -> int:
-    payload = read_stdin_json()
+    answering, parent = args.ask == "answer", os.getppid()
+    args.ask = None if answering else args.ask
+    payload = read_stdin_json(MAX_ASK_BYTES if answering else MAX_STDIN_BYTES)
     agent = really(infer_agent(payload, args.agent or ""))
     if reported_elsewhere(agent, payload):
         return 0
@@ -497,8 +501,49 @@ def handle_hook(args: argparse.Namespace) -> int:
         import hashlib
         digest = hashlib.sha256(f"{agent}:{project_path or 'default'}:{proc or ''}".encode()).hexdigest()[:12]
         raw_sid = digest
+    sid = safe_id(f"{agent}-{raw_sid}")
     with Turn():
-        return report(args, payload, agent, event, state, ask, project_path, project_name, safe_id(f"{agent}-{raw_sid}"), proc)
+        report(args, payload, agent, event, state, ask, project_path, project_name, sid, proc)
+    if answering and state == "waiting" and ask == "approval" and proc and agent == safe_agent(args.agent) and not kirx_answers(agent):
+        if answer(agent, payload, sid, project_name, proc, parent):
+            with Turn():
+                report(args, payload, agent, "posttooluse", "working", None, project_path, project_name, sid, proc)
+    return 0
+
+
+def pane_key() -> str:
+    pid, window = os.environ.get("KITTY_PID", ""), os.environ.get("KITTY_WINDOW_ID", "")
+    return f"w{pid}.{window}" if pid.isdigit() and window.isdigit() else ""
+
+
+def kirx_answers(agent: str) -> bool:
+    """kirX has its own hook for the agents in its panes: one question, one card."""
+    if not pane_key():
+        return False
+    registry()
+    import kuwai_agent_hooks as connect
+    homes = [Path(v) for v in (os.environ.get("CLAUDE_CONFIG_DIR"), os.environ.get("CODEX_HOME")) if v]
+    files = connect.places(agent, Path.home()) + [d / connect.HOOKS[agent]["file"] for d in homes]
+    return any("mux-ask" in connect.read(f) for f in files)
+
+
+def answer(agent: str, payload: dict[str, Any], sid: str, project: str, proc: tuple[int, int], parent: int) -> bool:
+    """Asks on the island and prints the owner's yes or no. Printing nothing leaves the question to the agent."""
+    registry()
+    from kuwai_agent_ask import ask
+    from kuwai_agent_request import reply, request
+    wanted = request(agent, payload, str(Path.home()))
+    if not wanted:
+        return False
+    signal.signal(signal.SIGALRM, lambda *_: os._exit(0))
+    signal.alarm(ANSWER_LIMIT_S)
+
+    def say(choice: str) -> None:
+        os.write(1, (json.dumps(reply(agent, choice)) + "\n").encode())
+
+    doc = {**wanted, "sid": sid, "agent": agent, "cwd": first_str(payload, "cwd"), "project": clean_line(project), "title": clean_line(first_str(payload, "title"), 80),
+           "pane": pane_key(), "waits": agent != "opencode"}
+    return ask(doc, say, lambda: os.getppid() == parent and started(proc[0]) == proc[1])
 
 
 def report(args: argparse.Namespace, payload: dict[str, Any], agent: str, event: str, state: str, ask: str | None,
@@ -566,8 +611,7 @@ def report(args: argparse.Namespace, payload: dict[str, Any], agent: str, event:
         "model": model,
         "question": question,
         "window_class": window_class,
-        "pane": f"w{os.environ['KITTY_PID']}.{os.environ['KITTY_WINDOW_ID']}"
-        if os.environ.get("KITTY_PID", "").isdigit() and os.environ.get("KITTY_WINDOW_ID", "").isdigit() else "",
+        "pane": pane_key(),
         "since": since,
         "updated_at": now_t,
         "ttl": ttl,

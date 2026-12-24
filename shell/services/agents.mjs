@@ -10,7 +10,7 @@ import { agentFor, agentId, baseName } from "../config/agentRegistry.mjs";
  */
 /** An unread kittymux event. @typedef {{ id: string, kind?: string, severity?: string, agent?: string, t?: number }} Event */
 /** A T3 thread (bin/kuwai-t3). @typedef {{ thread?: string, title?: string, status?: string, ask?: string | null, limited?: boolean, workspaceCredits?: boolean, resetAt?: string, blocked?: boolean, goal?: boolean, woke?: boolean, held?: boolean, at?: string, provider?: string, request?: { prompt?: string } | null, ctx?: number, win?: number, cacheUntil?: string }} Thread */
-/** A Desktop agent hook session (bin/kuwai-agent-hook). @typedef {{ id?: string, agent?: string, state?: string, ask?: string | null, title?: string, project?: string, cwd?: string, model?: string, question?: string, window_class?: string, since?: number, updated_at?: number, pane?: string, thread?: string }} Desktop */
+/** A Desktop agent hook session (bin/kuwai-agent-hook). @typedef {{ id?: string, agent?: string, state?: string, ask?: string | null, title?: string, project?: string, cwd?: string, model?: string, question?: string, window_class?: string, since?: number, updated_at?: number, pane?: string, thread?: string, asking?: boolean }} Desktop */
 /** One agent, any surface (kitty TUI, t3, desktop). @typedef {{ src: string, agent: string, key: string, stateKey: string, glyph: string, word: string, rank: number, t: number, reset: number, account: string, title: string, event: string, action: any, thread: string, windowClass: string, desktopId: string }} Item */
 /**
  * One real agent session, however many surfaces report it: `key` is its
@@ -166,7 +166,7 @@ export function sessions(panes, threads, desktop, opts) {
     }
     return order.map(id => {
         const pane0 = by[id].find(x => x.it.src === "kitty");
-        const group = by[id].filter(x => x.it.src !== "desktop" || x.it.rank !== WANTS || !answeredIn(pane0, x));
+        const group = by[id].filter(x => x.it.src !== "desktop" || x.it.rank !== WANTS || x.rec.asking || !answeredIn(pane0, x));
         const lead = group.slice().sort((a, b) => LEAD[a.it.src] - LEAD[b.it.src])[0];
         const hot = group.slice().sort((a, b) => STATES.indexOf(stateOfItem(a.it)) - STATES.indexOf(stateOfItem(b.it))
             || LEAD[a.it.src] - LEAD[b.it.src])[0];

@@ -16,6 +16,9 @@ test("only kuwai's own update helper is named as updates", () => {
   expect(prompt(run("clean-cache")).describe("org.freedesktop.policykit.exec")).toBe("Clean the package cache");
   expect(prompt(run("clean-cache=2")).describe("org.freedesktop.policykit.exec")).toBe("Clean the package cache");
   expect(prompt("Authentication is needed to run `/usr/local/lib/kuwai/kuwai-update-root' as the super user").describe("org.freedesktop.policykit.exec")).toBe("Run a command as administrator");
+  expect(prompt(run(`undo=68:${sha} fetch=6`)).describe("org.freedesktop.policykit.exec")).toBe("Undo the last update");
+  expect(prompt(run(`undo=mesa`)).describe("org.freedesktop.policykit.exec")).toBe("Run a command as administrator");
+  expect(prompt("x").describe("org.kuwai.update.undo")).toBe("Undo the last update");
   expect(prompt(run("upgrade; id")).describe("org.freedesktop.policykit.exec")).toBe("Run a command as administrator");
   expect(prompt(run(`upgrade=12:${sha} --evil`)).describe("org.freedesktop.policykit.exec")).toBe("Run a command as administrator");
 });

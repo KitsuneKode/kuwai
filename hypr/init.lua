@@ -32,6 +32,7 @@ K.resilience = K.load("kuwai.resilience")
 K.load("kuwai.voxtype")
 K.load("kuwai.hyde")
 K.load("kuwai.startup")
+K.load("kuwai.restore")
 
 pcall(hl.monitor, { output = "", mode = "preferred", position = "auto", scale = "auto" })
 K.display = K.load("kuwai.display")

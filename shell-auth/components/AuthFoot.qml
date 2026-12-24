@@ -35,6 +35,7 @@ Item {
             "org.kuwai.update.pacnew": "Lets kuwai's updater replace system config files.",
             "org.kuwai.update.repo": "Lets kuwai's updater add a place to install software from.",
             "org.kuwai.update.cache": "Lets kuwai's updater delete old downloaded packages.",
+            "org.kuwai.update.undo": "Lets kuwai's updater put back the packages from before the last update.",
             "org.freedesktop.packagekit.package-install": "Lets PackageKit install software for everyone on this computer.",
             "org.freedesktop.packagekit.system-update": "Lets PackageKit update the software on this computer.",
             "org.freedesktop.udisks2.filesystem-mount-system": "Lets the disk service, UDisks, open a drive built into this computer.",

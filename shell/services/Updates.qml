@@ -486,7 +486,7 @@ Singleton {
     readonly property var helperInfo: helperSeen || (data && data.helper ? data.helper : ({ state: "ok", trust: "release" }))
     readonly property bool helperStale: helperInfo.state !== "ok" && helperState !== "done"
     function needsHelper(args) {
-        return args.indexOf("--aur") >= 0 || args.indexOf("--repo-add") >= 0
+        return args.some(a => a.startsWith("--undo=")) || args.indexOf("--aur") >= 0 || args.indexOf("--repo-add") >= 0
             || (steady && !handedOff && (args.indexOf("--repo") >= 0 || args.indexOf("--add") >= 0));
     }
     function begin(args, p) {
@@ -653,7 +653,6 @@ Singleton {
             onStreamFinished: {
                 try {
                     if (!JSON.parse(text).running && root.running) {
-                        // Give the feed a moment to deliver its last lines.
                         settle.restart();
                     }
                 } catch (e) {}
@@ -730,7 +729,6 @@ Singleton {
             runError = "";
             ownedRun = false;
         } else if (!result) {
-            // Ended without saying how (killed, crashed): say exactly that.
             result = { ok: false, unknown: true, skipped: [], installed: [], built: [] };
         }
         reviews = ({});
@@ -740,8 +738,6 @@ Singleton {
             helperState = "";
             if (lastStart) pendingStart = lastStart;
         }
-        // The notch says how it went, for a moment (it said nothing: the
-        // run vanished from the stage the turn it ended).
         if (result && ownedRun) {
             if (result.log) shownFile.setText(result.log + "\n");
             if (Island.panel !== "updates") {
@@ -754,12 +750,13 @@ Singleton {
                 if (result.repo) parts.push("Arch packages");
                 if (aurN) parts.push(aurN + (aurN === 1 ? " AUR package" : " AUR packages"));
                 if (result.flatpak) parts.push("Flatpak");
+                if (result.undone) parts.push(undoCtl.went(result.undone));
                 const sub = review ? "Check Updates before restarting" : ok && serviceNotice.review ? serviceNotice.title : later ? "Ready to restart?"
                     : restartOutcome === "session" ? "Changes apply at next login"
                     : ok ? (parts.length ? parts.join(" · ") : "Everything is up to date") : result.reason || "Open Updates for details";
                 Moments.showCard(appCtl.change && !review && !later && !serviceNotice.review ? appCtl.ending(runError) : {
                     key: "update-done", kind: "update", id: Date.now(), ok: ok && !review && !serviceNotice.review, failed: !ok || review,
-                    title: review ? "Review update" : ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
+                    title: review ? "Review update" : plan.undo ? undoCtl.ended(ok, result) : ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
                     sub: sub,
                     act: {
                         secondary: later ? ["Restart…", () => { if (!root.running && !root.restartReview) root.restart(); }] : ["Details", () => Island.open("updates", Island.screen, "pointer", "island")],
@@ -778,6 +775,7 @@ Singleton {
         if (ev.e === "phase" && ev.id === "check") progress = Math.max(progress, 0.06);
         else if (ev.e === "phase" && (ev.id === "repo" || ev.id === "repo-add")) progress = Math.max(progress, 0.1);
         else if (ev.e === "progress" && ev.phase === "repo") progress = 0.05 + (repoEnd - 0.05) * ev.k / Math.max(1, ev.n);
+        else if (ev.e === "progress" && ev.phase === "undo") progress = Math.max(progress, 0.3 + 0.67 * ev.k / Math.max(1, ev.n));
         else if (ev.e === "progress" && (ev.phase === "add" || ev.phase === "remove")) progress = Math.max(progress, 0.05 + 0.92 * ev.k / Math.max(1, ev.n));
         else if (ev.e === "phase" && ev.id === "build") progress = Math.max(progress, 0.6 + 0.3 * ((ev.k || 1) - 1) / Math.max(1, ev.n || 1));
         else if (ev.e === "phase" && (ev.id === "flatpak" || ev.id === "flatpak-add" || ev.id === "flatpak-remove")) progress = Math.max(progress, 0.72);
@@ -793,7 +791,6 @@ Singleton {
                 let ev = null;
                 try { ev = JSON.parse(line); } catch (e) { return; }
                 root.jobSeen = true;
-                // The ring is cosmetic: it must never stop "done" from landing.
                 try { root.place(ev); } catch (e) {}
                 if (ev.e === "log") {
                     root.currentLine = ev.line;
@@ -807,13 +804,10 @@ Singleton {
                     root.phaseLabel = ev.label;
                     if (root.phasesSeen.indexOf(ev.id) < 0) root.phasesSeen = [...root.phasesSeen, ev.id];
                 } else if (ev.e === "plan") {
-                    // What this run will do (kuwai-update writes it first), so
-                    // the ring is scaled right when joining mid-run.
-                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [], add: ev.add || [], remove: ev.remove || [], flatpakAdd: ev.flatpakAdd || [], flatpakRemove: ev.flatpakRemove || [] };
+                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [], add: ev.add || [], remove: ev.remove || [], flatpakAdd: ev.flatpakAdd || [], flatpakRemove: ev.flatpakRemove || [], undo: ev.undo || 0 };
                 } else if (ev.e === "error") {
                     if (!root.runError) root.runError = ev.msg;
                 } else if (ev.e === "done") {
-                    // A real outcome (also for a job rejoined after a restart): show it.
                     root.ownedRun = true;
                     root.result = ev;
                     if (ev.repo === null && root.plan.repo && !ev.installed.length) root.plan = Object.assign({}, root.plan);
@@ -887,6 +881,10 @@ Singleton {
     function loadPacnew() { pacnewCtl.loadPacnew(); }
     function choosePacnew(path, action) { pacnewCtl.choosePacnew(path, action); }
     function applyPacnew() { pacnewCtl.applyPacnew(); }
+
+    UpdatesUndo { id: undoCtl; bin: root.bin; offer: root.data && root.data.undo ? root.data.undo : null }
+    readonly property alias undo: undoCtl
+    function undoLast() { if (!running && !blocked && undoCtl.ready) begin(undoCtl.args(), undoCtl.plan()); }
 
     UpdatesSystem { id: systemCtl }
     property alias systemDrift: systemCtl.systemDrift

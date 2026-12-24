@@ -31,6 +31,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai gpu [auto|nvidia|igpu|intel]   renderer for the next login (Docked · Balanced · Battery)
   kuwai gpu sync [stock|workaround|report|cancel|reset]  compare hybrid GPU sync for one login
   kuwai ssh-agent [gcr|bitwarden|1password|none]  which agent ssh and git use (SSH_AUTH_SOCK)
+  kuwai slow                      why this computer is slow: the likeliest cause, and the last slow moments
   kuwai dev [status|list|pick|open|fit] inspect workload pressure, switch worktrees or arrange columns
   kuwai work -- COMMAND [ARGS]   run a heavy build or test in a separate resource group
   kuwai sleep [check]             sleep (suspend-then-hibernate on battery when set up)
@@ -56,6 +57,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai agents [connect|disconnect NAME]   which coding agents tell the island what they do, in any terminal
   kuwai agents run NAME [ARGS]    start an agent that has no hooks; the island says when it ends
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
+  kuwai update undo               take the last system update back, after you read what changes
   kuwai drive [list|open NAME|eject NAME]   USB drives: open one, or make it safe to unplug
   kuwai computers [open NAME|send NAME FILE...|hide NAME|show NAME]   computers you reach over SSH
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
@@ -991,6 +993,7 @@ case ${1:-info} in
         if [ "$#" -eq 1 ]; then exec "$HERE/kuwai-ctl" center sound; fi
         exec "$HERE/kuwai-ctl" "$@" ;;
     perf) shift; exec "$HERE/kuwai-perf" "$@" ;;
+    slow) shift; exec "$HERE/kuwai-slow" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;
     player) shift; exec "$HERE/kuwai-player" "$@" ;;

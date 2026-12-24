@@ -45,7 +45,7 @@ FocusScope {
     readonly property bool listTab: ["activity", "screentime", "network", "computers", "ports", "security"].indexOf(tab) >= 0
     readonly property bool dgpu: hasNvidia && SystemStats.gpuVendor !== "amd"
     function openDetail(kind, from, how) {
-        if (["cpu", "gpu", "battery"].indexOf(kind) < 0) return;
+        if (["cpu", "gpu", "battery", "slow"].indexOf(kind) < 0) return;
         detailFrom = from || null;
         detailVia = how === "key" ? "key" : "pointer";
         detail = kind;
@@ -57,6 +57,7 @@ FocusScope {
     }
     readonly property var keyMap: runningTab.item ? ({ home: runningTab.item.place, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Open it" }, { k: ["⌫"], t: "Go to its Stop" }, { k: ["A–Z"], t: "Search" }] }) : null
     function aimList(key, what) { if (runningTab.item) runningTab.item.aim(key, what); }
+    function showApp(key) { tab = "activity"; Qt.callLater(() => key !== "" ? sys.aimList(key, "") : runningTab.item && runningTab.item.land()); }
     function closeDetail() {
         if (detail === "") return;
         detail = "";
@@ -90,7 +91,7 @@ FocusScope {
         const r = v / cores;
         return r >= 0.85 ? "heavy load" : r >= 0.45 ? "busy" : "quiet";
     }
-    readonly property string headerMeta: [uptime, loadWords].filter(x => x).join(" · ")
+    readonly property string headerMeta: [uptime, detail !== "slow" && (roomy || !powerPill.visible) ? loadWords : ""].filter(x => x).join(" · ")
     readonly property bool headerPower: true
     focus: true
     implicitWidth: Theme.panelM
@@ -220,9 +221,10 @@ FocusScope {
         if (readingsBox.item) readingsBox.item.toStorage();
     }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
+    readonly property bool roomy: Theme.textScale < 1.5
     readonly property real overviewRoom: Math.min(Island.room(inStrip), Theme.screenSize(Screen, "height", 1080) - 64)
         - 40 - (inStrip ? 0 : head.height + col.spacing) - tabRow.height - tiles.height
-        - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 3
+        - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - (roomy ? slowRow.height + col.spacing : 0) - col.spacing * 3
     readonly property real room: Math.max(0, overviewRoom - cpuBox.height)
     readonly property real activityRoom: Math.min(ceiling, Island.room(inStrip) - 40)
         - (inStrip ? 0 : head.height + col.spacing) - tabRow.height - col.spacing
@@ -341,12 +343,9 @@ FocusScope {
             active: sys.overview && sys.detail !== ""
             visible: active
             onLoaded: item.forceActiveFocus(sys.detailVia === "key" ? Qt.TabFocusReason : Qt.MouseFocusReason)
-            sourceComponent: TelemetryDetailView {
-                kind: sys.detail
-                maxHeight: sys.activityRoom
-                onPicked: k => sys.detail = k
-                onLeave: sys.closeDetail()
-            }
+            sourceComponent: sys.detail === "slow" ? slowFace : telemetryFace
+            Component { id: telemetryFace; TelemetryDetailView { kind: sys.detail; maxHeight: sys.activityRoom; onPicked: k => sys.detail = k; onLeave: sys.closeDetail() } }
+            Component { id: slowFace; SlowView { maxHeight: sys.activityRoom; onWantsApp: key => sys.showApp(key); onWantsCaches: sys.openCaches("key") } }
         }
 
         // ── CPU ──────────────────────────────────────────────────────────
@@ -829,6 +828,7 @@ FocusScope {
                 }
             }
         }
+        SlowRow { id: slowInList; visible: !sys.roomy; onActivated: sys.openDetail("slow", slowInList, slowInList.hovered ? "pointer" : "key") }
         }   // readCol
         }   // readings
         ScrollFade { flickable: readings; reach: Theme.sp(24) }
@@ -853,6 +853,7 @@ FocusScope {
                 onClicked: Notifs.openControls("", ctl.activeFocus ? "key" : "pointer", Island.screen)
             }
         }
+        SlowRow { id: slowRow; visible: sys.resting && sys.roomy; onActivated: sys.openDetail("slow", slowRow, slowRow.hovered ? "pointer" : "key") }
         Item {
             id: upd
             width: parent.width; height: Theme.sp(34)

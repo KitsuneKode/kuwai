@@ -55,12 +55,39 @@ Run `kuwai update install-helper` once to install `/usr/local/lib/kuwai/kuwai-up
 - `upgrade=N:SHA256`: how many Arch packages, and the digest of exactly which versions, resolved without root against a fresh copy of the databases just before the prompt. Root syncs, resolves again, and runs `pacman -Su` only if it gets the same set; otherwise nothing is installed and the panel asks you to check again.
 - `hold=`, `deps=`, `install=`: the held packages, the build dependencies, and the AUR packages by name (root reads each built file's name with pacman and refuses one the prompt didn't name).
 - `clean-cache=K`, or `pacnew` for config file choices.
+- `undo=N:SHA256`: how many packages go back, and the digest of exactly which versions. Root works the list out again from pacman's own log and database, which only root can write, and refuses if it differs. `fetch=M` allows it to get that many missing packages from the Arch archive.
 
 Each named operation runs once, and a request for anything else is refused.
 
 - Built AUR `.pkg.tar.*` files are copied without following symlinks into a root-only temporary directory and checked against their build-time `sha256` before `pacman -U`.
 - Replacing `/etc/<file>` with `<file>.pacnew` saves a timestamped backup under `/var/lib/kuwai/pacnew-backups/` and validates sudoers with `visudo -c`.
 - Automatic `.pacnew` replacement is **refused** for `passwd`, `shadow`, `group`, `gshadow`, `fstab`, and `crypttab` — merge those manually with `pacdiff`.
+
+### Undo the last update
+
+If something broke after an update, open Software Update and choose **Undo the
+last update**, or run `kuwai update undo`. You first read which packages go back,
+from which version to which. Nothing changes until you say yes.
+
+* **It is the whole update or nothing.** Arch doesn't support a mix of old and new
+  packages, so you can't take back only one.
+* **The older packages come from this computer**, from pacman's own cache. Clearing
+  that cache from kuwai keeps the ones an undo needs. If some are gone, the review
+  names them and offers to fetch them from the Arch archive. Every package's
+  signature is checked, wherever it comes from.
+* **AUR packages stay as they are.** You built them yourself, so there is no signed
+  older copy. The review lists them.
+* **If the kernel or the graphics driver goes back, restart right after.** An undo
+  that would leave a kernel without its modules, or a graphics driver in two
+  versions, is refused before anything changes.
+* **Update again before you install anything new.** Until then a new package could
+  expect the newer versions of the others.
+* **Snapshots:** if you already use Snapper or Timeshift on Btrfs, the review says
+  when there is a snapshot from before the update. kuwai doesn't set either up.
+
+The row is there only when an undo is possible. It isn't after an update that
+stopped halfway, or one that replaced a package with another. `kuwai update undo`
+says why.
 
 ### Holds and cache cleanup
 

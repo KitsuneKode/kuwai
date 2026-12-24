@@ -7,6 +7,53 @@ is listed here.
 
 ## Unreleased
 
+### Answer your agents from any terminal
+- When Claude Code, Codex, Qwen Code, Kiro, Devin or OpenCode needs a yes or no,
+  you can answer on the island, in any terminal. It is off until you turn it on:
+  `kuwai agents connect claude --answer`, or the switch in **Settings → Agents &
+  Assistant**.
+- An agent whose window you are in asks there, as before. So does one that asks
+  while the screen is locked, or that waited 45 seconds.
+- The other agents have no safe way to be answered from outside. `kuwai agents
+  connect NAME --answer` and Settings say why.
+- Changing an agent's own settings, or a file kuwai uses for this, now asks you to
+  hold the button.
+
+### Undo the last system update
+- **Undo the last update** in Software Update, or `kuwai update undo`, puts every
+  package back to the version it had before. You read the list first, and it says
+  when a restart is needed.
+- The older packages come from this computer. If some were cleaned away, kuwai
+  names them and offers to fetch them from the Arch archive. Signatures are always
+  checked.
+- It refuses, before changing anything, when going back could leave a kernel
+  without its modules or a graphics driver in two versions. AUR packages stay as
+  they are.
+- Clearing old packages from kuwai now keeps the ones an undo needs.
+- Run `kuwai update install-helper` once after this update: the part that asks for
+  your password has changed.
+
+### Put a saved machine back
+- `kuwai import FILE` shows how this computer differs from one you saved with
+  `kuwai export`: apps, screens, settings and shortcuts. It puts back the groups
+  you pick, and nothing without a yes.
+- The machine as it was is written beside the file first, so the same command
+  returns it. Screens go back by themselves unless you confirm them.
+- `kuwai export` now also writes down your screens and shortcuts, and every
+  setting instead of only the ones you changed.
+- Choices brought in with **Import settings** no longer get lost when the session
+  writes its own before you sign in again.
+
+### Why is my computer slow?
+- Ask it in the launcher ("slow", "lag" or "hot" finds it), in the System panel,
+  or with `kuwai slow`. kuwai looks for about five seconds and names the likeliest
+  cause in one sentence, with a button for what helps.
+- It tells apart: memory running short, one busy program, heat, a power mode that
+  saves energy, a full or busy disk, many agents or builds at once, a screen on
+  the other graphics card, and updates or upkeep. If nothing is wrong, it says so.
+- The last slow moments are listed with their cause. Nothing extra runs while the
+  page is closed.
+
 ### Sharing your screen
 - Starting a share says so once. It used to say Do Not Disturb first.
 - When the share ends, the notch says so, and whether your notifications are
@@ -16,6 +63,7 @@ is listed here.
 
 ### Dropping files on the notch
 - The tray arrives with a short fade.
+||||||| 9d0a522b
 
 ## 0.4.0 — 2026-12-24
 

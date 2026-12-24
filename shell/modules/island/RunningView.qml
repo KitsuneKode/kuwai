@@ -24,11 +24,14 @@ FocusScope {
     readonly property real portW: Theme.sp(58)
     readonly property real caretW: Theme.sp(14)
     readonly property string face: Running.face
-    readonly property bool noMatch: face === "list" && Running.count === 0
+    readonly property bool noMatch: face === "list" && Running.count === 0 && Running.filter !== ""
     readonly property real topY: head.visible ? head.height + Theme.s2 : 0
     property bool keyboard: false
     property string selKey: ""
     property string openKey: ""
+    property string sought: ""
+    property bool landing: false
+    onFaceChanged: if (landing && face === "list") { landing = false; Qt.callLater(goHome); }
     property Item hoverRow: null
     property Item selRow: null
     readonly property Item litRow: keyboard ? selRow : hoverRow
@@ -67,6 +70,7 @@ FocusScope {
         function onShownChanged() {
             if (view.openKey !== "" && Running.shown.indexOf(view.openKey) < 0) view.openKey = "";
             if (Running.shown.indexOf(view.selKey) < 0) view.settle();
+            if (view.sought !== "") Qt.callLater(view.seek);
         }
     }
 
@@ -117,10 +121,22 @@ FocusScope {
     function aim(key, what) {
         if (what === "system") { Running.toggleSystem(); return; }
         if (key === "") { Running.pickSort(what); return; }
-        moveTo(Running.shown.indexOf(key));
+        const at = Running.shown.indexOf(key);
+        sought = at < 0 && what === "" ? key : "";
+        if (sought !== "") { land(); seek(); return; }
+        moveTo(at);
         if (!embedded) goHome();
         if (what === "stop") Running.ask(key, "");
         else if (what === "open") enter();
+    }
+    function land() {
+        landing = face !== "list";
+        if (!landing) goHome();
+    }
+    function seek() {
+        if (sought === "" || keyboard) return;
+        if (Running.shown.indexOf(sought) >= 0) aim(sought, "");
+        else if (Running.rows[sought] && !Running.systemOpen) Running.toggleSystem();
     }
     function goHome() { home.forceActiveFocus(Qt.TabFocusReason); }
     function enter() {

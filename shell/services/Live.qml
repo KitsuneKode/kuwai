@@ -61,6 +61,8 @@ Singleton {
     readonly property string kept: "Hidden while sharing your screen"
 
     function askOf(s) {
+        const own = AgentAnswers.askFor(s);
+        if (own) return { what: own.what, tool: own.tool, kind: own.kind, src: "own", key: own.id, id: own.id, until: own.until * 1000, canAllow: !own.cut, exact: true };
         const raw = s.pane && s.pane.raw ? s.pane.raw : null, req = s.t3 && s.t3.request ? s.t3.request : null;
         const kitty = !!raw && Kittymux.canAnswer(raw), hook = kitty ? Kittymux.askFor(raw) : null;
         if (!kitty && !req) return null;
@@ -159,7 +161,7 @@ Singleton {
     }
     function answerOf(t) {
         if (!t || !t.ask) return null;
-        return (t.ask.src === "t3" ? T3Code.answers : Kittymux.answers)[t.ask.key] || null;
+        return ({ t3: T3Code, own: AgentAnswers }[t.ask.src] || Kittymux).answers[t.ask.key] || null;
     }
 
     function endOf(t) { return L.endingOf(t.kind, staged ? staged.facts || {} : factsOf(t)); }
@@ -483,7 +485,8 @@ Singleton {
         acted = true;
         touch();
         if (staged || !t.session) return;
-        if (t.ask.src === "kitty") Kittymux.answer(t.session.pane.raw, choice);
+        if (t.ask.src === "own") AgentAnswers.answer(t.ask.key, choice, t.ask.what);
+        else if (t.ask.src === "kitty") Kittymux.answer(t.session.pane.raw, choice);
         else T3Code.answer(t.session.thread, t.ask.key, choice === "allow" ? "accept" : "decline");
     }
     function space(repeat, readable) {

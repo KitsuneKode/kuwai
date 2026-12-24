@@ -19,6 +19,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 VERIFY = ROOT / "bin/kuwai-verify"
 sys.path.insert(0, str(Path(__file__).resolve().parent / "helpers"))
+sys.path.insert(1, str(ROOT / "lib"))
+import kuwai_undo  # noqa: E402
 import leftovers  # noqa: E402
 
 RUN_PREFIX = "kuwai-pytest-"
@@ -111,6 +113,12 @@ def pytest_sessionfinish(session, exitstatus):
 
 def pytest_unconfigure(config):
     _end_run()
+
+
+@pytest.fixture(autouse=True)
+def no_real_package_log(monkeypatch):
+    """Planning an undo never reads this machine's own package log."""
+    monkeypatch.setattr(kuwai_undo, "ELSEWHERE", {"LOG": "/nonexistent/pacman.log"})
 
 
 class Keys:

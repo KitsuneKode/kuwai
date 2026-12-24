@@ -10,6 +10,7 @@ export const WORDS = [
     "Replace config files",
     "Add a package repository",
     "Clean the package cache",
+    "Undo the last update",
     "Run a command as administrator",
     "Install software",
     "Update the system",

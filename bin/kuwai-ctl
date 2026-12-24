@@ -36,7 +36,8 @@ Control the running kuwai.
                              picture (never while your screen is shared)
   kuwai look <cmd>           standalone wallpaper & palette engine (bin/kuwai-look)
   kuwai webapp <cmd>         install/remove/list standalone web apps (bin/kuwai-webapp)
-  kuwai export [file]        export or diff a portable machine manifest (bin/kuwai-profile)
+  kuwai export [file]        write this machine down: apps, screens, settings, shortcuts (no secrets)
+  kuwai import FILE          put a saved machine back: shows what differs, you pick (--dry-run only shows)
   kuwai refresh [part]       put one shipped config file back, keeping a dated copy after showing the diff
   kuwai hook [list|init|run] user hooks (look-changed, post-update, battery-low, post-login)
   kuwai promote              validate dev HEAD and fast-forward stable (with auto-rollback)
@@ -770,7 +771,7 @@ PY
         finish_update ;;
     look)          shift; exec "$KUWAI/bin/kuwai-look" "$@" ;;
     webapp)        shift; exec "$KUWAI/bin/kuwai-webapp" "$@" ;;
-    export)        shift; exec "$KUWAI/bin/kuwai-profile" export "$@" ;;
+    export|import) exec "$KUWAI/bin/kuwai-profile" "$@" ;;
     refresh)       shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-refresh" "$@" ;;
     uncover)       shift; exec "$KUWAI/bin/kuwai-uncover" "$@" ;;
     hook)          shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-hook" "$@" ;;

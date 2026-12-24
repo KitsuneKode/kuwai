@@ -49,4 +49,15 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kuwai/ops/cache</annotate>
   </action>
+
+  <action id="org.kuwai.update.undo">
+    <description>Undo the last system update</description>
+    <message>Authentication is required to undo the last system update</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/lib/kuwai/ops/undo</annotate>
+  </action>
 </policyconfig>

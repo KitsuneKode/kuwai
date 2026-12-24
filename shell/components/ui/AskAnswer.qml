@@ -14,6 +14,7 @@ Column {
     property bool canAllow: true
     property bool showChip: true
     property bool held: false
+    property bool exact: false
     property string askId
     property real room: 0
     readonly property bool readable: canAllow && !(chip.visible && chip.cut)
@@ -29,7 +30,7 @@ Column {
     property string kept: ""
     onWhatChanged: if (what !== "") kept = what
     Component.onCompleted: if (what !== "") kept = what
-    readonly property var ask: Ap.parse({ what: what || kept, tool: tool, kind: kind })
+    readonly property var ask: Ap.parse({ what: what || kept, tool: tool, kind: kind, exact: exact })
     readonly property string phase: Ap.stateOf({ answer: answer, until: until, now: now })
     readonly property bool asking: phase === "asking"
     readonly property bool answering: phase === "asking" || phase === "busy"
@@ -72,6 +73,7 @@ Column {
             Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Button {
                 height: Theme.sp(30); size: aa.size
+                objectName: "ask-deny"
                 text: "Deny"
                 enabled: aa.asking
                 onClicked: aa.deny()
@@ -79,6 +81,7 @@ Column {
             Button {
                 visible: aa.readable && !aa.risky
                 height: Theme.sp(30); size: aa.size
+                objectName: "ask-allow"
                 text: "Allow"
                 kind: "primary"
                 enabled: aa.asking
@@ -86,6 +89,7 @@ Column {
             }
             HoldPill {
                 id: hold
+                objectName: "ask-hold"
                 visible: aa.readable && aa.risky
                 height: Theme.sp(30); size: aa.size
                 enabled: aa.asking
