@@ -574,6 +574,8 @@ Item {
                 size: Theme.tSub
                 color: Theme.textTertiary
                 leftPadding: 6
+                width: Math.min(implicitWidth, Math.max(0, root.width - x))
+                elide: Text.ElideMiddle
                 anchors.verticalCenter: parent.verticalCenter
             }
         }

@@ -72,13 +72,13 @@ Rectangle {
                 wrapMode: TextEdit.WrapAnywhere
                 color: Theme.textPrimary
                 font.family: Theme.fontMono
-                font.pixelSize: 12
+                font.pixelSize: Theme.sp(Theme.tFootnote)
             }
         }
 
         Item {
             width: parent.width
-            height: 34
+            height: Math.max(34, btnRow.height)
 
             Label {
                 text: root.online ? (root.kind === "write" ? "Your own files aren't touched." : "It runs in this chat's folder, away from your files.")

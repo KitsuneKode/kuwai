@@ -117,7 +117,8 @@ Scope {
             // and scrolls from there. Studio stays full height.
             readonly property real chatNeed: OllamaService.messages.length === 0 && !OllamaService.busyHere
                                              ? 260 : scroll.contentHeight + 12
-            readonly property real fitH: chatNeed + 38 + 1 + 12 + promptInput.implicitHeight + 12 + 32
+            readonly property real headH: Theme.sp(38)
+            readonly property real fitH: chatNeed + headH + 1 + 12 + promptInput.implicitHeight + 12 + 32
             readonly property real targetH: root.fullMode ? fullH : root.studioMode ? studioH : Math.max(300, Math.min(compactH, fitH))
 
             anchors.top: true
@@ -431,7 +432,7 @@ Scope {
                             // Status only speaks when something is wrong.
                             Item {
                                 width: parent.width
-                                height: 38
+                                height: win.headH
 
                                 Row {
                                     anchors.left: parent.left
@@ -493,7 +494,7 @@ Scope {
                             // ── Message Scroller ──────────────────────
                             Item {
                                 width: parent.width
-                                height: parent.height - 38 - 1 - 12 - promptInput.implicitHeight - 12
+                                height: parent.height - win.headH - 1 - 12 - promptInput.implicitHeight - 12
                                 clip: true
 
                                 // Empty state: one question, and a few things it can do right now.
