@@ -27,7 +27,7 @@ if [ -r "$log" ] && strings "$log" | grep -q "Component creation is recursing"; 
     bad "load: a service was left half started (component creation is recursing)"
 fi
 if [ -r "$log" ] && twice=$(strings "$log" | sed -nE 's|.*singleton twice for the same file .*/([A-Za-z]+)\.qml.*|\1|p' | sort -u | paste -sd' ') && [ -n "$twice" ]; then
-    bad "load: started twice: $twice"
+    printf '  ! load: started twice: %s (an update is checked for this before it goes live)\n' "$twice"
 fi
 
 if systemctl --user cat kuwai-shell.service >/dev/null 2>&1; then

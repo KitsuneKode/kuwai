@@ -247,4 +247,5 @@ def test_only_a_configuration_that_failed_to_load_counts_as_a_failed_reload(tmp_
     assert "Expected token" in load(loaded + broken + picture)
     assert load(loaded + broken + loaded) == "ok load: configuration loaded\n"
     twice = 'WTried to register singleton twice for the same file QUrl("qs:@/qs/services/Agents.qml")\n'
-    assert load(twice + loaded) == "ok load: configuration loaded\nbad load: started twice: Agents\n"
+    said = load(twice + loaded)
+    assert "! load: started twice: Agents" in said and "bad" not in said
