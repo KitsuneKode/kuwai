@@ -32,7 +32,7 @@ float haze=N(vec2(u.x*ar*1.6+w*.02,e*7.))*.6+N(vec2(u.x*ar*4.-w*.03,e*19.))*.4;
 c+=(haze-.5)*(.05+.07*(1.-day)*(1.-night))*smoothstep(.0,.12,e)*smoothstep(.75,.2,e)*(1.-dim*day*.7);
 float d=length(vec2((u.x-s.x)*ar,(e-s.y)*(1.-hz)));
 vec3 disc=mix(vec3(1.,.72,.46),vec3(1.,.985,.95),smoothstep(.0,.5,s.z));
-c=mix(c,disc,smoothstep(.0365+.004*day,.0345-(.007+.009*dim)*day,d)*(1.-night)*mix(1.,.72,dim*day));
+c=mix(c,disc,smoothstep(.0365+.004*day,.0345-.007*day,d)*(1.-night)*(1.-smoothstep(.0,.6,dim*day)));
 vec2 g=floor(a*150.),f=fract(a*150.)-.5;float h=H(g);
 c+=night*step(.9875,h)*smoothstep(.42,.0,length(f+vec2(H(g+7.)-.5,H(g+3.)-.5)*.5))*(.25+.75*H(g+1.))*smoothstep(.04,.4,e);
 vec2 mv=vec2((u.x-m.x)*ar,(e-m.y)*(1.-hz));float md=length(mv);mv/=.03;
