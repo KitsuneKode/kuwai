@@ -1064,11 +1064,49 @@ function kuwai.screens_json()
 	return "[" .. table.concat(out, ",") .. "]"
 end
 
+local function has_rate(m, want)
+	for _, am in ipairs(m.available_modes or {}) do
+		if am.width == m.width and am.height == m.height and math.abs(am.refresh_rate - want) < 0.5 then
+			return true
+		end
+	end
+	return false
+end
+
+local function adopt_later(m, k)
+	local id = "later." .. icc_id(m)
+	local scale, rate, place = K.state[id .. ".scale"], K.state[id .. ".rate"], K.state[id .. ".place"]
+	if not scale and not rate and not place then
+		return
+	end
+	local n, hz, picked = tonumber(scale), tonumber(rate), choices(k)
+	if n and n >= 0.5 and n <= 3 then picked.scale = ("%.12g"):format(n) end
+	if hz and has_rate(m, hz) then picked.rate = D.hz_text(hz) end
+	if place == "left" or place == "right" then picked.place = place end
+	choose(k, picked)
+	for _, field in ipairs(CHOICES) do
+		if K.state[id .. "." .. field] then K.set_state(id .. "." .. field, nil) end
+	end
+end
+
+function kuwai.screens_saved()
+	local out = {}
+	local mons = hl.get_monitors() or {}
+	for _, m in ipairs(mons) do
+		local k = screen_key(m, rule_for(m), mons)
+		out[#out + 1] = ('{"id":%s,"name":%s,"label":%s,"scale":%.12g,"rate":%s,"place":%s}'):format(
+			K.json_str(icc_id(m)), K.json_str(m.name), K.json_str((m.description or "") ~= "" and m.description or m.name), m.scale or 1, D.hz_text(m.refresh_rate or 60),
+			K.json_str((K.state[k .. ".place"] or "extend"):match("^%a+")))
+	end
+	return "[" .. table.concat(out, ",") .. "]"
+end
+
 local function apply_saved_overrides(target)
 	local mons = hl.get_monitors() or {}
 	for _, m in ipairs(mons) do
 		if not target or m.name == target then
 			local k = screen_key(m, rule_for(m), mons)
+			adopt_later(m, k)
 			if next(choices(k)) then
 				apply_override(m)
 			elseif target and (D.current() ~= "everyday" or D.hdr_active() or D.icc_always(k)) then

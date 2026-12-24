@@ -181,6 +181,29 @@ def write_private(path, content):
             os.unlink(name)
 
 
+def put_state(changes):
+    """Session choices ('' or None takes one away). The running session holds them in memory and writes
+    them all at once, so it is asked to take them; without one they go straight into the file."""
+    import shutil
+    import subprocess
+    if not changes:
+        return
+    if os.environ.get('HYPRLAND_INSTANCE_SIGNATURE') and shutil.which('hyprctl'):
+        incoming = state_path().with_name('state.incoming')
+        write_private(incoming, ''.join(f'{k}={v or ""}\n' for k, v in sorted(changes.items())).encode())
+        try:
+            said = subprocess.run(['hyprctl', 'repl', 'return kuwai.take_state()'], stdin=subprocess.DEVNULL,
+                                  capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            said = ''
+        incoming.unlink(missing_ok=True)
+        if said.strip().strip('"').startswith('taken '):
+            return
+    state = read_state()
+    state.update(changes)
+    write_private(state_path(), ''.join(f'{k}={v}\n' for k, v in sorted(state.items()) if v).encode())
+
+
 def bundle(doc, contract):
     known = {e['key'] for e in contract['settings']}
     return {'kind': KIND, 'version': contract['version'], 'settings': {k: v for k, v in doc.items() if k in known}, 'session': portable(read_state())}
@@ -232,8 +255,7 @@ def import_from(source, path, contract, dry):
         report['before'] = str(kept)
         atomic_write(path, (json.dumps(merged, ensure_ascii=False, indent=2) + '\n').encode(), before)
         if later:
-            old.update(session)
-            write_private(state_path(), ''.join(f'{k}={old[k]}\n' for k in sorted(old)).encode())
+            put_state(session)
         return report
 
 
