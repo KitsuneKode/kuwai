@@ -1,0 +1,17 @@
+---
+import { bright, ground } from "../../lib/story";
+---
+<section class:list={["scene", "s-share", bright("share") && "bright"]} id="sharing" data-scene="share" aria-labelledby="share-title" style={ground("share")}>
+  <div class="say">
+    <h2 id="share-title">They see your work. Only you see your messages.</h2>
+    <p>When you share your screen, everyone watching sees your chat apps, password managers and the notch as black boxes. Notifications wait until you’re done.</p>
+  </div>
+  <div class="compare" data-compare>
+    <img src="/media/desk/sharing-you.webp" width="1920" height="936" loading="lazy" decoding="async" alt="What you see: a plan and a private chat side by side. The notch says you are sharing, notifications are muted and private apps are hidden" />
+    <img class="theirs" src="/media/desk/sharing-them.webp" width="1920" height="936" loading="lazy" decoding="async" alt="What they see: the same desktop, with the chat and the notch black" />
+    <span class="tag tag-you" aria-hidden="true">You</span><span class="tag tag-them" aria-hidden="true">Everyone else</span>
+    <i class="cut-line" aria-hidden="true"><b></b></i>
+    <input type="range" min="0" max="100" value="76" step="1" aria-label="How much of your own view to show" />
+  </div>
+  <p class="aside on-sky"><span class="live">Drag the line. </span>The same test desktop, recorded once for you and once for them. <a class="link" href="/docs/security/#sharing-your-screen">See what is and isn’t covered</a></p>
+</section>

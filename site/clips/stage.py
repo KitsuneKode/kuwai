@@ -84,7 +84,7 @@ class Clock:
 
 
 class Stage:
-    def __init__(self, width, height, scale=1.5, share_privacy=False, hour=None, day=0, slow=1):
+    def __init__(self, width, height, scale=1.5, share_privacy=False, bare=True, hour=None, day=0, slow=1):
         self.clock, self.slow = Clock(hour, day), slow
         self.slowed = bool(hour) or slow > 1
         self.id = "f" + secrets.token_hex(2)
@@ -96,6 +96,9 @@ class Stage:
         self.run = Path(f"/run/user/{os.getuid()}/ksb/{self.id}")
         self.home = Path(f"{self.run}.d/home")
         self.lua(f'kuwai.feature("screenshare_privacy", {str(share_privacy).lower()})')
+        if share_privacy and bare:
+            self.lua('hl.window_rule({ name = "film-window", match = { class = ".*" }, no_screen_share = false })')
+            self.lua('hl.layer_rule({ name = "film-layer", match = { namespace = ".*" }, no_screen_share = false })')
         self.ipc("test", "quiet", "on")
         self.free_fonts()
         self.jail("python3", HERE / "hand.py", "/run/k/hand.sock", "/run/k/wayland-1")

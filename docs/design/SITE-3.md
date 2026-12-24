@@ -39,6 +39,7 @@ Hours live in `site/src/lib/story.ts`. The words follow Astra's copy, the stagin
 | 06:10 | Still running, or waiting for you? | Opens "Needs you", reads the command, holds Allow for 0.8 s or presses Deny | Allow changes the headline and brings up the sun. Deny leaves both | Install sits under the headline from the first frame |
 | 09:30 | The terminal that asked | Presses "Go to the one that asked", answers, drags a window to an edge | The right window comes forward. The notch offers the next one | Install joins the notch and stays there |
 | 13:03 | Screenshot to your phone | Drags a picture to the notch and drops it on My phone | The notch opens into three places. The phone shows the picture | |
+| 14:45 | They see your work | Drags a line between two recordings of one shared screen | Your side shows the chat, theirs a black box | |
 | 15:36 | Your other computers | Cuts the Wi-Fi between a laptop and the computer at home, then brings it back | The count at home goes on. The laptop catches up | |
 | 17:15 | A second screen | Drags the monitor to a side of the laptop | "Keep this?" counts down. Do nothing and the monitor goes back | A mistake undoes itself |
 | 21:12 | A game | Skips a stone across the sea | The notch leaves. Messages wait, and it says how many | |
@@ -74,7 +75,6 @@ Dark, Light and Time of day are in the notch's controls and are remembered. A vi
 
 ## What is held back
 
-- **Private windows covered while you share.** In one case the cover lifts too early. The scene and the way to put it back are in `site/held/`.
 - **Windows, lamp and lock scenes** from the first draft are in commit `0e2c50b7`. The order above left no room for them.
 
 ## Making things again

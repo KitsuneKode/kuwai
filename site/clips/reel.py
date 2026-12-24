@@ -41,7 +41,7 @@ WIDE = [
          sounds=[("back", "home", 1, 0.5)], chord=(["G2", "D3", "B3", "F#4"], 1100, [(1.0, "D5"), (1.9, "B4")]),
          camera=[(0, 640, 270, 960, 1.2), ("home+0.2", 570, 320, 760, 1.6)], words=[("The work didn’t.", 212, 188, 58, "home+0.35", 99)]),
     dict(take="sharing", start=0.1, end=5.1, drift=0.006, mix="wipe", wipe=[(2.3, 1.02), (3.3, 0.551)],
-         sounds=[("message", "message", 1, 0.8), ("wipe", 2.3, 1, 0.7)], chord=(["A2", "E3", "C#4", "G4"], 900, [(0.4, "C#5"), (3.2, "A4")]),
+         sounds=[("open", "shared+0.02", 0.6, 0.5), ("wipe", 2.3, 1, 0.7)], chord=(["A2", "E3", "C#4", "G4"], 900, [(0.4, "C#5"), (3.2, "A4")]),
          camera=[(0, 640, 350, 1190, 1.2), (0.2, 640, 360, 1276, 2.4)],
          words=[("What you see.", 60, 668, 64, 0.35, 99), ("What they see.", 730, 668, 64, 3.0, 99)]),
     dict(take="dusk", start="night-0.9", end="night+4.7", drift=-0.004,

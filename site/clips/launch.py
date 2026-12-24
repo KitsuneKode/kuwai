@@ -25,7 +25,7 @@ def shoot(name, shape, view, folder, draft=False, slower=1):
     shot, (wide, tall) = SHOTS[name], FILM[shape]
     scale, part = SCALE[shot["close"]][shape], 3 if draft else 1
     began = time.monotonic()
-    with stage.Stage(wide // part, tall // part, scale=scale / part, share_privacy=view == "theirs", hour=shot["hour"], day=shot["day"],
+    with stage.Stage(wide // part, tall // part, scale=scale / part, share_privacy=len(shot["views"]) > 1, bare=view == "own", hour=shot["hour"], day=shot["day"],
                      slow=1 if draft else round(shot["slow"] * slower)) as s:
         dress(s, shot["look"])
         s.take = folder / f"{name}-{shape}{'' if view == 'own' else '-' + view}.mkv"

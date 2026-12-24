@@ -352,12 +352,12 @@ def sharing(s):
     s.glide(s.w * 0.5, s.h * 0.97, 60)
     s.jail("sh", "-c", "kitty --class hyprland-share-picker sh -c 'sleep 1.2' >/dev/null 2>&1 &")
     s.wait(5)
-    s.jail("hyprctl", "dispatch", "kuwai.share_stream(true)")
-    s.wait(3.5)
     s.roll()
-    s.hold_until(0.5)
+    s.hold_until(0.4)
+    s.jail("hyprctl", "dispatch", "kuwai.share_stream(true)")
+    s.mark("shared")
+    s.hold_until(1.2)
     s.jail("notify-send", "-a", "Messages", "Sam", "Are you two hiding something?")
-    s.mark("message")
     s.hold_until(5.5)
 
 

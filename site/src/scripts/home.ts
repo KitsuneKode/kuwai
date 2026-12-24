@@ -35,6 +35,11 @@ near("#screens", startScreens);
 near("#computers", startComputers);
 startStone();
 
+const compare = pick("[data-compare]");
+pick<HTMLInputElement>("input", compare).addEventListener("input", (e) => {
+  compare.style.setProperty("--cut", `${(e.target as HTMLInputElement).value}%`);
+});
+
 for (const b of all<HTMLButtonElement>("[data-share]")) {
   const url = b.dataset.share!;
   const label = b.textContent;
