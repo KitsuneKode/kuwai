@@ -22,6 +22,7 @@ Singleton {
     readonly property string bin: Paths.bin + "/kuwai-ollama"     // the running channel's copy, not the dev checkout
     readonly property string runtimeDir: (Quickshell.env("XDG_RUNTIME_DIR") || ("/run/user/" + Quickshell.env("UID"))) + "/kuwai/ai"
 
+    property bool pinned: false
     property string status: "offline"
     property string sandboxRoot: "" // "ready" | "loading" | "offline"
     property string model: ""
@@ -761,7 +762,7 @@ Singleton {
 
     // ── Status Probing ────────────────────────────────────────────────
     function probe() {
-        if (!probeProc.running) {
+        if (!pinned && !probeProc.running) {
             probeProc.running = true;
         }
     }

@@ -745,7 +745,12 @@ Scope {
                     id: modelPicker
                     anchorItem: promptInput.modelPill
                     onClosed: promptInput.focusInput()
-                    onMoveAsked: row => { moveDialog.row = row; moveDialog.open(); }
+                    onMoveAsked: row => moveChat.ask(row)
+                }
+                MoveChat {
+                    id: moveChat
+                    anchors.fill: parent
+                    onClosed: promptInput.focusInput()
                 }
 
                 // ── Slash commands: "/" on an empty prompt ────────────────
@@ -1051,36 +1056,6 @@ Scope {
                 onRejected: OllamaService.cancelClear()
                 onClosed: promptInput.focusInput()
                 Keys.onPressed: e => { if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) e.accepted = true; }
-            }
-            Dialog {
-                id: moveDialog
-                property var row: null
-                readonly property string to: row ? OllamaService.modelLabel("", row.agent) : ""
-                parent: frame
-                anchors.centerIn: parent
-                modal: true
-                focus: true
-                title: "Send this chat to " + to + "?"
-                width: Math.min(Theme.sp(400), frame.width - Theme.s4 * 2)
-                contentHeight: moveWords.implicitHeight
-                contentItem: Label {
-                    id: moveWords
-                    text: "What's written here goes along with your next message. " + (moveDialog.row ? AssistantAgents.goesLine(moveDialog.row.agent, moveDialog.row.id) : "")
-                    wrapMode: Text.WordWrap
-                }
-                footer: Item {
-                    implicitHeight: moveRow.implicitHeight + Theme.s4 * 2
-                    Row {
-                        id: moveRow
-                        anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-                        spacing: Theme.s2
-                        Ui.Button { text: "Cancel"; kind: "quiet"; onClicked: moveDialog.close() }
-                        Ui.Button { text: "Send it along"; onClicked: { OllamaService.choose(moveDialog.row.agent, moveDialog.row.id); moveDialog.close(); } }
-                        Ui.Button { id: moveNew; primary: true; text: "New chat"; onClicked: { OllamaService.chooseInNewChat(moveDialog.row.agent, moveDialog.row.id); moveDialog.close(); } }
-                    }
-                }
-                onOpened: moveNew.forceActiveFocus(Qt.TabFocusReason)
-                onClosed: promptInput.focusInput()
             }
             Connections {
                 target: OllamaService

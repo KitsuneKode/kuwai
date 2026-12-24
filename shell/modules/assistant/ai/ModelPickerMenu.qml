@@ -145,11 +145,12 @@ Item {
         y: menu.lerp(menu.from.y, menu.toY, t.value)
         width: Math.max(1, menu.lerp(menu.from.width, menu.toW, t.value))
         height: Math.max(1, menu.lerp(menu.from.height, menu.toH, t.value))
+        readonly property bool floats: true
         property real radius: menu.lerp(menu.from.height / 2, Theme.r2, Math.min(1, t.value))
         opacity: Math.min(1, t.value * 4)
         clip: true
 
-        GlassCard { anchors.fill: parent; level: "menu"; radius: frame.radius; edgeColor: Theme.menuEdge }
+        GlassCard { anchors.fill: parent; level: "solid"; radius: frame.radius; edgeColor: Theme.menuEdge }
 
         MouseArea { anchors.fill: parent }
 
