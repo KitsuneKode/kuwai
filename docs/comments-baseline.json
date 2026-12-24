@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5240,
+  "total_comment_lines": 5239,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -198,7 +198,7 @@
     "shell/shaders/liquidrim.frag": 29,
     "shell/shaders/wallcut.frag": 43,
     "shell/shaders/wallreveal.frag": 18,
-    "shell/shell.qml": 19,
+    "shell/shell.qml": 18,
     "tests/agent/conftest.py": 1,
     "tests/agent/fake_ollama.py": 5,
     "tests/agent/stubs/docker": 1,
