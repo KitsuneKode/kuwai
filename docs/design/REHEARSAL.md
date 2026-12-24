@@ -283,6 +283,15 @@ A new drag is built on `Spring` (interruptible, keeps its velocity), `Fling`
 (the pointer's speed over the last 100 ms) and `Theme.swipeDamp` (resistance
 past an edge), never on a fixed-length animation.
 
+## The capsules beside the notch
+
+A whole run also lays out the capsules at five widths (`tests/ui/island.qml`;
+alone: `bin/kuwai-ui-test --case island --backend x11 --output DIR`). Whatever
+is asked for is shown or tucked into the stack, never lost; capsules stay inside
+the window and never overlap; each can be hit in its middle, at its edge and a
+little below, opens its own panel by click and by Enter, and can be pulled down;
+folded away, none of them takes a click.
+
 ## Scrolling under a still pointer
 
 A whole run also scrolls System's Overview with the wheel while the pointer

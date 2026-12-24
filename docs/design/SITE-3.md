@@ -39,15 +39,15 @@ Hours live in `site/src/lib/story.ts`. The words follow Astra's copy, the stagin
 | 06:10 | Still running, or waiting for you? | Opens "Needs you", reads the command, holds Allow for 0.8 s or presses Deny | Allow changes the headline and brings up the sun. Deny leaves both | Install sits under the headline from the first frame |
 | 09:30 | The terminal that asked | Presses "Go to the one that asked", answers, drags a window to an edge | The right window comes forward. The notch offers the next one | Install joins the notch and stays there |
 | 13:03 | Screenshot to your phone | Drags a picture to the notch and drops it on My phone | The notch opens into three places. The phone shows the picture | |
+| 15:36 | Your other computers | Cuts the Wi-Fi between a laptop and the computer at home, then brings it back | The count at home goes on. The laptop catches up | |
 | 17:15 | A second screen | Drags the monitor to a side of the laptop | "Keep this?" counts down. Do nothing and the monitor goes back | A mistake undoes itself |
 | 21:12 | A game | Skips a stone across the sea | The notch leaves. Messages wait, and it says how many | |
 | 23:24 | Try saying no | Asks the agent to ask again | Deny holds. A clip shows the same on a real desktop | Proof |
 | 06:03 | Before you install | Reads four honest answers | Night turns to morning | Doubts |
 | 07:51 | See what would change first | Copies the preview, then the install command | | The commands |
-| 08:30 | Coming next: your other computers | Cuts the Wi-Fi between a laptop and the computer at home, then brings it back | The count at home goes on. The laptop catches up | Marked "Not in kuwai 0.3.0" |
 | 09:06 | Did the demo remind you of someone? | Shares the page, buys a coffee or sends a hardware report | | |
 
-The wording in "Coming next" is what `feat/devices` prints: `lib/kuwai_computers_open.py` for the terminal and `shell/services/computers.mjs` for the notch. When that version is out, remove the label, change "the next update" to "kuwai", and move the scene up beside the phone.
+The wording in "Your other computers" is what kuwai prints: `lib/kuwai_computers_open.py` for the terminal and `shell/services/computers.mjs` for the notch.
 
 ## Motion
 

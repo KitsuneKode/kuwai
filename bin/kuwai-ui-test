@@ -210,7 +210,7 @@ echo '{reply}'
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')
             command += ['/usr/bin/sh','-c',launch + 'exec dbus-run-session -- qs -p /app/shell/ui-smoke.qml']
         try:
-            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=(90 if args.case in ('saver', 'panel-walk', 'panel-arrows', 'lazy-rows') else 150 if args.case in ('dictation', 'pillstates') else 60 if args.case in ('gestures', 'lock-keys', 'voxhost', 'voxpress', 'dialog-scrim', 'island-exit', 'stack-cycle') else 20) + 2 * len(scenes) + sum(sc.get('settle', 0) for sc in scenes) / 1000 + sum(1 + st.get('wait', 300) / 1000 for sc in scenes for st in sc.get('steps', [])))
+            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=(90 if args.case in ('saver', 'panel-walk', 'panel-arrows', 'lazy-rows') else 150 if args.case in ('dictation', 'pillstates') else 60 if args.case in ('island', 'gestures', 'lock-keys', 'voxhost', 'voxpress', 'dialog-scrim', 'island-exit', 'stack-cycle') else 20) + 2 * len(scenes) + sum(sc.get('settle', 0) for sc in scenes) / 1000 + sum(1 + st.get('wait', 300) / 1000 for sc in scenes for st in sc.get('steps', [])))
         except subprocess.TimeoutExpired as e:
             (output/'runtime.log').write_text(b'\n'.join(x if isinstance(x, bytes) else str(x or '').encode() for x in (e.stdout, e.stderr)).decode(errors='replace'))
             print(json.dumps({'status':'UNQUALIFIED','reason':'isolated runtime timed out','log':str(output/'runtime.log')}))

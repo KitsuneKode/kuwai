@@ -43,6 +43,7 @@ export function iconForGroup(group) {
   if (/notch|island/.test(g)) return "app-window";
   if (/motion|animat/.test(g)) return "sparkle";
   if (/secur|privac|auth/.test(g)) return "shield-check";
+  if (/computer/.test(g)) return "desktop-tower";
   if (/sharing|phone/.test(g)) return "device-mobile";
   if (/window|space/.test(g)) return "squares-four";
   if (/sleep|power|idle/.test(g)) return "moon";

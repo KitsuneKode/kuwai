@@ -1,5 +1,7 @@
 # What was asked, and where it stands
 
+> The open list is [OPEN.md](OPEN.md), checked against the code on 24 December 2026. This page is history: a box here that looks open is done, dropped or listed there.
+
 Rebuilt 2026-10-30 from every message in the long working session (117 of them, read back from the
 transcript after context compaction lost some). One line per request; status is the truth as of this file.
 Keep it current: tick things off in the commit that does them.

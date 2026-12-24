@@ -1,5 +1,7 @@
 # kuwai + kittymux — road to a public launch
 
+> The open list is [OPEN.md](OPEN.md), checked against the code on 24 December 2026. This page is history: a box here that looks open is done, dropped or listed there.
+
 Written 2026-11-16 from: the three attached T3 threads (Product Security and
 Quality Review, Visual Aesthetics Reference Research, Rice Cache and Package
 Layout), `plans/README.md` + `plans/TODO.md`, `docs/PLAN-kuwai.md`, a fresh read

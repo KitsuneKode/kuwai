@@ -1,5 +1,7 @@
 # kuwai — everything between now and a showcase
 
+> The open list is [OPEN.md](OPEN.md), checked against the code on 24 December 2026. This page is history: a box here that looks open is done, dropped or listed there.
+
 Written 2026-11-16 after your two notch screenshots. Companion to
 [PLAN-launch.md](PLAN-launch.md) (in-flight work, the first 12 issues, order of
 the first weeks). This file is the whole list: interaction, panels, packages,

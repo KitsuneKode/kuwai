@@ -1,5 +1,7 @@
 # Agents, T3 and Usage: what holds them back, and the plan (2026-11-21)
 
+> The open list is [OPEN.md](OPEN.md), checked against the code on 24 December 2026. This page is history: a box here that looks open is done, dropped or listed there.
+
 Written after comparing the island's T3 capsule and the Usage panel with
 [eliophan/t3code-bar](https://github.com/eliophan/t3code-bar) (MIT; ideas only,
 no code of it is used: `refs/t3code-bar`). Each item says where its data comes

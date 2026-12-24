@@ -1,11 +1,11 @@
 # What's next
 
-What has shipped is in the [changelog](../CHANGELOG.md). This page is what comes after 0.3.0. There are no dates: one person builds kuwai, and a thing ships when it has been tested.
+What has shipped is in the [changelog](../CHANGELOG.md). This page is what comes after 0.4.0. There are no dates: one person builds kuwai, and a thing ships when it has been tested.
 
 ## Being built now
 
-- **Screen sharing that never shows a private window**, not even for the first moment. Until this is done, check the preview before you share.
-- **A website you can try before you install.**
+- **A film of a day on kuwai**, recorded on the real desktop.
+- **Wallpapers of our own**, dark and light, that belong to the desktop and not to a photographer.
 
 ## Next
 
