@@ -1,4 +1,4 @@
-import { altitude, gradient, lightness } from "../lib/sky";
+import { altitude, gradient, lightness, tall } from "../lib/sky";
 import { hours, type Scene } from "../lib/story";
 import { all, clamp, pick, root } from "./dom";
 import { Sky } from "./sky";
@@ -74,7 +74,7 @@ function paint(force = false) {
   if (words !== minute || force) {
     minute = words;
     clock.textContent = words;
-    if (!sky.ok && here) part(here).el.style.setProperty(dim.value > 0.5 ? "--sky-dim" : "--sky", gradient(h, dim.value));
+    if (!sky.ok && here) part(here).el.style.setProperty(dim.value > 0.5 ? "--sky-dim" : "--sky", tall(h, dim.value));
     if (here === "screens") part("screens").el.style.setProperty("--sky-now", gradient(h, dim.value));
   }
   const bottom = parts[parts.length - 1];

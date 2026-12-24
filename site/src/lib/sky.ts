@@ -52,14 +52,16 @@ function seaAt(d: number, alt: number, dim: number): RGB {
 
 const css = (c: RGB) => `rgb(${c.map((n) => Math.round(clamp(n) * 255)).join(" ")})`;
 
-export function gradient(hour: number, dim: number, horizon = HORIZON): string {
+export function gradient(hour: number, dim: number, horizon = HORIZON, unit = "%"): string {
   const alt = altitude(hour);
   const stops: string[] = [];
   const sky = (1 - horizon) * 100;
-  for (const e of [1, 0.8, 0.6, 0.45, 0.32, 0.22, 0.13, 0.06, 0]) stops.push(`${css(skyAt(e, alt, dim))} ${(sky * (1 - e)).toFixed(1)}%`);
-  for (const d of [0, 0.15, 0.4, 0.7, 1]) stops.push(`${css(seaAt(d, alt, dim))} ${(sky + horizon * 100 * d).toFixed(1)}%`);
+  for (const e of [1, 0.8, 0.6, 0.45, 0.32, 0.22, 0.13, 0.06, 0]) stops.push(`${css(skyAt(e, alt, dim))} ${(sky * (1 - e)).toFixed(1)}${unit}`);
+  for (const d of [0, 0.15, 0.4, 0.7, 1]) stops.push(`${css(seaAt(d, alt, dim))} ${(sky + horizon * 100 * d).toFixed(1)}${unit}`);
   return `linear-gradient(${stops.join(",")})`;
 }
+
+export const tall = (hour: number, dim: number) => gradient(hour, dim, HORIZON, "lvh");
 
 export function lightness(hour: number, dim: number): number {
   const c = skyAt(0.6, altitude(hour), dim);

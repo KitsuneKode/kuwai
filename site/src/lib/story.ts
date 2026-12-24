@@ -1,4 +1,4 @@
-import { gradient, lightness } from "./sky";
+import { lightness, tall } from "./sky";
 
 export const CATEGORY = "kuwai · A Hyprland desktop for Arch Linux";
 export const BEFORE = "Still running, or waiting for you?";
@@ -11,7 +11,7 @@ export type Scene = keyof typeof hours;
 
 export function ground(scene: Scene): string {
   const h = hours[scene];
-  return `--sky:${gradient(h, 0)};--sky-dim:${gradient(h, 1)}`;
+  return `--sky:${tall(h, 0)};--sky-dim:${tall(h, 1)}`;
 }
 
 export const bright = (scene: Scene) => lightness(hours[scene], 0) > 0.45;
