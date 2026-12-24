@@ -120,7 +120,7 @@ kuwai uncover grim ~/desk.png
 
 `I'm not sharing` in the Notification Centre ends the mute if a share looks stuck. The covers stay.
 
-`tests/hypr/test_privacy.lua` checks the rules, and `kuwai-sandbox-session scenario share-cover` checks real pictures ([AGENT-OS.md](../AGENT-OS.md)). The pictures were checked on one laptop with Hyprland 0.57.2, not on every graphics card or with every meeting app.
+`tests/hypr/test_privacy.lua` checks the rules, and `kuwai-sandbox-session scenario share-cover` checks real pictures, as a recorder, through the share dialog and as a call in Chrome ([AGENT-OS.md](../AGENT-OS.md)). They were checked on one laptop with Hyprland 0.57.2, not on every graphics card or with every meeting app.
 
 ## Logging in
 
