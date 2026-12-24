@@ -14,6 +14,25 @@ Press `Super+Ctrl+Alt+Backspace`. It starts the island again and your windows st
 
 If the island fails five times in a row, a small window opens by itself. It can start the island again, go back to the version before, or show what went wrong.
 
+## The computer is slow
+
+Type `slow` in the launcher and pick **Why is my computer slow?**, or open it from the bottom of the System panel. `kuwai slow` gives the same answer in a terminal.
+
+kuwai looks four times in about five seconds, so one short peak is never blamed on a program. Then it says the likeliest cause:
+
+| What it finds | What the button does |
+| --- | --- |
+| Memory is nearly full, and who holds the most | Shows that app in Activity, where you can stop it |
+| One program, several programs or many builds keep the processor busy | Shows them in Activity |
+| Many agents work at once | Opens your agents |
+| The processor slows itself down because of heat | Shows what is working, or leaves the performance mode for Balanced |
+| The power mode saves energy | Switches to Balanced, then looks again |
+| The disk is nearly full | Opens Cleanup |
+| An update or indexing runs in the background | Shows it. It passes by itself |
+| A screen is plugged into the other graphics card | Opens the graphics settings |
+
+Under it are the last slow moments, with their cause. They come from the times you asked, from long memory shortages and from half a minute of heat. kuwai notices the last two with readings it takes anyway, so nothing extra runs in the background. The list stays on this computer and keeps the newest 20.
+
 ## The password prompt, clipboard and island all misbehave
 
 ```sh

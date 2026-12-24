@@ -64,6 +64,7 @@ Singleton {
         if (temporary) disks.push(DiskHealth.temporary(temporary));
         for (const n of DiskHealth.loud(v.disks, disks)) out.push(n);
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
+        if (hot === 3) Slow.note("heat", "");
         if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
         if (batteryLow) out.push({ id: "battery", level: "crit", glyph: "\u{f008e}", title: "Battery low", detail: "Plug in soon" });
         for (const n of DiskHealth.notices(disks, v.disks)) out.push(n);
@@ -359,6 +360,7 @@ Singleton {
             onStreamFinished: {
                 root.holder = Pressure.holder(text);
                 root.holderRead = true;
+                Slow.note("memory", root.holder ? root.holder.app : "");
                 meminfo.reload();
             }
         }

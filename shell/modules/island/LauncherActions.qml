@@ -13,6 +13,7 @@ QtObject {
         { name: "System", sub: "CPU, memory by app, GPU, ports, game mode", also: "vitals", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.open("system", Island.screen, "key")), keep: true },
         { name: "Screen Time", sub: "Today and this week, by app", also: "usage time spent apps focus work", glyph: "\u{f0954}", run: () => Qt.callLater(() => Island.openSystem("screentime")), keep: true },
         { name: "Activity", sub: "Apps and servers, what each one uses", also: "task manager processes monitor running", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.openSystem("activity")), keep: true },
+        { name: "Why is my computer slow?", sub: "The likeliest cause, and what helps", also: "lag laggy hot heat fan freeze hang performance speed", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.openSystem("detail:slow")), keep: true },
         { name: "Keyboard shortcuts", was: "Keyboard Shortcuts", sub: "Every Hyprland and kuwai shortcut", glyph: "\u{f030c}", run: () => Qt.callLater(() => Island.open("keys", Island.screen, "key")), keep: true },
         { name: "Calendar", sub: "This month", glyph: "\u{f00ed}", run: () => Qt.callLater(() => Island.open("calendar", Island.screen, "key")), keep: true },
         { name: "Timers", sub: "Running timers · or type 10 min tea", also: "countdown stopwatch", glyph: "\u{f13ab}", run: () => Qt.callLater(() => Island.openCalendar("timers")), keep: true },

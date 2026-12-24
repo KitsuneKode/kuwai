@@ -29,6 +29,7 @@ FocusScope {
     property bool keyboard: false
     property string selKey: ""
     property string openKey: ""
+    property string sought: ""
     property Item hoverRow: null
     property Item selRow: null
     readonly property Item litRow: keyboard ? selRow : hoverRow
@@ -67,6 +68,7 @@ FocusScope {
         function onShownChanged() {
             if (view.openKey !== "" && Running.shown.indexOf(view.openKey) < 0) view.openKey = "";
             if (Running.shown.indexOf(view.selKey) < 0) view.settle();
+            if (view.sought !== "" && !view.keyboard && Running.shown.indexOf(view.sought) >= 0) view.aim(view.sought, "");
         }
     }
 
@@ -117,7 +119,10 @@ FocusScope {
     function aim(key, what) {
         if (what === "system") { Running.toggleSystem(); return; }
         if (key === "") { Running.pickSort(what); return; }
-        moveTo(Running.shown.indexOf(key));
+        const at = Running.shown.indexOf(key);
+        sought = at < 0 && what === "" ? key : "";
+        if (at < 0 && what === "") return;
+        moveTo(at);
         if (!embedded) goHome();
         if (what === "stop") Running.ask(key, "");
         else if (what === "open") enter();

@@ -46,6 +46,7 @@ const ACTIONS = Object.freeze({
     "System": { icon: "cpu", aid: "CTRL+SHIFT+ESCAPE" },
     "Screen Time": { icon: "hourglass", tone: "indigo" },
     "Activity": { icon: "activity", tone: "green" },
+    "Why is my computer slow?": { icon: "gauge", tone: "orange" },
     "Keyboard Shortcuts": { icon: "keyboard", aid: "SUPER+SLASH" },
     "Calendar": { icon: "calendar-dots", tone: "red", aid: "SUPER+ALT+C" },
     "Timers": { icon: "timer" },

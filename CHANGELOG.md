@@ -44,6 +44,16 @@ is listed here.
 - Choices brought in with **Import settings** no longer get lost when the session
   writes its own before you sign in again.
 
+### Why is my computer slow?
+- Ask it in the launcher ("slow", "lag" or "hot" finds it), in the System panel,
+  or with `kuwai slow`. kuwai looks for about five seconds and names the likeliest
+  cause in one sentence, with a button for what helps.
+- It tells apart: memory running short, one busy program, heat, a power mode that
+  saves energy, a full or busy disk, many agents or builds at once, a screen on
+  the other graphics card, and updates or upkeep. If nothing is wrong, it says so.
+- The last slow moments are listed with their cause. Nothing extra runs while the
+  page is closed.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen
