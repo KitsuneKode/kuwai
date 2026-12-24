@@ -21,10 +21,10 @@ KITTY = ("font_family Geist Mono\nwindow_padding_width 22\ncursor_blink_interval
 AGENTS = {"web": ("claude", "Faster sign-in"), "app": ("codex", "Search on phones"), "docs": ("gemini", "Billing guide")}
 
 
-def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0):
+def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0, sound=False):
     def keep(act):
         SHOTS[act.__name__.replace("_", "-")] = {"act": act, "hour": hour, "close": close, "shapes": shapes,
-                                                    "views": views, "look": look, "day": day}
+                                                    "views": views, "look": look, "day": day, "sound": sound}
         return act
     return keep
 
@@ -331,17 +331,16 @@ def slow(s):
     s.wait(4.6)
 
 
-@shot("18:30:10", look="deep-field")
+@shot("18:30:10", look="deep-field", sound=True)
 def game(s):
     shim = Path(f"{s.run}.d/shims/gpu-screen-recorder")
     shim.write_text("#!/bin/sh\nexec sleep 30\n")
     shim.chmod(0o755)
-    s.speakers()
     s.jail("python3", s.here / "game.py", window=True)
     s.wait(1)
     s.lua('kuwai.game("on")')
     s.glide(s.w * 0.5, s.h * 0.75, 60)
-    s.wait(2)
+    s.wait(6)
     s.roll()
     s.wait(1.3)
     s.key("SUPER+G")

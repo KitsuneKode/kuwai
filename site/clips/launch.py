@@ -27,7 +27,7 @@ def shoot(name, shape, view, folder, draft=False, slower=1):
     began, note = time.monotonic(), folder / f"{name}-{shape}{'' if view == 'own' else '-' + view}.json"
     note.unlink(missing_ok=True)
     with stage.Stage(wide // part, tall // part, scale=scale / part, share_privacy=len(shot["views"]) > 1, bare=view == "own", hour=shot["hour"], day=shot["day"],
-                     slow=1 if draft else round(SLOW * slower)) as s:
+                     slow=1 if draft else round(SLOW * slower), sound=shot["sound"]) as s:
         dress(s, shot["look"])
         s.take = note.with_suffix(".mkv")
         shot["act"](s)
