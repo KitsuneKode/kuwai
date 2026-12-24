@@ -1,7 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import CopyScript from "../components/CopyScript.astro";
-import Film from "../components/Film.astro";
 import Island from "../components/Island.astro";
 import Ask from "../components/scenes/Ask.astro";
 import Jump from "../components/scenes/Jump.astro";
@@ -17,7 +16,6 @@ import Sponsor from "../components/scenes/Sponsor.astro";
 import { gradient } from "../lib/sky";
 import "../styles/island.css";
 import "../styles/home.css";
-import "../styles/film.css";
 import "../styles/sharing.css";
 ---
 <BaseLayout
@@ -41,7 +39,6 @@ import "../styles/sharing.css";
     <Install />
     <Sponsor />
   </main>
-  <Film />
   <CopyScript />
   <script>
     import "../scripts/home";
