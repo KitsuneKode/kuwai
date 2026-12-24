@@ -30,7 +30,7 @@ Scope {
     readonly property bool holding: hovered || interacting || pinnedOpen || !!engaged
     function lay() { stack = Lanes.arrange(stack, asked, holding); }
     onAskedChanged: lay()
-    onHoldingChanged: lay()
+    onHoldingChanged: Qt.callLater(lay)
     readonly property var live: stack.filter(i => !i.leaving && !i.flung)
 
     property string hoveredOn: ""

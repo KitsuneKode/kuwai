@@ -322,3 +322,11 @@ export function reserved(d) {
     const kept = count(d && d.total) - count(d && d.used) - count(d && d.free);
     return kept >= count(d && d.total) * 0.01 ? kept : 0;
 }
+
+const TEMPORARY = "/tmp";
+/** @param {{kind: string}} t */
+export function temporary(t) {
+    return Object.assign({}, t, { mount: TEMPORARY, limit: 90, name: t.kind.endsWith("files") ? "Temporary file count" : "Temporary space" });
+}
+/** @param {{disk?: string}} alert */
+export function isTemporary(alert) { return alert.disk === TEMPORARY; }

@@ -351,7 +351,7 @@ FocusScope {
 
                             Item {
                                 width: parent.width
-                                height: Theme.sp(26)
+                                height: Math.max(Theme.sp(26), groupTitle.implicitHeight)
 
                                 Rectangle {
                                     id: iconWell
@@ -368,11 +368,14 @@ FocusScope {
                                     }
                                 }
                                 Label {
+                                    id: groupTitle
                                     anchors {
                                         left: iconWell.right; leftMargin: Theme.s2
                                         right: countTag.left; rightMargin: Theme.s2
                                         verticalCenter: parent.verticalCenter
                                     }
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 2
                                     elide: Text.ElideRight
                                     text: cardSlot.modelData.group
                                     size: Theme.tSub; weight: Theme.wSemibold
