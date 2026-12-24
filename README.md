@@ -21,6 +21,8 @@
   <img src="docs/media/clips/agent-ask-allow.webp" alt="An agent asks to run a build command; its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" width="760">
 </p>
 
+<p align="center"><a href="https://kuwai.kitsunekode.in/#film">Watch a day on kuwai</a>, a film of under a minute with sound.</p>
+
 Agents are one thing the island does. It also takes the file you drop on it and sends it to your phone, says who is calling, plays your music, and gets out of the way when a game starts. The windows, the launcher, notifications, settings, the lock screen and the login screen come with it, in one design.
 
 ## What you can do with it

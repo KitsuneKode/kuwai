@@ -5,6 +5,7 @@ import { startDrop } from "./drop";
 import { contains, hide, isOpen, show, startIsland } from "./island";
 import { startJump } from "./jump";
 import { startLauncher } from "./launcher";
+import { startFilm } from "./film";
 import { startComputers } from "./computers";
 import { startNotes } from "./notes";
 import { startScreens } from "./screens";
@@ -34,6 +35,7 @@ startDrop();
 near("#screens", startScreens);
 near("#computers", startComputers);
 startStone();
+startFilm();
 
 const compare = pick("[data-compare]");
 pick<HTMLInputElement>("input", compare).addEventListener("input", (e) => {
