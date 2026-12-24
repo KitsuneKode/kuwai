@@ -15,7 +15,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 | What | What exists | What is missing | Size |
 | --- | --- | --- | --- |
 | Less memory | 350 to 570 MB with helpers | Fewer helpers that stay running, panels that free what they used. Goal: under 300 MB in all | L |
-| A card for calls | Calls arrive as ordinary notifications | Answer and decline, and who is calling | M |
+| Calls that never reach the desktop | A call shows when its app sends a notification for it | Telegram and Teams for Linux ring in a window of their own | M |
 | Try kuwai without installing | The website and `kuwai demo` | An image for a USB stick or a virtual machine | L |
 | Gamescope and a better Game Bar | `kuwai game`, Game Bar, 30-second clip | Scaling and HDR through gamescope, a controller, sound in clips, the moment that just passed | M |
 | Subtitles on every film site | CC works where the page has a switch: YouTube in Chrome, and in Zen while accessibility is on | Sites with a subtitles menu (Netflix, Prime Video), and Zen with accessibility off. Both need an extension or a slower browser | M |

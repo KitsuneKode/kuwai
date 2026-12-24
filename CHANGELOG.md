@@ -87,6 +87,13 @@ is listed here.
   NVIDIA card can't sleep, it says which app or that the desktop keeps it on, about
   how much battery time that costs, and what ends it. It says so once per trip.
 
+### Who is calling
+- A call from Signal, WhatsApp, Discord, Slack, Teams or a phone paired with KDE
+  Connect gets its own card in the island: who it is, their picture, and **Answer**
+  and **Decline** when the app offers them. It stays until the call ends.
+- Do Not Disturb, screen sharing and your rules for games and fullscreen apply, also
+  when the app marks the call as critical.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

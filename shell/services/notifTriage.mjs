@@ -204,8 +204,8 @@ function agentKind(i) {
 export function kindOf(i) {
     if (i.echo) return "echo";
     if (isAgent(i)) return agentKind(i);
-    if (Number(i.urgency) === 2 || i.severity === "critical") return "critical";
     if (/^call(?:\.incoming)?$/i.test(i.category || "")) return "call";
+    if (Number(i.urgency) === 2 || i.severity === "critical") return "critical";
     if (authAsk(i)) return "auth";
     if (i.quiet) return "quiet";
     if (i.severity === "low" || Number(i.urgency) === 0) return "low";

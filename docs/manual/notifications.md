@@ -26,6 +26,14 @@ In the default **One place** mode, chat alerts that can be replied to peek from 
 - `kuwai notifs dnd-off` clears both Focus/DND and any stuck screen-share mute.
 - Only **critical** notifications break through Do Not Disturb.
 
+## Calls
+
+An incoming call gets its own card in the island: who is calling, their picture if the app sends one, and round buttons for what the app offers: **Decline**, **Answer**, or **Mute** for a phone paired with KDE Connect. When the app offers nothing, **Open** takes you to it. The **×** hides the card and leaves the call ringing.
+
+The card stays until the app says the call is over, two minutes at most. Do Not Disturb and screen sharing hold it back, and your settings for games and fullscreen apply. kuwai plays no ringtone of its own.
+
+This needs a notification from the app. Telegram Desktop and Teams for Linux show their own window for a call instead.
+
 ## GitHub and Gmail feeds
 
 They are **off by default**. Turn them on during install (`--feeds`) or later with `kuwai collect feeds on`.
