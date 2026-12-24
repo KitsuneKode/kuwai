@@ -19,11 +19,11 @@ QtObject {
         if (held) Tick.hold(held, true);
     }
     function fireStart() { if (live && triggeredOnStart) triggered(); }
-    onRunningChanged: sync(running ? every : "")
+    onRunningChanged: if (built) sync(running ? every : "")
     onEveryChanged: if (built) sync(running ? every : "")
     onLiveChanged: if (live && triggeredOnStart) Qt.callLater(fireStart)
     Component.onCompleted: { built = true; sync(running ? every : ""); }
-    Component.onDestruction: sync("")
+    Component.onDestruction: { built = false; sync(""); }
 
     property Connections link: Connections {
         target: Tick

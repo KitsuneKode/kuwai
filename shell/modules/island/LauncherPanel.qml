@@ -387,8 +387,7 @@ FocusScope {
         }
         if (procMode) return out;
         if (mode === "skill") {
-            if (skills.note) out.push({ kind: "tips", name: "", sub: skills.note, tips: [] });
-            else section("Skills", skills.rows(skills.ask, true, 80));
+            if (!skills.note) section("Skills", skills.rows(skills.ask, true, 80));
             return out;
         }
         if (pickerMode) {
@@ -530,7 +529,7 @@ FocusScope {
     readonly property string emptyNote: {
         if (mode === "vault") return Saver.sessionAway ? "Logins hidden while away" : Notifs.sharing ? "Hidden while sharing your screen" : "No matching logins";
         if (pkgMode && pkgLoaded && pkgDone && !pkgHits.length && pkgQuery.trim().length >= 2) return "No package matches “" + pkgQuery.trim() + "”";
-        if (mode === "skill" && skills.ask) return "No skill matches “" + skills.ask + "”";
+        if (mode === "skill" && (skills.note || skills.ask)) return skills.note || "No skill matches “" + skills.ask + "”";
         return "";
     }
     property string chosen: ""
@@ -832,6 +831,9 @@ FocusScope {
         Label {
             visible: launcher.emptyText !== ""
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width - Theme.s5 * 2)
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
             text: launcher.emptyText
             size: Theme.tBody
             color: Theme.textTertiary
