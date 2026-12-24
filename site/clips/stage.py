@@ -1,11 +1,14 @@
 """A test desktop dressed for a clip: its windows, its pretend agent and player, its camera and its pointer."""
+import datetime
 import json
 import os
 import secrets
 import shutil
 import socket
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -24,12 +27,71 @@ class StageError(RuntimeError):
     pass
 
 
+HOME_NETWORK = "192.168.77.20", "192.168.77.30"
+
+
+class Clock:
+    """The desktop's own time. It starts at an hour of your choice and can run slower than ours, so every frame gets drawn."""
+    PAGE = struct.Struct("<IIqqq")
+
+    def __init__(self, hour=None, day=0):
+        self.slow, self.turn, self.page = 1, 0, None
+        self.start = self.at = time.monotonic_ns()
+        self.wall = time.time_ns() - self.at
+        self.day = datetime.datetime(2027, 1, 12) + datetime.timedelta(days=day)
+        if hour:
+            self.set(hour)
+
+    def wall_at(self, hour):
+        hours, minutes, seconds = map(float, hour.split(":"))
+        return int(self.day.timestamp()) * 10 ** 9 + round((hours * 3600 + minutes * 60 + seconds) * 1e9) - self.now_ns()
+
+    def set(self, hour):
+        self.wall = self.wall_at(hour)
+        if self.page:
+            self.write()
+
+    def until(self, hour):
+        """Seconds of the desktop's own time until this hour."""
+        return (self.wall_at(hour) - self.wall) / 1e9
+
+    def make(self, folder):
+        subprocess.run(["gcc", "-O2", "-shared", "-fPIC", "-o", folder / "clock.so", HERE / "slow.c", "-ldl"], check=True)
+        self.page = folder / "clock"
+        self.write()
+
+    def write(self):
+        with open(self.page, "r+b" if self.page.exists() else "wb") as page:
+            for step in (1, 2):
+                page.seek(0)
+                page.write(self.PAGE.pack(self.turn + step, self.slow, self.start, self.at, self.wall))
+                page.flush()
+            self.turn += 2
+
+    def now_ns(self):
+        return self.at + (time.monotonic_ns() - self.start) // self.slow
+
+    def turn_to(self, hour):
+        """Lets a minute pass for every program at once and leaves the clock at this hour, so a timer set for the next minute starts anew."""
+        self.at += 61 * 10 ** 9
+        self.set(hour)
+
+    def pace(self, slow):
+        self.at, self.start = self.now_ns(), time.monotonic_ns()
+        self.slow = slow
+        if self.page:
+            self.write()
+
+
 class Stage:
-    def __init__(self, width, height, scale=1.5, share_privacy=False):
+    def __init__(self, width, height, scale=1.5, share_privacy=False, hour=None, day=0, slow=1):
+        self.clock, self.slow = Clock(hour, day), slow
+        self.slowed = bool(hour) or slow > 1
         self.id = "f" + secrets.token_hex(2)
         self.w, self.h, self.scale = round(width / scale), round(height / scale), scale
+        self.film = width, height
         self.at = (self.w * 0.5, self.h * 0.86)
-        self.captions, self.start = [], None
+        self.captions, self.marks, self.start, self.take = [], {}, None, None
         self.open(f"{width}x{height}@60:{scale}")
         self.run = Path(f"/run/user/{os.getuid()}/ksb/{self.id}")
         self.home = Path(f"{self.run}.d/home")
@@ -44,13 +106,25 @@ class Stage:
 
     here = HERE
 
+    def now(self):
+        return self.clock.now_ns() / 1e9
+
+    def wait(self, seconds):
+        time.sleep(max(0, seconds) * self.clock.slow)
+
     def open(self, monitor, patience=300):
         """Three sandboxes run at most on a machine; wait for a place."""
         end = time.monotonic() + patience
+        parts = Path(tempfile.mkdtemp(prefix="kuwai-clock-")) if self.slowed else None
+        if parts:
+            self.clock.make(parts)
         while True:
-            reply = self.cli("start", "--worktree", ROOT, "--id", self.id, "--film", "--monitors", monitor,
-                             "--ttl", "10m", "--hard-ttl", "20m", timeout=90, check=False)
+            reply = self.cli("start", "--worktree", ROOT, "--id", self.id, "--film", "--monitors", monitor, *(["--slow", parts] if parts else []),
+                             "--ttl", "20m", "--hard-ttl", "40m", timeout=90, check=False)
             if reply.get("ok"):
+                if parts:
+                    self.clock.page = Path(f"/run/user/{os.getuid()}/ksb/{self.id}/clock")
+                    shutil.rmtree(parts)
                 return
             if (reply.get("error") or {}).get("code") != "too_many_sandboxes" or time.monotonic() > end:
                 raise StageError(f"start: {reply.get('error')}")
@@ -88,7 +162,7 @@ class Stage:
         self.jail("hyprctl", "eval", code)
 
     def until(self, what, ready, seconds=8):
-        end = time.monotonic() + seconds
+        end = time.monotonic() + seconds * self.clock.slow
         while time.monotonic() < end:
             got = ready()
             if got:
@@ -162,6 +236,23 @@ class Stage:
 
         threading.Thread(target=answer, daemon=True).start()
 
+    def home_network(self):
+        """Sending to the phone happens on a made-up network inside the sandbox's closed one, and there's a phone on it that kuwai has met."""
+        real = max((d for d in Path("/sys/class/net").iterdir() if (d / "device").exists()), key=lambda d: (d / "wireless").exists()).name
+        link = json.dumps([{"ifname": real, "addr_info": [{"local": HOME_NETWORK[0], "prefixlen": 24}]}])
+        shims = Path(f"{self.run}.d/shims")
+        join = "; ".join(["ip link set lo up", *(f"ip address add {address}/24 dev lo" for address in HOME_NETWORK)])
+        scripts = {
+            "python3": f'case "$*" in *" phone") exec unshare -Urn sh -c \'export PATH=/usr/bin OPENSSL_CONF=/home/sbx/openssl.cnf; {join}; python3 {HERE}/handset.py /home/sbx/phone {HOME_NETWORK[1]} >/home/sbx/phone.log 2>&1 & '
+                       'sleep 0.3; export PATH=/run/sbx-bin:/usr/bin; exec /usr/bin/python3 "$@"\' sh "$@";; esac; exec /usr/bin/python3 "$@"',
+            "ip": f"case \"$*\" in *address*) echo '{link}';; *) exec /usr/bin/ip \"$@\";; esac",
+            "nmcli": 'case "$*" in *GENERAL.CON-UUID*) printf "00000000-0000-4000-8000-000000000001\\nHome\\n";; *) exec /usr/bin/nmcli "$@";; esac',
+        }
+        (self.home / "openssl.cnf").write_text("[req]\ndistinguished_name = who\n[who]\n")
+        for name, script in scripts.items():
+            (shims / name).write_text(f"#!/bin/sh\n{script}\n")
+            (shims / name).chmod(0o755)
+
     def only_apps(self, *keep):
         """The launcher lists sample apps, not what this machine has installed."""
         mine = self.home / ".local/share/applications"
@@ -183,7 +274,7 @@ class Stage:
     def text(self, words, each=0.055):
         for letter in words:
             self.ask(op="input", kind="text", text=letter)
-            time.sleep(each)
+            self.wait(each)
 
     def order(self, **what):
         self.hand.write(json.dumps(what) + "\n")
@@ -197,12 +288,12 @@ class Stage:
 
     def click(self):
         self.order(do="press")
-        time.sleep(0.07)
+        self.wait(0.07)
         self.order(do="release")
 
     def hold(self, seconds):
         self.order(do="press")
-        time.sleep(seconds)
+        self.wait(seconds)
         self.order(do="release")
 
     def island(self):
@@ -222,25 +313,40 @@ class Stage:
         return (self.w - min(self.w, 1120)) / 2 + x + wide / 2, y + tall / 2
 
     def roll(self):
-        self.jail("python3", HERE / "film.py", "/run/k/take.mkv", "/run/k/cut", "/run/k/wayland-1")
+        """Slows the desktop to what the camera can follow, then films it straight to a file outside."""
+        if self.slow != self.clock.slow:
+            self.clock.pace(self.slow)
+        os.mkfifo(self.run / "reel")
+        self.reel = subprocess.Popen(
+            ["nice", "-n", "5", "ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{self.film[0]}x{self.film[1]}",
+             "-r", "60", "-i", self.run / "reel", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", "-pix_fmt", "yuv444p",
+             "-color_range", "pc", self.take], stdin=subprocess.DEVNULL)
+        self.jail("python3", HERE / "film.py", "/run/k/reel", "/run/k/cut", "/run/k/wayland-1")
         started = self.run / "cut.started"
         self.until("the camera", started.exists)
-        time.sleep(0.05)
+        self.wait(0.05)
         self.start = json.loads(started.read_text())["monotonic"]
 
+    def seen(self):
+        return self.now() - self.start
+
     def hold_until(self, seconds):
-        time.sleep(max(0, self.start + seconds - time.monotonic()))
+        self.wait(self.start + seconds - self.now())
+
+    def mark(self, name):
+        if self.start:
+            self.marks[name] = round(self.seen(), 3)
 
     def say(self, words):
-        self.captions.append([round(time.monotonic() - self.start, 3), words])
+        self.captions.append([round(self.seen(), 3), words])
 
-    def cut(self, into):
-        end = round(time.monotonic() - self.start, 3)
+    def cut(self):
+        end = round(self.seen(), 3)
         (self.run / "cut").touch()
         done = self.run / "cut.done"
         self.until("the film", done.exists, 60)
         report = json.loads(done.read_text())
+        self.reel.wait(60)
         if "error" in report:
             raise StageError(report["error"])
-        shutil.move(self.run / "take.mkv", into)
-        return dict(report, captions=self.captions, end=end)
+        return dict(report, captions=self.captions, marks=self.marks, end=end)

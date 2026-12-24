@@ -49,6 +49,7 @@ CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.(?:png|ppm)")
 CAPTURE_MAX_BYTES = 256 * 1024 * 1024
 APP_LOG_TAIL = 4000
 REASON_READ_S = 0.4
+SLOW_LIMITS = {"MemoryMax": "3G", "MemoryHigh": "2600M", "CPUQuota": "400%"}
 SESSION_LIMITS = {"MemoryMax": "1536M", "MemoryHigh": "1200M", "CPUQuota": "200%", "CPUWeight": "20", "IOWeight": "20", "TasksMax": "512"}
 RECORD_NAME_RE = re.compile(r"\.rec-[0-9a-f]{12}-\d{3}\.ppm")
 RECORD_MAX_MS = 30000
@@ -354,8 +355,8 @@ def parse_monitors_spec(spec):
             scale = scale_val if scale_val is not None else 1.0
         if hz < 15 or hz > 480:
             raise SandboxError("bad_monitor_spec", f"refresh rate out of range: {hz}", "use 15..480 Hz", exit_code=64)
-        if scale < 0.5 or scale > 4.0:
-            raise SandboxError("bad_monitor_spec", f"scale out of range: {scale}", "use 0.5..4.0", exit_code=64)
+        if scale < 0.5 or scale > 6.0:
+            raise SandboxError("bad_monitor_spec", f"scale out of range: {scale}", "use 0.5..6.0", exit_code=64)
         x = int(m.group("x")) if m.group("x") is not None else next_x
         y = int(m.group("y")) if m.group("y") is not None else 0
         monitors.append({"name": f"HEADLESS-{idx}", "w": w, "h": h, "hz": hz, "scale": scale, "x": x, "y": y})
@@ -1508,6 +1509,8 @@ def _inner_main(sid, worktree_str):
     monitors = cfg["monitors"]
     with_shell = bool(cfg.get("with_shell", True))
     shell_env = {k: str(v) for k, v in (cfg.get("shell_env") or {}).items() if shell_env_key(k)}
+    if (rt / "clock.so").is_file():
+        os.environ["LD_PRELOAD"] = str(rt / "clock.so")
     idle_ttl_s = int(cfg.get("idle_ttl_s", DEFAULT_IDLE_TTL_S))
     hard_deadline = float(cfg.get("hard_deadline", time.time() + DEFAULT_HARD_TTL_S))
     hypr_log = rt / "hypr-stdout.log"
@@ -2530,8 +2533,11 @@ def cmd_start(args, env=None):
         (rt_dir / sub).mkdir(mode=0o700, exist_ok=True)
     leftovers.claim(rt_dir)
     leftovers.claim(meta_dir)
+    slow = getattr(args, "slow", None)
 
     try:
+        for part in ("clock.so", "clock") if slow else ():
+            shutil.copy(Path(slow) / part, rt_dir / part)
         seed_fake_home(meta_dir / "home", worktree, seed_name=args.seed)
         locale_conf = getattr(args, "locale_conf", None)
         if locale_conf:
@@ -2582,7 +2588,7 @@ def cmd_start(args, env=None):
 
         ready_data, sup_pid, unit_name = boot_session(
             base, sid, f"kuwai-sbx-{sid}.service",
-            [sys.executable, str(TOOL_ROOT / "bin/kuwai-sandbox-session"), "_run", sid], env, hard_ttl_s)
+            [sys.executable, str(TOOL_ROOT / "bin/kuwai-sandbox-session"), "_run", sid], env, hard_ttl_s, limits=SLOW_LIMITS if slow else None)
 
         host_shell_log = translate_jail_runtime_path(rt_dir, ready_data.get("shell_log", ""))
         state = {
@@ -2889,6 +2895,7 @@ def build_parser():
     p_start.add_argument("--hard-ttl", default="2h", help="maximum session lifetime (default: 2h)")
     p_start.add_argument("--seed", default=None, help="seed fake home from tests/ui/scenes.json")
     p_start.add_argument("--film", action="store_true", help="let a recorder inside the sandbox copy its screen (site/clips)")
+    p_start.add_argument("--slow", metavar="DIR", help="run the desktop on the clock in DIR (clock.so and clock, made by site/clips/stage.py)")
     p_start.add_argument("--xwayland", action="store_true", help="enable Xwayland inside the sandbox")
     p_start.add_argument("--no-shell", action="store_true", help="boot Hyprland only without Quickshell")
     p_start.add_argument("--locale-conf", default=None, metavar="FILE", help="start without LANG, with FILE as the fake home's ~/.config/locale.conf (a session the greeter started)")

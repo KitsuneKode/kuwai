@@ -63,6 +63,8 @@ Monitor specifications (`--monitors`) accept presets `single` (`1920x1080@60:1`)
 
 The shell runs with the unit's allocator settings (`MALLOC_CONF` as `bin/kuwai-shell` sets it, jemalloc). `--shell-env KEY=VALUE` (repeatable) replaces `MALLOC_CONF` or sets a `QSG_`/`QT_`/`QML_`/`QV4_` variable (never a `…PATH`) for the shell only, to measure memory: jemalloc's heap profile lands in the sandbox's runtime folder (`/run/user/$UID/ksb/<id>/jeprof.*.heap`, read with `jeprof --text /usr/bin/qs`).
 
+`start --slow DIR` runs the whole desktop on its own clock: `DIR` holds `clock.so` (built from `site/clips/slow.c`) and the `clock` page it reads. The film's stage makes both, so a slow machine can still draw every frame and the notch can show any hour. It also raises the unit's memory and CPU limits.
+
 `record` films a region as fast as grim goes (about 40 frames a second at 1000 × 140): frames land as `NNN-<ms>.png`, the time since filming began. Start it, then drive the change from another call (`ipc`, `input`) while it runs: requests are served side by side, so a transition can be caught from its first frame. Apps started with `launch` stay up after the request returns.
 
 ### The pointer: one seat device, proved on a known surface

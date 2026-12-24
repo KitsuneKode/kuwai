@@ -20,11 +20,11 @@ MANAGER = "ext_image_copy_capture_manager_v1"
 SOURCES = "ext_output_image_capture_source_manager_v1"
 PAINT_CURSORS = 1
 XRGB8888 = 1
-SLOTS = 14
+SLOTS = 6
 
 
 class Film(_WaylandClient):
-    """Copies an output on damage and hands each frame to ffmpeg at a constant rate."""
+    """Copies an output on damage and hands each frame over as it was drawn."""
 
     def _init_protocol(self):
         self.sock.sendall(_wl_msg(1, 1, struct.pack("<I", 2)))
@@ -86,9 +86,9 @@ class Film(_WaylandClient):
 class Take:
     """A running recording. `mark()` gives the film's own clock, so a script can cut on it."""
 
-    def __init__(self, socket_path, out, fps=60):
+    def __init__(self, socket_path, out):
         self.film = Film(socket_path, timeout=5.0)
-        self.out, self.fps = out, fps
+        self.out = out
         self.stamps, self.error = [], None
         self.stop_at = None
         self.free = queue.Queue()
@@ -109,22 +109,16 @@ class Take:
         except Exception as exc:
             self.error = exc
 
-    def _encoder(self, width, height):
-        return subprocess.Popen(
-            ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{width}x{height}", "-r", str(self.fps),
-             "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-qp", "4", "-pix_fmt", "yuv444p",
-             "-color_range", "pc", str(self.out)],
-            stdin=subprocess.PIPE)
-
-    def _write(self, encoder):
-        """Each drawn frame once; `develop` holds it for as long as the screen did."""
+    def _write(self):
+        """Each drawn frame once, as plain pixels; `develop` holds it for as long as the screen did."""
         view = memoryview(self.film.memory)
         size = self.film.frame_bytes
-        while (slot := self.ready.get()) is not None:
-            encoder.stdin.write(view[slot * size:(slot + 1) * size])
-            self.free.put(slot)
-        encoder.stdin.close()
-        encoder.wait()
+        with open(self.out, "wb", buffering=0) as reel:
+            while (slot := self.ready.get()) is not None:
+                rest = view[slot * size:(slot + 1) * size]
+                while rest:
+                    rest = rest[reel.write(rest):]
+                self.free.put(slot)
 
     def _run(self):
         film = self.film
@@ -141,7 +135,7 @@ class Take:
                     film.make_buffers(size[0], size[1], size[0] * 4, XRGB8888)
                     for i in range(1, SLOTS):
                         self.free.put(i)
-                    writer = threading.Thread(target=self._write, args=(self._encoder(*size),))
+                    writer = threading.Thread(target=self._write)
                     writer.start()
                     slot = 0
                     frame = film.ask(slot)

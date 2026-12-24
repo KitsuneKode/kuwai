@@ -40,19 +40,29 @@ Rules that keep it honest: it says "Pretend agent, real behaviour". It has no in
 
 Without JavaScript the first screen is a finished picture of the same moment, and everything below it is unchanged.
 
-## The intro film
+## The launch film
 
-Shot list, all from real recordings. No music, no voice, no speed-ups.
+One day with three agents at one lake, and you never lose your place. The clock in the notch runs from 09:41 to the next morning. `python3 site/clips/launch.py` makes it from nothing: 16:9 with and without sound, a small one for the web, and a 9:16 cut that has its own staging.
 
-| Seconds | Shot | Caption |
+| Clock | Shot | Words |
 | --- | --- | --- |
-| 0–11 | The question arrives while you write. The island opens, you hold Allow, it runs, you go on typing | Claude needs a yes. You're writing. / Read it. Hold to allow. / It ran. You never left your note. |
-| 11–21 | Clock, launcher, controls, music | This is a clock. / It's also the launcher. / And your controls. / And your music. / One shape. It folds away. |
-| 21–31 | The switch from dark to light and back | One switch. / Your apps turn with it. / And back. |
-| 31–40 | Lock, the power menu by keyboard, back in | Lock it. / Sleep, restart, shut down: all on the keyboard. / Just start typing to get back in. |
-| 40–42 | The mark | kuwai. A Linux desktop for people who work with coding agents |
+| 09:41 | The notch, very close. A question arrives. It opens, you hold to allow | Claude wants to run `rm -rf dist` |
+| 09:41 | The build runs, you go on typing | You never left your note. |
+| 10:52 | Three terminals, a key to each one that waits | Three agents. One needs you. / One key takes you there. |
+| 11:38 | `git push --force`, denied | You can say no. |
+| 13:07 | A picture to the notch, dropped on My phone, Trust once, Transfer complete, and the phone | To your phone, over your own Wi-Fi. |
+| 14:20 | A window thrown at an edge, the frame, the landing | |
+| 15:46 | A terminal on another computer, its line cut and joined again | The connection dropped. / The work didn't. |
+| 16:30 | Your screen, and what others see while you share it | What you see. / What they see. |
+| 20:00 | Sunset, by the desktop's own clock | The sun goes down. Your desktop follows. |
+| 23:12, 07:30 | Lock, and the ring that opens it on the morning | |
+| | The end, on the desktop itself | kuwai. Never lose your place. Free, for Arch Linux. kuwai.kitsunekode.in |
 
-`python3 site/clips/intro.py` joins the clips. It only trims the end of a take.
+- `day.py` is what happens, one function per shot. `reel.py` is the edit: where the camera goes, the words, the sounds. `lens.py` is the camera, `score.py` the sound, `props.py` the type and the one thing kuwai doesn't draw, the phone.
+- `--draft` plays the shots small and in real time, to try a story in minutes. `--shoot` only records and `--edit` only cuts. Name shots to record just those.
+- **The slow camera.** A 4K desktop is too much for a laptop to draw and copy sixty times a second. So the test desktop runs on its own clock (`slow.c`, `--slow`), eight to sixteen times slower than ours. The shell, Hyprland and every program in it agree on that time, so each animation has its real length and its real curve, and every frame gets drawn. The same clock lets the notch show any hour.
+- **What is staged.** The project, the names, the notes and the agents' lines are made up. The questions go through kuwai's real ask files and get the island's real answers. The other computer is SSH's own server on the test desktop. The transfer is real too: kuwai's own helper sends the picture to a stand-in phone (`handset.py`) on a made-up network inside the sandbox, the take fails if a single byte is different, and the phone shows the file that arrived. That phone is drawn, and it says yes by itself. The rest is the shell as it ships.
+- The pictures come from `KUWAI_FILM_WALLS`. Films, takes and pictures stay out of the repository.
 
 ## Clips
 

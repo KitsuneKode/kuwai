@@ -87,8 +87,9 @@ def make(name, shape, out):
     work.mkdir(parents=True, exist_ok=True)
     for file, private in [("take.mkv", False)] + ([("theirs.mkv", True)] if scene["wipe"] else []):
         with Stage(*look["film"], scale=scene["scale"][shape], share_privacy=private) as stage:
+            stage.take = work / f"raw-{file}"
             scene["act"](stage)
-            took = stage.cut(work / f"raw-{file}")
+            took = stage.cut()
         develop(work / f"raw-{file}", took, work / file)
         take = took if file == "take.mkv" else dict(take, end=min(take["end"], took["end"]))
     if scene["wipe"]:
