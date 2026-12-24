@@ -17,7 +17,9 @@ them; each named package installs once); steady=YYYY/MM/DD the Arch Linux Archiv
 repositories come from (root writes its own pacman.conf for it from /etc/pacman.conf, which it
 only reads), security= the packages with a security fix taken from the mirrors instead;
 clean-cache= how many cached versions stay; add=/remove= packages from Arch's repositories to
-install or remove; repo=, server= and key= one signed repository to add; pacnew alone allows config file choices. Each named
+install or remove; repo=, server= and key= one signed repository to add; pacnew alone allows config file choices;
+undo=N:HEX alone takes the last full update back (how many packages, and the sha256 of exactly which
+"NAME INSTALLED BEFORE"s), fetch= how many of them come from the Arch Linux Archive again. Each named
 operation runs once; a request for anything else, or for something other than what is named, is
 refused before pacman starts.
 
@@ -63,6 +65,13 @@ It reads one JSON request per line on stdin and only ever runs pacman:
                                           {"item": {path, ok, why}}. Only real files
                                           under /etc with a root-owned X.pacnew beside them, no
                                           symlinks; sudoers only after `visudo -c` passes.
+    {"op": "undo"}                        the whole last full update back, or nothing. It takes no
+                                          names, versions or paths: root reads the list from
+                                          pacman's own log, checks it against what is installed,
+                                          and takes each file from pacman's cache folder (root's
+                                          plain files, with a trusted signature, holding exactly
+                                          that package and version) in one pacman -U. It answers
+                                          {"refused": WHY, "names": [PKG...]} when it won't.
 
 While pacman runs it answers {"log": LINE}, then {"rc": N}. It says {"ready": true} first.
 It ends when stdin closes (kuwai-update finished or died), or after four hours at most.
@@ -71,6 +80,8 @@ pacman writes to a file, not to the pipe: if kuwai-update dies halfway, pacman s
 somewhere to write and finishes its transaction instead of dying of a broken pipe.
 """
 import array
+import datetime
+import filecmp
 import hashlib
 import json
 import os
@@ -85,6 +96,7 @@ import tempfile
 import shutil
 import stat
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 PACMAN = "/usr/bin/pacman"
 DBPATH = "/var/lib/pacman"
@@ -98,7 +110,7 @@ PLAN_CHANGED = 92
 SECURITY_LATER = 94
 UNSYNCED_NOTE = ("Your package databases were left as they were (the newer ones were only read, in a copy), "
                  "so nothing is half-synced: check for updates again and update in full.")
-PKGFILE = re.compile(r"\.pkg\.tar(\.[a-z0-9]+)?$")
+PKGFILE = re.compile(r"^[A-Za-z0-9@._+:~^-]+\.pkg\.tar(\.[a-z0-9]+)?\Z")
 ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "PACMAN_COLOR": "never", "HOME": "/root", "KUWAI_UPDATE": "1"}
 PIN = re.compile(r"\d{4}/\d{2}/\d{2}")
 ARCHIVE = "https://archive.archlinux.org/repos/{}/$repo/os/$arch"
@@ -319,9 +331,372 @@ def clean_cache(req):
     if not os.path.isfile(PACCACHE):
         say(log="paccache not installed; skipping pacman cache cleanup")
         return 0
-    rc = run_tool([PACCACHE, f"-rk{keep}"])
-    rc2 = run_tool([PACCACHE, "-ruk0"])
+    names = ",".join(kept_for_undo())
+    if len(names) > 100_000:
+        say(log="the last update is too large to clean around; the package cache stays as it is, so it can still be undone")
+        return 0
+    spare = ["-i", names] if names else []
+    rc = run_tool([PACCACHE, f"-rk{keep}", *spare])
+    rc2 = run_tool([PACCACHE, "-ruk0", *spare])
     return rc if rc != 0 else rc2
+
+
+LOG = "/var/log/pacman.log"
+LOG_MAX = 64 << 20
+PKG_CACHE = "/var/cache/pacman/pkg"
+MODULES = "/usr/lib/modules"
+BOOT = "/boot"
+FSTAB = "/etc/fstab"
+BOOT_MIN_BYTES = 150 * 10 ** 6
+ROOT_UID = 0
+UNDO_REFUSED = 95
+UNDO_FETCH = 96
+UNDO_KERNEL = 97
+PACKAGE_ARCHIVE = "https://archive.archlinux.org/packages"
+LOG_LINE = re.compile(r"\[(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4})\] \[(ALPM|PACMAN)\] (.*)")
+LOG_VERSION = r"(?:\d+:)?[A-Za-z0-9._+~^]+-\d+(?:\.\d+)?"
+LOG_CHANGE = re.compile(rf"(upgraded|downgraded|installed|reinstalled|removed) ([a-z0-9@_+][a-z0-9@._+-]*) \(({LOG_VERSION})(?: -> ({LOG_VERSION}))?\)")
+LOG_ENDS = {"transaction completed": "completed", "transaction failed": "failed", "transaction interrupted": "interrupted"}
+DRIVER = re.compile(r"(?:lib32-)?nvidia(?:-open)?(?:-lts)?(?:-dkms|-utils)?")
+
+
+class NoUndo(ValueError):
+    """The last update can't be undone, and which of the known reasons it is."""
+
+    def __init__(self, why, names=()):
+        super().__init__(why)
+        self.why = why
+        self.names = sorted(names)
+
+
+def private_to_root(path, folder=False):
+    """path itself (never what a link points at) is root's, and only root can change it."""
+    st = os.lstat(path)
+    kind = stat.S_ISDIR if folder else stat.S_ISREG
+    return kind(st.st_mode) and st.st_uid == ROOT_UID and not st.st_mode & 0o022
+
+
+def read_log():
+    fd = os.open(LOG, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != ROOT_UID or st.st_mode & 0o022:
+            raise NoUndo("unsure")
+        f.seek(max(0, st.st_size - LOG_MAX))
+        return f.read(LOG_MAX)
+
+
+def log_runs(data):
+    """Each pacman run in its log, in order, with what it changed. Lines end at a newline byte and
+    nowhere else, and only pacman's own words count: what a package's script printed has another tag."""
+    runs, waiting, working = [], None, None
+    for raw in data.split(b"\n"):
+        m = LOG_LINE.fullmatch(raw.decode("utf-8", "replace"))
+        if not m:
+            continue
+        stamp, who, what = m.groups()
+        if who == "PACMAN":
+            if what.startswith("Running '"):
+                waiting = {"command": what[len("Running '"):-1], "full": False, "state": "", "changes": [], "hooks": []}
+                runs.append(waiting)
+            elif what == "starting full system upgrade" and waiting:
+                waiting["full"] = True
+            continue
+        if what == "transaction started":
+            working = waiting
+            if working is None or working["state"]:
+                working = {"command": "", "full": False, "hooks": []}
+                runs.append(working)
+            working.update(state="started", at=stamp_seconds(stamp), changes=[])
+        elif what in LOG_ENDS and working:
+            working["state"] = LOG_ENDS[what]
+            working = None
+        elif what.startswith("running '") and waiting and not waiting["state"]:
+            waiting["hooks"].append(what[len("running '"):].split("'")[0])
+        elif working and (change := LOG_CHANGE.fullmatch(what)):
+            working["changes"].append(change.groups())
+    return runs
+
+
+def stamp_seconds(stamp):
+    return int(datetime.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z").timestamp())
+
+
+def built_by_hand(run):
+    """A `pacman -U` of files somebody built or downloaded, not of repository packages."""
+    words = run["command"].split()
+    upgrade = any(w == "--upgrade" or re.fullmatch(r"-[a-zA-Z]*U[a-zA-Z]*", w) for w in words[1:])
+    return upgrade and not any(w.startswith("https://") for w in words) and PKG_CACHE + "/" not in run["command"]
+
+
+def installed_packages():
+    """{name: (version, when it was installed, architecture)} from pacman's own local database."""
+    out = {}
+    local = os.path.join(DBPATH, "local")
+    for entry in os.listdir(local):
+        parts = entry.rsplit("-", 2)
+        if len(parts) != 3:
+            continue
+        with open(os.path.join(local, entry, "desc"), encoding="utf-8", errors="replace") as f:
+            fields = f.read().split("\n\n")
+        said = {k.strip("%\n"): v.strip() for k, _, v in (x.strip().partition("\n") for x in fields)}
+        when = said.get("INSTALLDATE", "0")
+        out[parts[0]] = (f"{parts[1]}-{parts[2]}", int(when) if when.isdigit() else 0, said.get("ARCH", ""))
+    return out
+
+
+def last_undo(have=None):
+    """What undoing the last full update would do, from pacman's log and checked against what is
+    installed: {"at", "moves": [(name, installed, before)], "built", "added", "since", "hooks", "installed"}.
+    An update that stopped halfway belongs to the one that finished it, so nothing goes back to half an update."""
+    runs = log_runs(read_log())
+    full = [i for i, r in enumerate(runs) if r["full"] and r["changes"]]
+    if not full:
+        raise NoUndo("none")
+    first = full[-1]
+    for i in reversed(full[:-1]):
+        if runs[i]["state"] == "completed":
+            break
+        first = i
+    seen = {}
+    for run in runs[first:]:
+        for verb, name, old, new in run["changes"]:
+            now = None if verb == "removed" else new or old
+            if verb in ("upgraded", "downgraded") and not new:
+                raise NoUndo("unsure")
+            entry = seen.setdefault(name, {"before": None if verb == "installed" else old, "built": built_by_hand(run), "full": run["full"]})
+            entry["now"] = now
+            entry["replaced"] = verb == "removed" and run["full"]
+    replaced = [n for n, e in seen.items() if e["replaced"]]
+    if runs[full[-1]]["state"] != "completed":
+        raise NoUndo("unfinished", seen)
+    have = installed_packages() if have is None else have
+    if any((have[n][0] if n in have else None) != e["now"] for n, e in seen.items()) \
+            or any(when > runs[first]["at"] + 1 and n not in seen for n, (_, when, _) in have.items()):
+        raise NoUndo("unsure", seen)
+    changed = {n: e for n, e in seen.items() if e["before"] and e["now"] and e["before"] != e["now"] and n != KEYRING}
+    moves = sorted((n, e["now"], e["before"]) for n, e in changed.items() if not e["built"])
+    if replaced:
+        raise NoUndo("replaced", replaced)
+    if not moves:
+        raise NoUndo("none")
+    fresh = {n: e for n, e in seen.items() if not e["before"] and e["now"]}
+    return {"at": runs[first]["at"], "moves": moves, "installed": have, "hooks": runs[first]["hooks"],
+            "built": sorted(n for n, e in changed.items() if e["built"]),
+            "added": sorted(n for n, e in fresh.items() if e["full"]),
+            "since": sorted(n for n, e in fresh.items() if not e["full"])}
+
+
+def undo_token(moves):
+    return plan_token([f"{n} {now} {before}" for n, now, before in moves])
+
+
+def cached_package(name, version):
+    """The package's file in pacman's cache with its signature beside it, or "" when it isn't there.
+    Whatever sits under that name but isn't root's own plain file is refused, never skipped."""
+    for arch in (os.uname().machine, "any"):
+        for ext in (".zst", ".xz", ".gz", ""):
+            path = os.path.join(PKG_CACHE, f"{name}-{version}-{arch}.pkg.tar{ext}")
+            if not os.path.lexists(path) or not os.path.lexists(path + ".sig"):
+                continue
+            if not private_to_root(path) or not private_to_root(path + ".sig"):
+                raise NoUndo("cache", [name])
+            return path
+    return ""
+
+
+def cache_folder():
+    path = "/"
+    for part in ["", *PKG_CACHE.strip("/").split("/")]:
+        path = os.path.join(path, part)
+        if not private_to_root(path, folder=True):
+            raise NoUndo("cache")
+
+
+def pkgver(version):
+    return version.rsplit("-", 1)[0]
+
+
+def kernel_folders():
+    """{kernel package: its folder of modules} for each kernel that is installed."""
+    out = {}
+    for d in sorted(os.listdir(MODULES)) if os.path.isdir(MODULES) else []:
+        try:
+            with open(os.path.join(MODULES, d, "pkgbase")) as f:
+                out[f.read().strip()] = os.path.join(MODULES, d)
+        except OSError:
+            continue
+    return out
+
+
+def left_behind(folders, moves):
+    """Packages that stay but keep modules inside a kernel folder that goes away."""
+    gone = tuple("usr/lib/modules/" + os.path.basename(d) + "/" for d in folders)
+    going = {n for n, _, _ in moves}
+    out = []
+    local = os.path.join(DBPATH, "local")
+    for entry in os.listdir(local):
+        name = entry.rsplit("-", 2)[0]
+        if name in going:
+            continue
+        try:
+            with open(os.path.join(local, entry, "files"), encoding="utf-8", errors="replace") as f:
+                if any(line.startswith(gone) and not line.endswith("/\n") for line in f):
+                    out.append(name)
+        except OSError:
+            continue
+    return sorted(out)
+
+
+def boot_ready():
+    """The startup files can be written: /boot is really mounted, and has room for a kernel."""
+    if not os.path.isdir(BOOT):
+        return True
+    try:
+        with open(FSTAB) as f:
+            named = any(len(w) > 1 and not w[0].startswith("#") and w[1].rstrip("/") == BOOT for w in map(str.split, f))
+    except OSError:
+        named = False
+    if named and not os.path.ismount(BOOT):
+        return False
+    st = os.statvfs(BOOT)
+    return st.f_bavail * st.f_frsize >= BOOT_MIN_BYTES
+
+
+def undo_trouble(plan):
+    """Why going back could leave a machine that doesn't start or has no picture, or ("", [])."""
+    moves = plan["moves"]
+    after = {n: v[0] for n, v in plan["installed"].items()}
+    after.update({n: before for n, _, before in moves})
+    names = {n for n, _, _ in moves}
+    folders = kernel_folders()
+    kernels = names & set(folders)
+    headers = sorted(k for k in folders if k + "-headers" in after and k in after
+                     and (k in names or k + "-headers" in names) and after[k + "-headers"] != after[k])
+    if headers:
+        return "headers", headers
+    if kernels:
+        stuck = left_behind([folders[k] for k in kernels], moves)
+        if stuck:
+            return "modules", stuck
+        if not boot_ready():
+            return "boot", []
+    drivers = sorted(n for n in after if DRIVER.fullmatch(n))
+    if names & set(drivers) and len({pkgver(after[n]) for n in drivers}) > len({pkgver(plan["installed"][n][0]) for n in drivers}):
+        return "graphics", drivers
+    return "", []
+
+
+def kernels_whole(names):
+    """After the packages moved: each kernel among them has its modules, and /boot starts that same one."""
+    folders = kernel_folders()
+    for k in names:
+        d = folders.get(k, "")
+        image, boot = os.path.join(d, "vmlinuz"), os.path.join(BOOT, f"vmlinuz-{k}")
+        if not d or not os.path.isfile(image) or not os.path.isfile(os.path.join(d, "modules.dep")):
+            return False
+        if os.path.isfile(boot) and not filecmp.cmp(image, boot, shallow=False):
+            return False
+    return True
+
+
+def signed_conf():
+    """/etc/pacman.conf as it is, with one difference: a package file without a trusted signature is refused."""
+    fd = os.open(PACMAN_CONF, os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd) as f:
+        st = os.fstat(f.fileno())
+        text = f.read()
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != ROOT_UID:
+        raise ValueError("pacman.conf isn't a root-owned file")
+    d = staging_dir()
+    path = os.path.join(d, "pacman.conf")
+    with open(path, "w") as w:
+        w.write(text.rstrip("\n") + "\n\n[options]\nLocalFileSigLevel = Required TrustedOnly\nRemoteFileSigLevel = Required TrustedOnly\n")
+    return d, path
+
+
+def signature_good(path):
+    r = subprocess.run([PACMAN_KEY, "--verify", path + ".sig", path], env=ENV, stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, timeout=300)
+    return r.returncode == 0
+
+
+def would_install(files, conf):
+    r = subprocess.run([PACMAN, "-U", "--config", conf, "--print", "--print-format", "%n %v", "--", *files], env=ENV,
+                       stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+    if r.returncode != 0:
+        for line in (r.stdout + r.stderr).splitlines()[-20:]:
+            say(log=line)
+        return None
+    return sorted(l.strip() for l in r.stdout.splitlines() if PLAN_LINE.match(l.strip()))
+
+
+def refuse_undo(why, names=()):
+    say(refused=why, names=list(names)[:40])
+    say(log=f"kuwai-update-root: refused to undo ({why}{': ' + ', '.join(list(names)[:40]) if names else ''}); nothing was changed")
+    return UNDO_REFUSED
+
+
+def undo(named, fetch):
+    """Every repository package of the last full update back to the version before it, in one pacman
+    transaction, or nothing. The request names no package: root reads the list from pacman's log
+    itself, and it has to be the one the password prompt named."""
+    folder = None
+    try:
+        plan = last_undo()
+        moves = plan["moves"]
+        if undo_token(moves) != named:
+            say(log="kuwai-update-root: refused: the installed packages changed after the password prompt named them; nothing was changed")
+            return PLAN_CHANGED
+        why, names = undo_trouble(plan)
+        if why:
+            return refuse_undo(why, names)
+        cache_folder()
+        missing = [(n, before) for n, _, before in moves if not cached_package(n, before)]
+        if len(missing) != fetch:
+            return refuse_undo("missing", [n for n, _ in missing]) if len(missing) > fetch else PLAN_CHANGED
+        folder, conf = signed_conf()
+        if missing:
+            urls = [f"{PACKAGE_ARCHIVE}/{n[0]}/{n}/{n}-{v}-{plan['installed'][n][2]}.pkg.tar.zst" for n, v in missing]
+            if pacman(["-U", "-w", "-dd", "--noconfirm", "--cachedir", PKG_CACHE, "--", *urls], conf):
+                say(log="kuwai-update-root: the older packages couldn't be fetched; nothing was changed")
+                return UNDO_FETCH
+        files = {n: cached_package(n, before) for n, _, before in moves}
+        lost = sorted(n for n, path in files.items() if not path)
+        if lost:
+            return refuse_undo("missing", lost)
+        say(log=f"checking the signatures of {len(files)} packages")
+        with ThreadPoolExecutor(4) as pool:
+            good = dict(zip(files, pool.map(signature_good, files.values())))
+        bad = sorted(n for n, ok in good.items() if not ok)
+        if bad:
+            return refuse_undo("signature", bad)
+        got = would_install(list(files.values()), conf)
+        if got != sorted(f"{n} {before}" for n, _, before in moves):
+            return refuse_undo("dependencies")
+        kernels = {n for n, _, _ in moves} & set(kernel_folders())
+        say(log=f"putting {len(files)} packages back")
+        if not alive:
+            return UNDO_FETCH
+        rc = pacman(["-U", "--noconfirm", "--", *files.values()], conf)
+        if not kernels_whole(kernels):
+            say(log="kuwai-update-root: a kernel and its startup files don't match; don't restart before that is repaired")
+            return UNDO_KERNEL
+        return rc
+    except NoUndo as ex:
+        return refuse_undo(ex.why, ex.names)
+    finally:
+        discard(folder)
+
+
+def kept_for_undo():
+    """Packages whose older version an undo still needs, so cleaning the cache leaves them alone."""
+    try:
+        return [n for n, _, _ in last_undo()["moves"]]
+    except NoUndo as ex:
+        return ex.names
+    except (OSError, ValueError):
+        return []
 
 
 SHA256 = re.compile(r"[0-9a-f]{64}")
@@ -459,7 +834,7 @@ def files(req, home, uid):
             raise ValueError(f"not a package file with its digest: {entry!r}")
         real = os.path.realpath(f)
         st = os.stat(real)
-        if not (real.startswith(home + "/") and PKGFILE.search(real) and os.path.isfile(real) and st.st_uid == uid):
+        if not (real.startswith(home + "/") and PKGFILE.search(os.path.basename(real)) and os.path.isfile(real) and st.st_uid == uid):
             raise ValueError(f"not a package file of yours: {f!r}")
         out.append((real, want))
     if not out:
@@ -562,13 +937,14 @@ def pacnew(req):
     return rc
 
 
-OPS = frozenset({"upgrade", "deps", "pacnew", "install", "clean-cache", "add", "remove", "repo"})
-TERMS = frozenset({"hold", "server", "key", "steady", "security", "aurdeps"})
+OPS = frozenset({"upgrade", "deps", "pacnew", "install", "clean-cache", "add", "remove", "repo", "undo"})
+TERMS = frozenset({"hold", "server", "key", "steady", "security", "aurdeps", "fetch"})
 ACTION_OPS = {
     "upgrade": frozenset({"upgrade", "deps", "install", "add", "remove", "clean-cache"}),
     "pacnew": frozenset({"pacnew"}),
     "repo": frozenset({"repo"}),
     "cache": frozenset({"clean-cache"}),
+    "undo": frozenset({"undo"}),
 }
 PACMAN_CONF = "/etc/pacman.conf"
 PACMAN_KEY = "/usr/bin/pacman-key"
@@ -640,9 +1016,13 @@ def prompt_terms(argv, action=None):
         op, eq, value = arg.partition("=")
         if op not in OPS | TERMS or op in out:
             return None
-        if op == "upgrade":
+        if op in ("upgrade", "undo"):
             if not PLAN_TOKEN.fullmatch(value):
                 return None
+        elif op == "fetch":
+            if not re.fullmatch(r"[1-9][0-9]{0,3}", value):
+                return None
+            value = int(value)
         elif op in ("repo", "server", "key", "steady"):
             if not {"repo": REPO_NAME, "server": SERVER, "key": KEY, "steady": PIN}[op].fullmatch(value):
                 return None
@@ -665,6 +1045,8 @@ def prompt_terms(argv, action=None):
     if "security" in out and not ("upgrade" in out and "steady" in out):
         return None
     if "aurdeps" in out and not set(out["aurdeps"]) <= set(out.get("install", [])):
+        return None
+    if ("undo" in out and set(out) - {"undo", "fetch"}) or ("fetch" in out and "undo" not in out):
         return None
     ops = set(out) - TERMS
     if not ops:
@@ -797,7 +1179,7 @@ def main():
     terms = prompt_terms(argv, action=action)
     if terms is None:
         print("kuwai-update-root: name the transaction this run may do: upgrade=N:HEX hold=… deps=… install=… add=… remove=… "
-              "repo=N server=URL key=FPR clean-cache=K pacnew",
+              "repo=N server=URL key=FPR clean-cache=K pacnew undo=N:HEX fetch=M",
               file=sys.stderr)
         return 2
     uid = int(os.environ["PKEXEC_UID"])
@@ -831,6 +1213,8 @@ def main():
                 rc = install(req, terms, home, uid)
             elif op == "clean-cache":
                 rc = clean_cache(req)
+            elif op == "undo":
+                rc = undo(named, terms.get("fetch", 0))
             else:
                 raise ValueError(f"unknown request {op!r}")
         except (ValueError, OSError, TypeError, AttributeError) as ex:

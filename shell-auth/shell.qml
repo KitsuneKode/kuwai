@@ -276,6 +276,7 @@ ShellRoot {
             "org.kuwai.update.pacnew": "Replace config files",
             "org.kuwai.update.repo": "Add a package repository",
             "org.kuwai.update.cache": "Clean the package cache",
+            "org.kuwai.update.undo": "Undo the last update",
             "org.freedesktop.policykit.exec": "Run as administrator",
             "org.freedesktop.packagekit.package-install": "Install software",
             "org.freedesktop.packagekit.system-update": "Update the system",
@@ -292,11 +293,11 @@ ShellRoot {
             const m = /^Authentication is needed to run `\/usr\/local\/lib\/kuwai\/kuwai-update-root ((?:[^\s'`";|&<>\\]+(?:\s+[^\s'`";|&<>\\]+)*))' as the super user$/.exec(root.message);
             if (!m) return "Run a command as administrator";
             const tokens = m[1].trim().split(/\s+/);
-            const okToken = tok => /^(?:upgrade(?:=\d{1,4}:[0-9a-f]{64})?|steady=\d{4}\/\d{2}\/\d{2}|(?:hold|security|deps|install|aurdeps|add|remove)(?:=[a-z0-9@._+,-]+)?|repo=[a-z0-9][a-z0-9_-]{0,39}|server=https:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:\/(?:[A-Za-z0-9._~%+-]|\$repo|\$arch)*)*|key=[0-9A-F]{40}|clean-cache(?:=[0-5])?|pacnew)$/.test(tok);
+            const okToken = tok => /^(?:upgrade(?:=\d{1,4}:[0-9a-f]{64})?|steady=\d{4}\/\d{2}\/\d{2}|(?:hold|security|deps|install|aurdeps|add|remove)(?:=[a-z0-9@._+,-]+)?|repo=[a-z0-9][a-z0-9_-]{0,39}|server=https:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:\/(?:[A-Za-z0-9._~%+-]|\$repo|\$arch)*)*|key=[0-9A-F]{40}|clean-cache(?:=[0-5])?|pacnew|undo=\d{1,4}:[0-9a-f]{64}|fetch=\d{1,4})$/.test(tok);
             if (!tokens.length || !tokens.every(okToken)) return "Run a command as administrator";
             const kinds = tokens.map(tok => tok.split("=")[0]);
             return kinds.some(o => o === "upgrade" || o === "install" || o === "deps" || o === "aurdeps" || o === "add" || o === "remove" || o === "repo") ? "Install updates"
-                : kinds.indexOf("pacnew") >= 0 ? "Replace config files" : "Clean the package cache";
+                : kinds.indexOf("undo") >= 0 ? "Undo the last update" : kinds.indexOf("pacnew") >= 0 ? "Replace config files" : "Clean the package cache";
         }
         return m[id] || "Administrator access";
     }

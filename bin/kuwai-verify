@@ -712,7 +712,7 @@ def place(what):
             write_atomic(os.path.join(pol_dir, "org.kuwai.update.policy"), read_small(pol, 1 << 16), 0o644)
             ops_dir = os.path.join(base, "ops")
             root_folder(ops_dir, sysroot() or "/")
-            for op in ("upgrade", "pacnew", "repo", "cache"):
+            for op in ("upgrade", "pacnew", "repo", "cache", "undo"):
                 tramp = f"#!/bin/sh\nexec /usr/local/lib/kuwai/kuwai-update-root --action={op} \"$@\"\n".encode()
                 write_atomic(os.path.join(ops_dir, op), tramp, 0o755)
         guard = os.path.join(tree, "system/pacman/kuwai-pacman-guard")

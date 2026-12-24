@@ -167,6 +167,7 @@ def test_clean_cache_runs_paccache_with_bounded_keep(ur, monkeypatch):
     ran = []
     monkeypatch.setattr(ur.os.path, "isfile", lambda p: p == ur.PACCACHE)
     monkeypatch.setattr(ur, "run_tool", lambda cmd: (ran.append(cmd) or 0))
+    monkeypatch.setattr(ur, "LOG", "/nonexistent/pacman.log")
     assert ur.clean_cache({"keep": 2}) == 0
     assert ran == [[ur.PACCACHE, "-rk2"], [ur.PACCACHE, "-ruk0"]]
 
@@ -491,6 +492,7 @@ def test_polkit_policy_defines_per_operation_actions_and_action_scopes(ur):
         "org.kuwai.update.pacnew": "/usr/local/lib/kuwai/ops/pacnew",
         "org.kuwai.update.repo": "/usr/local/lib/kuwai/ops/repo",
         "org.kuwai.update.cache": "/usr/local/lib/kuwai/ops/cache",
+        "org.kuwai.update.undo": "/usr/local/lib/kuwai/ops/undo",
     }
     loader = importlib.machinery.SourceFileLoader("kuwai_update_mod_pol", str(ROOT / "bin" / "kuwai-update"))
     spec = importlib.util.spec_from_loader("kuwai_update_mod_pol", loader)
@@ -505,6 +507,8 @@ def test_polkit_policy_defines_per_operation_actions_and_action_scopes(ur):
         {"upgrade": f"2:{'b' * 64}", "install": ["foo"], "aurdeps": ["foo"]},
         {"repo": repo_b, "add": ["cider"]},
         {"repo": repo_b, "upgrade": f"1:{'c' * 64}"},
+        {"undo": f"3:{'a' * 64}"},
+        {"undo": f"3:{'a' * 64}", "fetch": 2},
     ]
     for binding in shapes:
         args = ku.prompt_args(binding)
