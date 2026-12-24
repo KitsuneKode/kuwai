@@ -26,7 +26,9 @@ KUWAI_USAGE
 share=$(printf '%04o' $(( 0666 & ~0$(umask) )))
 umask 077
 
-NOTIFY="$(dirname "$(readlink -f "$0")")/kuwai-notify"
+BIN=$(dirname "$(readlink -f "$0")")
+NOTIFY="$BIN/kuwai-notify"
+show() { "$BIN/kuwai-uncover" "$@"; }
 notify() {
     if [ -x "$NOTIFY" ]; then "$NOTIFY" "$@"
     elif command -v notify-send >/dev/null; then notify-send "$@"
@@ -56,10 +58,11 @@ unlocked
 if [ "${KUWAI_SHOT_ENGINE:-reaper}" = reaper ] && rb=$("$(dirname "$(readlink -f "$0")")/kuwai-reaper" --which 2>/dev/null); then
     unlocked
     case "$mode" in
-        area) exec "$rb" shot freeze ;;
-        annotate) exec "$rb" shot annotate ;;
-        delay) exec "$rb" shot delay 3 monitor ;;
-        *) exec "$rb" shot "$mode" ;;
+        area) exec "$BIN/kuwai-uncover" --leave "$rb" shot freeze ;;
+        annotate) exec "$BIN/kuwai-uncover" --leave "$rb" shot annotate ;;
+        delay) exec "$BIN/kuwai-uncover" --leave --for 8 "$rb" shot delay 3 monitor ;;
+        scroll) exec "$BIN/kuwai-uncover" --leave --for 60 "$rb" shot scroll ;;
+        *) exec "$BIN/kuwai-uncover" --leave "$rb" shot "$mode" ;;
     esac
 fi
 dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
@@ -94,9 +97,9 @@ if [ "$mode" = area ] || [ "$mode" = annotate ] || [ "$mode" = quick ] || [ "$mo
     frz=""
     if [ "$mode" = freeze ]; then
         if command -v setpriv >/dev/null 2>&1; then
-            setpriv --pdeathsig KILL -- hyprpicker -r -z >/dev/null 2>&1 &
+            "$BIN/kuwai-uncover" --leave setpriv --pdeathsig KILL -- hyprpicker -r -z >/dev/null 2>&1 &
         else
-            hyprpicker -r -z >/dev/null 2>&1 &
+            "$BIN/kuwai-uncover" --leave hyprpicker -r -z >/dev/null 2>&1 &
         fi
         frz=$!
         sleep 0.15
@@ -105,7 +108,7 @@ if [ "$mode" = area ] || [ "$mode" = annotate ] || [ "$mode" = quick ] || [ "$mo
     if [ -n "$frz" ]; then kill "$frz" 2>/dev/null || true; frz=""; fi
     [ $ok -eq 0 ] && [ -n "$geo" ] || exit 0
     unlocked
-    if ! grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
+    if ! show grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
         rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture $geo"; exit 0
     fi
     unlocked "$out"
@@ -120,7 +123,7 @@ if [ "$mode" = window ]; then
     [ -n "$addr" ] || exit 0
     geo=$(jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$win")
     unlocked
-    if ! grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
+    if ! show grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
         rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture the window"; exit 0
     fi
     if [ "$(jq -r '.fullscreen' <<<"$win")" = 0 ]; then
@@ -140,11 +143,11 @@ focused_output() { hyprctl -j monitors 2>/dev/null | jq -r 'map(select(.focused)
 
 case "$mode" in
     area|annotate|quick|freeze) ;;
-    delay)   sleep 3; shoot=(grim -o "$(focused_output)") ;;
+    delay)   sleep 3; shoot=(show grim -o "$(focused_output)") ;;
     ocr)
         command -v tesseract >/dev/null || { notify -a "Screenshot" "Reading text needs Tesseract" "Install tesseract and tesseract-data-eng, then try again."; exit 0; }
         tmp=$(mktemp --suffix=.png)
-        if geo=$(slurp 2>/dev/null) && unlocked "$tmp" && grim -g "$geo" "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        if geo=$(slurp 2>/dev/null) && unlocked "$tmp" && show grim -g "$geo" "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
             text=$(tesseract "$tmp" - 2>/dev/null | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
             unlocked "$tmp"
             if [ -n "$text" ]; then
@@ -154,8 +157,8 @@ case "$mode" in
             fi
         fi
         rm -f -- "$tmp"; exit 0 ;;
-    monitor) shoot=(grim -o "$(focused_output)") ;;
-    all)     shoot=(grim) ;;
+    monitor) shoot=(show grim -o "$(focused_output)") ;;
+    all)     shoot=(show grim) ;;
     scroll)
         notify -a "Screenshot" "Scrolling screenshot needs Reaper" "Install Reaper or unset KUWAI_SHOT_ENGINE=grim to capture scrolling windows."
         exit 0 ;;

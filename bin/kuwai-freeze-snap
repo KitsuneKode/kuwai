@@ -40,7 +40,7 @@ focus() {
     local mon
     mon=$(jq -r '.[] | select(.focused) | .name' "$D/monitors.json" 2>/dev/null)
     rm -f "$D/monitors.json"
-    [ -n "$mon" ] && timeout -k 1 4 grim -l 1 -o "$mon" "$D/screen.png" 2>/dev/null
+    [ -n "$mon" ] && timeout -k 1 4 "$(dirname "$(readlink -f "$0")")/kuwai-uncover" grim -l 1 -o "$mon" "$D/screen.png" 2>/dev/null
 }
 
 procs() {

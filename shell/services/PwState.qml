@@ -7,6 +7,7 @@ import Quickshell.Services.Pipewire
 Singleton {
     id: root
 
+    property bool settled: false
     property var nodes: []
     property var linkGroups: []
     property var defaultSink: null
@@ -15,6 +16,7 @@ Singleton {
     function take() {
         root.nodes = Pipewire.nodes.values.slice();
         root.linkGroups = Pipewire.linkGroups.values.slice();
+        root.settled = Pipewire.ready;
     }
     function takeDefaults() {
         const s = Pipewire.defaultAudioSink;
@@ -28,6 +30,7 @@ Singleton {
     Connections { target: Pipewire.linkGroups; function onValuesChanged() { Qt.callLater(root.take); } }
     Connections {
         target: Pipewire
+        function onReadyChanged() { Qt.callLater(root.take); }
         function onDefaultAudioSinkChanged() { Qt.callLater(root.takeDefaults); }
         function onDefaultAudioSourceChanged() { Qt.callLater(root.takeDefaults); }
         function onPreferredDefaultAudioSinkChanged() { Qt.callLater(root.takeDefaults); }

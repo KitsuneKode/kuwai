@@ -218,9 +218,13 @@ end
 
 K.night_off = "hyprctl hyprsunset temperature 6500; hyprctl hyprsunset gamma 100; hyprctl hyprsunset identity"
 
-function K.shell_alive()
-	local pid = tostring(K.state.shell_pid or "")
-	if not pid:match("^%d+$") then
+function K.clock()
+	return tonumber((K.read_line("/proc/uptime") or ""):match("^[%d.]+")) or os.time()
+end
+
+function K.shell_alive(said)
+	local pid = tostring(said or K.state.shell_pid or "")
+	if not said and not pid:match("^%d+$") then
 		pid = tostring(K.read_line(K.runtime .. "/kuwai/shell.pid") or "")
 	end
 	if not pid:match("^%d+$") then

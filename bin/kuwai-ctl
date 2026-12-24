@@ -32,6 +32,8 @@ Control the running kuwai.
   kuwai timer 10m [label]    a timer in the island (cancel · list)
   kuwai pomodoro             start/stop 25/5 focus cycles
   kuwai remind in 20m tea    a reminder ("at 5 call mum", "tomorrow 9am x"; list · clear)
+  kuwai uncover CMD…         run your own screenshot command with chat apps, password managers and the island in the
+                             picture (never while your screen is shared)
   kuwai look <cmd>           standalone wallpaper & palette engine (bin/kuwai-look)
   kuwai webapp <cmd>         install/remove/list standalone web apps (bin/kuwai-webapp)
   kuwai export [file]        export or diff a portable machine manifest (bin/kuwai-profile)
@@ -770,6 +772,7 @@ PY
     webapp)        shift; exec "$KUWAI/bin/kuwai-webapp" "$@" ;;
     export)        shift; exec "$KUWAI/bin/kuwai-profile" export "$@" ;;
     refresh)       shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-refresh" "$@" ;;
+    uncover)       shift; exec "$KUWAI/bin/kuwai-uncover" "$@" ;;
     hook)          shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-hook" "$@" ;;
     profile)       shift; exec "$KUWAI/bin/kuwai-profile" "$@" ;;
     migrations)    shift; exec "$KUWAI/bin/kuwai-migrations" "$@" ;;

@@ -272,7 +272,7 @@ if [ $SHOTS = 1 ]; then
         hyprctl monitors -j | jq -r '.[] | "\(.name) \(.x) \(.y) \(.width) \(.height) \(.scale)"' |
         while read -r name x y w h sc; do
             lw=$(awk -v w="$w" -v s="$sc" 'BEGIN{printf "%d", w/s}')
-            grim -g "$(( x + lw / 2 - 420 )),$y 840x160" "$dir/$1-$name.png" 2>/dev/null
+            "$KUWAI_ROOT/bin/kuwai-uncover" grim -g "$(( x + lw / 2 - 420 )),$y 840x160" "$dir/$1-$name.png" 2>/dev/null
         done
     }
     T clear;                                   snap rest

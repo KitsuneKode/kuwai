@@ -105,8 +105,8 @@ Singleton {
     }
     readonly property bool inCall: Activities.micHoldsIdle || Activities.camInUse
     readonly property bool sharing: PwState.nodes.some(n => n && /^xdph/.test(String(n.name || "")))
-    readonly property string shareSaid: !Pipewire.ready ? "" : sharing ? "true" : "false"
-    onShareSaidChanged: if (shareSaid !== "") Hyprland.dispatch("kuwai.share_stream(" + shareSaid + ")")
+    readonly property string shareSaid: !PwState.settled ? "" : sharing ? "true" : "false"
+    onShareSaidChanged: if (shareSaid !== "") Hyprland.dispatch("kuwai.share_stream(" + shareSaid + ", " + Quickshell.processId + ")")
     readonly property bool watching: inCall || sharing || stWatching !== ""
     readonly property bool stayAwake: Platform.omarchy && Omarchy.stayAwake
     readonly property bool awake: GameSession.playing || dictating || fullscreen || inCall || sharing || appHeld || allowHeld || (Platform.omarchy && Omarchy.stayAwake)

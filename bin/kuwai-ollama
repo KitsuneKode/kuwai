@@ -27,6 +27,7 @@ import urllib.error
 import re
 
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
+UNCOVER = os.path.join(os.path.dirname(os.path.realpath(__file__)), "kuwai-uncover")
 
 def get_runtime_dir():
     base = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
@@ -312,7 +313,7 @@ def cmd_snapshot(mode="window"):
 
     if mode == "screen":
         try:
-            subprocess.run(["grim", out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run([UNCOVER, "grim", out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             os.chmod(out_file, 0o600)
             print(json.dumps({"status": "ok", "path": out_file, "type": "screen"}))
             return
@@ -327,7 +328,7 @@ def cmd_snapshot(mode="window"):
             geometry = slurp.stdout.strip()
             if not geometry:
                 sys.exit(1)
-            subprocess.run(["grim", "-g", geometry, out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run([UNCOVER, "grim", "-g", geometry, out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             os.chmod(out_file, 0o600)
             print(json.dumps({"status": "ok", "path": out_file, "type": "region"}))
             return
@@ -339,7 +340,7 @@ def cmd_snapshot(mode="window"):
         res = subprocess.run(["hyprctl", "activewindow", "-j"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         w = json.loads(res.stdout) if res.stdout.strip() else {}
         if not w or not w.get("mapped") or w.get("hidden"):
-            subprocess.run(["grim", out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run([UNCOVER, "grim", out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             os.chmod(out_file, 0o600)
             print(json.dumps({"status": "ok", "path": out_file, "type": "screen"}))
             return
@@ -347,7 +348,7 @@ def cmd_snapshot(mode="window"):
         at = w.get("at", [0, 0])
         size = w.get("size", [1920, 1080])
         geom = f"{at[0]},{at[1]} {size[0]}x{size[1]}"
-        subprocess.run(["grim", "-g", geom, out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([UNCOVER, "grim", "-g", geom, out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.chmod(out_file, 0o600)
 
         wm_class = w.get("class", "")
@@ -420,7 +421,7 @@ def cmd_snip():
         if not geometry:
             sys.exit(1)
 
-        subprocess.run(["grim", "-g", geometry, out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run([UNCOVER, "grim", "-g", geometry, out_file], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         os.chmod(out_file, 0o600)
         print(out_file)
     except subprocess.CalledProcessError:

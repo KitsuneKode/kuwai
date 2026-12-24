@@ -49,10 +49,12 @@ def test_c7_resilience_debounces_lid_and_rechecks_on_monitor_added():
 
 def test_d3_d4_privacy_grace_and_clear_wired():
     auto = (ROOT / "hypr/kuwai/automation.lua").read_text()
-    assert "if stream or picking > 0 or shares > held_count() then" in auto
-    assert "if not force and (stream or shares > 0) then" in auto
-    assert "live_capture_active" not in auto
-    assert "grace" not in auto
+    sharing = (ROOT / "hypr/kuwai/sharing.lua").read_text()
+    assert 'if K.feature("screenshare_privacy") then' in auto
+    assert 'require("kuwai.sharing")(K)' in auto
+    assert "return stream or direct or picking > 0 or not portal_known()" in sharing
+    assert "if not force and (stream or direct) then" in sharing
+    assert "grace" not in sharing
     notifs = (ROOT / "shell/services/Notifs.qml").read_text()
     view = (ROOT / "shell/modules/notifications/NotificationsView.qml").read_text()
     assert "function clearSharing()" in notifs

@@ -13,6 +13,7 @@ def run_shots(tmp_path, missing):
     shots = source[source.index("if [ $SHOTS = 1 ]; then"):]
     helpers = """
 root=$HOME
+KUWAI_ROOT=$HOME
 git() { echo fixture; }
 qs() {
     [[ "$1 $2 $3 $4 $5" == "ipc -p $root/shell call test" ]] || exit 2
@@ -21,8 +22,11 @@ qs() {
 }
 sleep() { :; }
 hyprctl() { echo '[{"name":"fake","x":0,"y":0,"width":1920,"height":1080,"scale":1}]'; }
-grim() { echo captured > "$3"; }
 """
+    picture = tmp_path / "bin/kuwai-uncover"
+    picture.parent.mkdir()
+    picture.write_text('#!/bin/sh\n[ "$1" = grim ] && echo captured > "$4"\n')
+    picture.chmod(0o755)
     return subprocess.run(["bash", "-c", setup + helpers + shots, "kuwai-check", "--shots"],
                           env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "MISSING": missing},
                           capture_output=True, text=True)
