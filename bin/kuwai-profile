@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""kuwai-profile: export and diff portable machine manifests (packages, units, settings, look).
+"""kuwai-profile: write a machine down, compare, and put it back (packages, screens, settings, shortcuts, look).
 
     kuwai-profile export [FILE]
     kuwai-profile diff FILE
+    kuwai-profile import FILE [--dry-run]
 """
 import json
 import os
@@ -13,6 +14,9 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "lib"))
+import kuwai_machine  # noqa: E402
+
 HOME = os.path.expanduser("~")
 CONFIG_HOME = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
 STATE_HOME = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state")
@@ -74,6 +78,7 @@ def collect_manifest():
         units = sorted({u.split()[0] for u in raw_units if u.split()})
 
     settings_raw = load_json(os.path.join(CONFIG_HOME, "kuwai", "settings.json"), {})
+    here = kuwai_machine.present()
     look_raw = load_json(os.path.join(STATE_HOME, "kuwai", "look", "state.json"), {})
     return {
         "schema": 1,
@@ -82,7 +87,8 @@ def collect_manifest():
         "packages": {"repo": repo, "foreign": foreign},
         "flatpaks": flatpaks,
         "units": units,
-        "settings": redact(settings_raw),
+        "settings": redact({**here["settings"], **(settings_raw if isinstance(settings_raw, dict) else {})}),
+        **{k: v for k, v in here.items() if k != "settings"},
         "look": {
             "theme": look_raw.get("theme") or "",
             "mode": look_raw.get("mode") or "dark",
@@ -93,8 +99,8 @@ def collect_manifest():
 def diff_manifests(saved, current):
     s_pkg = saved.get("packages") or {}
     c_pkg = current.get("packages") or {}
-    s_set = saved.get("settings") or {}
     c_set = current.get("settings") or {}
+    s_set = {**{e["key"]: e["default"] for e in kuwai_machine.program("kuwai-settings").schema()["settings"] if e["key"] in c_set}, **(saved.get("settings") or {})}
     settings_diff = {}
     for k in sorted(set(s_set) | set(c_set)):
         if s_set.get(k) != c_set.get(k):
@@ -132,6 +138,8 @@ def main(argv):
         else:
             sys.stdout.write(text)
         return 0
+    if cmd == "import":
+        return kuwai_machine.command(argv[1:], collect_manifest, kuwai_version())
     if cmd == "diff" and len(argv) == 2:
         saved = load_json(argv[1], None)
         if not isinstance(saved, dict):

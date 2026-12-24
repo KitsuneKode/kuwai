@@ -567,7 +567,7 @@ Column {
         }
         SettingsRow {
             label: "Machine profile"
-            detail: machine.profilePath !== "" ? "Saved: " + machine.profilePath.split("/").pop() : "Packages, services and settings, without keys"
+            detail: machine.profilePath !== "" ? "Saved: " + machine.profilePath.split("/").pop() : "Apps, screens, settings and shortcuts, without passwords"
             Row {
                 spacing: Theme.s1
                 Button {

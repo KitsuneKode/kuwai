@@ -33,6 +33,17 @@ is listed here.
 - Run `kuwai update install-helper` once after this update: the part that asks for
   your password has changed.
 
+### Put a saved machine back
+- `kuwai import FILE` shows how this computer differs from one you saved with
+  `kuwai export`: apps, screens, settings and shortcuts. It puts back the groups
+  you pick, and nothing without a yes.
+- The machine as it was is written beside the file first, so the same command
+  returns it. Screens go back by themselves unless you confirm them.
+- `kuwai export` now also writes down your screens and shortcuts, and every
+  setting instead of only the ones you changed.
+- Choices brought in with **Import settings** no longer get lost when the session
+  writes its own before you sign in again.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

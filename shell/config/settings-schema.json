@@ -2853,7 +2853,7 @@
     {
       "page": "about",
       "label": "Machine profile",
-      "detail": "Packages, services and settings, without keys",
+      "detail": "Apps, screens, settings and shortcuts, without passwords",
       "group": "Backups",
       "words": "machine profile export manifest packages services settings carry new computer"
     },

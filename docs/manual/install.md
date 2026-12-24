@@ -142,7 +142,8 @@ Your live desktop runs from `~/.local/share/kuwai` (the **stable** channel).
 | `kuwai promote` | Validates dev `HEAD` (`kuwai check`, backup, `qmllint`, `pdeathsig` check, Lua parse, load tests, migration check) and fast-forwards `stable` |
 | `kuwai migrations` | Lists, runs, or undoes (`--undo N`) state/config migrations |
 | `kuwai backup` | Snapshots user config/state files; supports diff and restore |
-| `kuwai export [FILE]` | Exports a portable machine manifest (packages, monitors, settings; no secrets) |
+| `kuwai export [FILE]` | Writes this machine down in one file: apps, screens, settings and shortcuts, no passwords ([put it back](update-or-go-back.md#put-a-saved-machine-back)) |
+| `kuwai import FILE` | Shows how this machine differs from a saved one, and puts back the groups you pick |
 | `kuwai release vX.Y.Z` | Maintainer command: `git tag -s` on `main` with your OpenPGP key from `release-signers/` (`KUWAI_RELEASE_KEY=FINGERPRINT` to choose), the tree's `kuwai-tree-sha256` in the message; checks the tag the way an install will and deletes it if that fails ([release-signers/README](../../release-signers/README)) |
 
 ## Trying a local preview
