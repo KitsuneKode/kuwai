@@ -17,7 +17,7 @@ SMALL = {"wide": (1920, 1080), "tall": (1080, 1920)}
 SHAPE = {"wide": "16x9", "tall": "9x16"}
 WEB_BYTES = {"wide": 7_600_000, "tall": 5_600_000}
 FILM = {"wide": (3840, 2160), "tall": (2160, 3840)}
-POSTER = 1.9
+POSTER, SLOW = 1.9, 24
 
 
 def shoot(name, shape, view, folder, draft=False, slower=1):
@@ -27,7 +27,7 @@ def shoot(name, shape, view, folder, draft=False, slower=1):
     began, note = time.monotonic(), folder / f"{name}-{shape}{'' if view == 'own' else '-' + view}.json"
     note.unlink(missing_ok=True)
     with stage.Stage(wide // part, tall // part, scale=scale / part, share_privacy=len(shot["views"]) > 1, bare=view == "own", hour=shot["hour"], day=shot["day"],
-                     slow=1 if draft else round(shot["slow"] * slower)) as s:
+                     slow=1 if draft else round(SLOW * slower)) as s:
         dress(s, shot["look"])
         s.take = note.with_suffix(".mkv")
         shot["act"](s)

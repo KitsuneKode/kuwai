@@ -19,7 +19,7 @@ def framed(whole, x, y, step, size):
 
 
 class Camera:
-    """Critically damped springs towards each target in turn, so it leaves with intent and never stops dead. It has half a second to get going before the cut."""
+    """Critically damped springs towards each target in turn, so it leaves with intent and never stops dead. It has half a second to get going before the cut. A shot that starts at the top edge of the desktop stays there."""
 
     def __init__(self, world, shape, targets, start, end, drift=0.0):
         self.world, self.shape, self.start = world, shape, start
@@ -35,21 +35,20 @@ class Camera:
                 speed[i] += (pull * pull * (lagged[i] - place[i]) - 2 * pull * speed[i]) * step
                 place[i] += speed[i] * step
             if n >= 0 and n % 4 == 0:
-                x, y, wide = place
+                x, top, wide = place
                 wide = math.exp(wide - drift * (now - start))
-                x, y, wide = self.inside(x, y, wide, ratio)
-                self.path.append((x, y, math.exp(wide)))
-        self.ratio = ratio
+                x, top, wide = self.inside(x, top + wide * ratio / 2, wide, ratio)
+                self.path.append((x, top, math.exp(wide)))
 
     def inside(self, x, y, wide, ratio):
         most = min(self.world[0], self.world[1] / ratio)
         wide = min(wide, most)
         tall = wide * ratio
-        return (min(max(x, wide / 2), self.world[0] - wide / 2), min(max(y, tall / 2), self.world[1] - tall / 2), math.log(wide))
+        return min(max(x, wide / 2), self.world[0] - wide / 2), min(max(y - tall / 2, 0), self.world[1] - tall), math.log(wide)
 
     def view(self, n):
-        x, y, wide = self.path[min(n, len(self.path) - 1)]
-        return x - wide / 2, y - wide * self.ratio / 2, wide
+        x, top, wide = self.path[min(n, len(self.path) - 1)]
+        return x - wide / 2, top, wide
 
 
 class Take:

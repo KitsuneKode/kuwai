@@ -21,10 +21,10 @@ KITTY = ("font_family Geist Mono\nwindow_padding_width 22\ncursor_blink_interval
 AGENTS = {"web": ("claude", "Faster sign-in"), "app": ("codex", "Search on phones"), "docs": ("gemini", "Billing guide")}
 
 
-def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0, slow=8):
+def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0):
     def keep(act):
         SHOTS[act.__name__.replace("_", "-")] = {"act": act, "hour": hour, "close": close, "shapes": shapes,
-                                                    "views": views, "look": look, "day": day, "slow": slow}
+                                                    "views": views, "look": look, "day": day}
         return act
     return keep
 
@@ -231,7 +231,7 @@ def desk(s):
 LIST = f"{GREEN}✓{OFF} One step to sign in\n{GREEN}✓{OFF} Search on phones\n\033[33m◆{OFF} Call Mira back\n"
 
 
-@shot("10:20:10", slow=16)
+@shot("10:20:10")
 def theme(s):
     desk(s)
     away(s)
@@ -249,7 +249,7 @@ def theme(s):
     s.wait(4.6)
 
 
-@shot("10:20:40", slow=16, look="deep-field")
+@shot("10:20:40", look="deep-field")
 def second(s):
     desk(s)
     away(s)
@@ -275,7 +275,7 @@ def call(s):
     s.wait(1.6)
 
 
-@shot("12:02:10", look="deep-field", slow=10)
+@shot("12:02:10", look="deep-field")
 def back(s):
     desk(s)
     away(s)
@@ -299,7 +299,6 @@ def back(s):
 
 @shot("17:45:10", look="paper-fold-light")
 def undo(s):
-    editor(s, (40, 130, 640, 460) if tall(s) else (60, 120, 640, 460), 14)
     away(s)
     s.wait(2)
     s.key("SUPER+CTRL+SHIFT+U")
@@ -315,7 +314,6 @@ def undo(s):
 
 @shot("15:12:10", look="paper-fold-light")
 def slow(s):
-    editor(s, (40, 130, 640, 460) if tall(s) else (60, 120, 640, 460), 14)
     away(s)
     s.wait(2)
     s.roll()
@@ -333,7 +331,7 @@ def slow(s):
     s.wait(4.6)
 
 
-@shot("18:30:10", look="deep-field", slow=14)
+@shot("18:30:10", look="deep-field")
 def game(s):
     shim = Path(f"{s.run}.d/shims/gpu-screen-recorder")
     shim.write_text("#!/bin/sh\nexec sleep 30\n")
@@ -360,12 +358,12 @@ def game(s):
     s.wait(1.4)
 
 
-@shot("16:20:20", slow=10, look="paper-fold-light")
+@shot("16:20:20", look="paper-fold-light")
 def phone(s):
     s.home_network()
     sign_in(s.home / "Sign in.png")
     s.jail("env", "GDK_BACKEND=wayland", "python3", s.here / "picture.py", "/home/sbx/Sign in.png", "215", window=True)
-    at = (90, 330) if tall(s) else (150, 170)
+    at = (90, 230) if tall(s) else (150, 170)
     place(s, "Sign in", *at, 215, 441)
     team(s)
     s.glide(at[0] + 150, at[1] + 330, 60)
@@ -408,7 +406,7 @@ def sharing(s):
     page = s.home / "chat.txt"
     page.write_text(CHAT)
     s.jail("kitty", "--class", "Signal", "--title", "Signal", "-o", "font_size=22", "python3", s.here / "pane.py", "still", "/home/sbx/chat.txt", window=True)
-    place(s, "Signal", *((50, 440, 620, 300) if tall(s) else (726, 150, 500, 340)))
+    place(s, "Signal", *((50, 440, 620, 330) if tall(s) else (726, 150, 500, 340)))
     team(s)
     s.glide(s.w * 0.5, s.h * 0.97, 60)
     s.jail("sh", "-c", "kitty --class hyprland-share-picker sh -c 'sleep 1.2' >/dev/null 2>&1 &")
@@ -422,7 +420,7 @@ def sharing(s):
     s.hold_until(5.5)
 
 
-@shot("23:12:20", look="moon-reeds-dark", slow=14)
+@shot("23:12:20", look="moon-reeds-dark")
 def night(s):
     s.any_password()
     desk(s)

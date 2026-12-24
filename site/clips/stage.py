@@ -260,10 +260,11 @@ class Stage:
         """A loudspeaker that goes nowhere, on a sound server of the sandbox's own."""
         room = self.home / "sound.conf"
         parts = ("protocol-native", "client-node", "adapter", "metadata", "link-factory", "access")
-        room.write_text("context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }\n"
+        room.write_text("context.properties = { core.daemon = true core.name = pipewire-0 }\n"
+                        "context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }\n"
                         "context.modules = [ " + " ".join(f"{{ name = libpipewire-module-{part} }}" for part in parts) + " ]\n"
                         "context.objects = [ { factory = metadata args = { metadata.name = default metadata.values = [ "
-                        "{ key = default.audio.sink value = { name = speakers } } { key = default.configured.audio.sink value = { name = speakers } } ] } } "
+                        '{ key = default.audio.sink type = "Spa:String:JSON" value = { "name": "speakers" } } ] } } '
                         '{ factory = adapter args = { factory.name = support.null-audio-sink node.name = speakers node.description = "Speakers" '
                         "media.class = Audio/Sink audio.position = [ FL FR ] object.linger = true } } ]\n")
         self.jail("pipewire", "-c", "/home/sbx/sound.conf")
