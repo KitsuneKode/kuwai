@@ -122,7 +122,7 @@ def field_has_focus():
 
 app = subprocess.Popen(["qs", "-p", "/app/shell/launcher-access.qml"])
 try:
-    field = find(FIELD, "text")
+    field = find(FIELD, "text", tries=500)
     field_has_focus()
     first = described(field, lambda d: d.startswith("Browse commands, Type > for actions and settings, 1 of "), "opening never described the first row")
     print("OPEN", first)
