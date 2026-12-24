@@ -158,7 +158,7 @@ Item {
         opacity: Math.min(1, t.value * 4)
         clip: true
 
-        GlassCard { anchors.fill: parent; level: "solid"; radius: frame.radius; edgeColor: Theme.menuEdge }
+        GlassCard { anchors.fill: parent; level: "menu"; tint: Qt.alpha(spec.tint, 1); radius: frame.radius; edgeColor: Theme.menuEdge }
 
         MouseArea { anchors.fill: parent }
 

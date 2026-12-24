@@ -44,7 +44,7 @@ FocusScope {
         Accessible.name: title.text
         Accessible.description: about.text
 
-        GlassCard { anchors.fill: parent; level: "solid"; radius: Theme.r4; edgeColor: Theme.menuEdge }
+        GlassCard { anchors.fill: parent; level: "menu"; tint: Qt.alpha(spec.tint, 1); radius: Theme.r4; edgeColor: Theme.menuEdge }
         MouseArea { anchors.fill: parent }
         Column {
             id: words

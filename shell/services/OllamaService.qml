@@ -189,7 +189,7 @@ Singleton {
         root.agent = who;
         root.model = m || root.picked[who || "local"] || (who ? "" : root.defaultModel());
         root.lastStats = null;
-        root.clearTrouble();
+        root.errorText = "";
         root.syncCurrentSession();
         root.warm();
     }
@@ -202,7 +202,7 @@ Singleton {
         AssistantAgents.look();
         root.warm();
     }
-    function clearTrouble() { root.errorText = ""; root.errorNext = null; }
+    onErrorTextChanged: if (errorText === "") errorNext = null
     function warm() {
         if (root.streaming || !Settings.assistantOptIn) return;
         if (root.agent && Assistant.open) AssistantAgents.start(root.agent, root.activeSessionId, root.mode);
@@ -507,7 +507,7 @@ Singleton {
         root.pendingImage = "";
         root.pendingContext = null;
         root.pendingAppTitle = "";
-        root.clearTrouble();
+        root.errorText = "";
         root.indexDirty = true;
         saveDelay.restart();
     }
@@ -615,7 +615,7 @@ Singleton {
         root.summary = keep ? root.summary : "";
         root.summaryUpTo = keep ? root.summaryUpTo : 0;
         root.model = sess.model;
-        root.clearTrouble();
+        root.errorText = "";
         root.markDirty(sess.id);
     }
 
@@ -639,7 +639,7 @@ Singleton {
             root.model = found.model || (c.messages.length || root.agent ? "" : root.defaultModel());
             root.mode = found.mode || "chat";
             root.pendingImage = "";
-            root.clearTrouble();
+            root.errorText = "";
         }
     }
 
@@ -727,7 +727,7 @@ Singleton {
         root.pendingImage = "";
         root.pendingContext = null;
         root.pendingAppTitle = "";
-        root.clearTrouble();
+        root.errorText = "";
         syncCurrentSession();
     }
 
@@ -1100,7 +1100,7 @@ function onPanelClosed() {
             }
         }
 
-        root.clearTrouble();
+        root.errorText = "";
         const nowMs = Date.now();
         const timeStr = formatTime(nowMs);
         const userImg = root.pendingImage;
@@ -1160,7 +1160,7 @@ function onPanelClosed() {
             return;
         }
         const mode = here ? root.mode : (bg.mode || "chat");
-        if (here) root.clearTrouble();
+        if (here) errorText = "";
         root.discardDraft = false;
         root.draftSessionId = sid;
         root.draft = Turn.newAssistant(model, Date.now());
@@ -1201,7 +1201,7 @@ function onPanelClosed() {
     function askAgent(who, sid, model, msgs, summary, upTo, mode) {
         const sent = Turn.toApiMessagesWithIndex(msgs.slice(upTo), upTo);
         root.draftSessionId = sid;
-        if (sid === root.activeSessionId) root.clearTrouble();
+        if (sid === root.activeSessionId) root.errorText = "";
         if (AssistantAgents.looked && !AssistantAgents.stateOf(who)) { root.agentFailed(who, "off", "", 0); return; }
         root.discardDraft = false;
         root.draft = Object.assign(Turn.newAssistant(model, Date.now()), { agent: who });
