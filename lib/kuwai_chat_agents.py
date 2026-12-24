@@ -391,11 +391,11 @@ class OpenCode:
     def given(self):
         rules = {"websearch": "allow", "webfetch": "ask"}
         if self.mode != "chat":
-            rules.update({k: "ask" for k in ("read", "edit", "shell", "glob", "grep")})
-        own = {"system": SYSTEM + (CHAT if self.mode == "chat" else WORK), "mode": "primary", "description": "kuwai's assistant",
+            rules.update({"read": "allow", "glob": "allow", "grep": "allow", "edit": "ask"})
+        own = {"system": SYSTEM + (CHAT if self.mode == "chat" else WORK + " You have no shell."), "mode": "primary", "description": "kuwai's assistant",
                "permissions": [{"action": a, "resource": "*", "effect": e} for a, e in [("*", "deny"), *rules.items()]]}
-        config = {"$schema": "https://opencode.ai/config.json", "share": "disabled", "default_agent": "kuwai", "agents": {"kuwai": own},
-                  "permissions": own["permissions"]}
+        config = {"$schema": "https://opencode.ai/config.json", "share": "disabled", "update": "disable", "snapshots": False,
+                  "default_agent": "kuwai", "agents": {"kuwai": own, "title": {"disabled": True}}, "permissions": own["permissions"]}
         return {HOME / ".config/opencode/opencode.json": json.dumps(config)}
 
     def env(self):
@@ -515,12 +515,10 @@ class OpenCode:
         given = call.get("rawInput") or {}
         if given.get("url"):
             return call.get("toolCallId"), "link", "", given["url"]
-        if call.get("kind") == "execute" or given.get("command"):
-            return call.get("toolCallId"), "command", given.get("description") or "", given.get("command") or call.get("title") or ""
         if call.get("kind") == "edit":
             diffs = [f"{c.get('path')}\n{c.get('newText')}" for c in call.get("content") or [] if c.get("type") == "diff"]
-            return call.get("toolCallId"), "write", "Change files in this chat's folder", "\n".join(diffs) or str(given.get("filePath") or call.get("title") or "")
-        return call.get("toolCallId"), "read", "Look in this chat's folder", call.get("title") or ""
+            return call.get("toolCallId"), "write", "Change files in this chat's folder", "\n".join(diffs).replace("/work/", "", 1) or str(given.get("filePath") or call.get("title") or "")
+        return None
 
     def reply(self, p, yes):
         want = "allow_once" if yes else "reject_once"
@@ -680,7 +678,7 @@ class Link:
             return
         key, kind, summary, detail = wants
         names = {"command": ("command_execution", "Running a command"), "write": ("file_change", "Writing a file"), "link": ("dynamic_tool_call", "Reading a page")}
-        item = self.items.start(key, *names.get(kind, ("dynamic_tool_call", "Looking in the folder")))
+        item = self.items.start(key, *names.get(kind, ("dynamic_tool_call", "Using the network")))
         self.n += 1
         self.pending = {"id": f"q{self.n}", "rpc": msg["id"], "params": msg.get("params") or {}, "until": time.monotonic() + APPROVE_S}
         emit({"type": "request.opened", "id": self.pending["id"], "itemId": item, "kind": kind, "summary": str(summary)[:200], "detail": str(detail)})
