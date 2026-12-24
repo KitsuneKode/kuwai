@@ -50,6 +50,7 @@ ShellRoot {
     readonly property var screenDimmer: Settings.screenDim ? Display : null
     readonly property int trayItems: Tray.items.length
     readonly property var powerMode: PowerMode
+    readonly property var gpuTrip: GpuTrip
     readonly property var audioGuard: AudioGuard
     readonly property var commandDone: CommandDone
     readonly property var greeterSync: GreeterSync

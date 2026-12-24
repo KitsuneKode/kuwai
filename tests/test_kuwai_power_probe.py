@@ -181,3 +181,43 @@ def test_suspended_and_idle_rtd3_avoid_waking_or_pinging_gpu(tmp_path, monkeypat
     (dev / "power_state").write_text("D3cold\n")
     snap = probe.sample(now=34.0, allow_smi=True)["gpu"]
     assert snap["smi"] is None and probe.cached_smi is None
+
+
+def on_a_trip(tmp_path, monkeypatch, status=("active",), battery="Discharging", control="auto", holders=("Hyprland", "steam"), intel=True, screen=""):
+    mod = load_probe()
+    sysfs = tmp_path / "sys"
+    card, bat = sysfs / "bus/pci/devices/0000:01:00.0", sysfs / "class/power_supply/BAT0"
+    files = {card / "vendor": "0x10de", card / "class": "0x030000", card / "power/control": control, card / "power/runtime_status": status[0],
+             bat / "status": battery, bat / "charge_now": "2500000", bat / "current_now": "-1500000", bat / "voltage_now": "16000000"}
+    if intel:
+        files |= {sysfs / "bus/pci/devices/0000:00:02.0/vendor": "0x8086", sysfs / "bus/pci/devices/0000:00:02.0/class": "0x030000"}
+    for path, text in files.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text + "\n")
+    left = list(status[1:])
+
+    def sleep(_):
+        if left:
+            (card / "power/runtime_status").write_text(left.pop(0) + "\n")
+    monkeypatch.setattr(mod.time, "sleep", sleep)
+    monkeypatch.setattr(mod, "read_nvidia_holders", lambda proc: list(holders))
+    monkeypatch.setattr(mod, "read_card_connectors", lambda *a: [screen] if screen else [])
+    monkeypatch.setattr(mod, "read_nvidia_smi", lambda: {"powerW": 9.0})
+    monkeypatch.setattr(mod, "compute_users", lambda: ["ollama"])
+    return mod.trip(str(sysfs), str(tmp_path / "proc"))
+
+
+def test_a_trip_names_who_keeps_the_card_on_and_what_it_draws(tmp_path, monkeypatch):
+    assert on_a_trip(tmp_path, monkeypatch) == {"desktop": True, "apps": ["steam"], "cardW": 9.0, "leftWh": 40.0, "drawW": 24.0}
+
+
+def test_a_service_of_another_user_is_still_named(tmp_path, monkeypatch):
+    got = on_a_trip(tmp_path, monkeypatch, holders=())
+    assert got["apps"] == ["ollama"] and not got["desktop"]
+
+
+def test_a_trip_says_nothing_when_the_card_can_sleep_or_must_not(tmp_path, monkeypatch):
+    quiet = [{"status": ("suspended",)}, {"status": ("active", "active", "suspended")}, {"battery": "Charging"}, {"control": "on"},
+             {"intel": False}, {"screen": "HDMI-A-1"}]
+    for n, case in enumerate(quiet):
+        assert on_a_trip(tmp_path / str(n), monkeypatch, **case) == {}, case

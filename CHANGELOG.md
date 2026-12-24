@@ -82,6 +82,11 @@ is listed here.
 - Clicking a mail or GitHub notification opens its page again after the feeds were
   restarted, and marks it read.
 
+### The graphics card that stays on
+- On a laptop with two graphics cards, kuwai looks once after you unplug. If the
+  NVIDIA card can't sleep, it says which app or that the desktop keeps it on, about
+  how much battery time that costs, and what ends it. It says so once per trip.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

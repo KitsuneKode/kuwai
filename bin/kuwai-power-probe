@@ -365,11 +365,72 @@ class Probe:
         }
 
 
+DESKTOP = {"Hyprland", "qs", "quickshell", ".quickshell-wra", "Xwayland"}
+TRIP_LOOKS = 4
+
+
+def other_graphics(sysfs):
+    return any(read_text(f"{dev}/class").startswith("0x03") and read_text(f"{dev}/vendor") in ("0x8086", "0x1002")
+               for dev in glob.glob(f"{sysfs}/bus/pci/devices/*"))
+
+
+def battery_now(bat):
+    """(what is left in Wh, what the computer draws in W), or None while it isn't running down."""
+    if not bat or read_text(f"{bat}/status") != "Discharging":
+        return None
+    volts = (read_int(f"{bat}/voltage_now") or 0) / 1e6
+    energy, power = read_int(f"{bat}/energy_now"), read_int(f"{bat}/power_now")
+    if energy is None:
+        energy = (read_int(f"{bat}/charge_now") or 0) * volts
+    if power is None:
+        power = (read_int(f"{bat}/current_now") or 0) * volts
+    return energy / 1e6, abs(power) / 1e6
+
+
+def compute_users():
+    try:
+        r = subprocess.run(["nvidia-smi", "--query-compute-apps=process_name", "--format=csv,noheader"],
+                           capture_output=True, text=True, timeout=2, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return sorted({os.path.basename(line.strip()) for line in r.stdout.splitlines() if line.strip().startswith("/")}) if r.returncode == 0 else []
+
+
+def trip(sysfs="/sys", proc="/proc", wait=5.0):
+    """Who keeps the NVIDIA card awake on battery, and what it draws. {} when it sleeps, can't sleep here, or drives a screen."""
+    card, bat = find_nvidia_pci(sysfs), find_battery(sysfs)
+    if not card or not bat or not other_graphics(sysfs) or read_text(f"{card}/power/control") != "auto":
+        return {}
+    draws = []
+    for look in range(TRIP_LOOKS):
+        if look:
+            time.sleep(wait)
+        now = battery_now(bat)
+        if not now or read_text(f"{card}/power/runtime_status") != "active":
+            return {}
+        draws.append(now)
+    if read_card_connectors(sysfs, card):
+        return {}
+    holders = read_nvidia_holders(proc)
+    apps = [h for h in holders if h not in DESKTOP]
+    if not holders:
+        apps = compute_users()
+    if not holders and not apps:
+        return {}
+    smi = read_nvidia_smi() or {}
+    return {"desktop": len(apps) < len(holders), "apps": apps, "cardW": smi.get("powerW"),
+            "leftWh": round(draws[-1][0], 2), "drawW": round(sum(w for _, w in draws) / len(draws), 2)}
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--trip", action="store_true")
     ap.add_argument("--stream", action="store_true")
     ap.add_argument("--interval", type=float, default=1.0)
     args = ap.parse_args()
+    if args.trip:
+        print(json.dumps(trip()), flush=True)
+        return
     probe = Probe()
     if not args.stream:
         probe.sample(allow_smi=False)

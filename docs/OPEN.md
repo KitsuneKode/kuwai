@@ -20,7 +20,6 @@ Take a line out in the commit that finishes it. Add a line only for something so
 | Gamescope and a better Game Bar | `kuwai game`, Game Bar, 30-second clip | Scaling and HDR through gamescope, a controller, sound in clips, the moment that just passed | M |
 | Subtitles on every film site | CC works where the page has a switch: YouTube in Chrome, and in Zen while accessibility is on | Sites with a subtitles menu (Netflix, Prime Video), and Zen with accessibility off. Both need an extension or a slower browser | M |
 | Attach a file to a mail reply | A reply says when a promised file isn't there | Choosing a file for it | S |
-| The graphics card that stays on | kuwai keeps the card it started with until you log out | Say so after unplugging, with what it costs | S |
 | Which Bluetooth device wins | Each app can remember an output | An order you choose | M |
 | Progress of a long command | The end shows in the notch | How far it is | M |
 | Parts of kuwai for Omarchy | All of kuwai runs over Omarchy | Single parts an Omarchy user can add | L |
