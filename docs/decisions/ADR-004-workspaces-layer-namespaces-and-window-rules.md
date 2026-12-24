@@ -84,6 +84,9 @@ workspaces, layers, window actions, and input:
      a share picker or another viewer is there or the shell hasn't said yet.
      Mute notifications once a capture has run for 2.5 s. A viewer is gone when
      its process or its PipeWire node is gone, not when its frames pause.
+     Hyprland 0.57.2 never covers a layer's popups outside the layer's own box,
+     and moves the box of a window's popup by the monitor's position the wrong
+     way (`renderMonitor`, `hidePopups`), so keep private text out of popups.
    - Suppress unsolicited `maximize` events globally; disable shadows on tiled
      windows (`flat-tiles`); apply `opaque` plus `1 override 1 override 1 override`
      in `focus` mode so per-app opacity rules do not make windowed browsers

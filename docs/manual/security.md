@@ -113,7 +113,8 @@ kuwai uncover grim ~/desk.png
 - Chat or a password manager in a browser tab, and chat apps that aren't in the list above, such as Slack, Element and Beeper.
 - Sound, and any file, link or text you share yourself.
 - Your real screen: a photo of it, a projector or TV you plug in, and recorders that read the picture straight from the graphics card, such as `gpu-screen-recorder` recording a whole screen.
-- A few pixels at the rounded corners of a black box can have a tint of the colour underneath. No text or picture gets through.
+- Menus and tooltips that open outside their own window. Hyprland 0.57.2 puts the black box for a private app's menu in the wrong place on any screen that isn't at the top left of your layout, so a menu there can be seen. A tooltip that reaches past the edge of a kuwai panel is not covered on any screen. Messages and notifications are never in one.
+- A line one pixel wide at the edge of a black box, or a few pixels at its rounded corners, can show the colour underneath. No text or picture gets through.
 - If another program starts to record without the share dialog in the same moment as your own screenshot, or while Mission Control is open, it can get pictures without the cover until kuwai tells the two apart. Mission Control lifts it for windows only.
 - After a minute without a new picture, a recorder kuwai doesn't know by name no longer counts as watching. The cover stays on, but a screenshot of yours lifts it for everyone.
 
