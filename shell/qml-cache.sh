@@ -14,13 +14,13 @@ qml_cache() {
         } 2>/dev/null | sha256sum | cut -c1-16
     )
     qc_link=$2/$qc_id
-    mkdir -p -m 700 -- "$2" "$qc_link" 2>/dev/null
+    (umask 077 && mkdir -p -- "$qc_link") 2>/dev/null
     qml_cache_ours "$qc_link" || return 0
     [ "$(readlink -- "$qc_link/qs")" = "$qc_src" ] || ln -sfn -- "$qc_src" "$qc_link/qs" 2>/dev/null || return 0
     exec 8<"$qc_link"
 
-    mkdir -p -m 700 -- "$3" 2>/dev/null
-    if qml_cache_ours "$3" && mkdir -p -m 700 -- "$3/$qc_id" 2>/dev/null && qml_cache_ours "$3/$qc_id"; then
+    (umask 077 && mkdir -p -- "$3") 2>/dev/null
+    if qml_cache_ours "$3" && (umask 077 && mkdir -p -- "$3/$qc_id") 2>/dev/null && qml_cache_ours "$3/$qc_id"; then
         touch -c -- "$3/$qc_id"
         exec 9<"$3/$qc_id"
         qml_cache_prune "$3"
@@ -30,8 +30,8 @@ qml_cache() {
 }
 
 qml_cache_ours() {
-    [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] && [ -r "$1" ] && [ -w "$1" ] && [ -x "$1" ] || return 1
-    case $(stat -c %a -- "$1") in *00) ;; *) return 1 ;; esac
+    [ -d "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] && [ -w "$1" ] && [ -x "$1" ] || return 1
+    case $(stat -c %u:%a -- "$1") in "$(id -u)":*00) ;; *) return 1 ;; esac
 }
 
 qml_cache_prune() {

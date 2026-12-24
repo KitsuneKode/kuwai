@@ -102,6 +102,9 @@ def run_compile_gate(temp_root: Path, shell_dir: Path, entry: str, timeout_s: in
     run_dir = temp_root / "run"
     home.mkdir(exist_ok=True)
     run_dir.mkdir(mode=0o700, exist_ok=True)
+    modules = temp_root / "qml"
+    modules.mkdir(exist_ok=True)
+    (modules / "qs").symlink_to(shell_dir)
 
     env = {
         "PATH": "/usr/bin:/bin",
@@ -117,7 +120,8 @@ def run_compile_gate(temp_root: Path, shell_dir: Path, entry: str, timeout_s: in
         "KUWAI_GREETER_USER": "nobody",
         "QT_QUICK_BACKEND": "software",
         "QSG_RENDER_LOOP": "basic",
-        "KUWAI_LOADTEST_DIR": str(shell_dir),
+        "KUWAI_LOADTEST_DIR": str(modules / "qs"),
+        "QML_IMPORT_PATH": str(modules),
         "KUWAI_LOADTEST_FILES": json.dumps(files),
         "LANG": "C.UTF-8",
     }

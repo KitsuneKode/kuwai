@@ -40,6 +40,7 @@ def run(env_extra: dict, out_dir: Path) -> dict:
         for name, body in (("Island", "function close() {}"), ("Goodbye", "function run(kind, cmd) {}")):
             (app / f"shell/services/{name}.qml").write_text(
                 f"pragma Singleton\nimport Quickshell\nSingleton {{ {body} }}\n")
+        subprocess.run([ROOT / "bin/kuwai-qmldir", "--write", "--shell", app / "shell"])
         (app / "shell/tr-probe.qml").write_text((ROOT / "tests/ui/tr-probe.qml").read_text())
         helpers = app / "bin"
         helpers.mkdir()
