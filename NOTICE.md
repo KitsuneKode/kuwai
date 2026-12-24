@@ -31,7 +31,7 @@ kuwai's craft, motion, and documentation take inspiration from several standout 
 
 - **[Sonner](https://sonner.emilkowal.ski/)** (Emil Kowalski) — notification toast stacking, spring physics, and damped swipe-to-dismiss choreography.
 - **[Rex](https://rex.sh/)** — quiet editorial landing typography, WebGL2 filmed software loops, and agent-native Markdown documentation.
-- **[gyotaku](https://github.com/dmmulroy/gyotaku)** — visual README clarity and measured benchmark tables.
+- **[gyotaku](https://github.com/xevrion/gyotaku)** — visual README clarity and measured benchmark tables.
 - **[Omarchy](https://omarchy.org/)** — Arch Linux desktop tuning patterns and system drop-in conventions.
 - **[pocket-dots](https://github.com/pocket-dots)** & **Panacea** — Hyprland desktop polish and Wayland island workflow explorations.
 

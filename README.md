@@ -177,4 +177,4 @@ One person builds it. What helps most, in this order:
 
 kuwai ships Geist and Geist Mono (SIL Open Font License) and Phosphor icons (MIT). Wallpapers aren't in this repository: `kuwai-theme install` downloads them, checks each one, and credits every photographer, artist and licence in `themes/*/CREDITS.txt`. Other icon sets, glyph data and brand marks keep their own terms ([NOTICE.md](NOTICE.md)).
 
-Design craft, motion and documentation learned from [Sonner](https://sonner.emilkowal.ski/), [Rex](https://rex.sh/), [gyotaku](https://github.com/dmmulroy/gyotaku), [Omarchy](https://omarchy.org/), [pocket-dots](https://github.com/pocket-dots) and Panacea. See [NOTICE.md](NOTICE.md).
+Design craft, motion and documentation learned from [Sonner](https://sonner.emilkowal.ski/), [Rex](https://rex.sh/), [gyotaku](https://github.com/xevrion/gyotaku), [Omarchy](https://omarchy.org/), [pocket-dots](https://github.com/pocket-dots) and Panacea. See [NOTICE.md](NOTICE.md).
