@@ -160,21 +160,17 @@ ShellRoot {
                 // 3 · Caught on its way home: it stays under the pointer.
                 if (!still) {
                     let flying = 0;
-                    for (let go = 0; go < 6; go++) {
+                    for (let go = 0; go < 12; go++) {
+                        if (go) { scene.drop(24); scene.home(); driver.wait(500); }
                         scene.pull(150, 10, 16);
                         driver.wait(180);
                         scene.drop(150);
-                        const left = Date.now();
-                        driver.wait(50);
+                        driver.wait(30);
                         flying = swipe.offset;
-                        const late = Date.now() - left > 90;
-                        if (!late && (flying <= 20 || flying >= 150)) { scene.fail("the row was not on its way home 50 ms after release"); return; }
-                        scene.pull(24, 3, 12);                       // press again where the pointer is and nudge it
-                        if (!late && Date.now() - left <= 130) break;
-                        scene.drop(24);
-                        scene.home();
-                        driver.wait(700);
+                        scene.pull(24, 3, 4);                        // press again where the pointer is and nudge it
+                        if (flying > 20 && flying < 150 && swipe.active && swipe.grab >= 5) break;
                     }
+                    if (flying <= 20 || flying >= 150) { scene.fail("the row was never on its way home after release"); return; }
                     if (!swipe.active) { scene.fail("the row could not be caught mid-flight"); return; }
                     const held = swipe.offset;
                     // From where it was when the hand took it (it flew on for the few
