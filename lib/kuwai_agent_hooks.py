@@ -2,7 +2,7 @@
 
 An agent's settings are changed only when the owner asks (`kuwai agents connect NAME`). What was there stays,
 the first copy is kept beside it, and a file that can't be read is left alone. `kuwai agents disconnect NAME`
-takes out only what kuwai added.
+takes out only what kuwai added. `--answer` also lets the island answer that agent's questions, `--no-answer` ends that.
 """
 import argparse
 import json
@@ -21,6 +21,8 @@ from kuwai_agent_registry import AGENTS, agent_for, command_path
 MARK = "kuwai-agent-hook"
 PLUGINS = Path(__file__).resolve().parent / "agent-hooks"
 FULL = "Finished, needs you, failed"
+ANSWERS = "--ask answer"
+ANSWER_TIMEOUT_S = 60
 HOOKS = {a["id"]: a["hook"] for a in AGENTS if "hook" in a}
 NO_HOOKS = {a["id"]: a["hookGap"] for a in AGENTS if "hookGap" in a}
 
@@ -102,12 +104,25 @@ def without(entries):
     return kept
 
 
-def command(agent, event, hook):
-    return shlex.join([hook, "--agent", agent, "--event", event])
+def command(agent, event, hook, answer=False):
+    return shlex.join([hook, "--agent", agent, "--event", event, *(ANSWERS.split() if answer and event == "PermissionRequest" else [])])
 
 
-def merged(agent, path, hook):
+def answering(path):
+    text = read(path)
+    return MARK in text and (ANSWERS in text or "const ANSWER = true" in text)
+
+
+def entry(agent, event, hook, answer):
+    """One hook as the agent's settings name it, with room for the island's own wait where it answers."""
+    said = command(agent, event, hook, answer)
+    return {"command": said, **({"timeout": ANSWER_TIMEOUT_S} if ANSWERS in said else {})}
+
+
+def merged(agent, path, hook, answer=None):
     """The whole text of the settings file with kuwai's hooks in it; with no hook given, without them."""
+    if answer is None:
+        answer = bool(hook) and answering(path)
     spec, shape = HOOKS[agent], HOOKS[agent]["shape"]
     if spec.get("own"):
         if path.exists() and MARK not in read(path):
@@ -115,10 +130,10 @@ def merged(agent, path, hook):
         if not hook:
             return None
     if shape == "source":
-        return (PLUGINS / spec["source"]).read_text(encoding="utf-8").replace('"@HOOK@"', json.dumps(hook))
+        return (PLUGINS / spec["source"]).read_text(encoding="utf-8").replace('"@HOOK@"', json.dumps(hook)).replace('"@ANSWER@"', json.dumps(answer))
     if shape == "kiro":
-        return dump({"version": "v1", "hooks": [{"name": "kuwai " + ev, "trigger": ev, "action": {"type": "command", "command": command(agent, ev, hook)}}
-                                                for ev in spec["events"]]})
+        return dump({"version": "v1", "hooks": [{"name": "kuwai " + ev, "trigger": ev, "action": {"type": "command", "command": one.pop("command")}, **one}
+                                                for ev in spec["events"] for one in [entry(agent, ev, hook, answer)]]})
     if shape == "copilot":
         return dump({"version": 1, "hooks": {ev: [{"type": "command", "bash": command(agent, ev, hook)}] for ev in spec["events"]}})
     if shape == "toml":
@@ -140,7 +155,7 @@ def merged(agent, path, hook):
     for ev in spec["events"] if hook else []:
         if not isinstance(top.get(ev, []), list):
             raise Refused(f"{path} isn't in the form kuwai expects, so it was left as it is.")
-        one = {"command": command(agent, ev, hook)}
+        one = entry(agent, ev, hook, answer)
         top.setdefault(ev, []).append(one if shape == "flat" else {"hooks": [{"type": "command", **one}]})
     if top is not doc:
         if top or "hooks" in doc:
@@ -166,9 +181,9 @@ def dump(value):
     return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
 
 
-def change(agent, home, hook, dry_run=False):
+def change(agent, home, hook, dry_run=False, answer=None):
     """Every file is worked out before the first one is written, so a refusal changes nothing."""
-    plan = [(p, merged(agent, p, hook)) for p in places(agent, home) if hook or p.exists()]
+    plan = [(p, merged(agent, p, hook, answer)) for p in places(agent, home) if hook or p.exists()]
     for path, text in [] if dry_run else plan:
         if text is None:
             path.unlink(missing_ok=True)
@@ -187,12 +202,43 @@ def connected(agent, home):
     return bool(got) and all(got)
 
 
+def answered(agent, home):
+    """Whether the island may answer this agent: every one of its settings files says so."""
+    if not HOOKS.get(agent, {}).get("answers"):
+        return False
+    try:
+        return all(answering(p) for p in places(agent, home))
+    except Refused:
+        return False
+
+
+def note_answers(home):
+    """Tells the running shell which agents it may answer, so it listens for them and for no others."""
+    path = Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state") / "kuwai/agent-answers.json"
+    text = dump({"agents": [a["id"] for a in AGENTS if answered(a["id"], home)]})
+    if text != (read(path) if path.exists() else dump({"agents": []})):
+        write(path, text)
+
+
+def no_answer(a):
+    return HOOKS.get(a["id"], {}).get("noAnswer") or NO_HOOKS.get(a["id"], "")
+
+
+def about_answers(a):
+    """What letting the island answer changes for this agent."""
+    name, first = a["name"], a["id"] != "opencode"
+    then = " " + HOOKS[a["id"]]["then"] if HOOKS[a["id"]].get("then") else ""
+    return (f"When {name} needs a yes or no, the island asks you {'first, for up to 45 seconds. After that' if first else 'too, for up to 45 seconds. The whole time'}, "
+            f"{name} asks in its own window{' as before' if first else ''}.{then}")
+
+
 def status(home):
     rows = []
     for a in AGENTS:
         spec = HOOKS.get(a["id"])
         rows.append({"id": a["id"], "name": a["product"], "installed": bool(command_path(a["commands"], home)), "hooks": bool(spec),
-                     "connected": connected(a["id"], home), "says": spec["says"] if spec else "",
+                     "connected": connected(a["id"], home), "canAnswer": bool(spec and spec.get("answers")), "answers": answered(a["id"], home),
+                     "noAnswer": no_answer(a), "about": about_answers(a) if spec and spec.get("answers") else "", "says": spec["says"] if spec else "",
                      "gap": spec.get("gap", "") if spec else NO_HOOKS.get(a["id"], "")})
     return rows
 
@@ -206,6 +252,8 @@ def show(rows):
     for r in here:
         state = "connected" if r["connected"] else "not connected" if r["hooks"] else "no hooks"
         out.append("  ".join([r["name"].ljust(wide), state.ljust(13), r["says"] or r["gap"]]).rstrip())
+        if r["connected"] and r["canAnswer"]:
+            out.append(" " * (wide + 17) + ("The island can answer it." if r["answers"] else f"To answer it from the island: kuwai agents connect {r['id']} --answer"))
         if r["says"] and r["gap"]:
             out.append(" " * (wide + 17) + r["gap"])
     free = [r["id"] for r in here if r["hooks"] and not r["connected"]]
@@ -224,6 +272,8 @@ def main(argv=None):
         v = sub.add_parser(verb, help=text)
         v.add_argument("name", nargs="+")
         v.add_argument("--dry-run", action="store_true", help="show the files and change nothing")
+        if verb == "connect":
+            v.add_argument("--answer", action=argparse.BooleanOptionalAction, help="let the island answer when this agent asks for a yes or no")
     sub.add_parser("run", help="start an agent that has no hooks, so the island knows when it ends: kuwai agents run NAME [ARGS]")
     args = p.parse_args(argv)
     home = Path(os.environ.get("HOME") or Path.home())
@@ -233,15 +283,21 @@ def main(argv=None):
         return 0
     if args.verb == "run":
         p.error("name an agent, as in: kuwai agents run aider")
-    failed = 0
+    failed, answer = 0, getattr(args, "answer", None)
     for name in args.name:
         a = agent_for(name)
         if not a or a["id"] not in HOOKS:
             print(NO_HOOKS.get(a["id"]) if a else f"kuwai doesn't know an agent called {name}.", file=sys.stderr)
             failed = 1
             continue
+        if answer and not HOOKS[a["id"]].get("answers"):
+            print(f"The island can't answer {a['product']}. {no_answer(a)} Nothing was changed.", file=sys.stderr)
+            failed = 1
+            continue
         try:
-            plan = change(a["id"], home, hook_command() if args.verb == "connect" else "", args.dry_run)
+            plan = change(a["id"], home, hook_command() if args.verb == "connect" else "", args.dry_run, answer)
+            if not args.dry_run:
+                note_answers(home)
         except (Refused, OSError) as err:
             print(err if isinstance(err, Refused) else f"{a['product']}'s settings couldn't be changed: {err.strerror}.", file=sys.stderr)
             failed = 1
@@ -250,8 +306,10 @@ def main(argv=None):
         print(word + (": " + ", ".join(str(path) for path, _ in plan) if plan else ": nothing to change"))
         spec = HOOKS[a["id"]]
         if args.verb == "connect" and not args.dry_run:
+            if answer:
+                print(about_answers(a))
             print("Sessions already open pick it up the next time they start.")
-            for more in (spec.get("then"), spec.get("gap")):
+            for more in (None if answer else spec.get("then"), spec.get("gap")):
                 if more:
                     print(more)
     return failed

@@ -190,7 +190,7 @@ describe('a panel builds a view the first time it is shown', () => {
 
   test('an agent row that asks nothing builds no answer', () => {
     const agents = read('shell/modules/island/AgentsPanel.qml');
-    expect(agents).toContain('wanted: row.kittyAsks || !!row.t3Req || (!!st && !!st.done)');
+    expect(agents).toContain('wanted: !!row.ownShown || row.kittyAsks || !!row.t3Req || (!!st && !!st.done)');
     expect(agents).toContain('sourceComponent: AskAnswer {');
   });
 });

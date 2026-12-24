@@ -5,6 +5,20 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### Answer your agents from any terminal
+- When Claude Code, Codex, Qwen Code, Kiro, Devin or OpenCode needs a yes or no,
+  you can answer on the island, in any terminal. It is off until you turn it on:
+  `kuwai agents connect claude --answer`, or the switch in **Settings → Agents &
+  Assistant**.
+- An agent whose window you are in asks there, as before. So does one that asks
+  while the screen is locked, or that waited 45 seconds.
+- The other agents have no safe way to be answered from outside. `kuwai agents
+  connect NAME --answer` and Settings say why.
+- Changing an agent's own settings, or a file kuwai uses for this, now asks you to
+  hold the button.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

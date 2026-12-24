@@ -67,6 +67,7 @@
     "shell/config/agentRegistry.mjs",
     "shell/config/agentRegistryData.mjs",
     "shell/services/agentDesktops.mjs",
+    "shell/services/agentAnswers.mjs",
     "shell/services/agents.mjs",
     "shell/services/ai/chatstore.mjs",
     "shell/services/ai/fileChip.mjs",

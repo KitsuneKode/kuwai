@@ -61,6 +61,26 @@ comes from the agent's own hook once connected:
 | Aider | with `kuwai agents run` | no | with `kuwai agents run` | Aider can only run a command when it waits for you, and that command isn't told which session. |
 | Crush | with `kuwai agents run` | no | with `kuwai agents run` | No documented hook was found for Crush. |
 
+### Which ones the island can answer
+
+Off for every agent until the owner turns it on (`kuwai agents connect NAME
+--answer`). Only an event the maker documents as running when the agent is about
+to ask is used. The time limit kuwai writes is 60 s, longer than its own 45 s wait.
+
+| Agent | Answered with | While the island asks, its terminal |
+|---|---|---|
+| Claude Code, Codex, Qwen Code, Kiro, Devin | the reply of its `PermissionRequest` hook | waits |
+| OpenCode | `ctx.permission.reply`, `once` or `reject` | asks too |
+
+| Agent | Why not |
+|---|---|
+| GitHub Copilot | Its hook runs before its own rules, so a yes would skip them. |
+| Gemini, Factory Droid | Their documentation says a hook can't answer. |
+| Grok Build, Kimi, Auggie | A hook can say no, never yes. |
+| Cursor, Antigravity, Amp | No event for their own question. |
+| Pi | It doesn't ask. |
+| Muse Code, fx, Goose, Mistral Vibe, Junie, Kilo Code, Aider, Crush | No documented hook. |
+
 "Limit reached" is told apart from "Failed" when the agent names a rate limit,
 a quota or billing. "Limit nearly reached" never comes from a hook: it comes
 from the usage windows in `bin/kuwai-usage` (T3 Code's providers, Devin, Kiro,
@@ -92,6 +112,24 @@ stateDiagram-v2
     Gone --> Working: kitty row revived, a new event
     Error --> Gone: dismissed
     Done --> [*]
+```
+
+## Chart: one question the island may answer
+
+The hook waits inside `lib/kuwai_agent_ask.py`; `shell/services/agentAnswers.mjs`
+decides. Every way out except the two answers prints nothing.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Asked: PermissionRequest, answering is on
+    Asked --> NoDecision: own window in front, window unknown, agent off, kirX has it, no word in 2 s
+    Asked --> Held: hold
+    Held --> Sent: Allow or Deny, same number, same words
+    Held --> NoDecision: 45 s, you go to its window, lock, shell gone, hook or agent gone
+    Sent --> Answered: the hook printed it and said so
+    Sent --> NoDecision: no word in 2 s, "Couldn't reach it"
+    NoDecision --> [*]: the agent asks in its terminal
+    Answered --> [*]
 ```
 
 ## Chart: the island
@@ -156,6 +194,9 @@ stateDiagram-v2
 - **Two agents at once.** One waiting and one working: the WANTS headline,
   count 1. Two waiting: "Approval 2", or "Needs you 2" when the kinds differ
   (`agents.mjs:348-357`). Two panes of one provider: one avatar, count 2.
+- **The same question twice.** While one is open, a second with the same session,
+  tool and words gets no decision at once: one card. kirX's hook in the same kitty
+  pane and an agent under T3 Code never reach kuwai's.
 - **Stale files.** Hook entries carry the owner's pid and start time and are
   pruned by `list` (only while one works or waits); kitty rows older than
   30 s are dropped; T3 checks its server's pid. A half-written file never

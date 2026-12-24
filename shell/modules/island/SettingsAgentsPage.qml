@@ -9,7 +9,7 @@ Column {
     spacing: 18
     readonly property var agents: AgentPrefs.rows(Providers.every, Limits.providers)
     readonly property int shownN: page.agents.filter(r => r.on).length
-    Component.onCompleted: { AgentPrefs.look(); Providers.refresh(false); }
+    Component.onCompleted: { AgentPrefs.look(); Providers.refresh(false); AgentAnswers.refresh(); }
 
     SettingsGroup {
         SettingsRow {
@@ -51,6 +51,33 @@ Column {
                         lead: Component { Item { width: Theme.sp(Theme.s5); height: 1 } }
                         Toggle { label: sub.account.name; on: sub.account.on; onToggled: AgentPrefs.set(sub.account.ref, !sub.account.on) }
                     }
+                }
+            }
+        }
+    }
+    SettingsGroup {
+        visible: AgentAnswers.ready
+        title: "Answer from the island"
+        SettingsRow {
+            label: "Allow and Deny"
+            detail: AgentAnswers.trouble || "For agents in any terminal. Turning one on adds kuwai to that agent’s own settings. Turning it off leaves it only saying what it’s doing."
+        }
+        Repeater {
+            model: AgentAnswers.agents.length
+            delegate: SettingsRow {
+                id: answers
+                required property int index
+                readonly property var agent: AgentAnswers.agents[index] || ({ id: "", name: "", canAnswer: false, answers: false, about: "", noAnswer: "" })
+                first: false
+                label: agent.name
+                detail: agent.canAnswer ? agent.about : agent.noAnswer
+                lead: Component { AgentMark { agent: answers.agent.id; name: answers.agent.name } }
+                Toggle {
+                    visible: answers.agent.canAnswer
+                    label: "Answer " + answers.agent.name + " from the island"
+                    on: answers.agent.answers
+                    enabled: AgentAnswers.changing === ""
+                    onToggled: AgentAnswers.set(answers.agent.id, !answers.agent.answers)
                 }
             }
         }

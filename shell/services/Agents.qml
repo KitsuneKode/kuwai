@@ -75,7 +75,7 @@ Singleton {
         onTriggered: if (!desktopInit.running) desktopInit.running = true
     }
 
-    readonly property var hooks: desktopFeed.filter(d => d && d.id && d.state && d.state !== "ready" && d.updated_at > 0 && root.now / 1000 - d.updated_at <= Math.min(Number(d.ttl) || 1800, 1800))
+    readonly property var hooks: AgentAnswers.overlay(desktopFeed).filter(d => d && d.id && d.state && d.state !== "ready" && d.updated_at > 0 && root.now / 1000 - d.updated_at <= Math.min(Number(d.ttl) || 1800, 1800))
 
     readonly property var panes: {
         const events = Kittymux.attention || [];
@@ -248,6 +248,7 @@ Singleton {
                 noticesReady: Moments.armed,
                 noticeVisible: Moments.now?.kind === "agent" && !!Moments.now.go,
                 desktop: root.desktop.length,
+                answers: { from: AgentAnswers.on, asking: AgentAnswers.asks.filter(a => AgentAnswers.askFor({ hook: { id: a.sid } }) === a).length },
                 next: root.next ? { src: root.next.src, word: root.next.word, title: root.next.title, who: Kittymux.agentLabel(root.next.agent) } : null
             });
         }

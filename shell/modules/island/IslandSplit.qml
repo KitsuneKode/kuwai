@@ -400,7 +400,8 @@ Item {
         const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
         const hook = r ? Kittymux.askFor(r) : null;
         const req = sess && sess.t3 ? sess.t3.request : null;
-        const a = hook ? Ap.parse({ what: hook.what, tool: hook.tool })
+        const own = AgentAnswers.askFor(sess);
+        const a = own ? Ap.parse({ what: own.what, tool: own.tool, kind: own.kind, exact: true }) : hook ? Ap.parse({ what: hook.what, tool: hook.tool })
             : req && req.prompt ? Ap.parse({ prompt: req.prompt, kind: req.kind })
             : r && Kittymux.canAnswer(r) ? Ap.parse({ what: r.question }) : null;
         return a && a.target ? a : null;

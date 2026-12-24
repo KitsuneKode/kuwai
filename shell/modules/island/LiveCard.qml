@@ -153,6 +153,7 @@ Item {
             what: a ? a.what : ""
             tool: a ? a.tool : ""
             kind: a ? a.kind : ""
+            exact: !!a && a.exact === true
             askId: a ? a.id : ""
             canAllow: !!a && a.canAllow
             until: a ? a.until : 0

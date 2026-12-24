@@ -20,11 +20,33 @@ For one that isn't in the list, such as `aider` or `goose`, start it with `kuwai
 
 | Where the agent runs | See it in the island | Allow or deny from the island |
 | --- | --- | --- |
-| Any connected agent, in any terminal | Yes | No. The island takes you to it |
-| Claude Code or Codex, in the kitty terminal | Yes | With [kirX](https://github.com/KitsuneKode/kirx) and its permission hook |
+| Claude Code, Codex, Qwen Code, Kiro, Devin or OpenCode, connected, in any terminal | Yes | Yes, once you turn it on |
+| Any other connected agent, in any terminal | Yes | No. The island takes you to it |
+| Claude Code or Codex, in the kitty terminal | Yes | Also with [kirX](https://github.com/KitsuneKode/kirx) and its permission hook |
 | Any agent in T3 Code | Yes | With a T3 Code token that may answer |
 
-To answer from the island in kitty, install kirX by following [its README](https://github.com/KitsuneKode/kirx#readme), then run `kirx hooks --install --ask`. `kirx hooks --remove` takes it out again. kirX is a separate free project by the same author.
+To turn it on for an agent:
+
+```sh
+kuwai agents connect claude --answer      # the island may answer this agent
+kuwai agents connect claude --no-answer   # it only says what it's doing again
+```
+
+**Settings → Agents & Assistant** has the same switch. Sessions already open pick it up the next time they start. Codex also asks you to trust the change once: open Codex and enter `/hooks`.
+
+From then on the agent asks on the island first. It asks in its own terminal instead when:
+
+- its window has the keyboard, or you go there while it waits
+- 45 seconds pass
+- the screen is locked, or kuwai isn't running
+- the question isn't about a command, a file or a web page
+- it runs in tmux or on another computer, where kuwai can't tell which window is its own
+
+OpenCode asks in both places at the same time. A **Deny** there also refuses the other questions open in that session.
+
+The other agents can't be answered from outside, and `kuwai agents connect NAME --answer` says why. For example, Gemini CLI has no way to do it, and with GitHub Copilot a yes from outside would skip your own rules.
+
+If you use kirX in kitty, it keeps answering there and you see one card. To set that up, install kirX by following [its README](https://github.com/KitsuneKode/kirx#readme), then run `kirx hooks --install --ask`. `kirx hooks --remove` takes it out again. kirX is a separate free project by the same author.
 
 ## Answer from the island
 
@@ -37,7 +59,9 @@ Commands that delete, force or need root say **Hold to allow**. Hold the button 
 
 With the panel open, `Ctrl+Enter` allows and `Ctrl+Backspace` denies. Plain `Enter` never answers.
 
-If you don't answer within 45 seconds, the agent asks in its own terminal as usual. The same happens while the screen is locked, or when a command is too long to show in full.
+For an edit, the card names the file, not the change. A command too long to show in full can only be denied, or opened in its terminal.
+
+If you don't answer within 45 seconds, the agent asks in its own terminal as usual. The same happens while the screen is locked.
 
 ## Let T3 Code answer too
 

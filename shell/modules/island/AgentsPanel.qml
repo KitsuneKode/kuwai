@@ -88,7 +88,7 @@ FocusScope {
     Timer { interval: 30000; repeat: true; running: ap.visible; onTriggered: ap.askModels() }
     property real now: Date.now()
     Timer { interval: 30000; repeat: true; running: ap.visible; triggeredOnStart: true; onTriggered: ap.now = Date.now() }
-    readonly property real nextExpiry: Object.values(Kittymux.asks || {}).map(a => Number(a.until || 0) * 1000).filter(u => u > ap.now).reduce((m, u) => Math.min(m, u), Infinity)
+    readonly property real nextExpiry: Object.values(Kittymux.asks || {}).concat(AgentAnswers.asks).map(a => Number(a.until || 0) * 1000).filter(u => u > ap.now).reduce((m, u) => Math.min(m, u), Infinity)
     Timer {
         running: ap.visible && Number.isFinite(ap.nextExpiry)
         interval: Number.isFinite(ap.nextExpiry) ? Math.max(Theme.durInstant, ap.nextExpiry - Date.now()) : Theme.panelPollMs
@@ -150,8 +150,8 @@ FocusScope {
                 cost: i ? ap.costOf(i.thread) : "",
                 room: i && !i.workspaceCredits && x.state === "limited" ? Providers.roomFor(i.provider) : "", reply: m.reply || "", steps: m.steps || [],
                 question: x.question || (ev && ev.severity === "needs-you" ? Notifs.readable(ev.body || "") : ""),
-                request: i ? i.request || null : null,
-                answerable: x.state === "needs" && (r ? Kittymux.canAnswer(r) : !!(i && i.request)),
+                request: i ? i.request || null : null, own: AgentAnswers.askFor(x),
+                answerable: x.state === "needs" && (AgentAnswers.askFor(x) ? true : r ? Kittymux.canAnswer(r) : !!(i && i.request)),
                 t: x.t, event: x.event, action: x.action, thread: x.thread, item: i,
                 windowClass: x.windowClass, ancestors: d?.ancestors || [], desktopId: x.desktopId, raw: r || d, sources: x.sources
             });
@@ -472,18 +472,24 @@ FocusScope {
                 readonly property bool dismissable: ap.canDismiss(modelData)
                 readonly property var menu: rowMenu
                 readonly property var askRaw: modelData.src === "kitty" ? modelData.raw : null
-                readonly property bool kittyAsks: !!askRaw && Kittymux.canAnswer(askRaw)
+                readonly property var own: modelData.own || null
+                property var lastOwn: null
+                onOwnChanged: if (own) lastOwn = own
+                readonly property var ownAnswer: lastOwn ? AgentAnswers.answers[lastOwn.id] || null : null
+                readonly property var ownShown: own || (ownAnswer ? lastOwn : null)
+                readonly property bool kittyAsks: !own && !!askRaw && Kittymux.canAnswer(askRaw)
                 readonly property var hookAsk: kittyAsks ? Kittymux.askFor(askRaw) : null
                 readonly property var t3Req: modelData.src === "t3" && needs && modelData.request ? modelData.request : null
                 property string t3ReqId: ""
                 onT3ReqChanged: if (t3Req && t3Req.id) t3ReqId = String(t3Req.id)
-                Component.onCompleted: if (t3Req && t3Req.id) t3ReqId = String(t3Req.id)
+                Component.onCompleted: { if (t3Req && t3Req.id) t3ReqId = String(t3Req.id); if (own) lastOwn = own; }
                 readonly property var answerBox: answerSlot.item
                 readonly property var answer: answerBox && answerSlot.visible ? answerBox : null
                 readonly property bool asking: !!answer && answer.asking
                 readonly property bool tinted: !!answer && (answer.answering || answer.phase === "failed")
                 function answerWith(choice) {
-                    if (kittyAsks) Kittymux.answer(askRaw, choice);
+                    if (own) AgentAnswers.answer(own.id, choice, own.what);
+                    else if (kittyAsks) Kittymux.answer(askRaw, choice);
                     else if (t3Req) ap.answerT3(modelData, choice === "allow" ? "accept" : "decline");
                 }
                 ContextMenu {
@@ -611,21 +617,23 @@ FocusScope {
                     }
                     Later {
                         id: answerSlot
-                        readonly property var st: row.askRaw ? Kittymux.answers[row.askRaw.key] || null
+                        readonly property var st: row.ownShown ? row.ownAnswer : row.askRaw ? Kittymux.answers[row.askRaw.key] || null
                             : row.t3ReqId ? ap.t3Answers[row.t3ReqId] || null : null
                         width: parent.width
-                        wanted: row.kittyAsks || !!row.t3Req || (!!st && !!st.done)
+                        wanted: !!row.ownShown || row.kittyAsks || !!row.t3Req || (!!st && !!st.done)
                         visible: wanted && !!item && item.showing && (item.what !== "" || item.kept !== "" || !item.canAllow)
                         sourceComponent: AskAnswer {
                             readonly property alias pointed: answerHover.hovered
-                            what: row.hookAsk ? String(row.hookAsk.what || "") : row.kittyAsks ? String(row.modelData.raw.question || "")
+                            what: row.ownShown ? row.ownShown.what : row.hookAsk ? String(row.hookAsk.what || "") : row.kittyAsks ? String(row.modelData.raw.question || "")
                                 : row.t3Req ? String(row.t3Req.prompt || "") : ""
-                            tool: row.hookAsk ? String(row.hookAsk.tool || "") : ""
-                            kind: row.t3Req ? String(row.t3Req.kind || "") : ""
-                            askId: row.t3Req ? String(row.t3Req.id || "") : row.hookAsk ? String(row.hookAsk.id || row.hookAsk.until || "") : ""
-                            canAllow: !row.t3Req || (what.trim() !== "" && what.length < 2000)
+                            exact: !!row.ownShown
+                            held: !!row.ownShown && row.ownShown.hold
+                            tool: row.ownShown ? row.ownShown.tool : row.hookAsk ? String(row.hookAsk.tool || "") : ""
+                            kind: row.ownShown ? row.ownShown.kind : row.t3Req ? String(row.t3Req.kind || "") : ""
+                            askId: row.ownShown ? row.ownShown.id : row.t3Req ? String(row.t3Req.id || "") : row.hookAsk ? String(row.hookAsk.id || row.hookAsk.until || "") : ""
+                            canAllow: row.ownShown ? !row.ownShown.cut : !row.t3Req || (what.trim() !== "" && what.length < 2000)
                             answer: answerSlot.st
-                            until: row.hookAsk && row.hookAsk.until ? row.hookAsk.until * 1000 : 0
+                            until: row.ownShown ? row.ownShown.until * 1000 : row.hookAsk && row.hookAsk.until ? row.hookAsk.until * 1000 : 0
                             now: ap.now
                             room: list.maxH - row.headH - lrow.line - answerSlot.y - Theme.s2 * 2 - Theme.s5
                             onAllow: row.answerWith("allow")

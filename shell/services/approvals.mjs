@@ -61,10 +61,13 @@ const RISKY_PATHS = [
     /(^|\/)\.git\/(hooks|config)(\/|$)/,
     /(^|\/)\.claude\/(settings[^/]*\.json|hooks)(\/|$)/,
     /(^|\/)\.codex\/(config\.toml|hooks[^/]*)(\/|$)/,
+    /(^|\/)\.(qwen|kiro|gemini|cursor|copilot|factory|kimi)\/(settings|hooks|mcp|config)[^/]*(\/|$)/,
+    /(^|\/)\.config\/(devin|opencode)(\/|$)/,
+    /(^|\/)\.local\/state\/kuwai(\/|$)/,
     /^\/(etc|usr|boot|bin|sbin|lib|lib64|var|opt|root)\//,
 ];
 const WRITES_TO = />{1,2}\|?\s*["']?[^\s"';&|)]+|\btee\s+(?:-\S+\s+)*["']?[^\s"';&|)]+/g;
-const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]|\udb40[\udc00-\udfff]/g;
+const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\u2800\u3164\ufeff\uffa0\ufff9-\ufffb]|\udb40[\udc00-\udfff]/g;
 
 /** @param {string} path */
 function sensitive(path) {
@@ -96,24 +99,34 @@ export function risky(text, kind) {
     return false;
 }
 
+const EXACT = /** @type {Record<string, AskKind>} */ ({ command: "run", write: "edit", read: "read", network: "net" });
+
 /**
- * @param {{what?: unknown, tool?: unknown, kind?: unknown, prompt?: unknown}} src
+ * `exact`: the words and the kind come from the agent's own request, so nothing in the words is taken for a label.
+ * @param {{what?: unknown, tool?: unknown, kind?: unknown, prompt?: unknown, exact?: boolean}} src
  * @returns {Ask}
  */
 export function parse(src) {
     const s = src || {};
     const raw = str(s.what || s.prompt).trim();
     const shown = raw.replace(HIDDEN, "\ufffd");
-    const what = shown.replace(/\s*[\r\n\u2028\u2029]\s*/g, " ⏎ ").replace(/\s+/g, " ").replace(/^allow\s+(?=[A-Za-z_]+:\s)/i, "").replace(/^([A-Za-z_]+:\s.*)\?$/, "$1");
+    const line = shown.replace(/\s*[\r\n\u2028\u2029]\s*/g, " ⏎ ").replace(/\s+/g, " ");
+    if (s.exact) {
+        const kind = EXACT[str(s.kind)] || "ask";
+        const files = kind === "edit" ? raw.split("\n").map(f => f.replace(/^(new|delete|move to) (?=[~/])/, "")) : [raw];
+        return { kind, icon: ICONS[kind], verb: VERBS[kind], target: line, risky: shown !== raw || kind === "ask" || files.some(f => risky(f, kind)) };
+    }
+    const what = line.replace(/^allow\s+(?=[A-Za-z_]+:\s)/i, "").replace(/^([A-Za-z_]+:\s.*)\?$/, "$1");
     const tool = str(s.tool).trim();
     const reqKind = str(s.kind).toLowerCase();
     let kind = /** @type {AskKind} */ ("ask");
     let target = what;
     const m = /^([A-Za-z_]+):\s+(.*)$/.exec(what);
-    if (m && (RUN_TOOLS.test(m[1]) || EDIT_TOOLS.test(m[1]) || /^(read|open|fetch)$/i.test(m[1]))) {
+    const runs = RUN_TOOLS.test(tool) || reqKind === "command";
+    if (m && (!runs || RUN_TOOLS.test(m[1])) && (RUN_TOOLS.test(m[1]) || EDIT_TOOLS.test(m[1]) || /^(read|open|fetch)$/i.test(m[1]))) {
         target = m[2];
         kind = RUN_TOOLS.test(m[1]) ? "run" : EDIT_TOOLS.test(m[1]) ? "edit" : /^read$/i.test(m[1]) ? "read" : /^fetch$/i.test(m[1]) ? "net" : "open";
-    } else if (RUN_TOOLS.test(tool) || reqKind === "command") kind = "run";
+    } else if (runs) kind = "run";
     else if (EDIT_TOOLS.test(tool) || reqKind === "write" || reqKind === "file-change" || reqKind === "edit") kind = "edit";
     else if (reqKind === "read") kind = "read";
     else if (reqKind === "network") kind = "net";
