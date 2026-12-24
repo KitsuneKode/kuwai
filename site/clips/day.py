@@ -15,7 +15,7 @@ SCALE = {"fox": {"wide": 6, "tall": 6}, "macro": {"wide": 5, "tall": 4}, "wide":
 THEMES = Path(os.environ.get("KUWAI_FILM_THEMES", "/home/kitsunekode/Depot2/kuwai-film/pictures"))
 OWN = ROOT / "shell/assets/wallpapers"
 PACKS = {"deep-field": "01-cosmic-cliffs", "earthlight": "11-sunrise-aurora-europe"}
-READ, GONE = f"{DIM}●{OFF}", f"{GREEN}✓{OFF}"
+READ = f"{DIM}●{OFF}"
 KITTY = ("font_family Geist Mono\nwindow_padding_width 22\ncursor_blink_interval 0\nconfirm_os_window_close 0\n"
          "background_opacity 1.0\nenable_audio_bell no\n")
 AGENTS = {"web": ("claude", "Faster sign-in"), "app": ("codex", "Search on phones"), "docs": ("gemini", "Billing guide")}
@@ -45,20 +45,12 @@ def place(s, title, x, y, wide, tall):
           f"hl.dispatch(hl.dsp.window.move({{ {pick}, x = {x}, y = {y} }}))")
 
 
-def focus(s, title):
-    s.lua(f'hl.dispatch(hl.dsp.focus({{ window = "title:^({title})$" }}))')
-
-
 def window(s, title, box, size, kind, words):
     page = s.home / f"{title.replace(' ', '-').lower()}.txt"
     page.write_text(words if isinstance(words, str) else json.dumps(words))
     s.jail("kitty", "--class", "film", "--title", title, "-o", f"font_size={size}", "python3", s.here / "pane.py", kind, f"/home/sbx/{page.name}",
            window=True)
     place(s, title, *box)
-
-
-def note(s, words, box, size=15):
-    window(s, "Release notes", box, size, "paper", f"{BOLD}Release notes{OFF}\n\n{words}")
 
 
 def session(s, name, rows, box, size=15):
@@ -172,7 +164,7 @@ def big(s):
     s.wait(1)
 
 
-ALLOW, DENY = (81, 154), (193, 154)
+ALLOW = 81, 154
 
 
 @shot("9:41:06", close="fox")
@@ -185,7 +177,7 @@ def fox(s):
     s.wait(0.4)
     s.ipc("test", "fox", "look")
     s.mark("look")
-    s.wait(0.75)
+    s.wait(0.55)
     team(s, "web", web=f"Allow Bash: {CLEAN}?")
     s.ipc("test", "fox", "needs")
     s.mark("asked")
@@ -194,12 +186,14 @@ def fox(s):
 
 @shot("9:41:12", close="macro")
 def ask(s):
+    session(s, "web", [*SIGNIN, {"cue": "ask"}, {"ask": CLEAN, "allow": BUILD, "deny": []}], (80, s.h + 40, 420, 300))
     team(s, "web")
     s.glide(s.w * 0.30, s.h * 0.62, 60)
     say(s, "kuwai set hoverDelay 400")
     s.wait(3)
     s.roll()
     s.wait(0.6)
+    cue(s, "ask")
     team(s, "web", web=f"Allow Bash: {CLEAN}?")
     s.mark("asked")
     s.wait(1.5)
@@ -246,7 +240,8 @@ def theme(s):
     s.wait(3)
     s.roll()
     s.wait(0.3)
-    tap(s, edge(s) - s.island()["frameBox"][2] + 90, 120, 620, "pick")
+    left = edge(s) - s.island()["frameBox"][2]
+    tap(s, left + (65 if tall(s) else 90), 100 if tall(s) else 120, 620, "pick")
     s.wait(0.25)
     tap(s, edge(s) - 176, 352, 480, "apply")
     s.wait(0.1)
@@ -269,7 +264,6 @@ def second(s):
 @shot("11:15:20", close="macro", look="deep-field")
 def call(s):
     caller(s.home / "mira.png")
-    editor(s, (70, 150, 640, 420) if not tall(s) else (40, 180, 460, 380), 11 if tall(s) else 14)
     s.glide(s.w * 0.60, s.h * 0.80, 60)
     s.wait(3)
     s.roll()
@@ -303,7 +297,7 @@ def back(s):
     s.wait(3.5)
 
 
-@shot("14:05:10", look="paper-fold-light")
+@shot("17:45:10", look="paper-fold-light")
 def undo(s):
     editor(s, (40, 130, 640, 460) if tall(s) else (60, 120, 640, 460), 14)
     away(s)
@@ -371,10 +365,8 @@ def phone(s):
     s.home_network()
     sign_in(s.home / "Sign in.png")
     s.jail("env", "GDK_BACKEND=wayland", "python3", s.here / "picture.py", "/home/sbx/Sign in.png", "215", window=True)
-    at = (90, 330) if tall(s) else (120, 190)
+    at = (90, 330) if tall(s) else (150, 170)
     place(s, "Sign in", *at, 215, 441)
-    if not tall(s):
-        session(s, "app", [f"{READ} Edit people.tsx   {GREEN}+18{OFF} {RED}-4{OFF}", f"{READ} Edit results.tsx  {GREEN}+7{OFF} {RED}-3{OFF}"], (690, 300, 520, 330), 17)
     team(s)
     s.glide(at[0] + 150, at[1] + 330, 60)
     s.wait(3)
@@ -393,7 +385,7 @@ def phone(s):
     s.wait(0.55)
     s.order(do="release")
     s.mark("drop")
-    s.wait(0.6)
+    s.wait(1.3)
     s.glide(s.w / 2 - 169, 159, 420)
     s.wait(0.12)
     s.click()
@@ -412,11 +404,11 @@ PLAN = f"{BOLD}Plan for spring{OFF}\n\n1  Ship the new sign-in\n2  Search on pho
 
 @shot("17:10:12", views=("own", "theirs"), look="paper-fold-light")
 def sharing(s):
-    window(s, "Plan", (50, 110, 620, 300) if tall(s) else (56, 96, 630, 496), 22, "still", PLAN)
+    window(s, "Plan", (50, 110, 620, 300) if tall(s) else (56, 150, 630, 340), 22, "still", PLAN)
     page = s.home / "chat.txt"
     page.write_text(CHAT)
     s.jail("kitty", "--class", "Signal", "--title", "Signal", "-o", "font_size=22", "python3", s.here / "pane.py", "still", "/home/sbx/chat.txt", window=True)
-    place(s, "Signal", *((50, 440, 620, 300) if tall(s) else (726, 96, 500, 496)))
+    place(s, "Signal", *((50, 440, 620, 300) if tall(s) else (726, 150, 500, 340)))
     team(s)
     s.glide(s.w * 0.5, s.h * 0.97, 60)
     s.jail("sh", "-c", "kitty --class hyprland-share-picker sh -c 'sleep 1.2' >/dev/null 2>&1 &")

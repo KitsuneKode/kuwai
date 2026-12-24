@@ -53,9 +53,6 @@ def play(rows, who):
             time.sleep(row)
         elif "cue" in row:
             cue(row["cue"])
-        elif "key" in row:
-            sys.stdin.read(1)
-            play(row["key"], who)
         else:
             show(f"{AMBER}◆{OFF} Wants to run\n  {BOLD}{row['ask']}{OFF}")
             said = ask(who["key"], who["agent"], row["ask"])
@@ -79,17 +76,6 @@ def agent():
           f"{DIM}●{OFF} Edit src/auth/login.tsx   {GREEN}+6{OFF} {RED}-9{OFF}\n", {"cue": "ask"},
           {"ask": COMMAND, "allow": [*build, f"{GREEN}✓{OFF} Build passed"], "deny": []}], {"key": "a1", "agent": "claude"})
     Path("/run/k/answered").touch()
-    time.sleep(600)
-
-
-def tests():
-    """A long job on the other computer. It counts whether or not anybody is looking."""
-    hide_cursor()
-    show(f"{BOLD}Move the tests to Bun{OFF}\n{DIM}Codex on studio{OFF}\n\n")
-    for n in range(96, 313):
-        done = round(n / 312 * 30)
-        print(f"\r{GREEN}{'▄' * done}{OFF}{FAINT}{'▄' * (30 - done)}{OFF}  {BOLD}{n}{OFF} of 312", end="", flush=True)
-        time.sleep(0.11)
     time.sleep(600)
 
 
@@ -125,4 +111,4 @@ def still():
 
 
 if __name__ == "__main__":
-    {"agent": agent, "session": session, "paper": paper, "still": still, "tests": tests, "chart": chart}[sys.argv[1]]()
+    {"agent": agent, "session": session, "paper": paper, "still": still, "chart": chart}[sys.argv[1]]()

@@ -1,7 +1,6 @@
 """Makes the launch film and its short clips from nothing: `python3 site/clips/launch.py`. Shots, camera, words and sound; `--draft` is quick and small."""
 import argparse
 import json
-import os
 import subprocess
 import sys
 import time
@@ -10,7 +9,7 @@ from pathlib import Path
 import stage
 from day import SCALE, SHOTS, dress
 from lens import FPS, render
-from reel import CLIPS, clip, entries, heard, length
+from reel import CLIPS, clip, entries, heard, length, told
 from score import score
 
 SIZE = {"wide": (2560, 1440), "tall": (1440, 2560)}
@@ -25,15 +24,16 @@ def shoot(name, shape, view, folder, draft=False, slower=1):
     """One take of one shot: the picture as drawn, and a note of when each frame was drawn and each thing happened."""
     shot, (wide, tall) = SHOTS[name], FILM[shape]
     scale, part = SCALE[shot["close"]][shape], 3 if draft else 1
-    began = time.monotonic()
+    began, note = time.monotonic(), folder / f"{name}-{shape}{'' if view == 'own' else '-' + view}.json"
+    note.unlink(missing_ok=True)
     with stage.Stage(wide // part, tall // part, scale=scale / part, share_privacy=len(shot["views"]) > 1, bare=view == "own", hour=shot["hour"], day=shot["day"],
                      slow=1 if draft else round(shot["slow"] * slower)) as s:
         dress(s, shot["look"])
-        s.take = folder / f"{name}-{shape}{'' if view == 'own' else '-' + view}.mkv"
+        s.take = note.with_suffix(".mkv")
         shot["act"](s)
         report = s.cut()
     report.update(scale=scale / part, took=round(time.monotonic() - began))
-    s.take.with_suffix(".json").write_text(json.dumps(report))
+    note.write_text(json.dumps(report))
     return report
 
 
@@ -67,6 +67,13 @@ def web(master, out, shape, long, budget):
         left.unlink()
 
 
+def captions(cues, out):
+    """The words and the sounds as a track a browser can show."""
+    def stamp(at):
+        return f"{int(at // 3600):02}:{int(at // 60 % 60):02}:{at % 60:06.3f}"
+    out.write_text("WEBVTT\n\n" + "\n".join(f"{stamp(start)} --> {stamp(end)}\n{text}\n" for start, end, text in cues))
+
+
 def finish(name, shape, folder, clips, out):
     """Joins the clips with hard cuts, scores them, and writes the files people get. A short clip melts into its own first frame, so it can go round."""
     starts = [sum(n for _, n in clips[:i]) / FPS for i in range(len(clips))]
@@ -82,6 +89,7 @@ def finish(name, shape, folder, clips, out):
     run(*look, "-map", "1:a", "-t", f"{long:.4f}", *BT709, "-c:v", "libx264", "-preset", "slow", "-crf", "15" if name == "film" else "17", "-c:a", "aac", "-b:a", "256k", f"{stem}.mp4")
     run("-i", f"{stem}.mp4", "-c", "copy", "-an", "-movflags", "+faststart", f"{stem}-silent.mp4")
     run("-ss", str(POSTER), "-i", f"{stem}.mp4", "-frames:v", "1", "-q:v", "2", f"{stem}-poster.jpg")
+    captions(told(entries(name, shape), shape, folder, starts), Path(f"{stem}.vtt"))
     if name == "film":
         web(f"{stem}.mp4", Path(f"{stem}-web.mp4"), shape, long, WEB_BYTES[shape])
     return dict(name=name, shape=shape, seconds=round(long, 2), cuts=[round(s, 2) for s in starts[1:]])

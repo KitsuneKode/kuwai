@@ -1,5 +1,4 @@
 """The edit: every clip in order, where the camera goes and what the words say. Times are the take's own, or a thing that happened in it."""
-import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from day import OWN
@@ -9,28 +8,28 @@ from props import rounded
 LATE = 99
 CALM, WARM, OPEN, LOW = ["D3", "A3", "E4", "F#4"], ["B2", "F#3", "D4", "A4"], ["G2", "D3", "B3", "F#4"], ["E3", "B3", "D4", "G4"]
 
-FOX = dict(take="fox", start=0.25, end="asked+2.5", drift=0.03, sounds=[("peek", "look", 0.8, 0.5), ("dot", "asked+0.02", 1, 0.5)], chord=(CALM, 700, [(2.3, "A4")]))
-ASK = dict(take="ask", start="asked+0.95", end="done+0.95", drift=0.01,
+FOX = dict(take="fox", hears="Quiet music, and a small bell", start=0.25, end="asked+2.5", drift=0.03, sounds=[("peek", "look", 0.8, 0.5), ("dot", "asked+0.02", 1, 0.5)], chord=(CALM, 700, [(2.3, "A4")]))
+ASK = dict(take="ask", hears="A button is held, then a click", start="asked+1.3", end="done+0.95", drift=0.01,
            sounds=[("open", "open", 0.9, 0.45), ("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(0.5, "D5"), (3.9, "F#4")]))
-THEME = dict(take="theme", start="pick-0.7", end="apply+2.9", drift=0.008,
-             sounds=[("press", "pick", 0.6, 0.4), ("press", "apply", 0.8, 0.55), ("bloom", "apply+0.15", 1, 0.5)], chord=(OPEN, 1300, [(1.9, "B4"), (2.5, "D5"), (3.4, "F#5")]))
-CALL = dict(take="call", start="rings-0.35", end="answer+0.9", drift=0.01,
+THEME = dict(take="theme", hears="A click, and a warm chord", start="apply-1.15", end="apply+2.9", drift=0.008,
+             sounds=[("press", "apply", 0.8, 0.55), ("bloom", "apply+0.15", 1, 0.5)], chord=(OPEN, 1300, [(1.9, "B4"), (2.5, "D5"), (3.4, "F#5")]))
+CALL = dict(take="call", hears="Ringing, then a click", start="rings-0.35", end="answer+0.9", drift=0.01,
             sounds=[("ringing", "rings+0.1", 1, 0.5), ("ringing", "rings+1.35", 0.8, 0.5), ("press", "answer", 0.8, 0.6), ("pick", "answer+0.05", 1, 0.5)], chord=(LOW, 800, []))
-GONE = dict(take="back", start="gone-0.7", end="gone+0.95", drift=0.004, sounds=[("lost", "gone", 1, 0.5)], chord=(["E2", "B2", "G3"], 420, []))
-BACK = dict(take="back", start="near-0.35", end="back+2.7", drift=0.004,
+GONE = dict(take="back", hears="A low tone", start="gone-0.7", end="gone+0.95", drift=0.004, sounds=[("lost", "gone", 1, 0.5)], chord=(["E2", "B2", "G3"], 420, []))
+BACK = dict(take="back", hears="A click, then three rising notes", start="near-0.35", end="back+2.7", drift=0.004,
             sounds=[("press", "back", 0.8, 0.7), ("back", "back+0.7", 1, 0.5)], chord=(OPEN, 1100, [(2.0, "D5"), (2.7, "B4")]))
-PHONE = dict(take="phone", start="grab-0.15", end="drop+0.45", drift=0.01,
+PHONE = dict(take="phone", hears="Something is carried, then dropped", start="grab-0.15", end="drop+0.45", drift=0.01,
              sounds=[("lift", "grab+0.1", 1, 0.3), ("carry", "grab+0.4", 1, 0.4), ("open", "notch-0.1", 0.6, 0.5), ("drop", "drop", 1, 0.45)],
              chord=(CALM, 1100, [(0.3, "F#4"), (1.6, "A4"), (2.8, "D5")]))
-LANDED = dict(scene="arrival", start=0, end=2.3, sounds=[("land", 0.05, 1, 0.6)])
-SHARING = dict(take="sharing", start=0.35, end=4.95, drift=0.006, mix="wipe", wipe=[(2.2, 1.02), (3.2, 0.551)],
+LANDED = dict(scene="arrival", hears="It lands on the phone", start=0, end=2.3, sounds=[("land", 0.05, 1, 0.6)])
+SHARING = dict(take="sharing", hears="A soft sweep", start=0.35, end=4.95, drift=0.006, mix="wipe", wipe=[(2.2, 1.02), (3.2, 0.551)],
                sounds=[("open", "shared+0.02", 0.6, 0.5), ("wipe", 2.2, 1, 0.7)], chord=(["A2", "E3", "C#4", "G4"], 900, [(0.4, "C#5"), (3.2, "A4")]))
-UNDO = dict(take="undo", start="press-1.15", end="press+2.75", drift=0.01,
+UNDO = dict(take="undo", hears="A click, and a winding back", start="press-1.15", end="press+2.75", drift=0.01,
             sounds=[("press", "press", 0.9, 0.55), ("rewind", "press+0.4", 1, 0.5), ("back", "press+2.0", 0.8, 0.5)], chord=(WARM, 900, [(0.4, "D4"), (3.3, "A4")]))
-GAME = dict(take="game", start="bar-1.1", end="record+1.6", drift=0.0,
+GAME = dict(take="game", hears="A click, and the music plays on", start="bar-1.1", end="record+1.6", drift=0.0,
             sounds=[("open", "bar", 0.8, 0.5), ("press", "record", 1, 0.55), ("frame", "record+0.1", 1, 0.55)], chord=(["A2", "E3", "A3", "C#4"], 1400, [(0.4, "E4"), (1.2, "A4"), (3.0, "C#5"), (3.7, "E5")]))
-NIGHT = dict(take="night", start="ring", end="ring+2.3", drift=0.02, sounds=[("lock", "ring", 1, 0.5)], chord=(["A#1", "F2", "D3", "A3"], 420, []))
-END = dict(take="nine", start="finish-0.05", end="wind+2.3", card=True,
+NIGHT = dict(take="night", hears="A lock closes", start="ring", end="ring+2.3", drift=0.02, sounds=[("lock", "ring", 1, 0.5)], chord=(["A#1", "F2", "D3", "A3"], 420, []))
+END = dict(take="nine", hears="Nine quick notes, then a breeze", start="finish-0.05", end="wind+2.3", card=True,
            sounds=[("nine", "finish+0.7", 1, 0.5), ("mark", "rest+0.9", 0.9, 0.45), ("gust", "wind", 1, 0.6)], chord=(CALM, 1200, [(6.6, "A4")]))
 
 
@@ -41,7 +40,7 @@ def shot(base, camera, *said, **more):
 WIDE = [
     shot(FOX, [(0, 322, 92, 330, 1.2)], ("Something needs you.", "asked+0.05", LATE)),
     shot(ASK, [(0, 384, 110, 500, 1.2), ("open-0.1", 384, 170, 640, 1.0), ("hold-0.45", 392, 158, 560, 0.95)], ("Answer from the notch.", "open+0.35", LATE)),
-    shot(THEME, [(0, 640, 280, 980, 1.2), ("apply+0.05", 640, 360, 1280, 1.5)], ("One click. New colours.", "apply+0.55", LATE)),
+    shot(THEME, [(0, 850, 250, 640, 1.2), ("apply+0.05", 640, 360, 1280, 1.5)], ("One click. New colours.", "apply+0.55", LATE)),
     shot(CALL, [(0, 384, 190, 700, 1.2), ("rings+0.1", 398, 150, 540, 1.4)], ("Calls ring in the notch.", "rings+0.6", LATE)),
     shot(GONE, [(0, 640, 360, 1270, 1.2)], ("Restart.", "gone+0.05", LATE)),
     shot(BACK, [(0, 900, 210, 740, 1.2), ("back+0.15", 640, 360, 1280, 1.3)], ("Everything comes back.", "back+0.6", LATE)),
@@ -58,7 +57,7 @@ WIDE = [
 TALL = [
     shot(FOX, [(0, 182, 150, 250, 1.2)], ("Something", "asked+0.05", LATE), ("needs you.", "asked+0.15", LATE)),
     shot(ASK, [(0, 270, 250, 400, 1.2), ("open-0.1", 270, 480, 540, 1.0), ("hold-0.45", 276, 400, 480, 0.95)], ("Answer from", "open+0.35", LATE), ("the notch.", "open+0.45", LATE)),
-    shot(THEME, [(0, 360, 560, 640, 1.2), ("apply+0.05", 360, 640, 720, 1.5)], ("One click.", "apply+0.45", LATE), ("New colours.", "apply+0.65", LATE)),
+    shot(THEME, [(0, 420, 420, 500, 1.2), ("apply+0.05", 360, 640, 720, 1.5)], ("One click.", "apply+0.45", LATE), ("New colours.", "apply+0.65", LATE)),
     shot(CALL, [(0, 270, 480, 540, 1.2), ("rings+0.1", 270, 420, 470, 1.4)], ("Calls ring", "rings+0.6", LATE), ("in the notch.", "rings+0.7", LATE)),
     shot(GONE, [(0, 360, 640, 716, 1.2)], ("Restart.", "gone+0.05", LATE)),
     shot(BACK, [(0, 420, 520, 590, 1.2), ("back+0.15", 360, 640, 720, 1.3)], ("Everything", "back+0.6", LATE), ("comes back.", "back+0.7", LATE)),
@@ -72,23 +71,22 @@ TALL = [
 ]
 
 
-def wipe(clip, wide):
-    """Your own view on the left of the line, everybody else's on the right."""
-    keys = clip["wipe"]
+def wipe(clip):
+    """Your own view before the line, everybody else's after it."""
+    (t0, a), (t1, b) = clip["wipe"]
+    way = 1 if clip["down"] else 0
 
     def mix(frames, view, now):
-        (t0, a), (t1, b) = keys
+        yours, theirs = frames
         k = min(1, max(0, (now - t0) / (t1 - t0)))
-        size = clip["world"][1 if clip["down"] else 0]
-        world = (a + (b - a) * settle(k * 0.9, 0.62)) * size
-        many = frames[0].shape[0 if clip["down"] else 1]
-        at = (world - view[1 if clip["down"] else 0]) / view[2] * wide
-        spots = np.arange(many) + 0.5
-        turn = (slice(None), None, None) if clip["down"] else (None, slice(None), None)
-        yours = np.clip(at - spots + 0.5, 0, 1)[turn].astype(np.float32)
-        line = np.clip(2.5 - np.abs(spots - at), 0, 1)[turn].astype(np.float32)
-        both = frames[0] * yours + frames[1] * (1 - yours)
-        return both + (np.float32(255) - both) * line
+        world = (a + (b - a) * settle(k * 0.9, 0.62)) * clip["world"][way]
+        at, wide, tall = round((world - view[way]) / view[2] * yours.width), *yours.size
+        if at < yours.size[way]:
+            rest = (0, max(0, at), wide, tall) if way else (max(0, at), 0, wide, tall)
+            yours.paste(theirs.crop(rest), rest[:2])
+            thick = max(2, wide // 640)
+            yours.paste((255, 255, 255), (0, at - thick, wide, at + thick) if way else (at - thick, 0, at + thick, tall))
+        return yours
     return mix
 
 
@@ -119,7 +117,7 @@ def arrival(shape, folder):
     ImageDraw.Draw(dark).rounded_rectangle([240, 300, 240 + body.width, 300 + body.height], 120, fill=(16, 14, 10, 150))
     dark = dark.filter(ImageFilter.GaussianBlur(70))
     lands = Sprite(page, x + rim * unit, y + rim * unit, glass[0] * unit, 0.12, LATE, rise=-420, over=0.62)
-    return dict(world=world, takes=[], still=np.asarray(cover(paper, world, 3)), camera=camera, drift=0.006,
+    return dict(world=world, takes=[], still=cover(paper, world, 3), camera=camera, drift=0.006,
                 sprites=[Sprite(dark, x - 240 * unit, y - 240 * unit, dark.width * unit), Sprite(body, x, y, wide), lands])
 
 
@@ -131,7 +129,7 @@ def cover(picture, world, scale):
     return big.crop((left, top, left + wide, top + tall))
 
 
-PAGE = {"wide": dict(across=1280, at=[652], size=66, shadow=(0.55, 0.62)), "tall": dict(across=720, at=[846, 938], size=88, shadow=(0.45, 0.62))}
+PAGE = {"wide": dict(across=1280, at=[652], size=66, shadow=(0.38, 0.6)), "tall": dict(across=720, at=[846, 938], size=88, shadow=(0.36, 0.6))}
 
 
 def say(shape, lines, when):
@@ -165,7 +163,7 @@ def clip(entry, shape, folder, size):
     made = dict(world=take.world, takes=takes, start=when(entry["start"]), end=when(entry["end"]), drift=entry.get("drift", 0),
                 camera=[(when(at) if at else -1, *rest) for at, *rest in entry["camera"]], sprites=said, shade=shade, shadow=shadow)
     if entry.get("mix"):
-        made["mix"] = wipe(dict(entry, world=take.world, down=shape == "tall"), size[0])
+        made["mix"] = wipe(dict(entry, world=take.world, down=shape == "tall"))
     return made
 
 
@@ -189,6 +187,25 @@ def heard(entries, shape, folder, starts):
             first, last, count = when("typing"), when("typed"), entry["typed"]
             events += [(offset + first + n * (last - first) / count, "key", 0.8, 0.4) for n in range(count)]
     return chords, [e for e in events if e[0] >= 0]
+
+
+def told(entries, shape, folder, starts):
+    """The film for somebody who can't hear it or can't see it well: when, what the words say, and what sounds."""
+    cues = []
+    for entry, begins in zip(entries, starts):
+        when = Take(folder / f"{entry['take']}-{shape}.mkv").when if "take" in entry else float
+        first, last = when(entry["start"]), when(entry["end"])
+        parts = {}
+        for line, start, end in entry.get("words", ()):
+            parts.setdefault(round(when(end), 1), [when(start), min(when(end), last), []])[2].append(line)
+        if entry.get("card"):
+            parts = {LATE: [when("rest+0.75"), last, ["kuwai. Free, for Arch Linux. kuwai.kitsunekode.in"]]}
+        said = list(parts.values()) or [[first, last, []]]
+        for n, (start, end, lines) in enumerate(said):
+            sound = f"[{entry['hears']}]" if n == 0 and "hears" in entry else ""
+            start = first if n == 0 else start
+            cues.append((begins + start - first, begins + end - first, "\n".join(x for x in (" ".join(lines), sound) if x)))
+    return cues
 
 
 def alone(base, start, end, wide, tall, **more):
