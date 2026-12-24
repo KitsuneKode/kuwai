@@ -11,6 +11,8 @@ is listed here.
 - Chat apps, password managers, notifications and the island stay hidden from
   the first picture of a screen share to the last. Until now the first one, and
   the first change after about half a second without one, could show them.
+- A share through the screen-share dialog is noticed as it starts and as it
+  ends, so notifications go quiet and come back at the right moment.
 - Your own screenshots still have them, unless somebody is watching. A picture
   you take with a command of your own needs `kuwai uncover` in front of it.
 

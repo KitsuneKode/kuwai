@@ -3,7 +3,7 @@ set -u
 : "${XDG_RUNTIME_DIR:?}"
 viewers='wayvnc|wf-recorder|wl-screenrec|wl-mirror|sunshine|rustdesk|weylus'
 
-mkdir -p -m 700 "$XDG_RUNTIME_DIR/kuwai" || exit 1
+(umask 077; mkdir -p "$XDG_RUNTIME_DIR/kuwai") || exit 1
 exec 9>"$XDG_RUNTIME_DIR/kuwai/capture-watch.lock"
 
 say() { timeout 3 hyprctl eval "if kuwai and kuwai.viewer then kuwai.viewer('$1') end" >/dev/null 2>&1 9>&-; }
