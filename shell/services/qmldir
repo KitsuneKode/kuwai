@@ -1,0 +1,119 @@
+module qs.services
+singleton Account 1.0 Account.qml
+singleton ActConfirm 1.0 ActConfirm.qml
+singleton Activities 1.0 Activities.qml
+singleton AgentAnswers 1.0 AgentAnswers.qml
+singleton AgentDesktops 1.0 AgentDesktops.qml
+singleton AgentPrefs 1.0 AgentPrefs.qml
+AgentUpdates 1.0 AgentUpdates.qml
+singleton Agents 1.0 Agents.qml
+singleton Alarms 1.0 Alarms.qml
+singleton Alerts 1.0 Alerts.qml
+singleton Apps 1.0 Apps.qml
+singleton Assistant 1.0 Assistant.qml
+singleton AudioGuard 1.0 AudioGuard.qml
+singleton AudioRoute 1.0 AudioRoute.qml
+singleton Battery 1.0 Battery.qml
+singleton BluetoothState 1.0 BluetoothState.qml
+singleton Boot 1.0 Boot.qml
+singleton Caffeine 1.0 Caffeine.qml
+singleton Calendar 1.0 Calendar.qml
+singleton Clipboard 1.0 Clipboard.qml
+ClipboardRecorder 1.0 ClipboardRecorder.qml
+singleton CommandDone 1.0 CommandDone.qml
+singleton Computers 1.0 Computers.qml
+singleton Controls 1.0 Controls.qml
+singleton Crashes 1.0 Crashes.qml
+singleton Daylight 1.0 Daylight.qml
+singleton DeviceArt 1.0 DeviceArt.qml
+singleton Dictation 1.0 Dictation.qml
+singleton DictationLive 1.0 DictationLive.qml
+singleton Dim 1.0 Dim.qml
+singleton Display 1.0 Display.qml
+singleton Drives 1.0 Drives.qml
+singleton GameSession 1.0 GameSession.qml
+singleton Glyphs 1.0 Glyphs.qml
+singleton Goodbye 1.0 Goodbye.qml
+singleton GreeterSync 1.0 GreeterSync.qml
+singleton Hyde 1.0 Hyde.qml
+singleton Idle 1.0 Idle.qml
+IdleStep 1.0 IdleStep.qml
+singleton Island 1.0 Island.qml
+JobHolds 1.0 JobHolds.qml
+singleton KeyBinds 1.0 KeyBinds.qml
+singleton KeyOwner 1.0 KeyOwner.qml
+singleton Kittymux 1.0 Kittymux.qml
+singleton KoiRender 1.0 KoiRender.qml
+singleton Kura 1.0 Kura.qml
+singleton KuuLive 1.0 KuuLive.qml
+singleton Leaving 1.0 Leaving.qml
+singleton Limits 1.0 Limits.qml
+singleton Live 1.0 Live.qml
+singleton LiveWallState 1.0 LiveWallState.qml
+singleton LockDepth 1.0 LockDepth.qml
+singleton Look 1.0 Look.qml
+singleton Media 1.0 Media.qml
+singleton MediaFrame 1.0 MediaFrame.qml
+MediaHold 1.0 MediaHold.qml
+singleton Meeting 1.0 Meeting.qml
+singleton MemLog 1.0 MemLog.qml
+singleton Moments 1.0 Moments.qml
+singleton Moth 1.0 Moth.qml
+singleton NetExtras 1.0 NetExtras.qml
+singleton Notes 1.0 Notes.qml
+singleton NotifAdapters 1.0 NotifAdapters.qml
+NotifItem 1.0 NotifItem.qml
+singleton Notifs 1.0 Notifs.qml
+NotifsCenter 1.0 NotifsCenter.qml
+NotifsHold 1.0 NotifsHold.qml
+NotifsIpc 1.0 NotifsIpc.qml
+NotifsToast 1.0 NotifsToast.qml
+singleton OllamaService 1.0 OllamaService.qml
+singleton Omarchy 1.0 Omarchy.qml
+singleton Outputs 1.0 Outputs.qml
+singleton PanelCache 1.0 PanelCache.qml
+singleton Platform 1.0 Platform.qml
+singleton Pointer 1.0 Pointer.qml
+singleton PowerActions 1.0 PowerActions.qml
+singleton PowerMode 1.0 PowerMode.qml
+singleton PowerProbe 1.0 PowerProbe.qml
+singleton Providers 1.0 Providers.qml
+singleton PwState 1.0 PwState.qml
+QuietHours 1.0 QuietHours.qml
+singleton Reminders 1.0 Reminders.qml
+singleton Running 1.0 Running.qml
+singleton Saver 1.0 Saver.qml
+singleton ScreenTime 1.0 ScreenTime.qml
+singleton Screens 1.0 Screens.qml
+singleton SessionState 1.0 SessionState.qml
+singleton SettingsIndex 1.0 SettingsIndex.qml
+singleton SleepHistory 1.0 SleepHistory.qml
+singleton Slow 1.0 Slow.qml
+singleton Sound 1.0 Sound.qml
+singleton Spend 1.0 Spend.qml
+StreamWatch 1.0 StreamWatch.qml
+singleton Sun 1.0 Sun.qml
+singleton Sweep 1.0 Sweep.qml
+singleton Switcher 1.0 Switcher.qml
+singleton SystemStats 1.0 SystemStats.qml
+singleton T3Code 1.0 T3Code.qml
+singleton Tick 1.0 Tick.qml
+TickListener 1.0 TickListener.qml
+singleton Timers 1.0 Timers.qml
+singleton Tray 1.0 Tray.qml
+singleton Updates 1.0 Updates.qml
+UpdatesApp 1.0 UpdatesApp.qml
+UpdatesFirmware 1.0 UpdatesFirmware.qml
+UpdatesPacnew 1.0 UpdatesPacnew.qml
+UpdatesRestart 1.0 UpdatesRestart.qml
+UpdatesSystem 1.0 UpdatesSystem.qml
+UpdatesUndo 1.0 UpdatesUndo.qml
+singleton UserCapsules 1.0 UserCapsules.qml
+singleton Vault 1.0 Vault.qml
+singleton Versions 1.0 Versions.qml
+singleton VoiceCommands 1.0 VoiceCommands.qml
+singleton WallFx 1.0 WallFx.qml
+singleton WallpaperPacks 1.0 WallpaperPacks.qml
+singleton Weather 1.0 Weather.qml
+singleton Welcome 1.0 Welcome.qml
+singleton Wellbeing 1.0 Wellbeing.qml

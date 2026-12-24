@@ -1,0 +1,6 @@
+module qs.modules
+Blank 1.0 Blank.qml
+Gallery 1.0 Gallery.qml
+SettingsPreview 1.0 SettingsPreview.qml
+Shortcuts 1.0 Shortcuts.qml
+TestHook 1.0 TestHook.qml

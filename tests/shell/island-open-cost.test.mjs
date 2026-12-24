@@ -158,7 +158,16 @@ describe('the shared controls build only what they show', () => {
     const notice = read('shell/components/ui/Notice.qml');
     expect(notice).toContain('active: n.hasMore');
     expect(notice).toContain('active: n.action !== ""');
-    expect(read('shell/components/Icon.qml').match(/^    Loader \{/gm).length).toBe(2);
+    expect(read('shell/components/Icon.qml').match(/^    Loader \{/gm).length).toBe(1);
+    expect(read('shell/components/Icon.qml').match(/IconGlyph \{/g).length).toBe(1);
+  });
+
+  test('a resting mark builds the one face it has, and marks with nothing to say are not built', () => {
+    const mark = read('shell/components/RestMark.qml');
+    for (const type of ['StatRing', 'Icon', 'IconImage', 'Shape']) expect(mark).not.toMatch(new RegExp(`^        ${type} \\{`, 'm'));
+    const marks = read('shell/modules/island/SysMarks.qml');
+    expect(marks).not.toMatch(/^    RestMark \{/m);
+    expect(marks.match(/^        sourceComponent: RestMark \{/gm).length).toBe(5);
   });
 });
 

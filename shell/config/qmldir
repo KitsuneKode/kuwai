@@ -1,0 +1,11 @@
+module qs.config
+singleton AgentArt 1.0 AgentArt.qml
+singleton Dates 1.0 Dates.qml
+singleton FocusVia 1.0 FocusVia.qml
+singleton Fonts 1.0 Fonts.qml
+singleton Icons 1.0 Icons.qml
+singleton Paths 1.0 Paths.qml
+singleton Settings 1.0 Settings.qml
+singleton Theme 1.0 Theme.qml
+singleton TipClock 1.0 TipClock.qml
+singleton Tr 1.0 Tr.qml

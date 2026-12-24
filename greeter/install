@@ -101,6 +101,8 @@ install_code() {
     if greeter_group; then
         install -d -m2750 -o "$USER_NAME" -g greeter "$DEST/home"
         chgrp greeter "$DEST/home"; chmod 2750 "$DEST/home"
+        [ ! -L "$DEST/cache" ] || { echo "refused: $DEST/cache is a symlink" >&2; exit 1; }
+        install -d -m700 -o greeter -g greeter "$DEST/cache"
     elif [ -z "$SYS" ]; then
         install -d -m755 -o "$USER_NAME" "$DEST/home"
     else

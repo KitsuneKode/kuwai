@@ -1,0 +1,19 @@
+module qs.modules.notifications
+AppMark 1.0 AppMark.qml
+BluetoothDevices 1.0 BluetoothDevices.qml
+Center 1.0 Center.qml
+CenterContent 1.0 CenterContent.qml
+CenterGroup 1.0 CenterGroup.qml
+CenterHost 1.0 CenterHost.qml
+CenterRow 1.0 CenterRow.qml
+DeviceList 1.0 DeviceList.qml
+DisplayView 1.0 DisplayView.qml
+NotifCard 1.0 NotifCard.qml
+NotifSender 1.0 NotifSender.qml
+NotificationsView 1.0 NotificationsView.qml
+Popups 1.0 Popups.qml
+RowChip 1.0 RowChip.qml
+ShortcutSheet 1.0 ShortcutSheet.qml
+SoundView 1.0 SoundView.qml
+TodayRow 1.0 TodayRow.qml
+WifiList 1.0 WifiList.qml

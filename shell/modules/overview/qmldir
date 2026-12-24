@@ -1,0 +1,4 @@
+module qs.modules.overview
+Overview 1.0 Overview.qml
+OverviewCard 1.0 OverviewCard.qml
+OverviewSpace 1.0 OverviewSpace.qml

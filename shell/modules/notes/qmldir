@@ -1,0 +1,7 @@
+module qs.modules.notes
+Highlighter 1.0 Highlighter.qml
+NoteBlock 1.0 NoteBlock.qml
+NoteEditor 1.0 NoteEditor.qml
+NoteField 1.0 NoteField.qml
+NotesPanel 1.0 NotesPanel.qml
+SlashMenu 1.0 SlashMenu.qml

@@ -33,6 +33,11 @@ run_face() {
         echo "kuwai greeter: missing login account" >&2
         return 1
     fi
+    if [ -f "$ROOT/shell/qml-cache.sh" ]; then
+        # shellcheck source=shell/qml-cache.sh
+        . "$ROOT/shell/qml-cache.sh"
+        qml_cache "$ROOT/shell" "${XDG_RUNTIME_DIR:-$run}/kuwai-greeter-qml" "$ROOT/cache" "$(readlink "$ROOT/current")"
+    fi
     DBUS_SESSION_BUS_ADDRESS="" \
         NO_AT_BRIDGE=1 \
         MALLOC_CONF="${MALLOC_CONF:-narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never}" \

@@ -72,7 +72,7 @@ def iter_files():
                 if os.path.islink(p) or not os.path.isfile(p):
                     continue
                 rel = os.path.relpath(p, ROOT)
-                if rel in SKIP_FILES:
+                if rel in SKIP_FILES or f == "qmldir":
                     continue
                 yield rel, p
 

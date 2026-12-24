@@ -13,7 +13,8 @@ Singleton {
     readonly property bool contrast: Settings.highContrast
     readonly property real textScale: Math.max(1, Math.min(2, Settings.textScale || 1))
     function pixelRatio(item) {
-        return item.Window.window?.devicePixelRatio || item.Screen.devicePixelRatio || 1;
+        const window = item.Window.window;
+        return window ? window.devicePixelRatio || item.Screen.devicePixelRatio || 1 : 1;
     }
     function sp(n) { return Math.round(n * textScale); }
     readonly property bool wantsLight: !inGreeter && Appearance.wantsLight(Settings.appearance, daylight)

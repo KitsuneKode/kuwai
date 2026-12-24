@@ -1,8 +1,8 @@
-// The login screen (GreeterView), before any session. greetd runs it as its
-// own `greeter` user inside a bare Hyprland (greeter/hyprland.lua), from the
-// copy greeter/sync keeps in /var/lib/kuwai-greeter (your home isn't
-// readable by that user). The password goes to greetd, which runs PAM and,
-// once it says yes, starts your session.
+//@ pragma Env QML_IMPORT_PATH=/proc/self/fd/8
+//@ pragma Env QML_DISK_CACHE_PATH=/proc/self/fd/9
+// The login screen (GreeterView), before any session: greetd's own `greeter`
+// user runs root's copy in /var/lib/kuwai-greeter. The password goes to
+// greetd, which runs PAM and, once it says yes, starts your session.
 //
 //   KUWAI_GREETER_USER     who logs in (one user; no picker)
 //   KUWAI_GREETER_FACE     their picture (~/.face, copied by greeter/sync)

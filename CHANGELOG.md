@@ -7,6 +7,15 @@ is listed here.
 
 ## Unreleased
 
+### Faster and lighter
+- kuwai keeps the compiled form of its own files between starts. The first start
+  after an update takes as long as before, every later one needs about a third
+  of the processor time. With two monitors it holds about 40 MB less at rest.
+- The login screen does the same with a folder of its own that only it can open.
+  It starts with about half the work and holds about 18 MB less. An existing
+  login screen gets this with `kuwai greeter update`.
+- Icons and the marks in the island build only what they show, on every monitor.
+
 ### Answer your agents from any terminal
 - When Claude Code, Codex, Qwen Code, Kiro, Devin or OpenCode needs a yes or no,
   you can answer on the island, in any terminal. It is off until you turn it on:
@@ -63,7 +72,6 @@ is listed here.
 
 ### Dropping files on the notch
 - The tray arrives with a short fade.
-||||||| 9d0a522b
 
 ## 0.4.0 — 2026-12-24
 

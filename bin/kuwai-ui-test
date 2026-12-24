@@ -99,6 +99,9 @@ def main():
         if args.case in ('lock-keys', 'island', 'gestures', 'idle', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'center-keys', 'center-clear', 'center-controls', 'notch-center', 'notes-editor') and args.backend == 'offscreen':
             for name in ('Caffeine.qml', 'WallFx.qml'):
                 shutil.copy2(root/'tests/ui/island-stubs'/name, app/'shell/services'/name)
+        subprocess.run([sys.executable, root/'bin/kuwai-qmldir', '--write', '--shell', app/'shell'])
+        (app/'qml').mkdir()
+        (app/'qml/qs').symlink_to('../shell')
         fixture=(root/'tests/ui'/(args.case + '.qml')).read_text()
         if args.compile_components:
             imports='\n'.join(line for line in (root/'shell/shell.qml').read_text().splitlines() if line.startswith('import qs.') and line not in fixture)
@@ -173,7 +176,7 @@ echo '{reply}'
             command[-2:-2] = ['--dir','/run/test/kuwai','--ro-bind',str(welcomed),'/run/test/kuwai/welcomed']
         env={'PATH':'/app/bin:/usr/bin:/bin','HOME':'/home/test','XDG_RUNTIME_DIR':'/run/test',
              'XDG_CONFIG_HOME':'/home/test/config','XDG_STATE_HOME':'/home/test/state',
-             'XDG_CACHE_HOME':'/home/test/cache','XDG_DATA_HOME':'/home/test/data',
+             'XDG_CACHE_HOME':'/home/test/cache','XDG_DATA_HOME':'/home/test/data','QML_IMPORT_PATH':'/app/qml',
              'QT_QPA_PLATFORM':'offscreen','QT_QUICK_BACKEND':'software','QSG_RENDER_LOOP':'basic',
              'KUWAI_UI_COMPILE':json.dumps([str(p.relative_to(root/'shell')) for directory in ('components','modules') for p in (root/'shell'/directory).rglob('*.qml')] if args.compile_components else []),'KUWAI_UI_TEXT_SCALE':str(args.text_scale),'KUWAI_UI_PIXELS':f'{args.pixels:g}','KUWAI_ROOT':'/app','KUWAI_REDUCE_MOTION':'1' if args.motion == 'reduced' else '0','KUWAI_PILL_STYLE':args.pill_style,'KUWAI_PILL_SEAT':args.pill_seat,'KUWAI_PILL_FRAMES':args.pill_frames,'KUWAI_WALK_ONLY':os.environ.get('KUWAI_WALK_ONLY', ''),'LANG':'C.UTF-8'}
         if args.backend == 'x11':
