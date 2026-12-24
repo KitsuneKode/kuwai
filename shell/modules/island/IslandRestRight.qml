@@ -228,7 +228,7 @@ Row {
         readonly property var m: Moments.now || rest.lastMoment
         Label {
             visible: (parent.m.ring === undefined || parent.m.ring < 0 || parent.m.kind !== "device")
-                     && parent.m.kind !== "hello" && parent.m.kind !== "focus" && parent.m.kind !== "caffeine" && parent.m.kind !== "power" && parent.m.kind !== "battery"
+                     && !rest.inlineMoment(parent.m.kind) && parent.m.kind !== "power" && parent.m.kind !== "battery"
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value || ""
             size: Theme.tBody; weight: Theme.wSemibold; rounded: true

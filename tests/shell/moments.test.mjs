@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { allowedMoment, awaySummary, dismissMoment, failedCard, forgetAnnounced, isAmbient, limitGoesTo, nextHideInterval, outlasts } from "../../shell/services/moments.mjs";
+import { allowedMoment, awaySummary, dismissMoment, failedCard, forgetAnnounced, isAmbient, limitGoesTo, nextHideInterval, outlasts, shareMoment } from "../../shell/services/moments.mjs";
 
 const H = 3600000;
 
@@ -110,4 +110,10 @@ describe("what went wrong is never lost", () => {
     }
     expect(found).toBeGreaterThanOrEqual(8);
   });
+});
+
+test("a share is announced once when it starts and once when it ends", () => {
+    expect(shareMoment(true, false)).toBeNull();
+    expect(shareMoment(false, false)).toEqual({ kind: "focus", glyph: "screencast", label: "Sharing ended", value: "Notifications are back" });
+    expect(shareMoment(false, true).value).toBe("Do Not Disturb is still on");
 });

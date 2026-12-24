@@ -84,6 +84,18 @@ export function allowedMoment(m, ctx) {
 }
 
 /**
+ * What the notch says as a share begins or ends. The compositor already
+ * announces the start.
+ * @param {boolean} on
+ * @param {boolean} dnd
+ * @returns {{ kind: string, glyph: string, label: string, value: string } | null}
+ */
+export function shareMoment(on, dnd) {
+    if (on) return null;
+    return { kind: "focus", glyph: "screencast", label: "Sharing ended", value: dnd ? "Do Not Disturb is still on" : "Notifications are back" };
+}
+
+/**
  * Whether an arriving moment takes the notch from the one showing, which goes
  * next: "Copied" and hello answer you; an agent outranks a finished command.
  * @param {{ kind?: string } | null | undefined} now

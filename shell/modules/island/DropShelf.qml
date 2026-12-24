@@ -34,6 +34,11 @@ Item {
     readonly property bool toComputer: dragPaths.length > 0 && Computers.shown.length > 0
     readonly property int tileCount: 3 + (dragReadable && dragPaths.length ? 1 : 0) + (toComputer ? 1 : 0)
     visible: open && !blocked
+    property real arrived: 1
+    opacity: arrived
+    transform: Translate { y: Theme.reduceMotion ? 0 : (shelf.arrived - 1) * Theme.s3 }
+    onVisibleChanged: if (visible) arrive.restart()
+    NumberAnimation { id: arrive; target: shelf; property: "arrived"; from: 0; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     width: Math.min(parent ? parent.width - Theme.s4 : Theme.panelXL,
                     phase === "targets" ? Math.min(Theme.panelXL, Theme.sp(152) * tileCount + Theme.s3 * 2 + Theme.s2 * (tileCount - 1))
                     : talking ? Math.min(Theme.panelXL, Theme.sp(460)) : Math.min(Theme.panelS, Theme.sp(400)))

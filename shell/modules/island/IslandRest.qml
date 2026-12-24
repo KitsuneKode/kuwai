@@ -145,7 +145,8 @@ Item {
     readonly property real miniPad: Math.max(miniLeft, (56 - miniContent) / 2 + miniLeft)
     readonly property bool momentBare: activity === "moment" && !!Moments.now && !Moments.now.value
         && Moments.now.kind !== "battery" && Moments.now.kind !== "device" && String(Moments.now.kind || "").indexOf("limit:") !== 0
-    readonly property bool momentUnified: activity === "moment" && Moments.now && (Moments.now.kind === "hello" || Moments.now.kind === "focus" || Moments.now.kind === "caffeine" || momentBare)
+    readonly property bool momentUnified: activity === "moment" && !!Moments.now && (inlineMoment(Moments.now.kind) || momentBare)
+    function inlineMoment(kind) { return kind === "hello" || kind === "focus" || kind === "caffeine" || kind === "note"; }
     readonly property bool momentJoined: !compact && activity === "moment" && !helloFocus
     readonly property bool helloFocus: activity === "moment" && Moments.now && Moments.now.kind === "hello"
     property real chromeReveal: 1
@@ -414,7 +415,7 @@ Item {
             color: Theme.textPrimary
         }
         Label {
-            visible: !!parent.m.value && (parent.m.kind === "hello" || parent.m.kind === "focus" || parent.m.kind === "caffeine"
+            visible: !!parent.m.value && (rest.inlineMoment(parent.m.kind)
                      || (rest.momentJoined && parent.m.kind !== "device" && parent.m.kind !== "power" && parent.m.kind !== "battery"))
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value ? " · " + parent.m.value : ""

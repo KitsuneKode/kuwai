@@ -514,7 +514,10 @@ Singleton {
     Connections {
         target: Notifs
         function onDndChanged() { root.focusMoment(); }
-        function onDndMuteChanged() { root.focusMoment(); }
+        function onDndMuteChanged() {
+            const m = root.armed && Notifs.loaded ? MomentsLogic.shareMoment(Notifs.dndMute, Notifs.dnd) : null;
+            if (m) root.show(Object.assign({ ring: -1, tone: Theme.textPrimary }, m), 2400);
+        }
     }
     function focusMoment() {
         if (!root.armed || !Notifs.loaded) return;
