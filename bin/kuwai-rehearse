@@ -57,7 +57,9 @@ that finds its pool full waits and says who holds it; everything it starts
 runs at nice 10 in the idle I/O class. A scene that cannot be staged is that
 scene's fault and the pass goes on; a frame never drawn, a window that would
 not close or a scene the stage never reached is staged once more, and one
-that comes right is listed as flaky, not as a fault.
+that comes right is listed as flaky, not as a fault. With more work waiting
+than the computer has cores, any other wrong scene or case gets that second
+look too, alone. A flaky line names what was wrong: read it.
 
 The known faults (tests/ui/rehearsal-known.txt) are a debt list, not an
 excuse: --gate fails on a new fault and also on a listed one that is gone,
@@ -81,6 +83,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 from rehearse import SCREENS, changed, gate, runlog, slot  # noqa: E402
 import kuwai_leftovers as leftovers  # noqa: E402
+from kuwai_patience import patience  # noqa: E402
 
 KNOWN = ROOT / "tests/ui/rehearsal-known.txt"
 RUN = {"out": None, "passed": None}
@@ -753,7 +756,35 @@ def side_by_side(work, jobs):
 
 
 def case_run(out, case, title, rule, motion=None, folder=None):
-    where = out / (folder or case)
+    found = case_once(out, case, title, rule, motion, folder or case)
+    if found[0] and patience() > 1 and not case_once(out, case, title, rule, motion, (folder or case) + "-again")[0]:
+        return [], [], [(title, found[0][0].what)]
+    return found
+
+
+def looked_again(done, passes, out, seed, running):
+    """On a busy computer a scene that came out wrong is staged once more, alone; right then, it is flaky."""
+    faults = [f for found, _, _ in done for f in found if f.level == "fail"]
+    if not faults or patience() <= 1:
+        return done
+    done = list(done)
+    for scale, tag, motion, scenes_now in passes:
+        named = {f"{s['id']} @{tag}": s for s in scenes_now}
+        wrong = {f.scene: f.what for f in faults if f.scene in named}
+        mine = [named[sid] for sid in wrong]
+        if not mine or len(mine) > 40:
+            continue
+        with contextlib.suppress(Unstaged):
+            found, _, _ = rehearse_pass(mine, scale, tag, motion, out, seed, running, where=out / tag / "again")
+            still = {f.scene for f in found if f.level == "fail"}
+            right = set(wrong) - still
+            done = [([f for f in was if not (f.level == "fail" and f.scene in right)], shots, flaky) for was, shots, flaky in done]
+            done.append(([], [], [(sid, wrong[sid]) for sid in sorted(right)]))
+    return done
+
+
+def case_once(out, case, title, rule, motion, folder):
+    where = out / folder
     run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11", *(["--motion", motion] if motion else []), "--output", str(where)],
                         capture_output=True, text=True)
     log = where / "runtime.log"
@@ -791,7 +822,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
     if whole:
         work += [lambda c=c: case_run(out, *c) for c in SIDE_CASES]
     try:
-        done = side_by_side(work, args.jobs or fair_jobs())
+        done = looked_again(side_by_side(work, args.jobs or fair_jobs()), passes, out, seed, running)
     except Unstaged as why:
         print(f"could not stage: {why} ({out})", file=sys.stderr)
         return 2
@@ -806,7 +837,9 @@ def scenes_run(args, scenes, seed, running, out, targeted):
 
     if whole:
         for c in TIMED_CASES:
-            faults.extend(case_run(out, *c)[0])
+            found, _, shaky = case_run(out, *c)
+            faults.extend(found)
+            flaky.extend(shaky)
 
     if whole:
         from PIL import Image

@@ -478,3 +478,30 @@ def test_an_interrupted_run_stops_the_stage_still_up():
     mod.leftovers.stop_running()
     t.join(5)
     assert ended == [-15] and not mod.leftovers.LIVE
+
+
+def _second_look(monkeypatch, tmp_path, load, second):
+    mod = rehearse_module()
+    monkeypatch.setattr(mod, "patience", lambda: load)
+    asked = []
+
+    def again(scenes_now, scale, tag, motion, out, seed, running, where=None):
+        asked.append([s["id"] for s in scenes_now])
+        return [mod.gate.Fault(f"{i} @{tag}", "on-top", "fail", "still", None) for i in second], [], []
+
+    monkeypatch.setattr(mod, "rehearse_pass", again)
+    first = [mod.gate.Fault(n, "on-top", "fail", "drawn over", None) for n in ("a/one @x1", "b/one @x1", "all @x1")]
+    done = mod.looked_again([(first, [], [])], [(1, "x1", "reduced", [{"id": "a/one"}, {"id": "b/one"}, {"id": "c/one"}])], tmp_path, {}, [])
+    return asked, sorted(f.scene for found, _, _ in done for f in found), [x for _, _, shaky in done for x in shaky]
+
+
+def test_a_busy_computer_gives_a_wrong_scene_a_second_look_and_names_it(monkeypatch, tmp_path):
+    asked, wrong, flaky = _second_look(monkeypatch, tmp_path, 3, ["b/one"])
+    assert asked == [["a/one", "b/one"]]
+    assert wrong == ["all @x1", "b/one @x1"], "what is wrong twice stays wrong, and so does a fault of the whole pass"
+    assert flaky == [("a/one @x1", "drawn over")]
+
+
+def test_a_calm_computer_keeps_every_wrong_scene_wrong(monkeypatch, tmp_path):
+    asked, wrong, flaky = _second_look(monkeypatch, tmp_path, 1, [])
+    assert (asked, wrong, flaky) == ([], ["a/one @x1", "all @x1", "b/one @x1"], [])

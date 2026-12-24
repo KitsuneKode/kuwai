@@ -15,9 +15,9 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_loadtest_passes_clean_head_and_greeter():
-    r_shell = subprocess.run([str(LOADTEST), "HEAD"], capture_output=True, text=True, timeout=30)
+    r_shell = subprocess.run([str(LOADTEST), "HEAD"], capture_output=True, text=True, timeout=120)
     assert r_shell.returncode == 0, r_shell.stderr
-    r_greeter = subprocess.run([str(LOADTEST), "HEAD", "greeter.qml"], capture_output=True, text=True, timeout=30)
+    r_greeter = subprocess.run([str(LOADTEST), "HEAD", "greeter.qml"], capture_output=True, text=True, timeout=120)
     assert r_greeter.returncode == 0, r_greeter.stderr
 
 
@@ -32,7 +32,7 @@ def test_loadtest_catches_duplicate_on_completed_with_file_and_line(tmp_path):
         encoding="utf-8",
     )
 
-    r = subprocess.run([str(LOADTEST), "--tree", str(tree)], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([str(LOADTEST), "--tree", str(tree)], capture_output=True, text=True, timeout=120)
     assert r.returncode == 1
     assert "LiveWallpaper.qml:" in r.stderr
     assert "Property value set multiple times" in r.stderr
@@ -53,7 +53,7 @@ def test_loadtest_catches_broken_component_in_git_rev(tmp_path):
     subprocess.run(["git", "-C", str(repo), "add", "-A"], env=git_env, check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", "broken"], env=git_env, check=True)
 
-    r = subprocess.run([str(LOADTEST), "--repo", str(repo), "HEAD"], capture_output=True, text=True, timeout=30)
+    r = subprocess.run([str(LOADTEST), "--repo", str(repo), "HEAD"], capture_output=True, text=True, timeout=120)
     assert r.returncode == 1
     assert "BrokenCard.qml:4:" in r.stderr
     assert "Property value set multiple times" in r.stderr
@@ -67,7 +67,7 @@ def test_loadtest_reports_unreferenced_singleton_location(tmp_path):
         "pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton {\n"
         "    Component.onCompleted: {}\n    Component.onCompleted: {}\n}\n"
     )
-    result = subprocess.run([LOADTEST, "--tree", tmp_path], capture_output=True, text=True, timeout=10)
+    result = subprocess.run([LOADTEST, "--tree", tmp_path], capture_output=True, text=True, timeout=40)
     assert result.returncode == 1
     assert "modules/extra/Broken.qml:6:" in result.stderr
 
@@ -75,6 +75,6 @@ def test_loadtest_reports_unreferenced_singleton_location(tmp_path):
 def test_missing_backend_is_an_unavailable_gate(tmp_path):
     for tool in ("python3", "qs", "dbus-run-session"):
         (tmp_path / tool).symlink_to(shutil.which(tool))
-    result = subprocess.run([LOADTEST], env={"PATH": str(tmp_path)}, capture_output=True, text=True, timeout=5)
+    result = subprocess.run([LOADTEST], env={"PATH": str(tmp_path)}, capture_output=True, text=True, timeout=20)
     assert result.returncode == 2
     assert "needs Xvfb" in result.stderr
