@@ -68,6 +68,7 @@ ShellRoot {
     Connections {
         target: Quickshell
         enabled: shellRoot.devWatch
+        function onReloadCompleted() { components.running = true; }
         function onReloadFailed() { components.running = true; }
     }
     function syncWatchFiles() { Quickshell.watchFiles = devWatch && !lockMod.locked; }
