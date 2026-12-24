@@ -30,6 +30,8 @@ FocusScope {
     property string selKey: ""
     property string openKey: ""
     property string sought: ""
+    property bool landing: false
+    onFaceChanged: if (landing && face === "list") { landing = false; Qt.callLater(goHome); }
     property Item hoverRow: null
     property Item selRow: null
     readonly property Item litRow: keyboard ? selRow : hoverRow
@@ -121,11 +123,15 @@ FocusScope {
         if (key === "") { Running.pickSort(what); return; }
         const at = Running.shown.indexOf(key);
         sought = at < 0 && what === "" ? key : "";
-        if (sought !== "") { goHome(); seek(); return; }
+        if (sought !== "") { land(); seek(); return; }
         moveTo(at);
         if (!embedded) goHome();
         if (what === "stop") Running.ask(key, "");
         else if (what === "open") enter();
+    }
+    function land() {
+        landing = face !== "list";
+        if (!landing) goHome();
     }
     function seek() {
         if (sought === "" || keyboard) return;

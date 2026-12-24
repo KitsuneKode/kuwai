@@ -57,7 +57,7 @@ FocusScope {
     }
     readonly property var keyMap: runningTab.item ? ({ home: runningTab.item.place, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Open it" }, { k: ["⌫"], t: "Go to its Stop" }, { k: ["A–Z"], t: "Search" }] }) : null
     function aimList(key, what) { if (runningTab.item) runningTab.item.aim(key, what); }
-    function showApp(key) { tab = "activity"; Qt.callLater(() => key !== "" ? sys.aimList(key, "") : runningTab.item && runningTab.item.goHome()); }
+    function showApp(key) { tab = "activity"; Qt.callLater(() => key !== "" ? sys.aimList(key, "") : runningTab.item && runningTab.item.land()); }
     function closeDetail() {
         if (detail === "") return;
         detail = "";
