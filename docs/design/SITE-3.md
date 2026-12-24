@@ -82,3 +82,18 @@ Dark, Light and Time of day are in the notch's controls and are remembered. A vi
 - Share pictures: `PLAYWRIGHT=… CHROMIUM=… bun site/cards.mjs` takes them from the real page.
 - `bun site/budget.mjs` after a build: at most 60 KB of script and 1.5 MB for the first view.
 - Sections below the fold are drawn when they come near. Their estimated heights are `--tall` in `site/src/styles/home.css`. Change them when a section's height changes, or jumping to a heading lands beside it.
+
+## Measured
+
+On 24 December 2026, from a local server, headless, on the one laptop we have (RTX 4050).
+
+| What | Result |
+| --- | --- |
+| Lighthouse, phone: home, install, why free, docs, changelog | 100 in all four categories, layout shift 0 (changelog 0.003) |
+| Home on Lighthouse's slow phone | First paint 1.2 to 1.3 s, largest paint 1.7 s, 153 KiB |
+| Home on Lighthouse's desktop | First paint 0.3 s, largest paint 0.4 s |
+| Script | 45.7 KB of the 60 KB limit |
+| Frames at 1440 × 900, sea at full detail | 95 in 100 within 16.8 ms while holding Allow, scrolling and dragging a window |
+| axe, light and dark, five panels open in turn | No findings |
+
+The scores need a calm computer. With a load of 80 to 90 the same page got 67. First paint is over the 1 s we wanted: the smallest page on the site paints at 1.1 s in the same test.
