@@ -98,7 +98,6 @@ export const SIGNAL = 0.0003;
 export const PENDING_MS = 10 * 60000;
 export const LIVE_CHARS = 400;
 export const LINE_CHARS = 160;
-export const BARS = 5;
 
 /** @type {Record<string, number>} */
 export const HOLD_MS = {
@@ -457,27 +456,6 @@ export function finished(pending, id) {
 export function waiting(pending, state, current) {
     if (!state || state === 'idle') return 0;
     return (pending || []).filter(p => p && p.id !== String(current || '')).length;
-}
-
-/** @param {number[] | null | undefined} history @param {number} level @returns {number[]} */
-export function ripple(history, level) {
-    const h = [Math.max(0, Math.min(1, Number(level) || 0))].concat(history || []).slice(0, 2 * (BARS >> 1) + 1);
-    return h;
-}
-
-/** @param {number[] | null | undefined} history @returns {number[]} */
-export function bars(history) {
-    const shape = [0.55, 0.8, 1, 0.8, 0.55];
-    const h = history || [];
-    const mid = BARS >> 1;
-    /** @type {number[]} */
-    const out = [];
-    for (let i = 0; i < BARS; i++) {
-        const d = Math.abs(i - mid);
-        const v = h.length > 2 * d ? h[2 * d] : (h[0] || 0);
-        out.push(Math.max(0, Math.min(1, Math.sqrt(v) * shape[i])));
-    }
-    return out;
 }
 
 /** @param {number} ms @returns {string} */

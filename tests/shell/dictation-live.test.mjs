@@ -138,22 +138,6 @@ describe('takes waiting to be written', () => {
   });
 });
 
-describe('the waveform', () => {
-  test('five bars, loudest in the middle, a syllable spreading outwards', () => {
-    let h = [];
-    h = D.ripple(h, 1);
-    const first = D.bars(h);
-    expect(first.length).toBe(D.BARS);
-    expect(first[2]).toBeGreaterThan(first[0]);
-    for (let i = 0; i < 4; i++) h = D.ripple(h, 0);
-    expect(D.bars(h)[2]).toBe(0);
-    expect(D.bars(h)[0]).toBeGreaterThan(0);
-  });
-  test('quiet is flat', () => {
-    expect(D.bars([]).every(v => v === 0)).toBe(true);
-  });
-});
-
 describe('a terminal take shows its words at once', () => {
   test('terminals never show words in the field, so the pill does not wait for them', () => {
     for (const cls of ['kitty', 'foot', 'footclient', 'Alacritty', 'org.wezfurlong.wezterm', 'com.mitchellh.ghostty', 'org.kde.konsole', 'xterm'])
@@ -511,6 +495,7 @@ describe('the listening dot follows your voice', () => {
     expect(mark).toContain('readonly property var voice: mark.lead && mark.phase === "listening" ? D.voiceDot(DictationLive.level.glow, mark.still) : null');
     expect(mark).toContain('scale: voice ? voice.scale : 1');
     expect(mark).not.toMatch(/Behavior on scale/);
-    expect(mark).not.toMatch(/PwNodePeakMonitor|FrameAnimation/);
+    expect(mark).not.toMatch(/PwNodePeakMonitor|FrameAnimation|SequentialAnimation/);
+    expect(mark).toContain('voice: mark.lead && mark.phase === "listening" ? DictationLive.level.glow : 0');
   });
 });

@@ -47,8 +47,6 @@ Singleton {
     property real lastSignal: 0
     property bool bringFailed: false
     property var level: VoxRing.quiet()
-    property var hist: []
-    property var bars: D.bars([])
 
     readonly property bool hidden: privateTake || sensitiveFile.here || Notifs.sharing
     property bool staged: false
@@ -149,8 +147,6 @@ Singleton {
         lastSignal = 0;
         bringFailed = false;
         level = VoxRing.quiet();
-        hist = [];
-        bars = D.bars([]);
         const m = Hyprland.focusedMonitor;
         screen = m && m.name ? m.name : Screens.focusedName || "";
         privateTake = sensitiveFile.present();
@@ -445,8 +441,6 @@ Singleton {
             root.level = VoxRing.listen(root.level, p, interval);
             if (p > D.SIGNAL) root.lastSignal = t;
             if (root.level.glow > D.SPEECH) root.lastSpeech = t;
-            root.hist = D.ripple(root.hist, root.level.glow);
-            root.bars = D.bars(root.hist);
         }
     }
 

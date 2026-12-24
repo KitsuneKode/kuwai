@@ -45259,14 +45259,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -45355,14 +45349,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -45457,14 +45445,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -45565,14 +45547,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -45672,14 +45648,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -45768,14 +45738,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -45864,14 +45828,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -45970,14 +45928,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -46071,14 +46023,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -46172,14 +46118,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -46268,14 +46208,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -46383,14 +46317,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -46479,14 +46407,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51172,14 +51094,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51327,14 +51243,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51423,14 +51333,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51551,14 +51455,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51645,14 +51543,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51739,14 +51631,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51833,14 +51719,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -51927,14 +51807,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -52031,14 +51905,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -52744,14 +52612,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -52850,14 +52712,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -52956,14 +52812,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -53148,14 +52998,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -53472,14 +53316,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -53578,14 +53416,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -53689,14 +53521,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -53829,14 +53655,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -53931,14 +53751,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -54061,14 +53875,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -54169,14 +53977,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -54290,14 +54092,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -54392,14 +54188,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",
@@ -54584,14 +54374,8 @@
     ],
     [
      "DictationLive",
-     "bars",
-     [
-      0.35,
-      0.7,
-      0.95,
-      0.6,
-      0.3
-     ]
+     "level",
+     {"noise": -60, "top": -30, "glow": 0.76}
     ],
     [
      "DictationLive",

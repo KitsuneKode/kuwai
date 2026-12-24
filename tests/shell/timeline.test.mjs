@@ -4,7 +4,7 @@ import { functions } from '../helpers/qml.mjs';
 
 const theme = readFileSync(new URL('../../shell/config/Theme.qml', import.meta.url), 'utf8');
 const tier = name => {
-  const m = theme.match(new RegExp(`readonly property var ${name}: \\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+)`));
+  const m = theme.match(new RegExp(`readonly property var ${name}: (?:Feel\\.tuned)?\\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+)`));
   if (!m) throw new Error(name);
   return { stiffness: Number(m[1]), damping: Number(m[2]) };
 };

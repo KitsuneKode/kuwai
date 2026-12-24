@@ -22,8 +22,6 @@ Item {
     readonly property color liveTone: phase === "listening" ? Theme.textPrimary : Theme.dictation.warn
 
     readonly property real markH: Theme.sp(Theme.glyphS)
-    readonly property real barTop: Theme.sp(Theme.s3 + 1)
-    readonly property real barLow: Theme.sp(3)
     implicitWidth: lead ? leadRow.implicitWidth : trail.implicitWidth
     implicitHeight: Math.max(markH, lead ? leadRow.implicitHeight : trail.implicitHeight)
 
@@ -41,50 +39,20 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width; height: width; radius: width / 2
                 color: Theme.dictation.listening
-                property real breath: 1
                 readonly property var voice: mark.lead && mark.phase === "listening" ? D.voiceDot(DictationLive.level.glow, mark.still) : null
                 scale: voice ? voice.scale : 1
-                opacity: breathing.running ? Math.max(breath, voice ? voice.floor : 0) : voice ? voice.floor : 1
-                SequentialAnimation on breath {
-                    id: breathing
-                    running: mark.visible && mark.lead && mark.phase === "listening" && !mark.still
-                    loops: Animation.Infinite
-                    NumberAnimation { to: 0.45; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                    NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                }
+                opacity: voice ? voice.floor : 1
             }
         }
-        Row {
-            id: wave
+        VoiceLine {
             visible: mark.phase === "listening" || mark.phase === "quiet" || mark.writing
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.sp(Theme.dictation.barGap)
-            property real sweep: 0
-            NumberAnimation on sweep {
-                running: mark.visible && mark.lead && mark.writing && !mark.still
-                from: 0; to: 1; duration: Theme.shimmerMs; loops: Animation.Infinite
-            }
-            Repeater {
-                model: 5
-                Rectangle {
-                    required property int index
-                    readonly property real shape: [0.55, 0.8, 1, 0.8, 0.55][index]
-                    readonly property real lit: {
-                        if (!mark.writing) return 1;
-                        if (mark.still) return 0.75;
-                        const d = Math.abs(wave.sweep * 1.6 - 0.3 - index / 4);
-                        return 0.3 + 0.7 * Math.max(0, 1 - d * 2.5);
-                    }
-                    anchors.verticalCenter: wave.verticalCenter
-                    width: Theme.sp(Theme.dictation.bar); radius: width / 2
-                    height: mark.writing ? Math.round(Math.max(mark.barLow + 1, mark.barTop * shape * 0.7))
-                          : Math.round(Math.max(mark.barLow, mark.barLow + mark.barTop * (mark.still ? shape * 0.35 : (DictationLive.bars[index] || 0))))
-                    Behavior on height { enabled: !mark.still; NumberAnimation { duration: Theme.durFast; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                    color: mark.writing ? Theme.dictation.writing : mark.phase === "quiet" ? Theme.dictation.warn : Theme.dictation.listening
-                    opacity: lit * (mark.phase === "quiet" ? 0.7 : 0.95)
-                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                }
-            }
+            width: Theme.sp(Theme.s5 * 2); height: mark.markH
+            voice: mark.lead && mark.phase === "listening" ? DictationLive.level.glow : 0
+            writing: mark.lead && mark.writing
+            still: mark.still
+            ink: mark.phase === "quiet" ? Theme.dictation.warn : Theme.textSecondary
+            tint: mark.writing ? Theme.dictation.writing : Theme.dictation.listening
         }
         Icon {
             visible: DictationLive.commanding

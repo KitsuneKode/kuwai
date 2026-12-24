@@ -11,7 +11,7 @@ const bar = surface("shell/modules/island/IslandBar.qml");
 const theme = read('shell/config/Theme.qml');
 
 const tierOf = name => {
-  const m = theme.match(new RegExp(`readonly property var ${name}: \\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+)`));
+  const m = theme.match(new RegExp(`readonly property var ${name}: (?:Feel\\.tuned)?\\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+)`));
   if (!m) throw new Error(name);
   return { stiffness: Number(m[1]), damping: Number(m[2]) };
 };

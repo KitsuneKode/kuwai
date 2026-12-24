@@ -745,6 +745,8 @@ Singleton {
         farRidge: "#07141c", ridge: "#030a0f", rim: "#10303c"
     })
     readonly property int undoMs: 6000
+    readonly property int voiceRiseMs: 90
+    readonly property int voiceFallMs: 340
     readonly property int copiedMs: 1600
     readonly property int answerMs: 3000
     readonly property int panelPollMs: 5000

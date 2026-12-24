@@ -11,7 +11,7 @@ const body = read('../../shell/modules/island/IslandBody.qml');
 const rest = surface('shell/modules/island/IslandRest.qml');
 
 function tier(name) {
-  const m = theme.match(new RegExp(`property var ${name}: \\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+) \\}\\)`));
+  const m = theme.match(new RegExp(`property var ${name}: (?:Feel\\.tuned)?\\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+) \\}[,)]`));
   if (!m) throw new Error(`no ${name} in Theme.qml`);
   return { stiffness: +m[1], damping: +m[2] };
 }

@@ -137,7 +137,7 @@ describe("motion", () => {
     test("springs are the shell's own", async () => {
         const theme = await Bun.file(new URL("../../shell/config/Theme.qml", import.meta.url)).text();
         for (const [name, give] of [["springSlow", M.SPRINGS.drop], ["springModerate", M.SPRINGS.quick]])
-            expect(theme).toContain(`${name}: ({ stiffness: ${give[0]}, damping: ${give[1]},`);
+            expect(theme).toContain(`${name}: Feel.tuned({ stiffness: ${give[0]}, damping: ${give[1]},`);
     });
     test("the tail comes out first and goes in last", () => {
         for (const [pose, act] of [["rest", ""], ["needs", ""], ["done", ""], ["done", "finish"]]) {
