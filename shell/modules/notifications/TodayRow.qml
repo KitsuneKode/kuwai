@@ -58,18 +58,23 @@ Rectangle {
                 elide: Text.ElideRight
             }
         }
-        Row {
+        Column {
             id: weather
             visible: Weather.ok
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.s1
-            Icon {
-                anchors.verticalCenter: parent.verticalCenter
-                color: Weather.stale ? Theme.textTertiary : Theme.textSecondary
-                nerd: Weather.glyph
-                size: Theme.tTitle3
+            spacing: 2
+            Row {
+                anchors.right: parent.right
+                spacing: Theme.s1
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.textSecondary
+                    nerd: Weather.glyph
+                    size: Theme.tTitle3
+                }
+                Label { anchors.verticalCenter: parent.verticalCenter; text: Weather.temp + "°"; size: Theme.tHeadline; weight: Theme.wSemibold; tabular: true; color: Weather.stale ? Theme.textSecondary : Theme.textPrimary }
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: Weather.temp + "°"; size: Theme.tHeadline; weight: Theme.wSemibold; tabular: true; color: Weather.stale ? Theme.textTertiary : Theme.textPrimary }
+            Label { visible: Weather.stale; anchors.right: parent.right; text: "at " + Dates.time(Weather.fetchedAt); size: Theme.tFootnote; color: Theme.textTertiary }
         }
     }
     MouseArea {

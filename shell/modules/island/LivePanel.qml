@@ -152,7 +152,7 @@ FocusScope {
             id: hints
             readonly property var list: {
                 const t = Live.current;
-                if (!t || Live.row.ended) return [];
+                if (!t || Live.row.ended || Live.ending) return [];
                 const act = t.ask && t.ask.canAllow ? "Hold to allow" : t.act && !t.act.busy ? t.act.word : "";
                 return (act ? [["Space", act]] : []).concat(t.open ? [["↵", t.open]] : []);
             }
