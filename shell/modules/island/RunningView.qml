@@ -24,7 +24,7 @@ FocusScope {
     readonly property real portW: Theme.sp(58)
     readonly property real caretW: Theme.sp(14)
     readonly property string face: Running.face
-    readonly property bool noMatch: face === "list" && Running.count === 0
+    readonly property bool noMatch: face === "list" && Running.count === 0 && Running.filter !== ""
     readonly property real topY: head.visible ? head.height + Theme.s2 : 0
     property bool keyboard: false
     property string selKey: ""
@@ -68,7 +68,7 @@ FocusScope {
         function onShownChanged() {
             if (view.openKey !== "" && Running.shown.indexOf(view.openKey) < 0) view.openKey = "";
             if (Running.shown.indexOf(view.selKey) < 0) view.settle();
-            if (view.sought !== "" && !view.keyboard && Running.shown.indexOf(view.sought) >= 0) view.aim(view.sought, "");
+            if (view.sought !== "") Qt.callLater(view.seek);
         }
     }
 
@@ -121,11 +121,16 @@ FocusScope {
         if (key === "") { Running.pickSort(what); return; }
         const at = Running.shown.indexOf(key);
         sought = at < 0 && what === "" ? key : "";
-        if (at < 0 && what === "") return;
+        if (sought !== "") { goHome(); seek(); return; }
         moveTo(at);
         if (!embedded) goHome();
         if (what === "stop") Running.ask(key, "");
         else if (what === "open") enter();
+    }
+    function seek() {
+        if (sought === "" || keyboard) return;
+        if (Running.shown.indexOf(sought) >= 0) aim(sought, "");
+        else if (Running.rows[sought] && !Running.systemOpen) Running.toggleSystem();
     }
     function goHome() { home.forceActiveFocus(Qt.TabFocusReason); }
     function enter() {

@@ -140,7 +140,7 @@ def look(machine, sampler, sleep=time.sleep, clock=time.monotonic):
                 "swapIn": max(0, now["swap"] - before["swap"]) / span,
                 "throttled": max(0.0, now["hot"] - before["hot"]) / (span * 1000),
                 "builds": len(alive), "buildTime": sum(now["builds"][k] - before["builds"][k] for k in alive) / whole if whole > 0 else 0.0,
-                "units": [{k: u.get(k) for k in ("key", "id", "label", "main", "mem", "agents", "guard", "section")} | {"cpu": u.get("cpu") or 0.0} for u in units],
+                "units": [{k: u.get(k) for k in ("key", "id", "label", "main", "mem", "agents", "protected")} | {"cpu": u.get("cpu") or 0.0} for u in units],
             })
         before = now
     return {"frames": frames, "cpus": sampler.cpus, "memory": machine.memory(), "psi": {k: machine.pressure(k) for k in ("cpu", "memory", "io")},
@@ -183,7 +183,7 @@ def judge(seen):
             return {"kind": "memory", "say": "Memory is full, and no single app holds most of it. Closing apps you don't need helps most.", "fix": everything}
         most = "most of the memory" if held >= (mem["total"] - mem["free"]) / 2 else "more memory than anything else"
         tip = ("Closing tabs helps most." if any(b in (str(u["id"]) + name_of(u)).lower() for b in BROWSERS) else "Stopping an agent you don't need helps most." if u.get("agents")
-               else "Closing other apps helps most." if u.get("guard") == "no" else "Closing it helps most.")
+               else "Closing other apps helps most." if u.get("protected") else "Closing it helps most.")
         return {"kind": "memory", "app": name_of(u), "say": f"{name_of(u)} uses {most} ({size(held)}). {tip}", "fix": show(u)}
     if always(frames, "throttled", 0.2) or (seen["scorching"] and always(frames, "busy", 0.3)):
         cooler = power["mode"] == "performance"
@@ -201,7 +201,7 @@ def judge(seen):
             return background(chore)
         return {"kind": "disk", "say": "The disk can't keep up with everything that reads and writes to it. It should pass when that is done.", "fix": everything}
     u, share = leader(frames, "cpu")
-    if u and all(max(x["cpu"] for x in f["units"]) >= 90 for f in frames) and u.get("section") != "system":
+    if u and all(max(x["cpu"] for x in f["units"]) >= 90 for f in frames) and not u.get("protected"):
         return {"kind": "program", "app": name_of(u), "say": f"{name_of(u)} is working hard and may feel slow itself. The rest of the computer has room.", "fix": show(u)}
     if power["mode"] in LOW_POWER:
         return {"kind": "mode", "say": ("On battery, the" if power["battery"] else "The") + " power mode saves energy and keeps the processor slow.", "fix": {"id": "balanced", "label": "Use Balanced"}}

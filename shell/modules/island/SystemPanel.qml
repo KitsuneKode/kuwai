@@ -91,7 +91,7 @@ FocusScope {
         const r = v / cores;
         return r >= 0.85 ? "heavy load" : r >= 0.45 ? "busy" : "quiet";
     }
-    readonly property string headerMeta: [uptime, roomy || !powerPill.visible ? loadWords : ""].filter(x => x).join(" · ")
+    readonly property string headerMeta: [uptime, detail !== "slow" && (roomy || !powerPill.visible) ? loadWords : ""].filter(x => x).join(" · ")
     readonly property bool headerPower: true
     focus: true
     implicitWidth: Theme.panelM

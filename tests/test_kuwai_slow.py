@@ -2,6 +2,7 @@
 import copy
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import time
@@ -13,8 +14,8 @@ sys.path.insert(0, str(ROOT / "lib"))
 import kuwai_slow as slow  # noqa: E402
 
 
-def unit(name, cpu=1.0, mem=2e8, agents=0, guard="", section="app"):
-    return {"key": "app-" + name, "id": name.lower(), "label": name, "main": name.lower(), "cpu": cpu, "mem": mem, "agents": agents, "guard": guard, "section": section}
+def unit(name, cpu=1.0, mem=2e8, agents=0, protected=False):
+    return {"key": "app-" + name, "id": name.lower(), "label": name, "main": name.lower(), "cpu": cpu, "mem": mem, "agents": agents, "protected": protected}
 
 
 def seen(units=(), frames=3, **more):
@@ -40,7 +41,7 @@ def test_memory_names_the_app_and_what_helps():
     r = slow.judge(seen([unit("Chrome", mem=6e9), unit("Files")], psi=STALL, memory={"total": 12e9, "free": 1e9}))
     assert r["say"] == "Chrome uses most of the memory (6 GB). Closing tabs helps most." and r["fix"] == {"id": "show", "label": "Show Chrome", "key": "app-Chrome"}
     assert "Closing it helps" in slow.judge(seen([unit("Blender", mem=9e9)], psi=STALL, memory=FULL))["say"]
-    assert "Stopping an agent" in slow.judge(seen([unit("T3 Code", mem=9e9, agents=4, guard="ask")], psi=STALL, memory=FULL))["say"]
+    assert "Stopping an agent" in slow.judge(seen([unit("T3 Code", mem=9e9, agents=4)], psi=STALL, memory=FULL))["say"]
     assert "no single app" in slow.judge(seen([unit("A"), unit("B")], psi=STALL, memory=FULL))["say"]
 
 
@@ -77,9 +78,9 @@ def test_heat_power_disk_and_screens():
 
 
 def test_upkeep_in_the_background_isnt_blamed_on_an_app():
-    r = slow.judge(seen([{**unit("Update", cpu=500, section="service"), "id": "kuwai-update"}], each={"busy": 0.9}))
+    r = slow.judge(seen([{**unit("Update", cpu=500), "id": "kuwai-update"}], each={"busy": 0.9}))
     assert r["kind"] == "background" and "An update is running" in r["say"] and r["fix"]["id"] == "updates"
-    r = slow.judge(seen([{**unit("Index", cpu=90, section="service"), "main": "baloo_file_extractor"}], psi={"cpu": {}, "memory": {}, "io": {"full60": 20, "full10": 18}}))
+    r = slow.judge(seen([{**unit("Index", cpu=90), "main": "baloo_file_extractor"}], psi={"cpu": {}, "memory": {}, "io": {"full60": 20, "full10": 18}}))
     assert "indexing files" in r["say"]
 
 
@@ -158,3 +159,20 @@ def test_the_command_only_takes_what_it_knows(home):
     assert run("--note", "rm").returncode == 2 and run("--what").returncode == 2
     assert run("--note", "memory", "Chrome\n\x1b[2J").returncode == 0
     assert json.loads((home / "kuwai/slow.json").read_text())[0] | {"at": 0} == {"at": 0, "kind": "memory", "app": "Chrome [2J"}
+
+
+def test_a_part_of_the_system_is_never_told_to_close():
+    r = slow.judge(seen([unit("kuwai", mem=9e9, protected=True)], psi=STALL, memory=FULL))
+    assert "Closing other apps helps most." in r["say"] and "Closing it" not in r["say"]
+    assert slow.judge(seen([unit("kuwai", cpu=98, protected=True)]))["kind"] == "calm"
+
+
+def test_the_look_reads_only_what_the_light_reading_gives():
+    from tasks.rows import Sampler
+    light = Sampler(mem_every=1, detail=False)
+    light.sample()
+    rows = light.sample()["units"]
+    source = Path(slow.__file__).read_text()
+    wanted = re.search(r'for k in \(("key"[^)]*)\)', source)[1].replace('"', "").split(", ")
+    assert "protected" in wanted
+    assert all(k in row for row in rows for k in wanted)
