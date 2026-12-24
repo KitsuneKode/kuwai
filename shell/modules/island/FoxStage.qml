@@ -19,8 +19,8 @@ Item {
     property real wasX: 0
     property real wasV: 0
 
-    width: Shapes.SPAN * unit
-    height: Shapes.TALL * unit + overlap
+    width: (Shapes.SPAN + 2 * Shapes.SWING) * unit
+    height: (Shapes.TALL + Shapes.SWING) * unit + overlap
     clip: true
 
     function enter(cue) {
@@ -87,7 +87,7 @@ Item {
         target: stage.still ? null : Pointer
         function onTChanged() {
             const w = stage.host.win, dx = Pointer.x - w.modelData.x - (w.screenW - w.width) / 2 - stage.host.anchorX;
-            const near = Math.hypot(dx, Pointer.y - w.modelData.y - stage.host.lip - stage.height / 2);
+            const near = Math.hypot(dx, Pointer.y - w.modelData.y - stage.host.lip - Shapes.TALL / 2 * stage.unit);
             if (near > 90 * stage.unit || !stage.body.out) return;
             M.turn(stage.body, dx);
             M.gust(stage.body, Pointer.vx / 260 * (1 - near / (90 * stage.unit)));
@@ -100,6 +100,7 @@ Item {
         opacity: Theme.notchFill.a
         layer.enabled: true
         FoxFigure {
+            x: Shapes.SWING * stage.unit
             y: stage.overlap
             unit: stage.unit
             figure: stage.figure

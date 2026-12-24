@@ -268,6 +268,22 @@ describe("motion", () => {
             expect([pose, b.still]).toEqual([pose, true]);
         }
     });
+    test("one state cutting into another swings no further than the stage has room for", () => {
+        const cues = [["rest", ""], ["needs", ""], ["done", ""], ["done", "finish"]];
+        for (const [from, act] of cues) for (const [to, next] of cues) for (const at of [0.12, 0.55, 1.1]) for (const side of [-1, 1]) {
+            const b = M.create();
+            M.come(b, from, act, 1, side);
+            run(b, at);
+            M.come(b, to, next, 1, side);
+            let wide = 0, low = 0;
+            for (let i = 0; i < 24; i++) {
+                run(b, 1 / 60);
+                const f = M.figureOf(b);
+                for (const [x, y] of S.parts(f, M.moodOf(b), 6).concat(S.fan(f, 6)).flatMap(p => p.points)) if (y > 0) { wide = Math.max(wide, Math.abs(x)); low = Math.max(low, y); }
+            }
+            expect([from, to, at, side, wide <= S.SPAN / 2 + S.SWING, low <= S.TALL + S.SWING]).toEqual([from, to, at, side, true, true]);
+        }
+    });
     test("a bad frame time never breaks it", () => {
         const b = M.create();
         M.come(b, "rest", "", 1);

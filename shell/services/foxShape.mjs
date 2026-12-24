@@ -9,6 +9,7 @@
 export const KEYS = /** @type {(Exclude<keyof Figure, "flip">)[]} */ (["hx", "hy", "size", "tilt", "turn", "blink", "wide", "earL", "earR", "rx", "ry", "long", "a0", "a1", "a2", "a3", "a4", "a5", "lit", "sink", "hip", "fan", "o1", "o2", "o3", "o4"]);
 export const TALL = 52;
 export const SPAN = 82;
+export const SWING = 13;
 export const RIM = 0.5;
 export const PARTS = 19;
 export const FAN_PARTS = 32;
