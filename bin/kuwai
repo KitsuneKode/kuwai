@@ -56,6 +56,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai agents [connect|disconnect NAME]   which coding agents tell the island what they do, in any terminal
   kuwai agents run NAME [ARGS]    start an agent that has no hooks; the island says when it ends
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
+  kuwai update undo               take the last system update back, after you read what changes
   kuwai drive [list|open NAME|eject NAME]   USB drives: open one, or make it safe to unplug
   kuwai computers [open NAME|send NAME FILE...|hide NAME|show NAME]   computers you reach over SSH
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)

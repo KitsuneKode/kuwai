@@ -36,6 +36,9 @@
                                        steady: the Arch Linux Archive as it was DAYS ago (7), the pin
                                        moving forward with each update; a package with an Arch security
                                        advisory comes from the mirrors at once
+    kuwai-update undo [--json]          what undoing the last full update would do; in a terminal it asks,
+                                       and after a yes every repository package of that update goes
+                                       back together (--json: the same review, changing nothing)
     kuwai-update orphans                JSON: packages installed as dependencies that nothing needs now
     kuwai update install-helper [--trust-clone]
                                        install kuwai-update-root (one password, once) from root's checked
@@ -78,6 +81,7 @@ import fcntl
 import select
 import hashlib
 import tempfile
+import types
 import json
 import os
 import queue
@@ -98,6 +102,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 import kuwai_hooks
 import kuwai_pkg_app
 import kuwai_stale_apps
+import kuwai_undo
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local/state")), "kuwai")
@@ -588,6 +593,7 @@ def prompt_args(binding):
         out.append(f"clean-cache={int(binding['clean-cache'])}")
     if binding.get("pacnew"):
         out.append("pacnew")
+    out += [f"{key}={binding[key]}" for key in ("undo", "fetch") if binding.get(key)]
     return out
 
 
@@ -659,6 +665,7 @@ def check(flatpak_on=True):
         "channel": {**c, "pin": pin or c["pin"]},
         "handedOff": system_upgrades_itself(),
         "helper": helper_state(),
+        "undo": kuwai_undo.summary(tools()),
     }
 
 
@@ -1113,6 +1120,9 @@ HELLO_WAIT = 600
 DEPS_FAILED = 90
 PLAN_CHANGED = 92
 SECURITY_LATER = 94
+UNDO_REFUSED = 95
+UNDO_FETCH = 96
+UNDO_KERNEL = 97
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07")
 
 
@@ -1217,6 +1227,7 @@ POLKIT_ACTION_SCOPES = (
     ("pacnew", frozenset({"pacnew"})),
     ("repo", frozenset({"repo"})),
     ("cache", frozenset({"clean-cache"})),
+    ("undo", frozenset({"undo"})),
     ("upgrade", frozenset({"upgrade", "deps", "install", "add", "remove", "clean-cache"})),
 )
 
@@ -1224,7 +1235,7 @@ POLKIT_ACTION_SCOPES = (
 def polkit_action_for(binding):
     """Smallest per-operation Polkit action whose scope covers every op in binding, or None
     when a mixed transaction (e.g. repo + upgrade) needs the generic HELPER."""
-    ops = set(binding or {}) - {"hold", "server", "key", "steady", "security", "aurdeps"}
+    ops = set(binding or {}) - {"hold", "server", "key", "steady", "security", "aurdeps", "fetch"}
     if not ops:
         return None
     for action, allowed in POLKIT_ACTION_SCOPES:
@@ -1488,8 +1499,8 @@ class Root:
             if op == "clean-cache":
                 if not shutil.which("paccache"):
                     return 0
-                script = f'/usr/bin/paccache -rk{int(keep)} && /usr/bin/paccache -ruk0'
-                return self.R.stream(["pkexec", "/bin/sh", "-c", script], progress=progress)
+                script = f'/usr/bin/paccache -rk{int(keep)} "$@" && /usr/bin/paccache -ruk0 "$@"'
+                return self.R.stream(["pkexec", "/bin/sh", "-c", script, "sh", *kuwai_undo.spare(tools())], progress=progress)
             if op == "upgrade":
                 script = ('/usr/bin/pacman -Sy --noconfirm --needed archlinux-keyring || exit $?; '
                           '/usr/bin/pacman -Su --noconfirm --needed ${KUWAI_HOLD:+--ignore "$KUWAI_HOLD"} || exit $?; '
@@ -1526,6 +1537,8 @@ class Root:
         payload = {"op": op, "deps": list(deps), "files": list(files), "hold": list(hold)}
         if op == "clean-cache":
             payload = {"op": "clean-cache", "keep": int(keep)}
+        elif op == "undo":
+            payload = {"op": "undo"}
         elif op in ("add", "remove"):
             payload = {"op": op, "pkgs": list(pkgs)}
         elif op == "install":
@@ -1575,6 +1588,8 @@ class Root:
                     self.R.emit(e="transaction", pkgs=self.transaction)
                     self.R.emit(e="log", line=f"pacman resolved {len(self.transaction)} package(s): " + ", ".join(self.transaction[:40])
                                 + (" …" if len(self.transaction) > 40 else ""))
+                elif "refused" in msg:
+                    self.refused = (str(msg["refused"]), [str(n) for n in msg.get("names") or []])
                 elif "rc" in msg:
                     return msg["rc"]
         except (BrokenPipeError, OSError):
@@ -1881,7 +1896,7 @@ def paccache_dry(args):
     """Bytes paccache would remove, from its own dry run (read-only)."""
     if not shutil.which("paccache"):
         return None
-    r = sh(["paccache", "-d", "-c", PACMAN_CACHE, *args], timeout=60)
+    r = sh(["paccache", "-d", "-c", PACMAN_CACHE, *args, *kuwai_undo.spare(tools())], timeout=60)
     out = r.stdout + "\n" + r.stderr
     if "no candidate packages found" in out:
         return {"files": 0, "bytes": 0}
@@ -2422,7 +2437,7 @@ def restart_report(R, root, result, active_kernel, needs_boot):
     result["restartNew"] = bool(result["restartWhy"] or review or (result["restart"] and not needs_boot))
     if entry:
         result["restartId"] = entry["id"] if "id" in entry else str(entry.get("at", ""))
-    if result["repo"] or result["installed"] or result.get("flatpak"):
+    if result["repo"] or result["installed"] or result.get("flatpak") or result.get("undone"):
         stale = kuwai_stale_apps.stale_running_apps()
         if stale:
             result["restartApps"] = stale
@@ -2492,7 +2507,15 @@ def check_disk_space(want_repo, need_space):
     return ""
 
 
+def tools():
+    """This program's functions as they are now, for the parts that live in lib/."""
+    return types.SimpleNamespace(**globals())
+
+
 def run_locked(args):
+    undo = kuwai_undo.wanted(args)
+    if undo:
+        return kuwai_undo.run(tools(), *undo)
     before_services = failed_services()
     active_kernel = running_package()
     needs_boot = missing_modules()
@@ -2952,6 +2975,9 @@ def human(ev):
     for key, label in (("installed", "Installed from the AUR"), ("added", "Installed"), ("removed", "Removed")):
         if ev.get(key):
             out.append(f"{label}: " + ", ".join(ev[key]))
+    if ev.get("undone"):
+        out.append(f"{ev['undone']} package{'s' if ev['undone'] > 1 else ''} went back. The same updates will be offered again; "
+                   "hold the one that caused trouble before you update.")
     out += [f"· {x.get('pkg')}: {x.get('why')}" for x in ev.get("skipped") or []]
     if ev.get("restartApps"):
         names = [a.get("name", "") for a in ev["restartApps"] if isinstance(a, dict) and a.get("name")]
@@ -3039,6 +3065,8 @@ def main(argv):
                 print(json.dumps(set_channel("steady", days)))
             else:
                 print(json.dumps({**channel(), "handedOff": system_upgrades_itself()}))
+        elif cmd == "undo":
+            return kuwai_undo.command(tools(), argv[1:])
         elif cmd == "orphans" and len(argv) in (1, 2):
             print(json.dumps(orphans() if len(argv) == 1 else single_orphan(argv[1])))
         elif cmd == "stop-stale":
@@ -3092,7 +3120,7 @@ def main(argv):
             script = ('while [ $# -ge 4 ]; do t=$(mktemp) || exit 1; cp -- "$1" "$t" && echo "$2  $t" | sha256sum -c --status '
                       '&& install -D -o root -g root -m "$4" "$t" "$3"; rc=$?; rm -f "$t"; [ $rc -eq 0 ] || exit $rc; shift 4; done; '
                       'install -d -o root -g root -m 0755 /usr/local/lib/kuwai/ops && '
-                      'for op in upgrade pacnew repo cache; do '
+                      'for op in upgrade pacnew repo cache undo; do '
                       'printf "#!/bin/sh\\nexec /usr/local/lib/kuwai/kuwai-update-root --action=%s \\"\\$@\\"\\n" "$op" > "/usr/local/lib/kuwai/ops/$op.tmp" && '
                       'chown root:root "/usr/local/lib/kuwai/ops/$op.tmp" && chmod 0755 "/usr/local/lib/kuwai/ops/$op.tmp" && '
                       'mv -f "/usr/local/lib/kuwai/ops/$op.tmp" "/usr/local/lib/kuwai/ops/$op" || exit 1; done')
@@ -3122,6 +3150,7 @@ def main(argv):
             print(json.dumps({"cancelled": True, "wasRunning": True}))
         elif cmd == "start":
             args = argv[1:]
+            kuwai_undo.wanted(args)
             at = args.index("--repo-add") + 1 if "--repo-add" in args else len(args)
             new_repo(args[at:at + 3])
             for i, a in enumerate(args):
