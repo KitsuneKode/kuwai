@@ -39,7 +39,7 @@ function throwIt() {
   over.hidden = true;
   score.textContent = "0";
   hint.classList.remove("gone");
-  board.focus();
+  board.focus({ preventScroll: true });
   if (!raf) {
     last = 0;
     raf = requestAnimationFrame(frame);

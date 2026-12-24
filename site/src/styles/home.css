@@ -1,5 +1,5 @@
 .home { --sky-ink: #fff; --sky-soft: rgba(255, 255, 255, .84); --sky-pill: rgba(255, 255, 255, .16); --sky-pill-lit: rgba(255, 255, 255, .26); --sky-btn: #fff; --sky-btn-ink: #0b0b0f; overflow: clip; transition: --sky-ink 260ms linear, --sky-soft 260ms linear; }
-.scene { position: relative; isolation: isolate; display: grid; --over: 104px; --under: clamp(1.5rem, 4vh, 3rem); min-height: 100svh; padding: var(--over) clamp(1rem, 4.4vw, 4.5rem) var(--under); background: var(--sky); color: var(--sky-ink); }
+.scene { scroll-margin-top: calc(-1 * var(--space-3xl)); position: relative; isolation: isolate; display: grid; --over: 104px; --under: clamp(1.5rem, 4vh, 3rem); min-height: 100svh; padding: var(--over) clamp(1rem, 4.4vw, 4.5rem) var(--under); background: var(--sky); color: var(--sky-ink); }
 .scene:not(.s-ask) { content-visibility: auto; contain-intrinsic-block-size: auto calc(var(--tall, 100svh) - var(--over) - var(--under)); } .all .scene { content-visibility: visible; }
 .sea { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100lvh; opacity: 0; transition: opacity 700ms ease; pointer-events: none; }
 [data-sky="on"] .sea { opacity: 1; } [data-sky="on"] .scene { background: none; }
