@@ -1,6 +1,5 @@
 """The Computers helper against a real sshd and tmux, in a jail with its own home, users, network and /tmp."""
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -21,7 +20,7 @@ pytestmark = pytest.mark.skipif(not usable(), reason="needs bubblewrap, sshd and
 
 
 def inside(tmp_path, part):
-    uid = os.getuid()
+    uid = tmp_path.stat().st_uid
     (tmp_path / "passwd").write_text(f"tester:x:{uid}:{uid}::/home/tester:/bin/bash\n")
     (tmp_path / "group").write_text(f"tester:x:{uid}:\n")
     (tmp_path / "hosts").write_text("127.0.0.1 localhost\n")
