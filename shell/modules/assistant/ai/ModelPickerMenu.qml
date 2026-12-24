@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
+import "../../../services/ai/agents.mjs" as A
 
 Item {
     id: menu
@@ -12,6 +13,7 @@ Item {
     Accessible.role: Accessible.PopupMenu
     Accessible.name: "Models"
     signal closed()
+    signal moveAsked(var row)
 
     anchors.fill: parent
     visible: t.value > 0.002 || open
@@ -22,8 +24,9 @@ Item {
         query = "";
         if (open) {
             OllamaService.probe();
+            AssistantAgents.look();
             from = anchorItem ? anchorItem.mapToItem(menu, 0, 0, anchorItem.width, anchorItem.height) : Qt.rect(20, height - 60, 120, 30);
-            sel = Math.max(0, shown.findIndex(m => m.id === OllamaService.model));
+            seek();
             keyboard = false;
         } else {
             closed();
@@ -53,8 +56,23 @@ Item {
         if (i.contextLength) facts.push(tokens(i.contextLength) + " max");
         return facts.join(" · ");
     }
+    readonly property string here: A.whoLine("", null)
     readonly property var models: OllamaService.availableModels.map(n => ({
-        id: n, role: guidance(n), detail: describe(n), loaded: OllamaService.isLoaded(n) }))
+        kind: "local", agent: "", id: n, name: n, role: guidance(n), detail: describe(n), loaded: OllamaService.isLoaded(n), section: here }))
+    readonly property var localNote: models.length || query ? [] : [{ kind: "note", agent: "", id: "", section: here, loaded: false, detail: "",
+        name: OllamaService.status === "ready" ? "No models yet" : "Ollama isn't running",
+        role: OllamaService.status === "ready" ? "Get one with Ollama, then open this again." : "Start it to chat without going online." }]
+    readonly property var online: AssistantAgents.rows(OllamaService.agent, OllamaService.model, query)
+        .map(r => ({ kind: r.kind, agent: r.agent, id: r.id, name: r.name, role: r.about, detail: "", loaded: false, section: r.section }))
+    function canPick(m) { return !!m && m.kind !== "note" && m.kind !== "more"; }
+    function chosen(m) {
+        if (!canPick(m) || m.kind === "sign-in" || m.agent !== OllamaService.agent) return false;
+        const offer = AssistantAgents.offers[m.agent];
+        return m.kind === "agent" || m.id === (OllamaService.model || (offer ? offer.model : ""));
+    }
+    function step(by) {
+        for (let i = sel + by; i >= 0 && i < shown.length; i += by) if (canPick(shown[i])) { sel = i; return; }
+    }
 
     function rank(text, q) {
         const s = text.toLowerCase();
@@ -68,23 +86,29 @@ Item {
     property string query: ""
     readonly property var shown: {
         const q = query.toLowerCase().trim();
-        if (!q) return models;
-        return models.map(m => ({ m: m, r: Math.min(rank(m.role, q), rank(m.id, q)) }))
+        const local = !q ? models : models.map(m => ({ m: m, r: Math.min(rank(m.role, q), rank(m.id, q)) }))
             .filter(x => x.r < 9).sort((a, b) => a.r - b.r).map(x => x.m);
+        return local.concat(localNote, online);
     }
     property int sel: 0
     property bool keyboard: false
-    onQueryChanged: sel = 0
+    onQueryChanged: seek()
+    function seek() {
+        const at = query ? -1 : shown.findIndex(m => chosen(m));
+        sel = Math.max(0, at >= 0 ? at : shown.findIndex(m => canPick(m)));
+    }
 
     function pick(m) {
-        if (!m) return;
-        OllamaService.model = m.id;
-        OllamaService.syncCurrentSession();
+        if (!canPick(m)) return;
         open = false;
+        if (m.kind === "sign-in") AssistantAgents.signIn(m.agent);
+        else if (A.movesWords(OllamaService.messages, OllamaService.agent, m.agent)) moveAsked(m);
+        else OllamaService.choose(m.agent, m.id);
     }
     function pickFork(m) {
-        if (!m) return;
-        OllamaService.forkAt(-1, m.id);
+        if (!canPick(m) || m.kind === "sign-in") return;
+        if (m.agent || OllamaService.agent) OllamaService.chooseInNewChat(m.agent, m.id);
+        else OllamaService.forkAt(-1, m.id);
         open = false;
     }
 
@@ -92,8 +116,8 @@ Item {
         if (!open) return false;
         const k = event.key;
         if (k === Qt.Key_Escape || ((event.modifiers & Qt.ControlModifier) && k === Qt.Key_K)) open = false;
-        else if (k === Qt.Key_Down) { keyboard = true; sel = Math.min(shown.length - 1, sel + 1); }
-        else if (k === Qt.Key_Up) { keyboard = true; sel = Math.max(0, sel - 1); }
+        else if (k === Qt.Key_Down) { keyboard = true; step(1); }
+        else if (k === Qt.Key_Up) { keyboard = true; step(-1); }
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && (event.modifiers & Qt.ControlModifier)) pickFork(shown[sel]);
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) pick(shown[sel]);
         else if (k === Qt.Key_Backspace) query = query.slice(0, -1);
@@ -103,7 +127,7 @@ Item {
 
     property rect from: Qt.rect(0, 0, 120, 30)
     readonly property real toW: menuW
-    readonly property real toH: Math.min(height - Theme.s4, Theme.sp(460), head.height + list.contentHeight + 14)
+    readonly property real toH: Math.min(height - Theme.s4, Theme.sp(460), head.height + list.contentHeight + foot.height + 14)
     readonly property real toX: Math.max(8, Math.min(width - toW - 8, from.x))
     readonly property real toY: Math.max(8, from.y - toH - 8)
     Spring { id: t; tier: Theme.springModerate; epsilon: 0.001 }
@@ -145,8 +169,7 @@ Item {
                     width: Math.max(0, hint.x - x - Theme.s2)
                     elide: Text.ElideRight
                     anchors.verticalCenter: parent.verticalCenter
-                    text: !menu.models.length ? (OllamaService.status === "ready" ? "No local chat models installed" : "Ollama is offline")
-                        : menu.query || (OllamaService.availableModels.includes(OllamaService.model) ? "Model" : "Choose a local model")
+                    text: menu.query || "Who answers"
                     size: Theme.tBody
                     weight: menu.query ? Theme.wRegular : Theme.wSemibold
                     color: menu.query ? Theme.textPrimary : Theme.textSecondary
@@ -154,7 +177,7 @@ Item {
                 Label {
                     id: hint
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    text: !menu.models.length ? "" : menu.query ? (menu.shown.length ? "" : "No match")
+                    text: menu.query ? (menu.shown.length ? "" : "No match")
                         : OllamaService.messages.length > 0 ? "Ctrl+↵ new chat" : "Type to filter"
                     size: Theme.tFootnote
                     color: Theme.textTertiary
@@ -164,7 +187,7 @@ Item {
 
             ListView {
                 id: list
-                anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom; margins: 6 }
+                anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: foot.top; margins: 6 }
                 clip: true
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
@@ -183,25 +206,59 @@ Item {
                     id: row
                     required property var modelData
                     required property int index
-                    readonly property bool current: modelData.id === OllamaService.model
-                    readonly property Item hit: row
+                    readonly property bool current: menu.chosen(modelData)
+                    readonly property bool able: menu.canPick(modelData)
+                    readonly property bool leads: index === 0 || menu.shown[index - 1].section !== modelData.section
+                    readonly property Item hit: body
                     width: ListView.view.width
-                    height: details.implicitHeight + Theme.s4
+                    height: body.y + body.height
+
+                    Item {
+                        id: lead
+                        visible: row.leads
+                        width: parent.width
+                        height: visible ? Theme.sp(28) : 0
+                        Label {
+                            anchors { left: parent.left; leftMargin: Theme.s3; bottom: parent.bottom; bottomMargin: Theme.s1 }
+                            width: Math.max(0, left.x - x - Theme.s2)
+                            text: row.modelData.section
+                            size: Theme.tSub
+                            weight: Theme.wSemibold
+                            color: Theme.textSecondary
+                            elide: Text.ElideRight
+                        }
+                        Label {
+                            id: left
+                            anchors { right: parent.right; rightMargin: Theme.s3; bottom: parent.bottom; bottomMargin: Theme.s1 }
+                            text: row.modelData.agent ? AssistantAgents.limitLine(row.modelData.agent) : ""
+                            size: Theme.tFootnote
+                            color: Theme.textTertiary
+                        }
+                    }
+                    Item {
+                        id: body
+                        y: lead.height
+                        width: parent.width
+                        height: details.implicitHeight + Theme.s4
+                    }
 
                     Column {
                         id: details
+                        parent: body
                         anchors { left: parent.left; right: parent.right; margins: Theme.s3; verticalCenter: parent.verticalCenter }
                         spacing: 2
                         Label {
                             id: modelName
                             width: Math.max(0, parent.width - marks.width - Theme.s2)
-                            text: row.modelData.id
+                            text: row.modelData.name
                             size: Theme.tBody
-                            weight: Theme.wMedium
+                            weight: row.able ? Theme.wMedium : Theme.wRegular
+                            color: row.able ? Theme.textPrimary : Theme.textSecondary
                             elide: Text.ElideMiddle
                         }
                         Label {
                             width: parent.width
+                            visible: text !== ""
                             text: row.modelData.role
                             size: Theme.tSub
                             color: Theme.textSecondary
@@ -209,6 +266,7 @@ Item {
                         }
                         Label {
                             width: parent.width
+                            visible: text !== ""
                             text: row.modelData.detail
                             size: Theme.tSub
                             color: Theme.textTertiary
@@ -218,6 +276,7 @@ Item {
 
                     Row {
                         id: marks
+                        parent: body
                         anchors { right: parent.right; rightMargin: Theme.s3; top: details.top }
                         spacing: 10
                         Row {
@@ -226,6 +285,13 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             Rectangle { width: 6; height: 6; radius: 3; color: Theme.green; anchors.verticalCenter: parent.verticalCenter }
                             Label { text: "Loaded"; size: Theme.tFootnote; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                        }
+                        Icon {
+                            visible: row.modelData.kind === "sign-in"
+                            name: "arrow-square-out"
+                            size: 14
+                            color: Theme.textTertiary
+                            anchors.verticalCenter: parent.verticalCenter
                         }
                         Icon {
                             visible: row.current
@@ -239,20 +305,37 @@ Item {
 
                     MouseArea {
                         id: rowArea
+                        parent: body
                         anchors.fill: parent
+                        enabled: row.able
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onEntered: { menu.keyboard = false; menu.sel = row.index; }
                         onClicked: menu.pick(row.modelData)
                     }
-                    Tip { text: row.modelData.id; shown: modelName.truncated && rowArea.containsMouse }
-                    Accessible.role: Accessible.MenuItem
-                    Accessible.name: row.modelData.id + ", " + row.modelData.role
-                    Accessible.description: (row.modelData.detail || "") + (row.modelData.loaded ? ". Loaded" : "")
-                    Accessible.checkable: true
+                    Tip { text: row.modelData.name; shown: modelName.truncated && rowArea.containsMouse }
+                    Accessible.role: row.able ? Accessible.MenuItem : Accessible.StaticText
+                    Accessible.name: [row.modelData.name, row.modelData.role].filter(x => !!x).join(", ")
+                    Accessible.description: row.modelData.section + ". " + (row.modelData.detail || "") + (row.modelData.loaded ? ". Loaded" : "")
+                    Accessible.checkable: row.able && row.modelData.kind !== "sign-in"
                     Accessible.checked: row.current
                     Accessible.selected: menu.sel === row.index
                     Accessible.onPressAction: menu.pick(row.modelData)
+                }
+            }
+            Item {
+                id: foot
+                readonly property var row: menu.shown[menu.sel]
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: goes.implicitHeight + Theme.s3 * 2
+                Rectangle { width: parent.width; height: 1; color: Theme.menuEdge }
+                Label {
+                    id: goes
+                    anchors { left: parent.left; right: parent.right; margins: 14; verticalCenter: parent.verticalCenter }
+                    text: foot.row ? AssistantAgents.goesLine(foot.row.agent, foot.row.id) : ""
+                    size: Theme.tSub
+                    color: Theme.textSecondary
+                    wrapMode: Text.Wrap
                 }
             }
             ScrollFade { flickable: list }

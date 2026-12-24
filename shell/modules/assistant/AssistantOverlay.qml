@@ -361,10 +361,10 @@ Scope {
                     width: Math.min(320, parent.width - 48)
                     visible: root.needsOptIn && win.m > 0.4
                     spacing: 14
-                    Label { width: parent.width; wrapMode: Text.WordWrap; text: "Local assistant"; size: Theme.tTitle2; weight: Theme.wSemibold; horizontalAlignment: Text.AlignHCenter }
+                    Label { width: parent.width; wrapMode: Text.WordWrap; text: "Assistant"; size: Theme.tTitle2; weight: Theme.wSemibold; horizontalAlignment: Text.AlignHCenter }
                     Label {
                         width: parent.width; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-                        text: "Local Ollama chat. Stays off until you turn it on."
+                        text: "Chat with a model on this computer, or with ChatGPT or OpenCode if you use them. Nothing runs until you turn it on."
                         size: Theme.tBody; color: Theme.textSecondary
                     }
                     Row {
@@ -460,10 +460,12 @@ Scope {
                                             width: Math.min(implicitWidth, Math.max(120, parent.parent.parent.width - 240))   // the header, not the Row (that would loop)
                                         }
                                         Row {
-                                            visible: OllamaService.status !== "ready"
                                             spacing: 6
-                                            Rectangle { width: 6; height: 6; radius: 3; color: Theme.red; anchors.verticalCenter: parent.verticalCenter }
-                                            Label { text: "Ollama isn't running"; size: Theme.tSub; color: Theme.textTertiary }
+                                            Rectangle { visible: !OllamaService.canAnswer; width: 6; height: 6; radius: 3; color: Theme.red; anchors.verticalCenter: parent.verticalCenter }
+                                            Label {
+                                                text: OllamaService.canAnswer || OllamaService.agent ? AssistantAgents.whoLine(OllamaService.agent, OllamaService.model) : "Ollama isn't running"
+                                                size: Theme.tSub; color: Theme.textTertiary
+                                            }
                                         }
                                     }
                                 }
@@ -509,38 +511,57 @@ Scope {
                                             spacing: 6
                                             Label {
                                                 anchors.horizontalCenter: parent.horizontalCenter
-                                                text: OllamaService.status === "ready" ? "What can I help with?" : OllamaService.status === "loading" ? "Starting up" : "Ollama isn't running"
+                                                width: Math.min(implicitWidth, parent.parent.width)
+                                                horizontalAlignment: Text.AlignHCenter
+                                                wrapMode: Text.WordWrap
+                                                text: OllamaService.canAnswer ? "What can I help with?" : OllamaService.blocked ? OllamaService.blocked.text.replace(/\.$/, "") : "Ollama isn't running"
                                                 size: Theme.tTitle1
                                                 weight: Theme.wSemibold
                                                 color: Theme.textPrimary
                                             }
                                             Label {
-                                                visible: OllamaService.status !== "ready"
                                                 anchors.horizontalCenter: parent.horizontalCenter
-                                                text: OllamaService.status === "loading" ? "Waking the model…" : "Start Ollama, then check again"
+                                                width: Math.min(implicitWidth, parent.parent.width)
+                                                horizontalAlignment: Text.AlignHCenter
+                                                wrapMode: Text.WordWrap
+                                                text: OllamaService.canAnswer ? AssistantAgents.goesLine(OllamaService.agent, OllamaService.model)
+                                                    : OllamaService.agent ? "Or let something else answer." : "Start Ollama, then check again."
                                                 size: Theme.tBody
                                                 color: Theme.textTertiary
                                             }
-                                            Ui.Button {
-                                                height: Theme.sp(30); size: Theme.tSub
-                                                visible: OllamaService.status === "offline"
+                                            Row {
+                                                visible: !OllamaService.canAnswer
                                                 anchors.horizontalCenter: parent.horizontalCenter
-                                                text: "Check again"
-                                                onClicked: OllamaService.probe()
+                                                topPadding: Theme.s2
+                                                spacing: Theme.s2
+                                                Ui.Button {
+                                                    height: Theme.sp(30); size: Theme.tSub
+                                                    readonly property bool signs: !!OllamaService.blocked && OllamaService.blocked.action === "sign-in"
+                                                    primary: signs
+                                                    text: signs ? "Sign in" : "Check again"
+                                                    onClicked: signs ? AssistantAgents.signIn(OllamaService.agent) : OllamaService.checkAgain()
+                                                }
+                                                Ui.Button {
+                                                    height: Theme.sp(30); size: Theme.tSub
+                                                    text: "Choose who answers"
+                                                    onClicked: modelPicker.open = true
+                                                }
                                             }
                                         }
 
                                         Flow {
-                                            visible: OllamaService.status === "ready"
+                                            visible: OllamaService.canAnswer
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             width: Math.min(parent.width, implicitWidthGuess)
                                             readonly property real implicitWidthGuess: 520
                                             spacing: 8
 
                                             Suggestion { icon: "app-window"; text: "Look at this window"; onClicked: OllamaService.snapshotActiveWindow() }
-                                            Suggestion { icon: "cursor-text"; text: "Explain what I've selected"; onClicked: OllamaService.send("Explain the text I have selected.") }
-                                            Suggestion { icon: "clipboard-text"; text: "Summarise my clipboard"; onClicked: OllamaService.send("Summarise what's on my clipboard.") }
-                                            Suggestion { icon: "cpu"; text: "What's using my GPU?"; onClicked: OllamaService.send("How busy is my GPU and memory right now?") }
+                                            Suggestion { visible: !!OllamaService.agent; icon: "selection"; text: "Show part of the screen"; onClicked: OllamaService.takeScreenshot() }
+                                            Suggestion { visible: !!OllamaService.agent; icon: "paperclip"; text: "Ask about a file"; onClicked: OllamaService.pickFiles() }
+                                            Suggestion { visible: !OllamaService.agent; icon: "cursor-text"; text: "Explain what I've selected"; onClicked: OllamaService.send("Explain the text I have selected.") }
+                                            Suggestion { visible: !OllamaService.agent; icon: "clipboard-text"; text: "Summarise my clipboard"; onClicked: OllamaService.send("Summarise what's on my clipboard.") }
+                                            Suggestion { visible: !OllamaService.agent; icon: "cpu"; text: "What's using my GPU?"; onClicked: OllamaService.send("How busy is my GPU and memory right now?") }
                                         }
                                     }
                                 }
@@ -610,33 +631,20 @@ Scope {
                                             isStreaming: true
                                         }
 
-                                        // A failed turn: one quiet line and a way to try again.
-                                        Row {
+                                        Ui.Notice {
+                                            readonly property var next: OllamaService.errorNext
                                             visible: OllamaService.errorText !== "" && !OllamaService.busyHere
-                                            width: parent.width
-                                            spacing: 8
-                                            Icon { name: "warning-circle"; size: 15; color: Theme.red; anchors.verticalCenter: parent.verticalCenter }
-                                            Label {
-                                                text: OllamaService.errorText
-                                                size: Theme.tBody
-                                                color: Theme.textSecondary
-                                                wrapMode: Text.Wrap
-                                                width: Math.min(implicitWidth, parent.width - 90)
-                                                anchors.verticalCenter: parent.verticalCenter
+                                            icon: "warning-circle"
+                                            tone: next && next.action !== "retry" ? Theme.orange : Theme.red
+                                            title: OllamaService.errorText
+                                            action: next && next.action === "sign-in" ? "Sign in" : next && next.action === "pick" ? "Choose another" : "Send again"
+                                            otherAction: next && next.action !== "retry" ? "Send again" : ""
+                                            onActed: {
+                                                if (next && next.action === "sign-in") AssistantAgents.signIn(next.agent);
+                                                else if (next && next.action === "pick") modelPicker.open = true;
+                                                else OllamaService.retry();
                                             }
-                                            Label {
-                                                text: "Send again"
-                                                size: Theme.tBody
-                                                weight: Theme.wMedium
-                                                color: Theme.accent
-                                                anchors.verticalCenter: parent.verticalCenter
-                                                MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: OllamaService.retry() }
-                                                activeFocusOnTab: true
-                                                Accessible.role: Accessible.Button
-                                                Accessible.name: "Send your message again"
-                                                Accessible.onPressAction: OllamaService.retry()
-                                                FocusRing { cornerRadius: Theme.r1 }
-                                            }
+                                            onOtherActed: OllamaService.retry()
                                         }
                                     }
                                 }
@@ -737,6 +745,7 @@ Scope {
                     id: modelPicker
                     anchorItem: promptInput.modelPill
                     onClosed: promptInput.focusInput()
+                    onMoveAsked: row => { moveDialog.row = row; moveDialog.open(); }
                 }
 
                 // ── Slash commands: "/" on an empty prompt ────────────────
@@ -749,15 +758,14 @@ Scope {
                         { id: "snap", label: "Attach this window", keys: [], section: "Context" },
                         { id: "shot", label: "Attach a region of the screen", keys: [] },
                         { id: "paste", label: "Paste an image", keys: ["Ctrl", "V"] },
-                        { id: "model", label: "Choose model", keys: ["Ctrl", "K"], section: "Chat" },
+                        { id: "model", label: "Choose who answers", keys: ["Ctrl", "K"], section: "Chat" },
                         { id: "new", label: "New chat", keys: ["Ctrl", "N"] },
                         { id: "clear", label: "Clear this chat", keys: ["Ctrl", "L"] },
                         { id: "copychat", label: "Copy chat as Markdown", keys: [] },
-                        { id: "compact", label: "Summarise this chat now", keys: [] },
                         { id: "fork", label: "Fork this chat", keys: [] },
                         { id: "search", label: "Search chats", keys: ["Ctrl", "F"] },
                         { id: "apps", label: "Open an app", keys: ["Ctrl", "O"] }
-                    ]
+                    ].concat(OllamaService.agent ? [] : [{ id: "compact", label: "Summarise this chat now", keys: [] }])
                     onPicked: id => {
                         if (id === "snap") OllamaService.snapshotActiveWindow();
                         else if (id === "shot") OllamaService.takeScreenshot();
@@ -1043,6 +1051,34 @@ Scope {
                 onRejected: OllamaService.cancelClear()
                 onClosed: promptInput.focusInput()
                 Keys.onPressed: e => { if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) e.accepted = true; }
+            }
+            Dialog {
+                id: moveDialog
+                property var row: null
+                readonly property string to: row ? OllamaService.modelLabel("", row.agent) : ""
+                parent: frame
+                anchors.centerIn: parent
+                modal: true
+                focus: true
+                title: "Send this chat to " + to + "?"
+                width: Math.min(Theme.sp(400), frame.width - Theme.s4 * 2)
+                contentItem: Label {
+                    text: "What's written here goes along with your next message. " + (moveDialog.row ? AssistantAgents.goesLine(moveDialog.row.agent, moveDialog.row.id) : "")
+                    wrapMode: Text.WordWrap
+                }
+                footer: Item {
+                    implicitHeight: moveRow.implicitHeight + Theme.s4 * 2
+                    Row {
+                        id: moveRow
+                        anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                        spacing: Theme.s2
+                        Ui.Button { text: "Cancel"; kind: "quiet"; onClicked: moveDialog.close() }
+                        Ui.Button { text: "Send it along"; onClicked: { OllamaService.choose(moveDialog.row.agent, moveDialog.row.id); moveDialog.close(); } }
+                        Ui.Button { id: moveNew; primary: true; text: "New chat"; onClicked: { OllamaService.chooseInNewChat(moveDialog.row.agent, moveDialog.row.id); moveDialog.close(); } }
+                    }
+                }
+                onOpened: moveNew.forceActiveFocus(Qt.TabFocusReason)
+                onClosed: promptInput.focusInput()
             }
             Connections {
                 target: OllamaService

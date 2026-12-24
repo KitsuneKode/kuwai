@@ -97,7 +97,7 @@ def test_two_turns_share_one_conversation(chat, agent):
     ready = c.until("agent.ready", "agent.failed")[-1]
     assert ready["type"] == "agent.ready" and ready["agent"] == agent
     evs = c.turn("hello")
-    assert [e["type"] for e in evs][0] == "turn.started" and text(evs) == "Hello"
+    assert "turn.started" in [e["type"] for e in evs] and text(evs) == "Hello"
     assert evs[-1]["status"] == "completed"
     opened = {e["id"] for e in evs if e["type"] == "item.started"}
     assert opened == {e["id"] for e in evs if e["type"] == "item.completed"}
@@ -124,13 +124,17 @@ def test_an_older_chat_is_told_again(chat, agent):
 
 def test_models(chat):
     c = chat("codex")
-    assert c.until("agent.ready")[-1]["models"] == [{"id": "gpt-a", "name": "GPT A", "via": "", "free": False, "images": True}]
+    evs = c.until("agent.ready")
+    assert evs[-1]["models"] == [{"id": "gpt-a", "name": "GPT A", "via": "", "free": False, "images": True}]
+    limits = next(e for e in evs + c.turn("limit") if e["type"] == "agent.limits")
+    assert limits["limits"] == [{"used": 40, "resetsAt": 5000}]
     o = chat("opencode")
     ready = o.until("agent.ready")[-1]
     assert ready["model"] == "opencode/hy4.1-flash-free", "a paid model is never the first choice"
     assert ready["models"][1]["name"] == "Hy4.1 flash" and ready["models"][1]["free"]
+    assert o.turn("hi")[0]["model"] == ready["model"]
     o.turn("hi", model="openrouter/big")
-    assert o.asked("session/set_config_option")[0]["params"]["value"] == "openrouter/big"
+    assert [m["params"]["value"] for m in o.asked("session/set_config_option")] == [ready["model"], "openrouter/big"]
 
 
 @BOTH
@@ -181,7 +185,7 @@ def test_opencode_never_gets_a_command_and_a_page_is_asked_for(chat):
     assert not [e for e in c.turn("ask") if e["type"] == "request.opened"]
     c.say("page")
     ask = c.until("request.opened")[-1]
-    assert (ask["kind"], ask["detail"]) == ("link", "https://example.org/a")
+    assert (ask["kind"], ask["detail"]) == ("page", "https://example.org/a")
     c.send(type="request.resolve", id=ask["id"], decision="accept")
     c.until("turn.completed")
     picked = [m["result"]["outcome"]["optionId"] for m in map(json.loads, c.log.read_text().splitlines()) if "result" in m]

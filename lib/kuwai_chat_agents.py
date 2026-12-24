@@ -266,6 +266,9 @@ class Codex:
 
     def keep_limits(self, result):
         self.limits.update({k: v for k, v in (result.get("rateLimits") or {}).items() if v is not None})
+        emit({"type": "agent.limits", "agent": self.id, "limits": [
+            {"used": w.get("usedPercent", 0), "resetsAt": (w.get("resetsAt") or 0) * 1000}
+            for w in (self.limits.get("primary"), self.limits.get("secondary")) if w]})
 
     def begin(self, model, history):
         got = self.link.call("thread/start", {
@@ -362,8 +365,7 @@ class Codex:
         if p.get("threadId") != self.thread:
             return None
         if method == "item/commandExecution/requestApproval":
-            host = (p.get("networkApprovalContext") or {}).get("host")
-            return (p.get("itemId"), "network", "", host) if host else (p.get("itemId"), "command", p.get("reason") or "", plain(p.get("command")))
+            return None if p.get("networkApprovalContext") else (p.get("itemId"), "command", p.get("reason") or "", plain(p.get("command")))
         if method == "item/fileChange/requestApproval" and not p.get("grantRoot"):
             return p.get("itemId"), "write", "Change files in this chat's folder", self.changes.get(p.get("itemId")) or p.get("reason") or ""
         return None
@@ -514,7 +516,7 @@ class OpenCode:
         call = p.get("toolCall") or {}
         given = call.get("rawInput") or {}
         if given.get("url"):
-            return call.get("toolCallId"), "link", "", given["url"]
+            return call.get("toolCallId"), "page", "", given["url"]
         if call.get("kind") == "edit":
             diffs = [f"{c.get('path')}\n{c.get('newText')}" for c in call.get("content") or [] if c.get("type") == "diff"]
             return call.get("toolCallId"), "write", "Change files in this chat's folder", "\n".join(diffs).replace("/work/", "", 1) or str(given.get("filePath") or call.get("title") or "")
@@ -546,6 +548,7 @@ class Link:
         self.closed = False
         self.turn = None
         self.seen = None
+        self.first = ""
         self.chat = chat
         self.agent = AGENTS[agent_id](self, mode)
         self.private = Path(tempfile.mkdtemp(prefix="kuwai-chat-", dir=os.environ.get("XDG_RUNTIME_DIR") or None))
@@ -668,7 +671,7 @@ class Link:
 
     def asked(self, msg):
         wants = self.agent.asked(msg["method"], msg.get("params") or {})
-        if wants and self.agent.mode == "chat" and wants[1] != "link":
+        if wants and self.agent.mode == "chat" and wants[1] != "page":
             wants = None
         if not wants or not self.running or self.stopping or self.pending or self.steers:
             if msg["method"].endswith(("requestApproval", "request_permission")) and "permissions/" not in msg["method"]:
@@ -677,8 +680,8 @@ class Link:
                 self.send({"id": msg["id"], "error": {"code": -32601, "message": "Not available in this chat"}})
             return
         key, kind, summary, detail = wants
-        names = {"command": ("command_execution", "Running a command"), "write": ("file_change", "Writing a file"), "link": ("dynamic_tool_call", "Reading a page")}
-        item = self.items.start(key, *names.get(kind, ("dynamic_tool_call", "Using the network")))
+        names = {"command": ("command_execution", "Running a command"), "write": ("file_change", "Writing a file"), "page": ("dynamic_tool_call", "Reading a page")}
+        item = self.items.start(key, *names[kind])
         self.n += 1
         self.pending = {"id": f"q{self.n}", "rpc": msg["id"], "params": msg.get("params") or {}, "until": time.monotonic() + APPROVE_S}
         emit({"type": "request.opened", "id": self.pending["id"], "itemId": item, "kind": kind, "summary": str(summary)[:200], "detail": str(detail)})
@@ -715,10 +718,11 @@ class Link:
         last, before = messages[-1], messages[:-1]
         self.items, self.over, self.running, self.stopping = Items(), "", True, False
         self.agent.stats = {}
-        emit({"type": "turn.started", "model": req.get("model") or ""})
-        said = [req.get("model"), req.get("summary"), *((m.get("role"), m.get("content")) for m in messages)]
+        model = req.get("model") or self.first
+        emit({"type": "turn.started", "model": model})
+        said = [model, req.get("summary"), *((m.get("role"), m.get("content")) for m in messages)]
         if not self.seen or said[:-2] != self.seen or messages[-2].get("role") != "assistant":
-            self.agent.begin(req.get("model"), self.history(before, req.get("summary") or ""))
+            self.agent.begin(model, self.history(before, req.get("summary") or ""))
         self.seen = None
         steered = False
         text, image = self.said(last), picture(last["image"]) if last.get("image") else None
@@ -779,8 +783,8 @@ def serve(agent_id, chat, mode):
     link = Link(agent_id, chat, mode)
     try:
         link.start()
-        models, first = link.agent.hello()
-        emit({"type": "agent.ready", "agent": agent_id, "models": models, "model": first})
+        models, link.first = link.agent.hello()
+        emit({"type": "agent.ready", "agent": agent_id, "models": models, "model": link.first})
         threading.Thread(target=link.read, args=(sys.stdin, "person"), daemon=True).start()
         quiet = time.monotonic()
         while time.monotonic() - quiet < IDLE_S:

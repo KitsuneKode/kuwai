@@ -365,7 +365,7 @@ Rectangle {
                         : OllamaService.pendingHere && OllamaService.pendingHere.kind === "question"
                         ? (OllamaService.pendingHere.options.length ? "Pick 1–" + OllamaService.pendingHere.options.length + ", or type your answer" : "Type your answer")
                         : OllamaService.busyHere ? "Enter steers this answer · Tab queues for after"
-                        : OllamaService.pendingImage !== "" ? "Ask about the screenshot" : "Ask anything"
+                        : OllamaService.pendingImage !== "" ? "Ask about the screenshot" : OllamaService.agent ? "Ask " + OllamaService.modelLabel("") : "Ask anything"
                     color: Theme.textDim
                     size: Theme.tCallout
                     visible: !inputArea.text && !inputArea.inputMethodComposing
@@ -558,6 +558,9 @@ Rectangle {
                     color: Theme.wash(1)
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property bool agent: OllamaService.mode === "agent"
+                    readonly property string chatDoes: OllamaService.agent ? "Answers and web search" : "Read-only answers and search"
+                    readonly property string agentDoes: !OllamaService.agent ? "Files, plans, and actions (asks first)"
+                        : OllamaService.agent === "codex" ? "Commands and files in this chat's folder (asks first)" : "Files in this chat's folder (asks first)"
                     function pick(m) { OllamaService.mode = m; OllamaService.syncCurrentSession(); }
                     activeFocusOnTab: true
                     Keys.onPressed: e => {
@@ -592,7 +595,7 @@ Rectangle {
                                         onClicked: { OllamaService.mode = "chat"; OllamaService.syncCurrentSession(); } }
                             Accessible.role: Accessible.RadioButton
                             Accessible.name: "Chat"
-                            Accessible.description: "Read-only answers and search. Ctrl+. switches"
+                            Accessible.description: modeSwitch.chatDoes + ". Ctrl+. switches"
                             Accessible.checkable: true
                             Accessible.checked: !modeSwitch.agent
                             Accessible.onPressAction: { OllamaService.mode = "chat"; OllamaService.syncCurrentSession(); }
@@ -613,16 +616,16 @@ Rectangle {
                                         onClicked: { OllamaService.mode = "agent"; OllamaService.syncCurrentSession(); } }
                             Accessible.role: Accessible.RadioButton
                             Accessible.name: "Agent"
-                            Accessible.description: "Files, plans, and actions (asks first). Ctrl+. switches"
+                            Accessible.description: modeSwitch.agentDoes + ". Ctrl+. switches"
                             Accessible.checkable: true
                             Accessible.checked: modeSwitch.agent
                             Accessible.onPressAction: { OllamaService.mode = "agent"; OllamaService.syncCurrentSession(); }
                         }
                     }
                     MessageAction { x: 0; width: chatSeg.width; height: 30; color: "transparent"; icon: ""; enabled: false; hoverSource: chatSegArea
-                                    tip: "Chat: read-only answers and search · Ctrl+." }
+                                    tip: modeSwitch.chatDoes + " · Ctrl+." }
                     MessageAction { x: chatSeg.width; width: agentSeg.width; height: 30; color: "transparent"; icon: ""; enabled: false; hoverSource: agentSegArea
-                                    tip: "Agent: files and actions (asks first) · Ctrl+." }
+                                    tip: modeSwitch.agentDoes + " · Ctrl+." }
                 }
 
                 Item { width: 2; height: 1 }
@@ -676,13 +679,13 @@ Rectangle {
                         onClicked: root.modelPickerRequested()
                     }
                     Accessible.role: Accessible.ButtonMenu
-                    Accessible.name: "Model, " + OllamaService.modelLabel(OllamaService.model)
+                    Accessible.name: "Who answers, " + OllamaService.modelLabel(OllamaService.model) + ", " + AssistantAgents.whoLine(OllamaService.agent, OllamaService.model)
                     Accessible.description: "Control K"
                     Accessible.onPressAction: root.modelPickerRequested()
                     MessageAction {
                         anchors.fill: parent
                         color: "transparent"; icon: ""; enabled: false
-                        tip: "Model · Ctrl+K"
+                        tip: "Who answers · Ctrl+K"
                         hoverSource: modelArea
                     }
                 }

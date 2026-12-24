@@ -34,7 +34,7 @@
  *   input?: Record<string, unknown>, where?: string, text?: string, output?: string,
  *   status?: string, ts?: number, kind?: string, summary?: string, detail?: string,
  *   options?: unknown[], decision?: string, answer?: string, phase?: string,
- *   error?: string, stats?: unknown, unapplied?: unknown[]
+ *   error?: string, stats?: unknown, unapplied?: unknown[], model?: string
  * }} TurnEvent
  * @typedef {{ role: string, content: string, image?: unknown, context?: unknown }} ApiMessage
  * @typedef {{ url: string, title: string, domain: string, read: boolean }} SourceItem
@@ -101,7 +101,7 @@ export function applyEvent(msg, ev) {
         return Object.assign({}, msg, { parts: msg.parts.concat([part]) });
     }
     case "turn.started":
-        return Object.assign({}, msg, { startedAt: ev.ts || msg.startedAt || 0 });
+        return Object.assign({}, msg, { startedAt: ev.ts || msg.startedAt || 0, model: ev.model || msg.model });
     case "turn.phase":
         return Object.assign({}, msg, { phase: ev.phase || "" });
     case "turn.completed":

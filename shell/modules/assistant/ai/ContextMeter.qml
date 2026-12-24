@@ -10,7 +10,7 @@ Item {
     readonly property real ratio: OllamaService.contextTotal > 0 ? Math.min(1, OllamaService.contextUsed / OllamaService.contextTotal) : 0
     readonly property color tone: ratio > 0.85 ? Theme.red : ratio > 0.65 ? Theme.orange : Theme.accent
 
-    visible: OllamaService.contextUsed > 0
+    visible: OllamaService.contextUsed > 0 && !OllamaService.agent
     implicitWidth: row.implicitWidth + 12
     implicitHeight: 30
     width: implicitWidth

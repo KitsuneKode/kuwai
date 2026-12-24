@@ -218,7 +218,8 @@ Item {
                 spacing: 8
                 anchors.verticalCenter: parent.verticalCenter
                 Shimmer {
-                    text: waiting.loading ? "Loading " + OllamaService.modelLabel(root.msg.model) + " into memory" : "Thinking"
+                    text: waiting.loading ? "Loading " + OllamaService.modelLabel(root.msg.model, root.msg.agent || "") + " into memory"
+                        : root.msg.agent && AssistantAgents.starting ? "Starting " + OllamaService.modelLabel("", root.msg.agent) : "Thinking"
                     size: Theme.tCallout
                     anchors.verticalCenter: parent.verticalCenter
                 }
@@ -562,7 +563,7 @@ Item {
             MessageAction { id: aRetry; icon: "arrow-clockwise"; tip: "Answer again"; visible: !OllamaService.busyHere; onClicked: OllamaService.regenerate(root.msgIndex) }
             MessageAction { id: aFork; icon: "git-branch"; tip: "Fork from here"; visible: !OllamaService.busyHere && root.msgIndex >= 0; onClicked: OllamaService.forkAt(root.msgIndex) }
             Label {
-                text: [OllamaService.modelLabel(root.msg.model),
+                text: [OllamaService.modelLabel(root.msg.model, root.msg.agent || ""),
                        root.msg.startedAt && root.msg.endedAt > root.msg.startedAt
                            ? ((root.msg.endedAt - root.msg.startedAt) / 1000).toFixed(1) + "s" : "",
                        root.msg.stats && root.msg.stats.tokensPerSec ? root.msg.stats.tokensPerSec + " tok/s" : "",
