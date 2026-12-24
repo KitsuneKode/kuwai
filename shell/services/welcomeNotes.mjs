@@ -40,6 +40,10 @@ export function notesFor(text, version, max = 8) {
 /** @param {unknown} group @returns {string} */
 export function iconForGroup(group) {
   const g = String(group || "").toLowerCase();
+  if (/calling|\bcall\b/.test(g)) return "phone-call";
+  if (/\bslow\b/.test(g)) return "gauge";
+  if (/saved machine/.test(g)) return "floppy-disk";
+  if (/^undo|going back/.test(g)) return "arrow-counter-clockwise";
   if (/notch|island/.test(g)) return "app-window";
   if (/motion|animat/.test(g)) return "sparkle";
   if (/secur|privac|auth/.test(g)) return "shield-check";
@@ -50,9 +54,13 @@ export function iconForGroup(group) {
   if (/sound|audio/.test(g)) return "speaker-high";
   if (/lock screen/.test(g)) return "lock";
   if (/warning/.test(g)) return "warning";
-  if (/going back/.test(g)) return "arrow-counter-clockwise";
   if (/launcher|search/.test(g)) return "magnifying-glass";
   if (/install|update|software|package/.test(g)) return "package";
+  if (/reply|mail/.test(g)) return "envelope-simple";
+  if (/subtitle|film/.test(g)) return "subtitles";
+  if (/keyboard/.test(g)) return "keyboard";
+  if (/graphics|battery/.test(g)) return "battery-high";
+  if (/faster|lighter/.test(g)) return "lightning";
   if (/polish|design|theme|look|ui/.test(g)) return "paint-brush";
   if (/welcome|start/.test(g)) return "hand-waving";
   if (/agent|voice|dictat/.test(g)) return "robot";

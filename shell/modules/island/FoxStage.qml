@@ -99,6 +99,7 @@ Item {
         anchors.fill: parent
         opacity: Theme.notchFill.a
         layer.enabled: true
+        layer.smooth: true
         FoxFigure {
             x: Shapes.SWING * stage.unit
             y: stage.overlap

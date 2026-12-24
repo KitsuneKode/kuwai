@@ -61,6 +61,8 @@ const HALF = [
     [224, 402, 30, 0], [172, 421, 60, 0], [124, 437, 90, 0],
     [92, 449, 120, 0], [78, 520, 150, 0], [0, 523, 170, 0]
 ];
+/** @type {P[]} */
+const HAUNCH = [[15.6, 9.4], [12, 9.6], [9.8, 12.6], [9.6, 16], [9.4, 18.6], [10.6, 20.4], [12.8, 21]];
 /** @type {Q[]} */
 const INNER = [
     [193, 50, -20, 1], [162, 78, -20, 1], [128, 122, -15, 1], [111, 163, -10, 0.6],
@@ -208,8 +210,6 @@ export function parts(f, mood, n = 8) {
     }
     return flipped(out, f);
 }
-/** @type {P[]} */
-const HAUNCH = [[15.6, 9.4], [12, 9.6], [9.8, 12.6], [9.6, 16], [9.4, 18.6], [10.6, 20.4], [12.8, 21]];
 /** @param {P[]} way @param {number} wide @param {number} n @returns {P[]} */
 function crease(way, wide, n) {
     const line = curve(way.length % 3 === 1 ? way : smooth(way), n), last = line.length - 1;

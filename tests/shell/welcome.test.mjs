@@ -25,6 +25,9 @@ test('which welcome is due', () => {
 });
 test('the shipped changelog has notes for the shipped version', () => {
   const v = readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
+  expect(iconForGroup('Who is calling')).toBe('phone-call');
+  expect(iconForGroup('Undo the last system update')).toBe('arrow-counter-clockwise');
+  expect(iconForGroup('Put a saved machine back')).toBe('floppy-disk');
   const md = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
   expect(notesFor(md, v).length).toBeGreaterThan(2);
 });
