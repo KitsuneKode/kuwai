@@ -161,6 +161,12 @@ def test_memory_scenario_reads_the_sandbox_shell_only():
         scn.shell_pid("zz9q")
 
 
+def test_a_service_that_started_twice_is_named_once():
+    twice = 'WTried to register singleton twice for the same file QUrl("qs:@/qs/services/Agents.qml")'
+    assert sbx.start_faults(["INFO: Configuration Loaded"]) == []
+    assert sbx.start_faults([twice, twice, "Component creation is recursing"]) == ["Agents started twice", "a service was left half started"]
+
+
 def test_the_player_that_ignores_pause_is_a_scenario():
     import ast
     import kuwai_sandbox_scenarios as scn

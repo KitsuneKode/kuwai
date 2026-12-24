@@ -2149,6 +2149,10 @@ def run(name, sid=None, monitors=None, worktree=".", output=None, out_dir=None, 
         if not reply.get("ok"):
             return {"ok": False, "scenario": name, "error": reply.get("error", reply)}
         sid = started = reply["id"]
+        faults = (reply.get("shell") or {}).get("faults")
+        if faults:
+            probe.call("stop", sid)
+            return {"ok": False, "scenario": name, "error": {"code": "shell_started_wrong", "message": "; ".join(faults)}}
     try:
         status = probe.call("hypr", sid, "monitors")
         mons = [m for m in (status.get("data") or []) if not m.get("disabled")]

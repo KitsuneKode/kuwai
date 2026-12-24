@@ -8,6 +8,7 @@ QtObject {
     property bool triggeredOnStart: false
     signal triggered()
 
+    property bool built: false
     property string held: ""
     readonly property bool live: held !== "" && Tick.awake
 
@@ -19,9 +20,9 @@ QtObject {
     }
     function fireStart() { if (live && triggeredOnStart) triggered(); }
     onRunningChanged: sync(running ? every : "")
-    onEveryChanged: sync(running ? every : "")
+    onEveryChanged: if (built) sync(running ? every : "")
     onLiveChanged: if (live && triggeredOnStart) Qt.callLater(fireStart)
-    Component.onCompleted: sync(running ? every : "")
+    Component.onCompleted: { built = true; sync(running ? every : ""); }
     Component.onDestruction: sync("")
 
     property Connections link: Connections {

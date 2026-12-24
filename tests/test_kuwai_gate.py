@@ -120,6 +120,22 @@ def test_the_installer_suites_run_only_when_their_files_changed(tmp_path):
     assert "tests/install/test_installer.py::test_installer" in r.stdout
 
 
+@pytest.mark.skipif(not shutil.which("bun"), reason="needs bun")
+@pytest.mark.parametrize("faults,code,says", [
+    ([], 0, "✓ start: the shell starts clean in a test desktop"),
+    (["Agents started twice"], 1, "✗ start: Agents started twice"),
+])
+def test_a_service_that_starts_twice_stops_the_promotion(tmp_path, faults, code, says):
+    repo = gate_repo(tmp_path, "def test_ok():\n    assert True\n")
+    (repo / "bin").mkdir(exist_ok=True)
+    (repo / "bin/kuwai-sandbox-session").write_text(
+        "import json, sys\nprint(json.dumps({'doctor': {'qualified': True}, 'stop': {'ok': True},\n"
+        f"    'start': {{'ok': True, 'id': 'ab12', 'shell': {{'loaded': True, 'faults': {faults!r}}}}}}}[sys.argv[1]]))\n")
+    commit_all(repo)
+    r = run_gate(repo, tmp_path)
+    assert (r.returncode, says in r.stdout) == (code, True), r.stdout
+
+
 def test_promote_runs_the_gate_on_the_commit_it_fast_forwards_to():
     text = (ROOT / "bin/kuwai-ctl").read_text()
     promote = text[text.index("    promote)"):]

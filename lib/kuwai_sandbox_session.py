@@ -1321,6 +1321,17 @@ def pointer_selftest(env, wayland_socket, mons, seat_pointer, only_output=None, 
     return reply
 
 
+def start_faults(lines):
+    """Services the shell built twice or left half built while it started: each one is a second copy at work."""
+    found = []
+    for line in lines:
+        twice = re.search(r"singleton twice for the same file .*?(\w+)\.qml", line)
+        fault = f"{twice[1]} started twice" if twice else "a service was left half started" if "Component creation is recursing" in line else ""
+        if fault and fault not in found:
+            found.append(fault)
+    return found
+
+
 def _read_qs_log_lines(qs_pid):
     if not qs_pid:
         return []
@@ -1754,7 +1765,8 @@ def _inner_main(sid, worktree_str):
                 time.sleep(0.08)
 
         ready_at = time.time()
-        ready_qs_line_count = len(_read_qs_log_lines(shell_proc.pid)) if shell_proc else 0
+        ready_qs_lines = _read_qs_log_lines(shell_proc.pid) if shell_proc else []
+        ready_qs_line_count = len(ready_qs_lines)
         hypr_log_file = rt / "hypr" / sig / "hyprland.log"
         ready_hypr_line_count = len(hypr_log_file.read_text(errors="replace").splitlines()) if hypr_log_file.is_file() else 0
 
@@ -1772,6 +1784,7 @@ def _inner_main(sid, worktree_str):
             "wayland_display": wd,
             "outputs": actual_outputs,
             "shell_loaded": shell_loaded,
+            "shell_faults": start_faults(ready_qs_lines),
             "shell_log": shell_qs_log,
             "hypr_pid": hypr_proc.pid,
             "shell_pid": shell_proc.pid if shell_proc else None,
@@ -2602,7 +2615,7 @@ def cmd_start(args, env=None):
             "live_checkout": is_live_checkout,
             "outputs": ready_data["outputs"],
             "hypr": {"instance": ready_data["hypr_instance"]},
-            "shell": {"loaded": ready_data["shell_loaded"], "log": host_shell_log},
+            "shell": {"loaded": ready_data["shell_loaded"], "faults": ready_data.get("shell_faults", []), "log": host_shell_log},
             "render": render,
             "net": bool(args.net),
             "pid": sup_pid,

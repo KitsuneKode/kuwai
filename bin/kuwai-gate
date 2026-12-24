@@ -11,6 +11,8 @@ is tested is exactly the commit, not the working tree. In order:
   lua         luac -p on every tracked .lua, then tests/hypr/test_*.lua (the globals-before-local
               check of hypr/ and greeter/ is tests/test_launch_scopes.py, in pytest)
   bun         bun test ./tests ./shell
+  start       the shell in a test desktop of its own, where no service may start twice (skipped where
+              kuwai-sandbox-session can't run)
   pytest      every pytest file under tests/ but the installer's (LEFT_OUT below), dealt into
               JOBS shards (KUWAI_GATE_JOBS) that run side by side, with more time on a busy machine and a short
               --basetemp under the clone’s parent. tests/install/ (2.5 min serially), tests/fresh/ and
@@ -23,6 +25,7 @@ fails again, its name and output are printed and the gate fails. Exit 0 when
 everything passed or was only flaky, 1 otherwise.
 """
 import argparse
+import json
 import os
 import re
 import shutil
@@ -167,6 +170,32 @@ def step_bun(tree, env, tmp):
     say(False, "bun", f"{len(real)} failed (and failed again alone):\n{detail}", time.monotonic() - t)
 
 
+def step_start(tree, env):
+    t = time.monotonic()
+    tool = tree / "bin/kuwai-sandbox-session"
+    if not tool.exists():
+        return say(None, "start", "skipped, this commit has no test desktop", time.monotonic() - t)
+
+    def ask(*args, wait=90):
+        out = run([sys.executable, str(tool), *args], tree, wait, env)[1]
+        try:
+            return json.loads(out.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            return {"ok": False, "error": {"message": out[-300:]}}
+    if not ask("doctor").get("qualified"):
+        return say(None, "start", "skipped, a test desktop can't run here", time.monotonic() - t)
+    got = ask("start", "--worktree", str(tree), "--ttl", "2m")
+    if got.get("id"):
+        ask("stop", got["id"])
+    error = got.get("error") or {}
+    if error.get("code") == "too_many_sandboxes":
+        return say(None, "start", "skipped, other test desktops are running", time.monotonic() - t)
+    if not got.get("ok"):
+        return say(False, "start", f"the shell didn't start: {error.get('message', got)}", time.monotonic() - t)
+    faults = (got.get("shell") or {}).get("faults") or []
+    say(not faults, "start", "; ".join(faults) or "the shell starts clean in a test desktop", time.monotonic() - t)
+
+
 def changed_tests(repo, since, sha, tree):
     if not since:
         return []
@@ -270,6 +299,7 @@ def main():
             (lua_home / sub).mkdir(parents=True, exist_ok=True)
         step_lua(tree, dict(env, XDG_STATE_HOME=str(lua_home / "state"), XDG_CONFIG_HOME=str(lua_home / "config"), XDG_CACHE_HOME=str(lua_home / "cache")))
         step_bun(tree, env, tmp)
+        step_start(tree, env)
         step_pytest(tree, env, tmp, changed_tests(args.repo, args.since, sha, tree))
     finally:
         if args.keep:

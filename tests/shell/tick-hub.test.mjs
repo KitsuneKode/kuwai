@@ -87,6 +87,10 @@ describe("a listener", () => {
         ]);
         expect(s.held).toBe("");
     });
+    test("reads nothing of its owner while the owner is still being built", () => {
+        expect(listener).toContain('onEveryChanged: if (built) sync(running ? every : "")');
+        expect(listener).toContain('Component.onCompleted: { built = true; sync(running ? every : ""); }');
+    });
 
     test("hears only its own cadence, only while held, and defers triggeredOnStart via Qt.callLater per instance", () => {
         expect(listener).not.toMatch(/\bTimer\s*\{/);
