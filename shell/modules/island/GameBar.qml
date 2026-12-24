@@ -34,7 +34,7 @@ Item {
     function cycleOutput() {
         if (fixture || !Outputs.present.length) return;
         const next = (Outputs.present.findIndex(d => d.name === Outputs.inUse) + 1) % Outputs.present.length;
-        Outputs.choose(Outputs.present[next].name);
+        Outputs.play(Outputs.present[next].name);
     }
     Component.onCompleted: read("status")
     TickListener { every: "minute"; onTriggered: bar.now = new Date() }

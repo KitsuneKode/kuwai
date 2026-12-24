@@ -94,6 +94,13 @@ is listed here.
 - Do Not Disturb, screen sharing and your rules for games and fullscreen apply, also
   when the app marks the call as critical.
 
+### Which Bluetooth device wins
+- **Settings → Sound** has an order for your Bluetooth devices. When two are
+  connected, sound goes to the higher one. Pick the other yourself while both are
+  here and it keeps the sound until it disconnects.
+- A lower device set to Always no longer takes the sound from a higher one; the
+  notch asks. During a call the higher one asks too.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

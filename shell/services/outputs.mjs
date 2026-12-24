@@ -28,8 +28,9 @@
  * @typedef {{
  *   prev?: string, next?: string, behind?: string, intent?: string, intentAt?: number,
  *   now: number, freshAt?: Record<string, number>, store: OutputStore, kind?: string,
- *   present?: string[]
+ *   present?: string[], hand?: HandPick | null
  * }} GuardCtx
+ * @typedef {{ name: string, over: string[] }} HandPick
  * @typedef {{ name?: string, address?: string, title?: string, kind?: string, at: number }} GoneDevice
  * @typedef {{ name?: string, playing?: boolean, paused?: boolean, stoppedAt?: number }} PlayerState
  */
@@ -411,9 +412,32 @@ export function guard(ctx) {
     if (ctx.intent === next && ctx.now - (ctx.intentAt || 0) < INTENT_MS) return "accept";
     const at = (ctx.freshAt || {})[next];
     if (!(typeof at === "number" && ctx.now - at < FRESH_MS)) return "accept";
-    if (policy(ctx.store, next, ctx.kind) === "switch") return "accept";
     if (!prev || (ctx.present || []).indexOf(prev) < 0) return "accept";
-    return "revert";
+    const wins = contest(ctx.store, prev, next, ctx.hand);
+    if (wins) return wins === "next" ? "accept" : "revert";
+    return policy(ctx.store, next, ctx.kind) === "switch" ? "accept" : "revert";
+}
+
+/** @param {string} name @returns {string} */
+export function bluetoothKey(name) {
+    return kindOf({}, name) === "bluetooth" ? String(name).replace(/\.[^.]*$/, "") : "";
+}
+
+/** @param {OutputStore} store @param {string} current @param {string} next @param {HandPick | null} [hand] @returns {"" | "current" | "next"} */
+export function contest(store, current, next, hand) {
+    const a = bluetoothKey(current), b = bluetoothKey(next);
+    if (!a || !b || a === b) return "";
+    if (policy(store, next, "bluetooth") === "never") return "current";
+    if (hand && hand.name === current && hand.over.indexOf(b) >= 0) return "current";
+    const i = store.order.indexOf(current), j = store.order.indexOf(next);
+    return j >= 0 && (i < 0 || j < i) ? "next" : "current";
+}
+
+/** @param {string} name @param {string[]} present @returns {HandPick | null} */
+export function handPick(name, present) {
+    const own = bluetoothKey(name);
+    if (!own) return null;
+    return { name: name, over: (present || []).map(bluetoothKey).filter(k => k && k !== own) };
 }
 
 /** @param {{ armed?: boolean, inUse?: string, liveDefault?: string, configured?: string, present?: string[] } | null | undefined} ctx @returns {string} */
@@ -517,6 +541,17 @@ export function move(store, present, name, delta) {
     names.splice(i, 1);
     names.splice(j, 0, name);
     s.order = names.filter(n => s.devices[n]);
+    return s;
+}
+
+/** @param {OutputStore} store @param {OutputDevice[] | null | undefined} present @param {string} name @param {number} delta @returns {OutputStore} */
+export function moveBluetooth(store, present, name, delta) {
+    const rows = ordered(store, present);
+    const own = rows.filter(r => r.kind === "bluetooth").map(r => r.name);
+    const other = own[own.indexOf(name) + delta];
+    if (own.indexOf(name) < 0 || !other) return store;
+    const s = copy(store);
+    s.order = rows.map(r => r.name === name ? other : r.name === other ? name : r.name).filter(n => s.devices[n]);
     return s;
 }
 
@@ -686,6 +721,13 @@ export function presetChoices(presets, current, includeStarters) {
 /** @returns {{ id: string, label: string }[]} */
 export function policyChoices() {
     return [{ id: "ask", label: "Ask" }, { id: "switch", label: "Always" }, { id: "never", label: "Never" }];
+}
+
+/** @param {{ onConnect?: string, kind?: string }} row @returns {string} */
+export function policyLine(row) {
+    if (row.onConnect === "never") return "Sound stays where it is; choose it in Sound";
+    const line = row.onConnect === "switch" ? "Plays through it as soon as it's here" : "Asks before playing through it";
+    return row.kind === "bluetooth" ? line + ". If another Bluetooth device is playing, their order decides" : line;
 }
 
 /** @returns {{ id: string, label: string }[]} */

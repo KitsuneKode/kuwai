@@ -9,7 +9,7 @@ const HDMI = "alsa_output.pci-0000_01_00.1.hdmi-stereo";
 const BUDS = "bluez_output.E4_98_E0_03_C9_C4.1";
 const BUDS_ADDR = "E4:98:E0:03:C9:C4";
 
-const NAMES = ["take", "checkTransport", "choose", "play", "anchor", "defaultMoved", "quiet", "speaking", "changed", "arrived", "ask", "expect",
+const NAMES = ["take", "checkTransport", "choose", "play", "send", "inCall", "anchor", "defaultMoved", "quiet", "speaking", "changed", "arrived", "ask", "expect",
                "left", "sayFellBack", "playerKey", "notePlayer", "playerStates", "armResume", "resume", "setVolume", "noteVolume", "setEq", "dev", "node", "eqFor", "knows", "start",
                "setDeviceType", "setWarned", "wasWarned", "setAppRoute", "clearAppRoute", "appRouteFor", "restoreStereo", "enableProfile", "setBtAutoswitch", "setRateMode", "deviceType", "deviceIcon", "limitFor"];
 
@@ -22,7 +22,7 @@ function world(opts) {
     cards: [], notes: [], played: [], helpers: [], moves: [], configures: [], files: Object.assign({}, o.files || {}), running: o.running !== false,
     advance(ms) { t += ms; },
     plug(name, kind, title, volume) {
-      nodes[name] = { name, kind, title, address: kind === "bluetooth" ? BUDS_ADDR : "", audio: { volume, muted: false } };
+      nodes[name] = { name, kind, title, address: name === BUDS ? BUDS_ADDR : kind === "bluetooth" ? name : "", audio: { volume, muted: false } };
       rescan();
       flush();
     },
@@ -64,7 +64,7 @@ function world(opts) {
     O, Date: { now: () => t }, Math, JSON, Object, String, Number, Array,
     pinned: false, armed: false, started: false, storeLoaded: true, store: o.store || O.empty(), present: [], known: [],
     report: { presets: [], sinks: {}, readable: false, running: false },
-    firstSeen: {}, lostUsb: null, inUse: "", wasInUse: "", inUseAt: 0, intent: "", intentAt: 0, quietUntil: 0, spokeAt: 0,
+    firstSeen: {}, lostUsb: null, hand: null, inUse: "", wasInUse: "", inUseAt: 0, intent: "", intentAt: 0, quietUntil: 0, spokeAt: 0,
     asking: "", askBattery: -1, expecting: null, playing: "",
     liveDefault: "", safeLevel: 0.3,
     get configured() { return wp.configured && nodes[wp.configured] ? wp.configured : ""; },
@@ -661,4 +661,107 @@ test("device type override, non-repeating ear warning memory, per-app routes and
     ["bt-autoswitch", "off"],
     ["rate", "hires"]
   ]);
+});
+
+const BOX = "bluez_output.BB_BB_BB_BB_BB_BB.1";
+function two(first, policy) {
+  let store = O.empty();
+  for (const [n, title] of first === BUDS ? [[BUDS, "Sony WF-C510"], [BOX, "JBL Flip"]] : [[BOX, "JBL Flip"], [BUDS, "Sony WF-C510"]]) {
+    store = O.adopt(store, { name: n, kind: "bluetooth", title }, 0);
+    store = O.setField(store, { name: n }, "onConnect", policy || "ask");
+  }
+  const w = world({ store, configured: JA11, files: FILES });
+  w.boot(BOOT);
+  return w;
+}
+const plugBox = w => w.plug(BOX, "bluetooth", "JBL Flip", 0.3);
+const plugBuds = w => w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.3);
+
+test("the higher Bluetooth device takes the sound from the lower one, says so, and asks nothing", () => {
+  const w = two(BUDS);
+  plugBox(w);
+  w.run(() => w.s.play(BOX));
+  w.advance(60_000);
+  w.cards.length = 0;
+  plugBuds(w);
+  expect(w.s.inUse).toBe(BUDS);
+  expect(w.cards).toEqual([]);
+  expect(w.notes.map(n => n.label)).toEqual(["Sound on WF-C510"]);
+});
+
+test("a lower one that always plays doesn't take the sound from a higher one; it asks", () => {
+  const w = two(BUDS, "switch");
+  plugBuds(w);
+  expect(w.s.inUse).toBe(BUDS);
+  w.advance(60_000);
+  plugBox(w);
+  expect(w.s.inUse).toBe(BUDS);
+  expect(w.moves).toEqual([BUDS]);
+  expect(w.cards.map(c => c.name)).toEqual([BOX]);
+  w.run(() => w.cards[0].act.primary[1]());
+  expect(w.s.inUse).toBe(BOX);
+});
+
+test("two that always play, connecting together: the higher one plays whichever came last", () => {
+  for (const order of [[plugBox, plugBuds], [plugBuds, plugBox]]) {
+    const w = two(BUDS, "switch");
+    for (const plug of order) { plug(w); w.advance(300); }
+    expect(w.s.inUse).toBe(BUDS);
+  }
+});
+
+test("a lower one picked by hand with both here keeps the sound when the higher one comes back, until it leaves itself", () => {
+  const w = two(BUDS, "switch");
+  plugBox(w);
+  w.advance(60_000);
+  plugBuds(w);
+  w.advance(60_000);
+  w.run(() => w.s.play(BOX));
+  w.advance(60_000);
+  w.unplug(BUDS);
+  w.advance(60_000);
+  plugBuds(w);
+  expect(w.s.inUse).toBe(BOX);
+  w.advance(60_000);
+  w.unplug(BOX);
+  expect(w.s.hand).toBe(null);
+  w.advance(60_000);
+  w.run(() => w.s.send(BUDS));
+  w.advance(60_000);
+  plugBox(w);
+  expect(w.s.inUse).toBe(BUDS);
+});
+
+test("picking in another mixer counts as a pick by hand", () => {
+  const w = two(BUDS, "switch");
+  plugBox(w);
+  w.advance(60_000);
+  plugBuds(w);
+  w.advance(60_000);
+  w.run(() => { w.s.Pipewire.preferredDefaultAudioSink = w.s.node(BOX); });
+  expect(w.s.inUse).toBe(BOX);
+  w.advance(60_000);
+  w.unplug(BUDS);
+  w.advance(60_000);
+  plugBuds(w);
+  expect(w.s.inUse).toBe(BOX);
+});
+
+test("on a call the higher one asks instead of taking the sound", () => {
+  const w = two(BUDS, "switch");
+  plugBox(w);
+  w.s.node(BOX).profile = "headset-head-unit";
+  w.advance(60_000);
+  plugBuds(w);
+  expect(w.s.inUse).toBe(BOX);
+  expect(w.cards.map(c => c.name)).toEqual([BUDS]);
+});
+
+test("a wired output playing is never taken by the Bluetooth order", () => {
+  const w = two(BUDS);
+  plugBox(w);
+  w.advance(60_000);
+  plugBuds(w);
+  expect(w.moves).toEqual([]);
+  expect(w.s.inUse).toBe(JA11);
 });

@@ -71,6 +71,13 @@ Column {
         color: Theme.textTertiary
     }
 
+    BluetoothOrder {
+        width: parent.width
+        rows: page.rows.filter(r => r.kind === "bluetooth")
+        playing: Outputs.playing
+        now: Outputs.now
+    }
+
     SettingsGroup {
         title: "Calls & DAC"
         SettingsRow {

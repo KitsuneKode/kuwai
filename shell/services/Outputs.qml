@@ -267,7 +267,13 @@ Singleton {
         Pipewire.preferredDefaultAudioSink = n;
         return true;
     }
+    property var hand: null
     function play(name) {
+        if (pinned) return;
+        if (node(name)) hand = O.handPick(name, present.map(p => p.name));
+        send(name);
+    }
+    function send(name) {
         if (pinned) return;
         lostUsb = null;
         choose(name);
@@ -287,13 +293,16 @@ Singleton {
         const next = liveDefault;
         if (!next || next === inUse) return;
         const names = present.map(p => p.name);
-        const d = O.guard({ prev: inUse, next: next, intent: intent, intentAt: intentAt, now: Date.now(), freshAt: armed ? firstSeen : ({}),
+        const t = Date.now();
+        const d = O.guard({ prev: inUse, next: next, intent: intent, intentAt: intentAt, now: t, freshAt: armed ? firstSeen : ({}), hand: hand,
                             store: store, present: names, kind: O.kindOf({}, next), behind: AudioRoute.target ? AudioRoute.target.name : "" });
         if (d === "revert") { quietUntil = Date.now() + 2500; choose(inUse); return; }
         if (d === "behind") { choose(AudioRoute.target.name); return; }
         if (!O.validName(next)) return;
         if (lostUsb && names.includes(lostUsb.to) && next !== lostUsb.to && next !== lostUsb.name) lostUsb = null;
-        wasInUse = inUse; inUse = next; inUseAt = Date.now();
+        const elsewhere = armed && names.includes(inUse) && !(intent === next && t - intentAt < O.INTENT_MS) && t - (firstSeen[next] || 0) >= O.FRESH_MS;
+        if (elsewhere) hand = O.handPick(next, names);
+        wasInUse = inUse; inUse = next; inUseAt = t;
         playing = next;
         if (armed) refresh();
     }
@@ -317,6 +326,7 @@ Singleton {
         lastPresent = present.slice();
         for (const g of gone) {
             if (intent === g) { intent = ""; intentAt = 0; }
+            if (hand && hand.name === g) hand = null;
             if (asking === g) { asking = ""; askLater.stop(); }
             Moments.dropCardByKey("output:" + g);
             left(g, held, previous);
@@ -348,26 +358,31 @@ Singleton {
                 asking = "";
             }
             fellBack.stop();
-            play(d.name);
+            send(d.name);
             return;
         }
-        if (r.action === "switch") { spokeAt = Date.now(); play(d.name); return; }
+        const on = dev(intent) && Date.now() - intentAt < O.INTENT_MS ? intent : inUse;
+        const wins = O.contest(store, on, d.name, hand);
+        if (wins === "next" && !inCall()) { spokeAt = Date.now(); send(d.name); fellBack.to = d.name; fellBack.restart(); return; }
+        if (r.action === "switch" && !wins) { spokeAt = Date.now(); send(d.name); return; }
         if (d.kind === "usb" && lostUsb && inUse === lostUsb.to && Date.now() - lostUsb.at < O.USB_RESET_MS
                 && goneList.some(g => g.name === d.name && Math.abs(g.at - lostUsb.at) < O.CHURN_MS)) return;
-        if (r.action === "ask" && O.freshConnect(d, goneList, Date.now())) { asking = d.name; askBattery = waiting ? waiting.battery : -1; spokeAt = Date.now(); askLater.restart(); return; }
+        if (askLater.running && O.contest(store, asking, d.name) === "current") return;
+        if (r.action !== "none" && O.freshConnect(d, goneList, Date.now())) { asking = d.name; askBattery = waiting ? waiting.battery : -1; spokeAt = Date.now(); askLater.restart(); return; }
         if (waiting && waiting.card) { spokeAt = Date.now(); Moments.showCard(Object.assign({}, waiting.card, { detail: "Sound stays on " + O.short((dev(inUse) || {}).title || "") }), 3400); }
     }
+    function inCall() { const d = dev(inUse); return !!d && O.btTransport(d) === "voice"; }
     property string asking: ""
     property real askBattery: -1
     Timer { id: askLater; interval: 700; onTriggered: root.ask() }
     function ask() {
         const d = dev(asking);
-        if (!d || d.name === inUse || Saver.away || O.policy(store, d.name, d.kind) !== "ask") return;
+        if (!d || d.name === inUse || Saver.away || O.policy(store, d.name, d.kind) === "never") return;
         spokeAt = Date.now();
         const c = O.askCard(d);
         const b = d.battery >= 0 ? d.battery : askBattery;
         if (b >= 0) c.battery = b;
-        c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => { if (root.dev(c.name) && O.policy(root.store, c.name, d.kind) === "ask") root.play(c.name); }] };
+        c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => { if (root.dev(c.name) && O.policy(root.store, c.name, d.kind) !== "never") root.play(c.name); }] };
         Moments.showCard(c, 12000);
     }
 
@@ -409,7 +424,7 @@ Singleton {
         spokeAt = Date.now();
         quietUntil = Date.now() + 2500;
         const cascade = lostUsb && lostUsb.to === name && Date.now() - lostUsb.at < O.USB_RESET_MS ? lostUsb : null;
-        if (liveDefault !== fb) play(fb);
+        if (liveDefault !== fb) send(fb);
         if (cascade) lostUsb = { name: cascade.name, at: cascade.at, to: fb };
         else if (previous?.kind === "usb" && previous.name === name) lostUsb = { name, at: Date.now(), to: fb };
         armResume((dev(fb) || {}).kind || "", held);
@@ -534,6 +549,7 @@ Singleton {
     }
 
     function move(name, delta) { store = O.move(store, present, name, delta); save(); }
+    function moveBluetooth(name, delta) { store = O.moveBluetooth(store, present, name, delta); save(); }
     function setPolicy(d, v) {
         store = O.setField(store, d, "onConnect", v);
         if (v !== "ask") Moments.dropCardByKey("output:" + d.name);
