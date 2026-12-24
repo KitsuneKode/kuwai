@@ -91,6 +91,7 @@ class Stage:
         self.w, self.h, self.scale = round(width / scale), round(height / scale), scale
         self.film = width, height
         self.at = (self.w * 0.5, self.h * 0.86)
+        self.cases = []
         self.captions, self.marks, self.start, self.take = [], {}, None, None
         self.open(f"{width}x{height}@60:{scale}")
         self.run = Path(f"/run/user/{os.getuid()}/ksb/{self.id}")
@@ -129,7 +130,7 @@ class Stage:
                     self.clock.page = Path(f"/run/user/{os.getuid()}/ksb/{self.id}/clock")
                     shutil.rmtree(parts)
                 return
-            if (reply.get("error") or {}).get("code") != "too_many_sandboxes" or time.monotonic() > end:
+            if (reply.get("error") or {}).get("code") not in ("too_many_sandboxes", "shell_failed_to_load") or time.monotonic() > end:
                 raise StageError(f"start: {reply.get('error')}")
             time.sleep(3)
 
@@ -239,15 +240,30 @@ class Stage:
 
         threading.Thread(target=answer, daemon=True).start()
 
+    def stand_in(self, pattern, script):
+        """One of kuwai's Python helpers answers with made-up news instead of this computer's own."""
+        self.cases.append(f"{pattern}) {script};;")
+        shim = Path(f"{self.run}.d/shims/python3")
+        part = shim.with_suffix(".new")
+        part.write_text("#!/bin/sh\ncase \"$*\" in " + " ".join(self.cases) + ' esac; exec /usr/bin/python3 "$@"\n')
+        part.chmod(0o755)
+        part.rename(shim)
+
+    def sample_news(self):
+        for helper in ("update", "slow"):
+            self.stand_in(f"*/kuwai-{helper}*", f'shift; exec /usr/bin/python3 {HERE}/pretend.py {ROOT}/bin {helper} "$@"')
+
+        self.stand_in("*/kuwai-system*", """echo '{"drifted": []}'""")
+
     def home_network(self):
         """Sending to the phone happens on a made-up network inside the sandbox's closed one, and there's a phone on it that kuwai has met."""
         real = max((d for d in Path("/sys/class/net").iterdir() if (d / "device").exists()), key=lambda d: (d / "wireless").exists()).name
         link = json.dumps([{"ifname": real, "addr_info": [{"local": HOME_NETWORK[0], "prefixlen": 24}]}])
         shims = Path(f"{self.run}.d/shims")
         join = "; ".join(["ip link set lo up", *(f"ip address add {address}/24 dev lo" for address in HOME_NETWORK)])
+        self.stand_in("*\" phone\"", f'exec unshare -Urn sh -c \'export PATH=/usr/bin OPENSSL_CONF=/home/sbx/openssl.cnf; {join}; python3 {HERE}/handset.py /home/sbx/phone {HOME_NETWORK[1]} >/home/sbx/phone.log 2>&1 & '
+                      'sleep 0.3; export PATH=/run/sbx-bin:/usr/bin; exec /usr/bin/python3 "$@"\' sh "$@"')
         scripts = {
-            "python3": f'case "$*" in *" phone") exec unshare -Urn sh -c \'export PATH=/usr/bin OPENSSL_CONF=/home/sbx/openssl.cnf; {join}; python3 {HERE}/handset.py /home/sbx/phone {HOME_NETWORK[1]} >/home/sbx/phone.log 2>&1 & '
-                       'sleep 0.3; export PATH=/run/sbx-bin:/usr/bin; exec /usr/bin/python3 "$@"\' sh "$@";; esac; exec /usr/bin/python3 "$@"',
             "ip": f"case \"$*\" in *address*) echo '{link}';; *) exec /usr/bin/ip \"$@\";; esac",
             "nmcli": 'case "$*" in *GENERAL.CON-UUID*) printf "00000000-0000-4000-8000-000000000001\\nHome\\n";; *) exec /usr/bin/nmcli "$@";; esac',
         }

@@ -5,7 +5,6 @@ import os
 import subprocess
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 
 import stage
@@ -108,9 +107,9 @@ def main():
     shapes = [args.shape] if args.shape else list(FILM)
     if not args.edit:
         jobs = [(n, shape, view) for n in args.names or SHOTS for shape in shapes if shape in SHOTS[n]["shapes"] for view in SHOTS[n]["views"]]
-        with ThreadPoolExecutor(2) as crew:
-            for (name, shape, view), got in zip(jobs, crew.map(lambda job: shoot(*job, folder, args.draft, args.slower), jobs)):
-                print(name, shape, view, got["took"], "s;", got["drawn"], "frames;", got["marks"], flush=True)
+        for name, shape, view in jobs:
+            got = shoot(name, shape, view, folder, args.draft, args.slower)
+            print(name, shape, view, got["took"], "s;", got["drawn"], "frames;", got["marks"], flush=True)
     if not args.shoot:
         for shape in shapes:
             print(shape, json.dumps(finish(shape, folder, edit(shape, folder, SIZE[shape], args.clips), args.out)), flush=True)

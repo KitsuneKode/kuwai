@@ -2,6 +2,7 @@
 import json
 import os
 import secrets
+import signal
 import sys
 import termios
 import time
@@ -92,6 +93,24 @@ def tests():
     time.sleep(600)
 
 
+def steady(words):
+    """The same words again whenever the window gets its real size."""
+    hide_cursor()
+
+    def lay(*_):
+        print("\033[2J\033[3J\033[H" + words, end="", flush=True)
+    signal.signal(signal.SIGWINCH, lay)
+    lay()
+    while True:
+        signal.pause()
+
+
+def chart():
+    """A week of tests, in the theme's own colours."""
+    rows = (("Sign in", 31, 22), ("Search", 34, 18), ("Billing", 35, 14), ("Phones", 36, 20), ("Islands", 32, 11))
+    steady(f"{BOLD}Tests this week{OFF}\n\n" + "\n".join(f"\033[37m{name:<9}{OFF}\033[{tone}m{'█' * long}{OFF}" for name, tone, long in rows))
+
+
 def paper():
     text = Path(sys.argv[2]).read_text() if len(sys.argv) > 2 else ""
     print(text, end="", flush=True)
@@ -105,10 +124,8 @@ def paper():
 
 
 def still():
-    hide_cursor()
-    print(Path(sys.argv[2]).read_text(), end="", flush=True)
-    time.sleep(600)
+    steady(Path(sys.argv[2]).read_text())
 
 
 if __name__ == "__main__":
-    {"agent": agent, "session": session, "paper": paper, "still": still, "tests": tests}[sys.argv[1]]()
+    {"agent": agent, "session": session, "paper": paper, "still": still, "tests": tests, "chart": chart}[sys.argv[1]]()
