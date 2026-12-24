@@ -7,9 +7,10 @@ import { shortcut } from "../lib/facts";
 const menu = shortcut("Super+/").split("+");
 ---
 <BaseLayout
-  title="Install kuwai, one step at a time"
-  description="Look before anything changes, check who signed it, install it beside the desktop you have, and know the way back at every step."
+  title="Install kuwai on Arch Linux, one step at a time"
+  description="Install a Hyprland desktop on Arch Linux beside the one you have: see what would change, check who signed it, and know the way back at every step."
   canonicalPath="/install/"
+  crumbs={[{ name: "Install", path: "/install/" }]}
   ogImage="/og-install.jpg"
   ogAlt="Install kuwai, one step at a time. Look before anything changes."
 >
@@ -117,16 +118,11 @@ const menu = shortcut("Super+/").split("+");
 
     <section class="block" id="compare" aria-labelledby="compare-title">
       <div class="container pair">
-        <div>
-          <h2 id="compare-title">When to pick something else</h2>
-          <p>kuwai is young, and one person builds it, for Arch Linux and Hyprland only. These are good, and may suit you better.</p>
+        <div><h2 id="compare-title">When to pick something else</h2></div>
+        <div class="stack">
+          <p>kuwai is young, and one person builds it, for Arch Linux and Hyprland only. Omarchy, Dux, Noctalia, Caelestia and end-4 are good, and one of them may suit you better.</p>
+          <p><a class="link" href="/compare/">See what each does better</a></p>
         </div>
-        <dl>
-          <div><dt><a class="link" href="https://omarchy.org/">Omarchy</a></dt><dd>A whole system on a USB stick, with a large community and an excellent manual.</dd></div>
-          <div><dt><a class="link" href="https://duxlabs.dev/">Dux</a></dt><dd>For niri, Sway, labwc and more as well as Hyprland, on more distributions than Arch.</dd></div>
-          <div><dt><a class="link" href="https://noctalia.dev/">Noctalia</a></dt><dd>A family of Wayland projects with its own compositor and file manager.</dd></div>
-          <div><dt><a class="link" href="https://github.com/caelestia-dots/shell">Caelestia</a></dt><dd>A fluid Hyprland shell that takes its colours from your wallpaper.</dd></div>
-        </dl>
       </div>
     </section>
   </main>

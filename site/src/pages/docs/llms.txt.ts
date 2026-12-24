@@ -1,20 +1,19 @@
 import type { APIRoute } from "astro";
 import { loadDocs } from "../../lib/docs";
-
-const SITE = "https://kuwai.kitsunekode.in";
+import { SITE } from "../../lib/schema";
 
 export const GET: APIRoute = () => {
   const docs = loadDocs();
   const lines = [
     "# kuwai documentation",
     "",
-    "> Complete human- and agent-readable manual for kuwai (Hyprland 0.57 Lua + Quickshell on Arch Linux).",
+    "> The manual of kuwai, a free Hyprland desktop for Arch Linux, one Markdown file per page.",
     "",
-    `- Full corpus: ${SITE}/docs/llms-full.txt`,
+    `- All pages in one file: ${SITE}/docs/llms-full.txt`,
     `- Search index: ${SITE}/docs/search.json`,
     "",
     "## Pages",
-    ...docs.map((d) => `- [${d.title}](${SITE}/docs/${d.slug}.md): ${d.excerpt.slice(0, 120)}`),
+    ...docs.map((d) => `- [${d.title}](${SITE}/docs/${d.slug}.md): ${d.about}`),
     "",
   ];
   return new Response(lines.join("\n"), {

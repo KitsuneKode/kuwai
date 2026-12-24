@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { upcoming, version } from "../../lib/facts";
 import { groupDocs, loadDocs, renderMarkdown, type DocPage } from "../../lib/docs";
 
 export function getStaticPaths() {
@@ -20,8 +21,10 @@ const prev = idx > 0 ? docs[idx - 1] : null;
 const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
 ---
 <BaseLayout
-  title={`${doc.title} · kuwai manual`}
-  description={doc.excerpt}
+  title={`${doc.head} · kuwai manual`}
+  description={doc.about}
+  crumbs={[{ name: "Manual", path: "/docs/" }, { name: doc.title, path: `/docs/${doc.slug}/` }]}
+  markdown={`/docs/${doc.slug}.md`}
   canonicalPath={`/docs/${doc.slug}/`}
   ogImage="/og-docs.png"
 >
@@ -69,6 +72,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
 
     <article class="docs-article">
       <div class="docs-meta-row">
+        {upcoming.length > 0 && <a class="docs-md-link" href="/docs/#next">What changed since {version}</a>}
         <div class="docs-meta-actions">
           <a class="docs-md-link" href={`/docs/${doc.slug}.md`}>Raw Markdown</a>
           <button type="button" class="docs-md-link" data-copy-md={`/docs/${doc.slug}.md`}>Copy page</button>
@@ -135,9 +139,9 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     .docs-agent-links a:hover { color: var(--color-ink); }
     .docs-article { max-width: 720px; min-width: 0; overflow-wrap: anywhere; }
     .docs-meta-row {
-      display: flex; justify-content: flex-end; margin-bottom: 20px; font-size: 0.8125rem;
+      display: flex; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 20px; font-size: 0.8125rem;
     }
-    .docs-meta-actions { display: flex; gap: 12px; }
+    .docs-meta-actions { display: flex; gap: 12px; margin-left: auto; }
     .docs-md-link {
       background: none; border: none; padding: 0; color: var(--color-muted);
       font: inherit; text-decoration: none; cursor: pointer;
@@ -226,7 +230,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
         if (!list || !index) return;
         const terms = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
         const hits = index.filter((item) => {
-          const hay = `${item.title} ${item.section} ${item.headings.join(" ")} ${item.excerpt}`.toLowerCase();
+          const hay = `${item.title} ${item.section} ${item.headings.join(" ")} ${item.about}`.toLowerCase();
           return terms.every((t) => hay.includes(t));
         }).slice(0, 10);
         list.replaceChildren();
@@ -244,7 +248,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
           const strong = document.createElement("strong");
           strong.textContent = h.title;
           const small = document.createElement("small");
-          small.textContent = `${h.section} — ${h.excerpt.slice(0, 90)}`;
+          small.textContent = h.about;
           a.append(strong, small);
           li.append(a);
           list.append(li);

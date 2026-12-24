@@ -1,14 +1,10 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { groupDocs, loadDocs } from "../../lib/docs";
+import { released, upcoming, version } from "../../lib/facts";
 
 const docs = loadDocs();
 const groups = groupDocs(docs);
-const first = (raw: string) => {
-  const text = raw.replace(/^[-\s]+/, "").replace(/\s+([.,])/g, "$1");
-  const sentence = /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
-  return sentence.length <= 130 ? sentence : `${sentence.slice(0, sentence.lastIndexOf(" ", 126))}…`;
-};
 const starts = [
   { href: "/install/", title: "Install it", text: "One step at a time, with a way back after each." },
   { href: "/docs/first-ten-minutes/", title: "Your first ten minutes", text: "You’ve logged in. Here’s what to press." },
@@ -17,9 +13,10 @@ const starts = [
 ];
 ---
 <BaseLayout
-  title="The kuwai manual"
+  title="The kuwai manual: install, shortcuts, agents and fixes"
   description="How to install kuwai, find your way around, connect your coding agents, fix it when it breaks, and remove it."
   canonicalPath="/docs/"
+  crumbs={[{ name: "Manual", path: "/docs/" }]}
   ogImage="/og-docs.png"
 >
   <main class="manual">
@@ -30,11 +27,18 @@ const starts = [
       <ul class="starts">
         {starts.map((s) => <li><a href={s.href}><b>{s.title}</b><span>{s.text}</span></a></li>)}
       </ul>
+      {upcoming.length > 0 && (
+        <details class="next" id="next">
+          <summary>This manual already describes the next version. What changed since {version}</summary>
+          <p>{version} came out on {released}. These parts are new or changed since then, and arrive with the next release:</p>
+          <ul>{upcoming.map((what) => <li>{what}</li>)}</ul>
+        </details>
+      )}
       {groups.map((g) => (
         <section aria-label={g.section}>
           <h2>{g.section}</h2>
           <ul>
-            {g.items.map((item) => <li><a href={`/docs/${item.slug}/`}><b>{item.title}</b><span>{first(item.excerpt)}</span></a></li>)}
+            {g.items.map((item) => <li><a href={`/docs/${item.slug}/`}><b>{item.title}</b><span>{item.about}</span></a></li>)}
           </ul>
         </section>
       ))}
@@ -45,6 +49,8 @@ const starts = [
     .manual { padding-bottom: var(--section-gap-s); }
     ul { list-style: none; margin: 0; padding: 0; }
     a { color: inherit; text-decoration: none; }
+    .next { margin-top: var(--space-xl); color: var(--color-ink-2); } .next summary { cursor: pointer; width: fit-content; }
+    .next p { margin: var(--space-sm) 0; } .next ul { display: grid; gap: 4px; padding-left: 1.2rem; list-style: disc; }
     b { font-weight: 600; letter-spacing: -0.015em; }
     .starts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 12px; }
     .starts a { display: grid; align-content: end; gap: 6px; height: 100%; min-height: clamp(0px, 24vw - 60px, 11rem); padding: 20px; border-radius: 20px; background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule); transition: background-color 140ms; }

@@ -1,7 +1,7 @@
 ---
 import "../styles/global.css";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { SITE, abs, breadcrumbs, software, type Crumb } from "../lib/schema";
+import { REPO as repo } from "../lib/install";
 
 interface Props {
   title: string;
@@ -12,9 +12,11 @@ interface Props {
   ogImageHeight?: number;
   ogAlt?: string;
   noindex?: boolean;
-  skipSchema?: boolean;
   bare?: boolean;
-  schemaJson?: Record<string, unknown>;
+  crumbs?: Crumb[];
+  updated?: string;
+  markdown?: string;
+  things?: Record<string, unknown>[];
 }
 
 const {
@@ -26,52 +28,35 @@ const {
   ogImageHeight = 630,
   ogAlt = "kuwai, a Hyprland desktop for Arch Linux. Still running, or waiting for you? An orange Needs you button waits beside the clock at dawn.",
   noindex = false,
-  skipSchema = false,
   bare = false,
-  schemaJson
+  crumbs = [],
+  updated,
+  markdown,
+  things = []
 } = Astro.props;
 
-const kuwaiVersion = readFileSync(
-  fileURLToPath(new URL("../../../VERSION", import.meta.url)),
-  "utf8"
-).trim();
-
-const siteUrl = "https://kuwai.kitsunekode.in";
-const canonicalUrl = canonicalPath ? new URL(canonicalPath, siteUrl).toString() : "";
-const fullOgImage = new URL(ogImage, siteUrl).toString();
+const canonicalUrl = canonicalPath ? abs(canonicalPath) : "";
+const fullOgImage = abs(ogImage);
 const currentPath = Astro.url.pathname;
-const repo = "https://github.com/KitsuneKode/kuwai";
 
-const defaultSchema = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": `${siteUrl}/#website`,
-      url: `${siteUrl}/`,
-      name: "kuwai",
-      description: canonicalPath === "/" ? description : "A Hyprland desktop for Arch Linux with a Quickshell island for apps, windows and notifications.",
-      inLanguage: "en-GB"
-    },
-    {
-      "@type": "SoftwareApplication",
-      "@id": `${siteUrl}/#software`,
-      name: "kuwai",
-      applicationCategory: "DesktopEnvironment",
-      operatingSystem: "Arch Linux",
-      softwareRequirements: "Hyprland 0.57 or newer, systemd user session, Quickshell",
-      softwareVersion: kuwaiVersion,
-      license: "https://www.gnu.org/licenses/gpl-3.0.en.html",
-      url: `${siteUrl}/`,
-      downloadUrl: repo,
-      codeRepository: repo,
-      screenshot: `${siteUrl}/og-image.jpg`,
-      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
-    }
-  ]
-};
-
-const jsonLd = skipSchema ? "" : JSON.stringify(schemaJson ?? defaultSchema);
+const graph = [
+  { "@type": "WebSite", "@id": `${SITE}/#website`, url: `${SITE}/`, name: "kuwai", inLanguage: "en-GB" },
+  {
+    "@type": "WebPage",
+    "@id": `${canonicalUrl}#page`,
+    url: canonicalUrl,
+    name: title,
+    description,
+    inLanguage: "en-GB",
+    isPartOf: { "@id": `${SITE}/#website` },
+    primaryImageOfPage: fullOgImage,
+    ...(updated && { dateModified: updated })
+  },
+  ...(bare || canonicalPath === "/install/" ? [software()] : []),
+  ...(crumbs.length ? [breadcrumbs(crumbs)] : []),
+  ...things
+];
+const jsonLd = canonicalUrl ? JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replaceAll("<", "\\u003c") : "";
 const navLinks = [
   { href: "/island/", label: "Island" },
   { href: "/docs/", label: "Docs" },
@@ -91,6 +76,7 @@ const navLinks = [
   <meta name="theme-color" content="#0c0d0e" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
   {canonicalUrl && <link rel="canonical" href={canonicalUrl}>}
+  {markdown && <link rel="alternate" type="text/markdown" href={markdown}>}
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="kuwai">
@@ -180,7 +166,7 @@ const navLinks = [
           <li><a href="/#desk">Try the demo</a></li>
           <li><a href="/#before">Before you install</a></li>
           <li><a href="/install/">Install, step by step</a></li>
-          <li><a href="/install/#compare">Other desktops</a></li>
+          <li><a href="/compare/">kuwai and other desktops</a></li>
           <li><a href="/free/">Why is it free?</a></li>
           <li><a href="/docs/uninstall/">Remove kuwai</a></li>
         </ul>
@@ -189,6 +175,8 @@ const navLinks = [
         <h2>Read</h2>
         <ul>
           <li><a href="/docs/">Manual & Docs</a></li>
+          <li><a href="/agents/">Answer your agents</a></li>
+          <li><a href="/screen-sharing/">Hide chats while sharing</a></li>
           <li><a href="/island/">The island</a></li>
           <li><a href="/extending/">Extending kuwai</a></li>
           <li><a href="/changelog/">Changelog</a></li>
