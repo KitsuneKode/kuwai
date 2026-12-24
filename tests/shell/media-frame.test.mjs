@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAX_W, MAX_H, trackKey, sourceWindow, windowAddress, privateWindow, allowed, hasArt, wantsCapture, stillFits, stillSize, videoKind } from "../../shell/services/mediaFrame.mjs";
+import { MAX_W, MAX_H, trackKey, sourceWindow, windowAddress, privateWindow, allowed, hasArt, wantsCapture, stillFits, stillSize, videoKind, captionArgs, captionWords } from "../../shell/services/mediaFrame.mjs";
 import { blankCode } from "../helpers/qmlsource.mjs";
 import { functions } from "../helpers/qml.mjs";
 import { surface } from "../helpers/surfaces.mjs";
@@ -24,6 +24,17 @@ describe("Now Playing video controls", () => {
         expect(videoKind({ ...tab, metadata: { "xesam:url": "https://music.youtube.com/watch?v=abc" } }, true)).toBe("");
         expect(videoKind({ ...tab, desktopEntry: "spotify", identity: "Spotify", dbusName: "" }, true)).toBe("");
         expect(videoKind(null, true)).toBe("");
+    });
+    test("subtitles in a browser name one ordinary window, and say what happened", () => {
+        const w = { ...win, lastIpcObject: { ...win.lastIpcObject, pid: 4242 } };
+        expect(captionArgs(w)).toEqual(["4242", win.title]);
+        expect(captionArgs(win)).toEqual([]);
+        expect(captionArgs(null)).toEqual([]);
+        expect(captionArgs({ ...w, title: "Film — Private Browsing" })).toEqual([]);
+        expect(captionWords(0, "on", "Mozilla zen")).toBe("Subtitles on");
+        expect(captionWords(0, "off", "")).toBe("Subtitles off");
+        expect(captionWords(3, "", "Mozilla zen")).toBe("Zen hides its page buttons. Use CC there.");
+        for (const code of [0, 3, 4, 5, 6, 64, 137]) expect(captionWords(code, "", "")).not.toMatch(/exit|code|undefined|retry|try again/i);
     });
     test("local video survives square art while audio-only files don't get CC", () => {
         for (const identity of ["mpv", "vlc"]) {

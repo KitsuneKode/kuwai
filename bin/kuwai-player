@@ -15,6 +15,8 @@ MPRIS covers play/seek/shuffle/repeat; this covers what MPRIS can't.
                                        (Cider → Settings → Connectivity →
                                        Manage External Application Access)
   kuwai player link URL [SECONDS]       copy the link (YouTube: at that second)
+  kuwai player captions PID TITLE       press the subtitles button of the page in
+                                       that browser window (no keys, no extension)
 
 Cider's API is localhost only (127.0.0.1:10767). The token lives in the
 keyring (secret-tool service kuwai-cider), never in a file or argv.
@@ -22,6 +24,7 @@ KUWAI_USAGE
 }
 case "${1:-}" in
     cider) exec python3 -I "$(dirname "$(readlink -f "$0")")/../lib/kuwai_cider.py" "${2:-}" ;;
+    captions) exec python3 -I "$(dirname "$(readlink -f "$0")")/../lib/kuwai_film_captions.py" "${2:-}" "${3:-}" ;;
     cider-token)
         printf 'Cider app token: ' >&2
         IFS= read -rs tok; echo >&2

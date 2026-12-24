@@ -21,7 +21,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 | Skills in the launcher | Cleanup lists unused ones | Find one and put `/name` in the agent you came from | S |
 | Install a coding agent | kuwai connects and updates the ones you have | A row for one you don't have | S |
 | Reply to all | Reply goes to the sender | Everyone in the conversation, and a word about attachments | S |
-| Subtitles for a film in the browser | The button works for mpv and VLC | Zen and Chrome | S |
+| Subtitles on every film site | CC works where the page has a switch: YouTube in Chrome, and in Zen while accessibility is on | Sites with a subtitles menu (Netflix, Prime Video), and Zen with accessibility off. Both need an extension or a slower browser | M |
 | The graphics card that stays on | kuwai keeps the card it started with until you log out | Say so after unplugging, with what it costs | S |
 | Which Bluetooth device wins | Each app can remember an output | An order you choose | M |
 | Progress of a long command | The end shows in the notch | How far it is | M |

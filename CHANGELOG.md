@@ -54,6 +54,14 @@ is listed here.
 - The last slow moments are listed with their cause. Nothing extra runs while the
   page is closed.
 
+### Subtitles for a film in the browser
+- **CC** in Now Playing works for a film in Chrome, Firefox and Zen too. It presses
+  the site's own subtitles button: no extension, no keys, and the window can stay
+  behind another one. It then says whether subtitles are on.
+- It works where the page has one subtitles switch, as YouTube does. Where it can't,
+  it says why: a site with a menu, a page without subtitles, or a browser that hides
+  its buttons. Firefox and Zen do that until accessibility is on for the desktop.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen
