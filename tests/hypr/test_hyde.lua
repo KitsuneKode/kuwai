@@ -77,6 +77,7 @@ _G.hl = {
         workspace = setmetatable({}, { __index = function() return function() return '' end end }),
         focus = function() return '' end,
         layout = function() return '' end,
+        dpms = function() return '' end,
     },
     exec_cmd = function() end,
     dispatch = function() end,

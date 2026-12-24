@@ -14,7 +14,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai doctor --hardware --report  preview anonymous hardware details for an issue (local only)
   kuwai doctor --hardware         graphics card, disk health, heat, firmware list, encryption, Secure Boot
   kuwai firmware                  download the list of firmware updates and show what is waiting
-  kuwai mode [NAME|--pick|list]   focus · default · glass · gaming · battery
+  kuwai mode [NAME|list]          focus · default · glass · gaming · battery
   kuwai display [NAME|list]       everyday · accurate · design · photo · video · movie · gaming · battery
   kuwai display hdr [on [SCREEN]|off|toggle|keep ID] try HDR for 16 seconds
   kuwai game run [--app ID] [--gpu nvidia] -- COMMAND   launch with per-game performance settings
@@ -123,15 +123,6 @@ cmd_mode() {
     case $m in
         "") state_get mode || true; [ -z "$(state_get mode)" ] && echo focus; return ;;
         list) for x in $MODES; do printf '%-8s %s\n' "$x" "$(describe "$x")"; done; return ;;
-        --pick)
-            local menu cur; cur=$(state_get mode); cur=${cur:-focus}
-            menu=$(for x in $MODES; do printf '%s%s\t%s\n' "$x" "$([ "$x" = "$cur" ] && echo ' ●')" "$(describe "$x")"; done)
-            if command -v rofi >/dev/null; then
-                m=$(printf '%s\n' "$menu" | rofi -dmenu -i -p "Mode" -theme-str 'window {width: 34em;}' | cut -f1 | awk '{print $1}')
-            elif command -v fuzzel >/dev/null; then
-                m=$(printf '%s\n' "$menu" | fuzzel --dmenu -p "Mode " | cut -f1 | awk '{print $1}')
-            fi
-            [ -n "$m" ] || return 0 ;;
     esac
     case " $MODES " in *" $m "*) ;; *) echo "kuwai: no mode '$m' (try: $MODES)" >&2; return 2 ;; esac
     if live; then hyprctl eval "kuwai.mode('$m')" >/dev/null; else state_set mode "$m"; fi

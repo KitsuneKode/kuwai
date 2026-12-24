@@ -44,7 +44,7 @@ def test_kuwai_webapp_install_list_remove_and_rejects_bad_urls(tmp_path):
     env["KUWAI_WEBAPP_BROWSER"] = "chromium"
 
     r = subprocess.run(
-        [sys.executable, str(ROOT / "bin/kuwai-webapp"), "install", "Linear App", "https://linear.app/inbox"],
+        [sys.executable, str(ROOT / "bin/kuwai-webapp"), "install", "Linear App", "https://linear.app/inbox", "web-browser"],
         env=env, capture_output=True, text=True, timeout=10,
     )
     assert r.returncode == 0, r.stderr
@@ -137,7 +137,7 @@ def test_kuwai_webapp_list_json_shape_and_plain_list_unchanged(tmp_path):
     assert json.loads(empty.stdout) == []
 
     for name, url in (("Linear App", "https://linear.app/inbox"), ("Figma", "https://www.figma.com/files")):
-        subprocess.run(tool + ["install", name, url], env=env, capture_output=True, text=True, check=True)
+        subprocess.run(tool + ["install", name, url, "web-browser"], env=env, capture_output=True, text=True, check=True)
 
     listed = json.loads(subprocess.run(tool + ["list", "--json"], env=env, capture_output=True, text=True, check=True).stdout)
     assert [x["name"] for x in listed] == ["Figma", "Linear App"]

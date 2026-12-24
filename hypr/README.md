@@ -48,7 +48,7 @@ bin/kuwai                      CLI: info, doctor, mode, motion, gpu, binds, keys
 | | |
 |---|---|
 | `kuwai doctor` | validates the config with Hyprland itself, checks the session, services and scripts |
-| `kuwai mode --pick` (Super+Shift+/) | focus / default / glass / gaming / battery |
+| Desktop mode (Super+Shift+/) | focus / default / glass / gaming / battery |
 | Super+G in a game, Super+Alt+G | Game bar, remember a game preference |
 | `kuwai feature [name on\|off]` | list / switch the automatic things (below) |
 | `kuwai binds [word]` | every bind, grouped like the Shortcuts panel (Super+/) |

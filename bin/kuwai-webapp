@@ -12,6 +12,9 @@ import shutil
 import sys
 import urllib.parse
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+import kuwai_site_icon
+
 HOME = os.path.expanduser("~")
 DATA_HOME = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local/share")
 APPS_DIR = os.path.join(DATA_HOME, "applications")
@@ -94,6 +97,13 @@ def cmd_install(name, url, icon=None):
             icon_val = dest_icon
         else:
             icon_val = clean_field(icon)
+    else:
+        found = kuwai_site_icon.find(safe_url)
+        if found:
+            os.makedirs(ICONS_DIR, exist_ok=True)
+            icon_val = os.path.join(ICONS_DIR, slug + found[1])
+            with open(icon_val, "wb") as f:
+                f.write(found[0])
 
     os.makedirs(APPS_DIR, exist_ok=True)
     desktop_path = os.path.join(APPS_DIR, f"{wm_class}.desktop")

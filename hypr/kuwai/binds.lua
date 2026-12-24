@@ -49,6 +49,7 @@ bind(S .. " + Escape", "Jump to the window that needs you, or back", unless_live
 bind(S .. " + CTRL + SHIFT + BackSpace", "Click a window to kill it", "hyprctl kill")
 bind(S .. " + DELETE", "Log out (Power menu)", A.exit)
 bind(S .. " + L", "Lock", K.q(BIN .. "/kuwai") .. " lock")
+bind(S .. " + CTRL + L", "Turn off the screens, nothing else (a key or the mouse wakes them)", dsp.dpms({ action = "disable" }), { release = true, locked = true })
 
 group("Windows|Focus")
 bind(S .. " + left", "Focus left", unless_live(dsp.focus({ direction = "left" }), "left"))

@@ -44,6 +44,10 @@ below are new to you too.
   loads them again by itself. It also needs much less time for it.
 - An update waits for a slow start of the new version instead of going back to the old one.
 
+- `Super+Ctrl+L` turns off the screens and nothing else. Music, downloads and agents go on,
+  and any key or the mouse wakes them.
+- A web app you add gets the site's own icon.
+
 ### Your other computers, one step away
 - **Computers** lists the ones you reach over SSH and opens a terminal there that
   comes back by itself after a dropped connection.

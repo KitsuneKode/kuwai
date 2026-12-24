@@ -43,6 +43,7 @@ Holding `Super` opens the panel after 0.9 seconds and it stays when you let go. 
 | `Super+Ctrl+Shift+U` | Software Update |
 | `Ctrl+Shift+Esc` | System: live curves and the apps using the machine |
 | `Super+Ctrl+Shift+A` | Local AI Assistant (opt-in) |
+| `Super+Ctrl+L` | Turn off the screens and nothing else: no lock, no sleep, music and agents go on. Any key or the mouse wakes them. |
 | `Super+L` | Lock screen. While locked, `Tab` moves between the password, the player, notifications and power; `Esc` goes back to the password. |
 | `Super+Backspace` | Power menu (hold to confirm) |
 | `Super+/` | Keyboard shortcuts sheet |

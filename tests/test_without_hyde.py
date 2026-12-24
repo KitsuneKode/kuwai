@@ -31,7 +31,8 @@ def test_themes_list_without_hyde_is_empty_and_says_so(tmp_path):
     r = themes(tmp_path, 'list')
     assert r.returncode == 0, r.stderr
     d = json.loads(r.stdout)
-    assert d['themes'] == [] and d['wallpapers'] == [] and d['hyde'] is False
+    assert d['themes'] == [] and d['hyde'] is False
+    assert {w['pack'] for w in d['wallpapers']} == {'kuwai'}
 
 
 @pytest.mark.parametrize('args', [('theme', 'Any'), ('wallpaper', '/etc/hostname'), ('colormode', 'dark')])

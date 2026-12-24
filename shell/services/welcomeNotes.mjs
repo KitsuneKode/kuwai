@@ -56,6 +56,7 @@ export function iconForGroup(group) {
   if (/warning/.test(g)) return "warning";
   if (/launcher|search/.test(g)) return "magnifying-glass";
   if (/install|update|software|package/.test(g)) return "package";
+  if (/picture|wallpaper/.test(g)) return "image";
   if (/reply|mail/.test(g)) return "envelope-simple";
   if (/subtitle|film/.test(g)) return "subtitles";
   if (/keyboard/.test(g)) return "keyboard";

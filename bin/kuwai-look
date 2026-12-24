@@ -1345,7 +1345,7 @@ def wallpapers(cur_theme, cur_wall, all_dirs):
         if path not in seen:
             seen.add(path)
             walls.append({"name": item["name"], "path": path, "thumb": path, "current": path == cur_wall,
-                          "variant": variant_map.get(os.path.splitext(os.path.basename(path))[0], ""),
+                          "variant": item.get("variant") or variant_map.get(os.path.splitext(os.path.basename(path))[0], ""),
                           "palette": []})
     if cur_wall and os.path.isfile(cur_wall) and cur_wall not in seen:
         seen.add(cur_wall)

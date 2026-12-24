@@ -8,6 +8,7 @@ XF86MonBrightnessUp XF86MonBrightnessDown F7 F8 SUPER+ALT+SHIFT+I SUPER+CTRL+ALT
 ]]):gmatch("%S+") do
 	locked["|" .. key:upper()] = true
 end
+locked["|SUPER+CTRL+L#release"] = true
 
 local gates = {
 	overview = "SUPER+CTRL+up",

@@ -30,7 +30,7 @@ def test_only_manifest_stills_prefer_installed_copies(tmp_path, tool, theme_root
     existing.write_bytes(b"picture")
     result = subprocess.run([sys.executable, ROOT / "bin" / tool, "list"], check=True,
                             env={"HOME": str(tmp_path), "PATH": str(tmp_path)}, capture_output=True, timeout=10)
-    assert sorted(w["path"] for w in json.loads(result.stdout)["wallpapers"]) == sorted([
+    assert sorted(w["path"] for w in json.loads(result.stdout)["wallpapers"] if not w["path"].startswith(str(ROOT / "shell/assets"))) == sorted([
         str(existing), str(source / "alpine/wallhaven-xyz456.png")])
 
 
