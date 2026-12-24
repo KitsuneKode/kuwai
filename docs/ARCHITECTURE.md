@@ -67,8 +67,9 @@ finds real files. The path given to `qs -p`, `Quickshell.shellDir` and
   renames a component, run it once.
 - **[qml-cache.sh](../shell/qml-cache.sh) opens the two folders** before Quickshell
   starts: 8 is the search path, 9 the compiled files. `shell.qml` and
-  `greeter.qml` name them in their first lines. Apps and helpers the shell
-  starts don't get these settings.
+  `greeter.qml` name them in their first lines. Programs the shell starts don't
+  see these settings. After a crash Quickshell starts again in the same process
+  and does pass them to its helpers. Apps start in units of their own, without them.
 - **Every version has its own folder**, named after the contents of the shell's
   files, where they are, and the installed Quickshell and Qt. A changed file is
   a new folder, whatever its date says. The three newest stay, about 17 MB each.
