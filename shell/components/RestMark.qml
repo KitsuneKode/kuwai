@@ -57,105 +57,120 @@ Item {
         spacing: 4
         scale: area.pressed ? Theme.pressScaleSmall : 1
         Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        Label {
-            visible: mark.wordmark !== ""
+        Loader {
+            active: mark.wordmark !== ""
+            visible: active
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: 1
-            text: mark.wordmark
-            size: Theme.tBody; weight: Theme.wBold; rounded: true
-            color: mark.tone
+            sourceComponent: Label {
+                text: mark.wordmark
+                size: Theme.tBody; weight: Theme.wBold; rounded: true
+                color: mark.tone
+            }
         }
-        StatRing {
-            visible: mark.progress >= 0
+        Loader {
+            active: mark.progress >= 0
+            visible: active
             anchors.verticalCenter: parent.verticalCenter
-            size: Math.round(Theme.sp(Theme.glyphS))
-            stroke: Theme.chartStroke
-            value: Math.max(0, Math.min(1, mark.progress))
-            color: mark.tone
-            text: ""
-            label: ""
+            sourceComponent: StatRing {
+                size: Math.round(Theme.sp(Theme.glyphS))
+                stroke: Theme.chartStroke
+                value: Math.max(0, Math.min(1, mark.progress))
+                color: mark.tone
+                text: ""
+                label: ""
+            }
         }
-        Icon {
-            visible: mark.progress < 0 && mark.glyph !== "" && mark.icon === "" && mark.wordmark === ""
+        Loader {
+            active: mark.progress < 0 && mark.glyph !== "" && mark.icon === "" && mark.wordmark === ""
+            visible: active
             anchors.verticalCenter: parent.verticalCenter
-            color: mark.tone
-            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-            nerd: mark.glyph
-            size: Theme.sp(14)
+            sourceComponent: Icon {
+                color: mark.tone
+                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                nerd: mark.glyph
+                size: Theme.sp(14)
+            }
         }
-        IconImage {
-            visible: mark.progress < 0 && mark.icon !== "" && mark.wordmark === ""
+        Loader {
+            active: mark.progress < 0 && mark.icon !== "" && mark.wordmark === ""
+            visible: active
             anchors.verticalCenter: parent.verticalCenter
-            implicitSize: 14
-            source: Theme.mark(mark.icon)
-            asynchronous: true
+            sourceComponent: IconImage {
+                implicitSize: 14
+                source: Theme.mark(mark.icon)
+                asynchronous: true
+            }
         }
         // ③: the number centred in an 18 px ring. Working: a still
         // three-quarter arc. Needs you: a full ring. Nothing moves at rest;
         // when the count changes the arc makes one smooth turn (a stepping
         // arc read as a stuck spinner; a continuous one cost 15 % CPU).
-        Item {
-            objectName: "rest-count-ring"
-            visible: mark.ring !== "" && mark.value !== ""
+        Loader {
+            active: mark.ring !== "" && mark.value !== ""
+            visible: active
             anchors.verticalCenter: parent.verticalCenter
             // Same optical drop as the wordmark beside it. The ring used to
             // stay on the row's centre while "T3" sat 1 px lower, so the
             // digit read high.
             anchors.verticalCenterOffset: 1
-            // A longer value ("15h") stretches a solid ring into a pill.
-            width: Math.max(18, ringValue.implicitWidth + Theme.s2, mark.ring === "spin" ? ringValue.implicitHeight + Theme.s1 : 0)
-            height: mark.ring === "spin" && ringValue.implicitWidth <= ringValue.implicitHeight + Theme.s1 ? width : Math.max(18, ringValue.implicitHeight + Theme.s1)
-            Rectangle {
-                anchors.fill: parent; radius: height / 2
-                color: "transparent"
-                border.width: 1.5
-                border.color: mark.ring === "solid" ? mark.tone : Theme.tint(mark.tone, 0.25)
-                Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
-            }
-            Shape {
-                id: arc
-                visible: mark.ring === "spin"
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    strokeColor: mark.tone
-                    strokeWidth: 1.5
-                    fillColor: "transparent"
-                    capStyle: ShapePath.RoundCap
-                    PathAngleArc {
-                        centerX: arc.width / 2
-                        centerY: arc.height / 2
-                        radiusX: Math.max(0, Math.min(arc.width, arc.height) / 2 - 0.75)
-                        radiusY: Math.max(0, Math.min(arc.width, arc.height) / 2 - 0.75)
-                        startAngle: -90
-                        sweepAngle: 270
+            sourceComponent: Item {
+                objectName: "rest-count-ring"
+                // A longer value ("15h") stretches a solid ring into a pill.
+                width: Math.max(18, ringValue.implicitWidth + Theme.s2, mark.ring === "spin" ? ringValue.implicitHeight + Theme.s1 : 0)
+                height: mark.ring === "spin" && ringValue.implicitWidth <= ringValue.implicitHeight + Theme.s1 ? width : Math.max(18, ringValue.implicitHeight + Theme.s1)
+                Rectangle {
+                    anchors.fill: parent; radius: height / 2
+                    color: "transparent"
+                    border.width: 1.5
+                    border.color: mark.ring === "solid" ? mark.tone : Theme.tint(mark.tone, 0.25)
+                    Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
+                }
+                Shape {
+                    id: arc
+                    visible: mark.ring === "spin"
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeColor: mark.tone
+                        strokeWidth: 1.5
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+                        PathAngleArc {
+                            centerX: arc.width / 2
+                            centerY: arc.height / 2
+                            radiusX: Math.max(0, Math.min(arc.width, arc.height) / 2 - 0.75)
+                            radiusY: Math.max(0, Math.min(arc.width, arc.height) / 2 - 0.75)
+                            startAngle: -90
+                            sweepAngle: 270
+                        }
+                    }
+                    Behavior on rotation { enabled: arc.visible && !Theme.reduceMotion; NumberAnimation { duration: Theme.stepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+                    readonly property bool stepping: arc.visible && !Theme.reduceMotion
+                    property bool counted: false
+                    function count() { if (stepping !== counted) { Theme.stepUsers += stepping ? 1 : -1; counted = stepping; } }
+                    onSteppingChanged: count()
+                    Component.onCompleted: count()
+                    Component.onDestruction: if (counted) Theme.stepUsers--
+                    Connections {
+                        target: Theme
+                        enabled: arc.stepping
+                        function onStepChanged() { arc.rotation += 120; }
+                    }
+                    Connections {
+                        target: mark
+                        function onValueChanged() { if (arc.visible && !Theme.reduceMotion) arc.rotation += 240; }
                     }
                 }
-                Behavior on rotation { enabled: arc.visible && !Theme.reduceMotion; NumberAnimation { duration: Theme.stepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
-                readonly property bool stepping: arc.visible && !Theme.reduceMotion
-                property bool counted: false
-                function count() { if (stepping !== counted) { Theme.stepUsers += stepping ? 1 : -1; counted = stepping; } }
-                onSteppingChanged: count()
-                Component.onCompleted: count()
-                Component.onDestruction: if (counted) Theme.stepUsers--
-                Connections {
-                    target: Theme
-                    enabled: arc.stepping
-                    function onStepChanged() { arc.rotation += 120; }
+                Label {
+                    id: ringValue
+                    objectName: "rest-count-value"
+                    anchors.centerIn: parent           // measured: centred (a +1 sat 1 px low)
+                    text: mark.value
+                    size: Theme.tCaption; weight: Theme.wBold; rounded: true
+                    color: mark.tone
+                    tabular: true
                 }
-                Connections {
-                    target: mark
-                    function onValueChanged() { if (arc.visible && !Theme.reduceMotion) arc.rotation += 240; }
-                }
-            }
-            Label {
-                id: ringValue
-                objectName: "rest-count-value"
-                anchors.centerIn: parent           // measured: centred (a +1 sat 1 px low)
-                text: mark.value
-                size: Theme.tCaption; weight: Theme.wBold; rounded: true
-                color: mark.tone
-                tabular: true
             }
         }
         Label {

@@ -42,53 +42,8 @@ Item {
         opacity: !icon.usePhosphor || icon.effectiveStyle === "fill" ? 1 : 1 - icon.k
     }
     Loader {
-        active: !icon.plain
+        active: !icon.plain || (icon.usePhosphor && icon.effectiveStyle !== "fill" && (icon.active || icon.k > 0.001))
         anchors.fill: parent
-        sourceComponent: icon.duo ? duotone : turnedGlyph
-    }
-    Component {
-        id: duotone
-        Item {
-            IconGlyph {
-                anchors.fill: parent
-                text: Icons.glyph(icon.resolvedName, "db")
-                font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
-                color: icon.color
-                opacity: 0.2 + 0.8 * icon.k
-            }
-            IconGlyph {
-                anchors.fill: parent
-                text: Icons.glyph(icon.resolvedName, "df")
-                font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
-                color: icon.color
-                opacity: 1 - 0.35 * icon.k
-            }
-        }
-    }
-    Component {
-        id: turnedGlyph
-        Item {
-            readonly property real capH: icon.size
-            readonly property rect inkBox: Qt.rect((width - icon.size * icon.ink.width) / 2, (height - icon.size * icon.ink.height) / 2,
-                                                   icon.size * icon.ink.width, icon.size * icon.ink.height)
-            IconGlyph {
-                anchors.fill: parent
-                text: Icons.glyph(icon.resolvedName, "r")
-                font.family: icon.family; font.pixelSize: icon.size
-                renderType: Text.CurveRendering
-                rotation: icon.turn
-                color: icon.color
-            }
-        }
-    }
-    Loader {
-        active: icon.usePhosphor && !icon.duo && !icon.turned && icon.effectiveStyle !== "fill" && (icon.active || icon.k > 0.001)
-        anchors.fill: parent
-        sourceComponent: IconGlyph {
-            text: Icons.glyph(icon.resolvedName, "r")
-            font.family: "Phosphor-Fill"; font.pixelSize: icon.size
-            color: icon.color
-            opacity: icon.k
-        }
+        sourceComponent: IconArt { host: icon }
     }
 }

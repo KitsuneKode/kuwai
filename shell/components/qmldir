@@ -20,6 +20,7 @@ GlassCard 1.0 GlassCard.qml
 GooBridge 1.0 GooBridge.qml
 HistoryCurve 1.0 HistoryCurve.qml
 Icon 1.0 Icon.qml
+IconArt 1.0 IconArt.qml
 IconGlyph 1.0 IconGlyph.qml
 ImageEdge 1.0 ImageEdge.qml
 KeyCap 1.0 KeyCap.qml
