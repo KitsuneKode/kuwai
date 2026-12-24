@@ -147,8 +147,10 @@ export function finished(b) { return b.act === "finish" && b.clock >= FINISH_S; 
 export function gone(b) { return !b.out && b.figure.ry.x + b.figure.long.x < -6 && b.figure.hy.x < -32; }
 
 /** @param {Body} b @param {number} wind */
-function settled(b, wind) {
-    if (b.act || Math.abs(wind) > 0.5 || Math.abs(b.air) > REST_AT || Math.abs(b.gale) > REST_AT * 30) return false;
+function settled(b, wind) { return !b.act && Math.abs(wind) <= 0.5 && poised(b); }
+/** @param {Body} b */
+export function poised(b) {
+    if (Math.abs(b.air) > REST_AT || Math.abs(b.gale) > REST_AT * 30) return false;
     return KEYS.every(k => { const s = b.figure[k], e = near(k); return !(s.wait > 0) && Math.abs(s.x - s.to) < e && Math.abs(s.v) < e * 30; });
 }
 

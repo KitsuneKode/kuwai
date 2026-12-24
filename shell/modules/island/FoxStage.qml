@@ -63,7 +63,7 @@ Item {
         wasX = host.anchorX;
         wasV = v;
         M.step(body, dt, push);
-        publish();
+        if (body.still || !M.poised(body)) publish();
         if (M.finished(body)) Fox.drop();
         if (M.gone(body)) { moving = false; home(); return; }
         if (body.still) moving = false;

@@ -10,7 +10,7 @@ Item {
     property real unit: Theme.textScale
     implicitWidth: Shapes.SPAN * unit
     implicitHeight: Shapes.TALL * unit
-    readonly property int fine: unit > 2 ? 18 : 8
+    readonly property int fine: unit * Screen.devicePixelRatio > 4 ? 18 : 5
     readonly property color back: Qt.alpha(Theme.notchFill, 1)
     readonly property color ink: over(Theme.ink(1), Theme.ink(1).a)
     readonly property color line: over(ink, Theme.contrast ? 0.5 : 0.2)

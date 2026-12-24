@@ -284,6 +284,14 @@ describe("motion", () => {
             expect([from, to, at, side, wide <= S.SPAN / 2 + S.SWING, low <= S.TALL + S.SWING]).toEqual([from, to, at, side, true, true]);
         }
     });
+    test("the open tails and the last pose are held without redrawing", () => {
+        const b = M.create();
+        M.come(b, "done", "finish", 1);
+        let held = 0;
+        for (let i = 0; i < M.FINISH_S * 60; i++) { run(b, 1 / 60); if (M.poised(b)) held++; }
+        expect(held).toBeGreaterThan(25);
+        expect(b.still).toBe(false);
+    });
     test("a bad frame time never breaks it", () => {
         const b = M.create();
         M.come(b, "rest", "", 1);

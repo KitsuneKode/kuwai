@@ -88,7 +88,7 @@ What the drawing has to keep:
 - The body is the notch's colour and laps one pixel over the notch's line, so neck and
   notch are one shape. Around the rest runs the notch's own hairline, without which a
   black fox is lost over a black wallpaper.
-- The light one is not a negative: a white fox with ink in its ears, eyes and tail tip.
+- The light one is not a negative: a white fox with ink in its eyes and tail tip, and grey ears.
 - In the light appearance a small flame has no white core; it would eat the colour.
 - Changing from one state to another swings the tail up to 12 units past its place. The
   stage has that much room and the seat does not count it.
@@ -97,17 +97,19 @@ What the drawing has to keep:
 
 ## Cost
 
-Measured on 2026-12-23 in the sandbox session on the integrated GPU (2560 × 1440 at
-2×, 60 Hz), on a busy machine:
+Measured on 2026-12-24 in the sandbox session on the integrated GPU (2560 × 1440 at
+2×, 60 Hz), on a very busy machine (load 74 to 79), so these are upper figures:
 
 | | Frames | Shell CPU time |
 |---|---|---|
-| A peek arrives and settles | 16 | 0.06 to 0.14 s |
-| It hangs there | 0 | none |
-| It leaves | 6 | in the peek's |
-| The finisher, all of it | 80 | 0.34 to 0.62 s |
+| It arrives and settles | 27 to 32 | 0.25 s |
+| It sits there | 0 | none |
+| Rest to "needs you", or to "done" | about the same | 0.26 to 0.29 s |
+| It leaves | 9 to 13 | 0.11 to 0.18 s |
+| Nine tails, all of it | 73 | 0.9 s |
 | Gone | 0 | none, nothing is loaded |
 
-A frame took under 1 ms to draw at the median and 1 ms at the 95th percentile. The
-frames were counted before the outline was added; the higher CPU figures are with it,
-at a load of 37.
+Frames are counted from the springs at 60 Hz. The time a single frame takes was not
+measured this time. The fox costs more than the moth did (0.34 to 0.62 s for its finisher
+at half this load) because it has more outline. Two things keep it down: held poses are
+not drawn again, and a small figure uses five steps to a curve where a large one uses 18.
