@@ -1,0 +1,5 @@
+---
+interface Props { was: string; now: string }
+const { was, now } = Astro.props;
+---
+<span class="swap"><span class="was">{was}</span><span class="now" aria-hidden="true">{now}</span></span>

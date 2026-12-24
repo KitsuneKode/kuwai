@@ -1,0 +1,39 @@
+---
+import Swap from "../Swap.astro";
+import { AFTER, BEFORE, CATEGORY, COMMAND, bright, ground } from "../../lib/story";
+---
+<section class:list={["scene", "s-ask", bright("ask") && "bright"]} id="desk" data-scene="ask" data-asks aria-labelledby="hero-title" style={ground("ask")}>
+  <header class="desk-bar">
+    <a class="desk-brand" href="/" aria-label="kuwai"><img src="/assets/brand/kuwai-mark.svg" alt="" width="28" height="28" /><span>kuwai</span></a>
+    <nav aria-label="Primary">
+      <a href="/docs/">Docs</a>
+      <a href="/changelog/">Changelog</a>
+      <a href="https://github.com/KitsuneKode/kuwai">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <p class="category">{CATEGORY}</p>
+    <h1 id="hero-title"><Swap was={BEFORE} now={AFTER} /></h1>
+    <p class="hero-lead">See which coding agent needs you and answer from the notch at the top of your screen.</p>
+    <div class="demo-line"><p class="unscripted">The demo needs scripts. The clip shows the same thing on a real desktop.</p><p class="first"><b class="needs">Needs you</b> Demo only. Let the agent change this headline, or tell it no.</p><p class="redo"><button type="button" data-again-here>Ask me again</button>Try the other answer.</p></div>
+    <div class="actions">
+      <a class="btn btn-sky" href="#install">Install on Arch</a>
+      <a class="btn btn-sky-ghost" href="#film">Watch the clip</a>
+    </div>
+  </div>
+
+  <div class="win win-term" role="group" aria-label="A pretend agent, working on this page">
+    <div class="win-bar"><b>claude</b><span>Demo</span></div>
+    <div class="term">
+      <p><i class="dot"></i>Edit <span>index.astro</span></p>
+      <p class="cut">- {BEFORE}</p>
+      <p class="add">+ {AFTER}</p>
+      <p class="wants"><i class="gem"></i>Wants to run <span>{COMMAND}</span></p>
+      <div class="then" data-then></div>
+    </div>
+    <p class="aside unscripted">The demo needs scripts. The clip shows the same thing on a real desktop.</p>
+    <p class="aside first"><b class="needs">Needs you</b> Press the orange button beside the clock. Let the agent change this headline, or tell it no. Nothing runs on your computer.</p>
+    <p class="aside redo"><button type="button" data-again-here>Ask me again</button>Try the other answer.</p>
+  </div>
+</section>

@@ -1,0 +1,30 @@
+---
+import { fleet } from "../../lib/fleet";
+import { shortcut } from "../../lib/facts";
+import { bright, ground } from "../../lib/story";
+const keys = shortcut("Super+Ctrl+A").split("+");
+---
+<section class:list={["scene", "s-jump", bright("jump") && "bright"]} id="jump" data-scene="jump" aria-labelledby="jump-title" style={ground("jump")}>
+  <div class="say">
+    <h2 id="jump-title">Go straight to the terminal that asked.</h2>
+    <p>Three agents are working under your note. When one needs you, its name turns up beside the clock. Read the lines above the question before you decide.</p>
+    <div class="actions"><button type="button" class="btn btn-sky" data-jump>Go to the one that asked</button></div>
+    <p class="small">On your desktop that’s {keys.map((k) => <kbd>{k}</kbd>)}</p>
+  </div>
+  <div class="stage" data-stage>
+    <div class="frame" data-frame aria-hidden="true"></div>
+    {fleet.map(({ id, who, says, wants }) => (
+      <article class={`win flying w-${id}`} data-win={id} data-who={who} data-wants={wants}>
+        <button type="button" class="win-bar" data-grip><b>{id}</b><span>{who}</span><small class="visually-hidden">Arrow keys snap this window to an edge</small></button>
+        <div class="term">
+          {says.map((line) => <p><i class="dot"></i>{line}</p>)}
+          <div class="then" data-lines>{id === "docs" && <p class="wants"><i class="gem"></i>Wants to run <span>{wants}</span></p>}</div>
+        </div>
+      </article>
+    ))}
+    <article class="win flying w-note" data-win="note" data-front>
+      <button type="button" class="win-bar" data-grip><b>Note</b><span>Drag me to an edge</span><small class="visually-hidden">Or use the arrow keys</small></button>
+      <div class="page"><h3>Lake weekend</h3><p>Sam brings the boat. I bring breakfast, so the shopping has to happen before Friday, and<i class="caret"></i></p></div>
+    </article>
+  </div>
+</section>

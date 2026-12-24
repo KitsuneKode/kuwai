@@ -1,0 +1,19 @@
+---
+import Swap from "../Swap.astro";
+import { bright, ground } from "../../lib/story";
+const repo = "https://github.com/KitsuneKode/kuwai";
+---
+<section class:list={["scene", "s-proof", bright("proof") && "bright"]} id="proof" data-scene="proof" data-asks aria-labelledby="proof-title" style={ground("proof")}>
+  <div class="say">
+    <h2 id="proof-title"><Swap was="Try saying no." now="You let it change this." /></h2>
+    <p class="unscripted">An agent that asks waits for your answer. The clip shows one asking on a real desktop, and what happens after a yes.</p>
+    <p class="live">The agent can ask again, this time about the words above. Choose <b>Deny</b> and they stay put. Hold <b>Allow</b> and watch them change.</p>
+    <div class="actions"><button type="button" class="btn btn-sky" data-again-here>Ask me again</button></div>
+    <p class="verdict" data-verdict></p>
+    <p class="small">After you log in to kuwai, <code>kuwai demo</code> does the same without connecting an agent, and <code>kuwai check</code> shows how much memory the desktop uses. <a class="link" href={`${repo}/blob/main/docs/HARDWARE-SUPPORT.md`}>Read the test notes</a></p>
+  </div>
+  <figure class="win w-film" id="film">
+    <video src="/media/clips/agent-ask-allow.mp4" width="760" height="480" muted playsinline controls preload="none" poster="/media/clips/agent-ask-allow-poster.webp" aria-label="On a real kuwai desktop an agent asks to run a build. The request opens in the notch. Holding Allow starts the build in the terminal."></video>
+    <figcaption class="aside">The request opens and the build starts. Recorded in a separate Hyprland session with a test request.</figcaption>
+  </figure>
+</section>

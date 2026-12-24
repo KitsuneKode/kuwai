@@ -21,10 +21,10 @@ const {
   title,
   description,
   canonicalPath = "/",
-  ogImage = "/og-image.png",
+  ogImage = "/og-image.jpg",
   ogImageWidth = 1200,
   ogImageHeight = 630,
-  ogAlt = "kuwai Hyprland desktop and Quickshell island",
+  ogAlt = "kuwai, a Hyprland desktop for Arch Linux. Still running, or waiting for you? An orange Needs you button waits beside the clock at dawn.",
   noindex = false,
   skipSchema = false,
   bare = false,
@@ -65,7 +65,7 @@ const defaultSchema = {
       url: `${siteUrl}/`,
       downloadUrl: repo,
       codeRepository: repo,
-      screenshot: `${siteUrl}/og-image.png`,
+      screenshot: `${siteUrl}/og-image.jpg`,
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" }
     }
   ]
@@ -76,7 +76,7 @@ const navLinks = [
   { href: "/island/", label: "Island" },
   { href: "/docs/", label: "Docs" },
   { href: "/changelog/", label: "Changelog" },
-  { href: "/#compare", label: "Compare" }
+  { href: "/free/", label: "Why free?" }
 ];
 ---
 <!DOCTYPE html>
@@ -87,8 +87,9 @@ const navLinks = [
   <title>{title}</title>
   <meta name="description" content={description}>
   <meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large"}>
-  <meta name="theme-color" content="#10120f">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0d0e" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   {canonicalUrl && <link rel="canonical" href={canonicalUrl}>}
 
   <meta property="og:type" content="website">
@@ -119,11 +120,19 @@ const navLinks = [
   <link rel="author" href="/humans.txt">
   <link rel="preload" href="/fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <script is:inline>
+  <script is:inline data-day={bare ? "" : undefined}>
     (() => {
       const root = document.documentElement;
       root.classList.add("js");
-      try { if (localStorage.getItem("kuwai-still") === "1") root.setAttribute("data-still", ""); } catch {}
+      let look = null;
+      try {
+        if (localStorage.getItem("kuwai-still") === "1") root.setAttribute("data-still", "");
+        look = localStorage.getItem("kuwai-look");
+      } catch {}
+      const day = document.currentScript.dataset.day !== undefined;
+      if (look === "light" || look === "dark") root.dataset.scheme = look;
+      else if (day) root.dataset.scheme = "dark";
+      if (day && (look === "dark" || (look !== "light" && look !== "auto" && matchMedia("(prefers-color-scheme: dark)").matches))) root.dataset.dim = "";
     })();
   </script>
   <style is:global>html, body { overflow-x: clip; }</style>
@@ -143,7 +152,7 @@ const navLinks = [
       {navLinks.map(({ href, label }) => (
         <a href={href} aria-current={currentPath === href ? "page" : undefined}>{label}</a>
       ))}
-      <a href="/#install" class="btn btn-primary btn-compact">Install</a>
+      <a href="/install/" class="btn btn-primary btn-compact">Install</a>
     </nav>
   </header>}
 
@@ -156,7 +165,7 @@ const navLinks = [
       <div class="foot-about">
         <p>
           Free software under <a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>.
-          Geist, Pinyon Script (SIL OFL) and Phosphor icons (MIT) come bundled; wallpapers don’t, and each theme credits its own in <code>CREDITS.txt</code>. The two on the home page are National Park Service photographs, in the public domain.
+          Geist, Pinyon Script (SIL OFL) and Phosphor icons (MIT) come bundled; wallpapers don’t, and each theme credits its own in <code>CREDITS.txt</code>.
           Other marks belong to their owners (<a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE.md</a>).
         </p>
         <div class="foot-actions">
@@ -166,14 +175,14 @@ const navLinks = [
         </div>
       </div>
       <div>
-        <h2>Home</h2>
+        <h2>Start</h2>
         <ul>
-          <li><a href="/#shortcuts">Shortcuts</a></li>
-          <li><a href="/#desk">Try it here</a></li>
-          <li><a href="/#install">Install</a></li>
-          <li><a href="/#requirements">Requirements</a></li>
-          <li><a href="/#remove">Remove kuwai</a></li>
-          <li><a href="/#credits">Credits and licence</a></li>
+          <li><a href="/#desk">Try the demo</a></li>
+          <li><a href="/#before">Before you install</a></li>
+          <li><a href="/install/">Install, step by step</a></li>
+          <li><a href="/install/#compare">Other desktops</a></li>
+          <li><a href="/free/">Why is it free?</a></li>
+          <li><a href="/docs/uninstall/">Remove kuwai</a></li>
         </ul>
       </div>
       <div>
@@ -205,7 +214,7 @@ const navLinks = [
     </a>
   </footer>
 
-  <script is:inline>
+  <script is:inline data-day={bare ? "" : undefined}>
     (() => {
       const root = document.documentElement;
       const toggles = document.querySelectorAll("[data-still-toggle]");

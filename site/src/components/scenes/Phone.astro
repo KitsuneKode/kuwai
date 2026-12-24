@@ -1,0 +1,28 @@
+---
+import { shortcut } from "../../lib/facts";
+import { bright, ground } from "../../lib/story";
+const files = [["screenshot.png", "photo"], ["plan.md", "text"], ["ticket.pdf", "pdf"]];
+const repo = "https://github.com/KitsuneKode/kuwai";
+---
+<section class:list={["scene", "s-phone", bright("phone") && "bright"]} id="phone" data-scene="phone" aria-labelledby="phone-title" style={ground("phone")}>
+  <div class="say">
+    <h2 id="phone-title">Send the screenshot to your phone.</h2>
+    <p>Drag the picture to the notch and drop it on <b>My phone</b>. It goes over your own Wi-Fi to the LocalSend app, once you’ve paired the two.</p>
+    <p class="small">Can’t find the picture? Press <kbd>Super</kbd><kbd>{shortcut("Super+A").split("+")[1]}</kbd> and search for “Send newest screenshot”. <a class="link" href={`${repo}/blob/main/docs/design/SHARING.md#one-shelf-two-recipients`}>Pair a phone</a></p>
+  </div>
+  <div class="win w-files">
+    <div class="win-bar"><b>Files</b><span>Pictures</span></div>
+    <ul class="files">
+      {files.map(([name, kind]) => <li><button type="button" class="file" data-file={name} data-kind={kind}><i class={`thumb t-${kind}`}></i><span>{name}</span></button></li>)}
+    </ul>
+    <p class="aside live">Drag one up. Or press it, and choose where it goes.</p>
+  </div>
+  <div class="phone" data-phone role="img" aria-label="A phone, waiting for a file">
+    <div class="glass-face">
+      <b class="cam"></b>
+      <time>13:03</time>
+      <p class="waiting">Ready to receive</p>
+      <div class="landed" data-landed><i data-landed-thumb></i><p><b data-landed-name>screenshot.png</b><span>Saved. From your PC.</span></p></div>
+    </div>
+  </div>
+</section>

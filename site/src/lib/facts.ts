@@ -15,7 +15,7 @@ export const holdSeconds = Number(/holdMs: Settings\.holdDuration \|\| (\d+)/.ex
 const keyRows = readFileSync(repo("docs/manual/keybindings.md"), "utf8").split("\n").filter((line) => line.startsWith("| `"));
 
 export function shortcut(keys: string): string {
-  const row = keyRows.find((line) => line.startsWith(`| \`${keys}\``));
+  const row = keyRows.find((line) => line.split("|")[1].includes(`\`${keys}\``));
   if (!row) throw new Error(`docs/manual/keybindings.md has no ${keys}: the home page shows it`);
   return keys;
 }

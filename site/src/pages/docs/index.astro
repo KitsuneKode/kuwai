@@ -4,6 +4,17 @@ import { groupDocs, loadDocs } from "../../lib/docs";
 
 const docs = loadDocs();
 const groups = groupDocs(docs);
+const first = (raw: string) => {
+  const text = raw.replace(/^[-\s]+/, "").replace(/\s+([.,])/g, "$1");
+  const sentence = /^.*?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
+  return sentence.length <= 130 ? sentence : `${sentence.slice(0, sentence.lastIndexOf(" ", 126))}…`;
+};
+const starts = [
+  { href: "/install/", title: "Install it", text: "One step at a time, with a way back after each." },
+  { href: "/docs/first-ten-minutes/", title: "Your first ten minutes", text: "You’ve logged in. Here’s what to press." },
+  { href: "/docs/agents/", title: "Connect your agents", text: "Claude Code, Codex and T3 Code, in the island." },
+  { href: "/docs/something-broke/", title: "Something broke", text: "Start here when the screen isn’t what you expected." },
+];
 ---
 <BaseLayout
   title="The kuwai manual"
@@ -11,51 +22,43 @@ const groups = groupDocs(docs);
   canonicalPath="/docs/"
   ogImage="/og-docs.png"
 >
-  <main class="docs-index container">
-    <header class="docs-index-head">
-      <h1>The kuwai manual</h1>
-      <p class="docs-index-sub">
-        New here? Read the first two. For a coding agent, every page is also plain Markdown: <a href="/docs/llms.txt">llms.txt</a> lists them, <a href="/docs/llms-full.txt">llms-full.txt</a> has them all.
-      </p>
+  <main class="manual">
+    <header class="page-head">
+      <div class="container"><h1>What do you need?</h1></div>
     </header>
-    <div class="docs-index-grid">
+    <div class="container">
+      <ul class="starts">
+        {starts.map((s) => <li><a href={s.href}><b>{s.title}</b><span>{s.text}</span></a></li>)}
+      </ul>
       {groups.map((g) => (
-        <section class="docs-index-sec">
+        <section aria-label={g.section}>
           <h2>{g.section}</h2>
           <ul>
-            {g.items.map((item) => (
-              <li>
-                <a href={`/docs/${item.slug}/`}>
-                  <span class="title">{item.title}</span>
-                  <span class="excerpt">{item.excerpt.slice(0, 110)}…</span>
-                </a>
-              </li>
-            ))}
+            {g.items.map((item) => <li><a href={`/docs/${item.slug}/`}><b>{item.title}</b><span>{first(item.excerpt)}</span></a></li>)}
           </ul>
         </section>
       ))}
+      <p class="foot-note">Reading with a coding agent? Every page is also plain Markdown. <a class="link" href="/docs/llms.txt">llms.txt</a> lists them, and <a class="link" href="/docs/llms-full.txt">llms-full.txt</a> has them all.</p>
     </div>
   </main>
   <style>
-    .docs-index { padding-top: 104px; padding-bottom: 96px; max-width: 960px; }
-    .docs-index-head h1 {
-      font-size: clamp(2rem, 3.2vw, 2.4rem); font-weight: 400; letter-spacing: -0.035em;
-      line-height: 1.08; color: var(--color-ink); margin: 0 0 14px;
+    .manual { padding-bottom: var(--section-gap-s); }
+    ul { list-style: none; margin: 0; padding: 0; }
+    a { color: inherit; text-decoration: none; }
+    b { font-weight: 600; letter-spacing: -0.015em; }
+    .starts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 12px; }
+    .starts a { display: grid; align-content: end; gap: 6px; height: 100%; min-height: clamp(0px, 24vw - 60px, 11rem); padding: 20px; border-radius: 20px; background: var(--color-paper-2); box-shadow: inset 0 0 0 1px var(--color-rule); transition: background-color 140ms; }
+    .starts a:hover { background: var(--color-paper-3); }
+    .starts b { font-size: 1.375rem; line-height: 1.15; }
+    span { color: var(--color-ink-2); line-height: 1.45; }
+    section { display: grid; gap: var(--space-md); padding-top: clamp(3rem, 6vw, 5rem); }
+    h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem); letter-spacing: -0.035em; line-height: 1.08; }
+    section li a { display: grid; gap: 2px 2rem; padding: 14px 0; border-top: 1px solid var(--color-rule-strong); }
+    section li a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+    section li b { font-size: 1.0625rem; }
+    @media (min-width: 56rem) {
+      section { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: clamp(2rem, 5vw, 5rem); }
+      section li a { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: baseline; }
     }
-    .docs-index-head .muted { color: rgba(245, 245, 247, 0.56); }
-    .docs-index-sub { font-size: 0.96rem; color: rgba(245, 245, 247, 0.6); margin: 0 0 42px; }
-    .docs-index-sub a { color: var(--color-ink); }
-    .docs-index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 36px; }
-    .docs-index-sec h2 {
-      font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; color: var(--color-ink); margin: 0 0 12px;
-    }
-    .docs-index-sec ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-    .docs-index-sec a {
-      display: block; padding: 12px 14px; border-radius: 12px; text-decoration: none;
-      background: var(--color-paper-2); border: 1px solid var(--color-rule);
-    }
-    .docs-index-sec a:hover { border-color: var(--color-rule-strong); }
-    .docs-index-sec .title { display: block; color: var(--color-ink); font-weight: 500; font-size: 0.94rem; }
-    .docs-index-sec .excerpt { display: block; color: rgba(245, 245, 247, 0.54); font-size: 0.82rem; margin-top: 4px; }
   </style>
 </BaseLayout>
