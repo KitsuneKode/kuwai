@@ -61,10 +61,7 @@ Singleton {
             detail: (v.hog.tab ? "One browser tab: find it in about:processes and reload or close it" : "Quit or restart it to give the memory back") + " · " + Math.round(v.hog.kb / memT * 100) + "% of memory" });
         if (v.stalled) out.splice(0, out.length, Pressure.alert(v.holder, v.quiet, out.some(a => a.level === "crit")));
         const disks = DiskHealth.withLive(v.trend, v.disks);
-        if (temporary) {
-            disks.push(Object.assign({}, temporary, { mount: "/tmp", limit: 90,
-                name: temporary.kind.endsWith("files") ? "Temporary file count" : "Temporary space" }));
-        }
+        if (temporary) disks.push(DiskHealth.temporary(temporary));
         for (const n of DiskHealth.loud(v.disks, disks)) out.push(n);
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
         if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
@@ -100,10 +97,10 @@ Singleton {
         const t = DiskHealth.tell(out, list, diskTold);
         if (t.say.length) {
             if (!Moments.settled || Moments.now || Moments.card || banner) return;
-            const temp = t.say.find(a => a.disk === "/tmp");
+            const temp = t.say.find(DiskHealth.isTemporary);
             if (temp && t.say.length > 1) {
                 say(temp);
-                diskTold = Object.assign({}, diskTold, { "/tmp": temp.step });
+                diskTold = Object.assign({}, diskTold, { [temp.disk]: temp.step });
                 keepDisks();
                 return;
             }
@@ -200,7 +197,7 @@ Singleton {
     function runBannerAction(alert, screenName, how) {
         dismiss();
         if (!alert) return;
-        if (alert.disk === "/tmp") {
+        if (DiskHealth.isTemporary(alert)) {
             Apps.run([Paths.bin + "/kuwai-term", "--hold", "--title", "Review temporary files", "--",
                       Paths.bin + "/kuwai-doctor", "--space", "--clean"]);
             return;
