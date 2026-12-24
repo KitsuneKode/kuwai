@@ -7,7 +7,6 @@ Take a line out in the commit that finishes it. Add a line only for something so
 ## Being built
 
 - **Allow or deny an agent in any terminal.** Today that needs kirX with kitty, or T3 Code.
-- **A film of a day on kuwai**, about a minute, recorded on the real desktop.
 - **Four pictures of our own**, each dark and light. Five of eight are made.
 
 ## Next, most useful first

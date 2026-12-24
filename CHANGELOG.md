@@ -5,6 +5,18 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### Sharing your screen
+- Starting a share says so once. It used to say Do Not Disturb first.
+- When the share ends, the notch says so, and whether your notifications are
+  back. It used to say Do Not Disturb was off, which you had never turned on.
+- The two halves of a longer note no longer cross each other while the notch
+  opens.
+
+### Dropping files on the notch
+- The tray arrives with a short fade.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen
