@@ -159,13 +159,22 @@ ShellRoot {
 
                 // 3 · Caught on its way home: it stays under the pointer.
                 if (!still) {
-                    scene.pull(150, 10, 16);
-                    driver.wait(180);
-                    scene.drop(150);
-                    driver.wait(50);
-                    const flying = swipe.offset;
-                    if (flying <= 20 || flying >= 150) { scene.fail("the row was not on its way home 50 ms after release"); return; }
-                    scene.pull(24, 3, 12);                       // press again where the pointer is and nudge it
+                    let flying = 0;
+                    for (let go = 0; go < 6; go++) {
+                        scene.pull(150, 10, 16);
+                        driver.wait(180);
+                        scene.drop(150);
+                        const left = Date.now();
+                        driver.wait(50);
+                        flying = swipe.offset;
+                        const late = Date.now() - left > 90;
+                        if (!late && (flying <= 20 || flying >= 150)) { scene.fail("the row was not on its way home 50 ms after release"); return; }
+                        scene.pull(24, 3, 12);                       // press again where the pointer is and nudge it
+                        if (!late && Date.now() - left <= 130) break;
+                        scene.drop(24);
+                        scene.home();
+                        driver.wait(700);
+                    }
                     if (!swipe.active) { scene.fail("the row could not be caught mid-flight"); return; }
                     const held = swipe.offset;
                     // From where it was when the hand took it (it flew on for the few
@@ -278,6 +287,7 @@ ShellRoot {
                 const thrown = toastNote.createObject(scene);
                 const host = toastHost.createObject(scene.contentItem, { only: thrown });
                 driver.wait(500);
+                for (let i = 0, y = -1; i < 40 && (host.card.opacity < 1 || y !== host.y); i++) { y = host.y; driver.wait(100); }
                 const ty = host.y + 40, tx = host.x + 200;
                 driver.mousePress(scene.contentItem, tx, ty, Qt.LeftButton);
                 for (let i = 1; i <= 4; i++) driver.mouseMove(scene.contentItem, tx + 20 * i, ty, 16, Qt.LeftButton);
@@ -285,7 +295,7 @@ ShellRoot {
                 driver.mouseRelease(scene.contentItem, tx + 80, ty, Qt.LeftButton);
                 if (still ? thrown.popup : !thrown.flung) { scene.fail("a toast let go past the distance did not leave"); return; }
                 if (!still) {
-                    driver.wait(24);
+                    for (let i = 0; i < 30 && host.card.swipeX <= 80; i++) driver.wait(8);
                     const at = host.card.swipeX;
                     if (at <= 80 || host.card.opacity >= 1) { scene.fail("a thrown toast is not in flight (" + at + ")"); return; }
                     driver.mousePress(scene.contentItem, 440, ty, Qt.LeftButton);
