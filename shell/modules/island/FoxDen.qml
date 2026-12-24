@@ -2,16 +2,17 @@ import QtQuick
 import Quickshell.Hyprland
 import qs.config
 import qs.services
-import "../../services/moth.mjs" as M
+import "../../services/fox.mjs" as M
 
 Item {
-    id: perch
+    id: den
     required property var win
     readonly property var frame: win.frame
-    readonly property real unit: win.restH / 34
-    readonly property bool called: Moth.cue !== null && Moth.screen === win.screenName
+    readonly property real under: win.restH / 34
+    readonly property real unit: place === "strip" ? M.stripUnit(floor) : under
+    readonly property bool called: Fox.cue !== null && Fox.screen === win.screenName
     readonly property bool busy: win.panelHere || win.notchMenuOpen || win.cardHere || win.voxWords || win.voxSat.out || win.recSat.out || win.dropShelf.visible || !win.outNow
-    property string place: Moth.staged ? Moth.staged.place || "" : ""
+    property string place: Fox.staged ? Fox.staged.place || "" : ""
     readonly property real mid: frame.x + frame.width / 2
     readonly property real edge: {
         let far = frame.x + frame.width;
@@ -21,6 +22,10 @@ Item {
     readonly property real anchorX: place === "strip" ? M.besideX(edge, unit) : mid
     readonly property real lip: place === "strip" ? 0 : frame.y + frame.height
     readonly property real floor: win.exclusiveZone
+    readonly property int toward: {
+        const pill = win.split.pillOf("agents");
+        return pill && pill.out && pill.visible ? pill.x + pill.width / 2 < anchorX ? -1 : 1 : 0;
+    }
 
     function windows() {
         const ws = win.monitor ? win.monitor.activeWorkspace : null;
@@ -32,38 +37,38 @@ Item {
         });
     }
     function seatNow() {
-        return M.seat({ lip: frame.y + frame.height, mid: mid, edge: edge, wide: win.width,
-            stripH: floor, unit: unit, windows: windows() });
+        return M.seat({ lip: frame.y + frame.height, mid: mid, edge: edge, wide: win.width, high: win.height,
+            stripH: floor, unit: under, windows: windows() });
     }
     function answer() { if (called) begin(); else if (stage.item) stage.item.exit(); }
     function begin() {
         if (!called) return;
-        if (busy) { Moth.refuse("busy"); return; }
-        if (stage.active) { stage.item.enter(Moth.cue); return; }
-        if (Moth.staged && place) { stage.active = true; return; }
+        if (busy) { Fox.refuse("busy"); return; }
+        if (stage.active) { stage.item.enter(Fox.cue); return; }
+        if (Fox.staged && place) { stage.active = true; return; }
         if (Hyprland.monitors.values.length) Hyprland.refreshToplevels();
         look.restart();
     }
     function check() {
-        if (!called || (Moth.staged && place)) return;
+        if (!called || (Fox.staged && place)) return;
         const at = seatNow();
-        if (!at || (stage.active && at !== place)) { Moth.refuse("no room"); return; }
+        if (!at || (stage.active && at !== place)) { Fox.refuse("no room"); return; }
         if (stage.active) return;
         place = at;
         stage.active = true;
     }
-    Timer { id: look; interval: Theme.durInstant; onTriggered: perch.check() }
-    onCalledChanged: Qt.callLater(perch.answer)
-    onBusyChanged: if (busy && called) Moth.refuse("busy")
+    Timer { id: look; interval: Theme.durInstant; onTriggered: den.check() }
+    onCalledChanged: Qt.callLater(den.answer)
+    onBusyChanged: if (busy && called) Fox.refuse("busy")
     Connections {
-        target: Moth
-        function onSeqChanged() { Qt.callLater(perch.answer); }
-        function onBarredChanged() { if (M.atOnce(Moth.barred)) stage.active = false; }
+        target: Fox
+        function onSeqChanged() { Qt.callLater(den.answer); }
+        function onBarredChanged() { if (M.atOnce(Fox.barred)) stage.active = false; }
     }
     Connections {
-        target: perch.win
-        function onHoveredChanged() { if (perch.win.hovered) Moth.hovered(perch.win.screenName); }
-        function onScreenWsChanged() { if (perch.called) Moth.drop(); }
+        target: den.win
+        function onHoveredChanged() { if (den.win.hovered) Fox.hovered(den.win.screenName); }
+        function onScreenWsChanged() { if (den.called) Fox.drop(); }
         function onGrownChanged() { if (stage.active) look.restart(); }
     }
     Connections {
@@ -73,9 +78,9 @@ Item {
     Loader {
         id: stage
         active: false
-        x: Math.round(perch.anchorX) - width / 2
-        y: perch.lip
-        sourceComponent: MothStage { host: perch; onHome: stage.active = false }
-        onLoaded: item.enter(Moth.cue)
+        x: Math.round(den.anchorX) - width / 2
+        y: den.lip - (den.place === "strip" ? 0 : 1)
+        sourceComponent: FoxStage { host: den; onHome: stage.active = false }
+        onLoaded: item.enter(Fox.cue)
     }
 }

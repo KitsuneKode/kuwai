@@ -67,3 +67,8 @@ test('bedtime choices find the bedtime row without Screensaver contamination',()
   expect(results.length).toBeGreaterThan(0);
   expect(results.every(r=>r.section.id==='time' && r.row.label==='Remind me past' && r.row.group==='Breaks and bedtime')).toBe(true);
 });
+test('a setting saved under its old name is read as the new one, and the new one wins',()=>{
+  expect(Contract.parse(schema,'{"notchMoth":"lively"}')).toEqual({notchFox:'lively'});
+  expect(Contract.parse(schema,'{"notchMoth":"off","notchFox":"quiet"}')).toEqual({notchFox:'quiet'});
+  expect(Contract.parse(schema,'{"notchMoth":7}')).toEqual({});
+});

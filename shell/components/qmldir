@@ -16,6 +16,8 @@ Fling 1.0 Fling.qml
 FluidHighlight 1.0 FluidHighlight.qml
 FocusGrabber 1.0 FocusGrabber.qml
 FocusRing 1.0 FocusRing.qml
+FoxFigure 1.0 FoxFigure.qml
+FoxParts 1.0 FoxParts.qml
 GlassCard 1.0 GlassCard.qml
 GooBridge 1.0 GooBridge.qml
 HistoryCurve 1.0 HistoryCurve.qml
@@ -38,8 +40,6 @@ LinkedBar 1.0 LinkedBar.qml
 LiquidRim 1.0 LiquidRim.qml
 ListKeys 1.0 ListKeys.qml
 ListRow 1.0 ListRow.qml
-MothFigure 1.0 MothFigure.qml
-MothParts 1.0 MothParts.qml
 NotchShape 1.0 NotchShape.qml
 OnceLoader 1.0 OnceLoader.qml
 OtpChip 1.0 OtpChip.qml

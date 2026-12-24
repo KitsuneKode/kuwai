@@ -871,12 +871,12 @@ Scope {
                 }
             }
             SectionKeys { win: win }
-            MothPerch { win: win; anchors.fill: parent }
             IslandSurface {
                 id: surface
                 anchors.fill: parent
                 win: win
             }
+            FoxDen { win: win; anchors.fill: parent }
             DropShelf {
                 id: dropShelf
                 screenName: win.screenName

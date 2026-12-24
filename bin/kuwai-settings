@@ -79,6 +79,16 @@ def decode(raw):
     return doc
 
 
+def renamed(doc, contract):
+    for entry in contract['settings']:
+        old = entry.get('was')
+        if old in doc:
+            value = doc.pop(old)
+            if valid(entry, value):
+                doc.setdefault(entry['key'], value)
+    return doc
+
+
 def validate_document(doc, contract):
     version = doc.get('_schemaVersion', 0)
     if not integral(version) or not 0 <= version <= contract['version']:
@@ -210,7 +220,7 @@ def bundle(doc, contract):
 
 
 def export_to(target, path, contract):
-    doc = decode(read_bytes(path))
+    doc = renamed(decode(read_bytes(path)), contract)
     if validate_document(doc, contract):
         raise ValueError('some saved settings are invalid; repair them first')
     made = bundle(doc, contract)
@@ -228,6 +238,7 @@ def read_bundle(source, contract):
     if not integral(got.get('version')) or not 0 <= got['version'] <= contract['version']:
         raise ValueError('made by a newer version')
     entries = {e['key']: e for e in contract['settings']}
+    renamed(got['settings'], contract)
     settings = {k: v for k, v in got['settings'].items() if k in entries and valid(entries[k], v)}
     session = {k: v for k, v in got.get('session', {}).items() if movable(k, v)}
     skipped = len(got['settings']) - len(settings) + len(got.get('session', {})) - len(session)
@@ -238,7 +249,7 @@ def import_from(source, path, contract, dry):
     settings, session, skipped = read_bundle(source, contract)
     with locked(path):
         before = read_bytes(path)
-        doc = decode(before)
+        doc = renamed(decode(before), contract)
         validate_document(doc, contract)
         known = {e['key']: e['default'] for e in contract['settings']}
         merged = {k: v for k, v in doc.items() if k not in known}
@@ -396,7 +407,7 @@ def main(argv=None):
                 recover(path, contract, read_bytes(path))
                 return 0
             before = read_bytes(path)
-            doc = decode(before)
+            doc = renamed(decode(before), contract)
             invalid = validate_document(doc, contract)
             if args.op == 'migrate':
                 migrated = {k:v for k,v in doc.items() if k not in invalid}

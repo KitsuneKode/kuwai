@@ -44,6 +44,8 @@ DropShelf 1.0 DropShelf.qml
 DropShelfChip 1.0 DropShelfChip.qml
 DropShelfTarget 1.0 DropShelfTarget.qml
 FirmwareCard 1.0 FirmwareCard.qml
+FoxDen 1.0 FoxDen.qml
+FoxStage 1.0 FoxStage.qml
 GameBar 1.0 GameBar.qml
 GameOverlay 1.0 GameOverlay.qml
 GestureDiagram 1.0 GestureDiagram.qml
@@ -91,8 +93,6 @@ MediaWave 1.0 MediaWave.qml
 MeetingMark 1.0 MeetingMark.qml
 MeetingPanel 1.0 MeetingPanel.qml
 MeetingSettings 1.0 MeetingSettings.qml
-MothPerch 1.0 MothPerch.qml
-MothStage 1.0 MothStage.qml
 MusicTap 1.0 MusicTap.qml
 NetworkView 1.0 NetworkView.qml
 NotchMenu 1.0 NotchMenu.qml

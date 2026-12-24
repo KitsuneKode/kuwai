@@ -31,6 +31,7 @@ singleton DictationLive 1.0 DictationLive.qml
 singleton Dim 1.0 Dim.qml
 singleton Display 1.0 Display.qml
 singleton Drives 1.0 Drives.qml
+singleton Fox 1.0 Fox.qml
 singleton GameSession 1.0 GameSession.qml
 singleton Glyphs 1.0 Glyphs.qml
 singleton Goodbye 1.0 Goodbye.qml
@@ -59,7 +60,6 @@ MediaHold 1.0 MediaHold.qml
 singleton Meeting 1.0 Meeting.qml
 singleton MemLog 1.0 MemLog.qml
 singleton Moments 1.0 Moments.qml
-singleton Moth 1.0 Moth.qml
 singleton NetExtras 1.0 NetExtras.qml
 singleton Notes 1.0 Notes.qml
 singleton NotifAdapters 1.0 NotifAdapters.qml

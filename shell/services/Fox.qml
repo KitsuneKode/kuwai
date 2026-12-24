@@ -4,12 +4,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
-import "moth.mjs" as M
+import "fox.mjs" as M
 
 Singleton {
     id: root
 
-    readonly property string level: Settings.notchMoth
+    readonly property string level: Settings.notchFox
     readonly property bool on: level === "quiet" || level === "lively"
     property var cue: null
     property int seq: 0
@@ -57,7 +57,7 @@ Singleton {
 
     FileView {
         id: kept
-        path: root.on ? Paths.runtime + "/kuwai/moth.json" : ""
+        path: root.on ? Paths.runtime + "/kuwai/fox.json" : ""
         atomicWrites: true
         printErrors: false
         onLoaded: root.memory = M.recall(text())
