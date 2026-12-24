@@ -25,7 +25,7 @@ def code_of(page):
     text = page.read_text()
     return FENCE.findall(text) + re.findall(r"`([^`\n]+)`", FENCE.sub("", text))
 
-FREE = {"binds": "a word to look for", "set": "a setting", "get": "a setting", "release": "a version", "keyboard": "a layout", "settings": "a section"}
+FREE = {"uncover": "a command of your own", "binds": "a word to look for", "set": "a setting", "get": "a setting", "release": "a version", "keyboard": "a layout", "settings": "a section"}
 
 
 @functools.cache
