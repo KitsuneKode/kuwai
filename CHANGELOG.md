@@ -88,6 +88,10 @@ below are new to you too.
 ### Dropping files on the notch
 - The tray arrives with a short fade.
 
+### Settings with the keyboard
+- `↑` and `Shift+Tab` through **Settings → Shortcuts** no longer get stuck on a row
+  while the computer is busy.
+
 ### Privacy
 - Chat apps, password managers, notifications and the island stay hidden from
   the first picture of a screen share to the last. Until now the first one, and

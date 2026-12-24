@@ -16,7 +16,7 @@ Item {
     property var coming: null
     width: parent ? parent.width : 480
     height: item ? item.height : seen || estimate
-    activeFocusOnTab: stops && !item
+    activeFocusOnTab: stops && (!item || activeFocus)
     Accessible.role: Accessible.Grouping
     Accessible.name: name
     Accessible.description: description

@@ -113,6 +113,10 @@ ShellRoot {
                 }
                 return met;
             };
+            const cold = row(150);
+            check(!cold.item, "row 150 was made before the keyboard came");
+            cold.forceActiveFocus(Qt.BacktabFocusReason);
+            check(cold.item && cold.holdsKeyboard() && !cold.activeFocusOnTab, "a row that was empty when the keyboard came stays in the way of the arrows");
             const down = walk(Qt.Key_Down, "Action 279", 0);
             check(down.join() === can.join(), "↓ reached " + down.length + " of " + can.length + " rows, in order");
             litInView("after ↓ to the last row");
