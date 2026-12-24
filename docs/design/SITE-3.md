@@ -98,8 +98,27 @@ On 24 December 2026, from a local server, headless, on the one laptop we have (R
 | Lighthouse, phone: home, install, why free, docs, changelog | 100 in all four categories, layout shift 0 (changelog 0.003) |
 | Home on Lighthouse's slow phone | First paint 1.2 to 1.3 s, largest paint 1.7 s, 153 KiB |
 | Home on Lighthouse's desktop | First paint 0.3 s, largest paint 0.4 s |
-| Script | 45.7 KB of the 60 KB limit |
+| Script | 46.6 KB of the 60 KB limit |
 | Frames at 1440 × 900, sea at full detail | 95 in 100 within 16.8 ms while holding Allow, scrolling and dragging a window |
 | axe, light and dark, five panels open in turn | No findings |
 
 The scores need a calm computer. With a load of 80 to 90 the same page got 67. First paint is over the 1 s we wanted: the smallest page on the site paints at 1.1 s in the same test.
+
+## Being found
+
+By search engines and by assistants that answer questions. Read on 24 December 2026.
+
+| What we do | Why | Where it says so |
+| --- | --- | --- |
+| Every page has its own title, description, address and one `h1`, and answers its question in the first lines | Ordinary search work is also what Google's AI answers use | [Google](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) |
+| Structured data only for what a page shows: the software, the page, breadcrumbs, videos | Breadcrumbs and videos can change how a result looks. Google shows app details only with ratings, and nobody has rated kuwai | [Software](https://developers.google.com/search/docs/appearance/structured-data/software-app), [video](https://developers.google.com/search/docs/appearance/structured-data/video) |
+| No question-list or how-to markup | Google stopped showing question lists in May 2026 | [Google's changes](https://developers.google.com/search/updates#removing-faq-rich-result) |
+| `robots.txt` names the crawlers and lets all of them in | Being left out of ChatGPT, Claude or Perplexity search is a choice made there | [OpenAI](https://developers.openai.com/api/docs/bots), [Anthropic](https://support.claude.com/en/articles/8896518), [Perplexity](https://docs.perplexity.ai/docs/resources/perplexity-crawlers) |
+| `llms.txt` and a Markdown copy of each manual page, both made by the build | A guess. Google ignores them. Coding agents that read documentation may use them, and they cost nothing | [Google](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) |
+
+New pages are for questions we can answer from having done the thing: `/agents/`, `/screen-sharing/` and `/compare/`. A page for every wording of a search counts as spam, and helps nobody.
+
+- `bun site/check.mjs` after a build finds a page without a title, description, address or `h1`, broken structured data, dead links and pictures without a size. `budget.mjs` runs it too, so CI does.
+- `/compare/` names other projects. Read their sites and source again before changing it, and change its date with it.
+- What the manual says about unreleased parts comes from the headings under Unreleased in `CHANGELOG.md`. After a release the note goes away by itself.
+- The film is described from `FILM` in `site/src/lib/schema.ts`. Its length is read from the file.
