@@ -61,6 +61,7 @@ function sink() {
   best = Math.max(best, skips);
   for (const size of [1, 1.5, 2.1]) ripples.push({ x: 0, born: clock + (size - 1) * 0.22, size });
   sound("sink");
+  hint.classList.add("gone");
   const waited = waiting() - before;
   setTimeout(() => {
     if (state !== "sunk") return;

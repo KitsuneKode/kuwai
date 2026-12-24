@@ -90,6 +90,10 @@ export function toast(note: Note) {
     left = Math.max(1200, left - (performance.now() - since));
   };
   x.addEventListener("click", () => go());
+  const y = scrollY;
+  li.addEventListener("away", () => {
+    if (Math.abs(scrollY - y) > 160 && li.dataset.gone === undefined) go();
+  });
   toasts.addEventListener("pointerenter", wait);
   toasts.addEventListener("pointerleave", run);
   let from = 0;
@@ -123,6 +127,9 @@ export function toast(note: Note) {
 }
 
 export function startNotes() {
+  addEventListener("scroll", () => {
+    if (innerWidth < 720 && toasts.childElementCount && !toasts.matches(":focus-within")) for (const card of toasts.children) card.dispatchEvent(new Event("away"));
+  }, { passive: true });
   for (const e of ["pointerenter", "pointerleave", "focusin"]) toasts.addEventListener(e, stack);
   pick("[data-clear]").addEventListener("click", () => {
     notes.length = 0;
