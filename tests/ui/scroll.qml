@@ -24,7 +24,7 @@ ShellRoot {
         readonly property int frames: 240
 
         TestCase { id: driver; name: "Scroll"; when: false }
-        Connections { target: scene.grid; ignoreUnknownSignals: true; function onHotChanged() { if (scene.running && Date.now() - scene.wheeled < Theme.reflowMs) scene.hots++; } }
+        Connections { target: scene.grid; ignoreUnknownSignals: true; function onHotChanged() { if (scene.running && scene.grid.hot >= 0 && scene.gap < Theme.reflowMs && Date.now() - scene.wheeled < Theme.reflowMs) scene.hots++; } }
         Connections {
             target: scene.grid
             ignoreUnknownSignals: true
@@ -111,10 +111,12 @@ ShellRoot {
         }
         property bool down: true
         property real wheeled: 0
+        property real gap: 0
         function wheel() {
             if (flick.contentY >= flick.contentHeight - flick.height - 1) down = false;
             else if (flick.contentY <= 1) down = true;
             const at = flick.mapToItem(scene.contentItem, flick.width / 2, flick.height / 2);
+            gap = Date.now() - wheeled;
             wheeled = Date.now();
             driver.mouseWheel(scene.contentItem, at.x, at.y, 0, down ? -40 : 40, Qt.NoButton, Qt.NoModifier, -1);
         }
