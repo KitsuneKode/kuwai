@@ -312,12 +312,11 @@ test('an open island panel pauses the live wallpaper on its screen and keeps the
   expect(qml).toMatch(/readonly property bool shaderRunning: [^\n]*!glassUp[^\n]*!Theme\.reduceMotion/);
 });
 
-test('the shader wallpaper draws at half size, only while it is not obscured, from a known shader', () => {
+test('the shader wallpaper reads the picture at half size, only while it is not obscured, from a known shader', () => {
   const qml = read('shell/modules/wallpaper/LiveWallpaper.qml');
   expect(qml).toMatch(/active: slot\.shaderMode && !slot\.slotObscured/);
   expect(qml).toMatch(/readonly property string shaderName: !shaderMode \? "" : selection\.path === "tide" \? "tide" : "rain"/);
-  expect(qml).toMatch(/width: shaderWin\.half\.width/);
-  expect(qml).toMatch(/hideSource: true/);
+  expect(qml).toMatch(/sourceSize: shaderWin\.half/);
   expect(qml).toMatch(/readonly property bool hasVideo: [^\n]*!shaderMode/);
 });
 

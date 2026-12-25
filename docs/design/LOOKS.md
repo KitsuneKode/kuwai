@@ -83,13 +83,14 @@ round and the rest stay:
 
 | Rule | Fails | Warns |
 |---|---|---|
-| strip | kuwai's dark ink on the strip's mean under 3:1 | under 4.5:1; its darkest twentieth under 3:1; spread above 14 |
+| strip | kuwai's dark ink on the light island (92 % solid) over the strip, or over its darkest twentieth, under 3:1 | under 4.5:1 |
 | band | mean L* more than 12 below the band | outside 50–90 |
 | clock | the lock clock under 3:1 even with its shade | never for needing the shade: the lock is dark by day too |
 
-The dark rules did not move. No picture in `shell/assets/wallpapers/` may fail
-(`tests/test_kuwai_wallcheck.py`); three of our own day pictures warn, for a dark eave or a low
-sky under the island, and were kept by eye.
+The light island's text sits on its own pale ground, never on the picture, so a low sky or a
+dark eave under it is fine; the rule would bite only if that ground became see-through. The dark
+rules did not move. Every picture in `shell/assets/wallpapers/` passes
+(`tests/test_kuwai_wallcheck.py`).
 
 `--sheet OUT.jpg` draws a contact sheet with each verdict and the island's strip outlined. Curate
 by eye on that sheet: the gate removes the clearly bad, and a person chooses.

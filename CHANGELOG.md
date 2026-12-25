@@ -46,6 +46,10 @@ is listed here.
 - Choosing another picture keeps the rain, and each screen's rain falls over that screen's
   own picture.
 - Turning one of them off could restart the shell. It no longer does.
+- They ask much less of the graphics chip: on a 1440p screen Rain went from about 90 % of an
+  Intel chip to 22 %, and looks the same.
+- A video wallpaper asks for less too, about half as much on the same screen: the desktop no
+  longer blurs the whole screen again for every frame of it.
 
 ### Wallpaper Engine videos, found by themselves
 - `kuwai wall import` finds the video wallpapers you have in Steam, also in a library on

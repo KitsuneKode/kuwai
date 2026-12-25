@@ -42,11 +42,12 @@ vec3 slide(vec2 uv, float scale, float t) {
     vec2 id = floor(cell);
     vec2 st = fract(cell) - 0.5;
     float n = hash1(id);
+    float r = 0.11 + 0.05 * fract(n * 7.31);
+    if (abs(st.x - (n - 0.5) * 0.7) >= r) return vec3(0.0);
     float tt = t * (0.35 + 0.25 * n) + n * TAU;
     float y = -0.42 * sin(tt + sin(tt + 0.5 * sin(tt)));
     vec2 p = vec2((n - 0.5) * 0.7, -y);
     vec2 d = (st - p) * aspect;
-    float r = 0.11 + 0.05 * fract(n * 7.31);
     float len = length(d);
     float body = 1.0 - smoothstep(r * 0.55, r, len);
     float above = st.y - p.y;
@@ -63,12 +64,13 @@ vec3 dots(vec2 uv, float scale, float t) {
     vec2 id = floor(g);
     vec2 st = fract(g) - 0.5;
     float n = hash1(id + 3.7);
+    if (fract(n * 3.17) < 0.6) return vec3(0.0);
     vec2 p = (vec2(n, fract(n * 13.7)) - 0.5) * 0.7;
     float life = fract(t * 0.05 + n);
     float fade = smoothstep(0.0, 0.2, life) * (1.0 - smoothstep(0.6, 1.0, life));
     float r = 0.12 * fade;
     vec2 d = st - p;
-    float m = (1.0 - smoothstep(r * 0.6, r + 0.001, length(d))) * step(0.15, fade) * step(0.6, fract(n * 3.17));
+    float m = (1.0 - smoothstep(r * 0.6, r + 0.001, length(d))) * step(0.15, fade);
     return vec3(d / max(r, 0.001) * m, m);
 }
 
@@ -85,13 +87,14 @@ void main() {
     vec3 s = dots(uv, 18.0, t);
     vec2 n = a.xy * a.z + b.xy * b.z * 0.7 + s.xy * s.z * 0.5;
     float wet = clamp(a.z + b.z + s.z, 0.0, 1.0);
-    vec3 glass = fogged(uv) * 0.9;
-    vec3 lens = still(uv - n * 0.045) * 0.96;
-    vec3 c = mix(glass, lens, wet);
-    float rim = clamp(length(n), 0.0, 1.0);
-    float lit = clamp(dot(n, vec2(-0.45, -0.75)), 0.0, 1.0);
-    c += vec3(0.06) * smoothstep(0.35, 0.9, lit) * (a.z + b.z * 0.7);
-    c *= 1.0 - 0.25 * smoothstep(0.7, 1.0, rim) * wet;
+    vec3 c = wet < 1.0 ? fogged(uv) * 0.9 : vec3(0.0);
+    if (wet > 0.0) {
+        c = mix(c, still(uv - n * 0.045) * 0.96, wet);
+        float rim = clamp(length(n), 0.0, 1.0);
+        float lit = clamp(dot(n, vec2(-0.45, -0.75)), 0.0, 1.0);
+        c += vec3(0.06) * smoothstep(0.35, 0.9, lit) * (a.z + b.z * 0.7);
+        c *= 1.0 - 0.25 * smoothstep(0.7, 1.0, rim) * wet;
+    }
     float aspect = size.x / max(size.y, 1.0);
     vec2 px = vec2(uv.x * aspect, uv.y);
     float drift = TAU * 0.05 * t;
@@ -99,8 +102,10 @@ void main() {
     for (int i = 0; i < 3; i++) {
         float k = float(i);
         vec2 base = vec2((0.22 + 0.29 * k) * aspect, 0.30 + 0.22 * fract(k * 0.618 + 0.3));
+        float reach = 0.075 + 0.02 * k;
+        if (abs(px.x - base.x) >= reach + 0.05 || abs(px.y - base.y) >= reach + 0.035) continue;
         vec2 c0 = base + vec2(0.05 * sin(drift + k * 2.1), 0.035 * cos(drift * 0.8 + k * 1.7));
-        glow += bokeh(px, c0, 0.075 + 0.02 * k) * (0.11 - 0.02 * k);
+        glow += bokeh(px, c0, reach) * (0.11 - 0.02 * k);
     }
     c = c + AMBER * glow * (1.0 - wet * 0.5);
     fragColor = vec4(c, 1.0) * qt_Opacity;

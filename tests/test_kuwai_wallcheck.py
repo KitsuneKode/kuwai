@@ -4,6 +4,7 @@ Each rule is driven by a picture made to break it, and a calm dark picture passe
 import importlib.machinery
 import importlib.util
 import random
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -139,35 +140,36 @@ def test_a_pale_day_is_a_good_light_picture_and_a_bad_dark_one(tmp_path):
 
 def test_a_night_is_not_a_light_picture(tmp_path):
     r = wc.check(night(tmp_path / "n.png"), tone="light")
-    assert r["verdict"] == "fail"
-    assert any("dark ink" in w for w in r["why"]) and any("outside 50–90" in w for w in r["why"])
+    assert r["verdict"] == "fail" and any("outside 50–90" in w for w in r["why"])
 
 
-def test_light_ink_rule_fails_below_three_and_warns_below_four_and_a_half(tmp_path):
-    verdicts = {}
-    for level in (80, 105, 160):
-        r = wc.check(noon(tmp_path / f"{level}.png", strip=(level,) * 3, ground=(200, 200, 200)), tone="light")
-        verdicts[level] = r["verdict"]
-    assert verdicts == {80: "fail", 105: "warn", 160: "ok"}
+def test_the_light_island_carries_its_own_ground_so_a_dark_sky_or_an_eave_is_fine(tmp_path):
+    im = Image.open(noon(tmp_path / "d.png", strip=(95, 95, 95), ground=(200, 200, 200))).copy()
+    ImageDraw.Draw(im).rectangle((1900, 0, 2559, 59), fill=(4, 4, 4))
+    im.save(tmp_path / "eave.png")
+    assert wc.check(tmp_path / "eave.png", tone="light")["why"] == []
 
 
-def test_dark_branches_across_a_bright_top_are_for_a_person_to_judge(tmp_path):
-    im = Image.open(noon(tmp_path / "d.png")).copy()
-    d = ImageDraw.Draw(im)
-    for x in range(0, 2560, 200):
-        d.rectangle((x, 0, x + 19, 59), fill=(10, 12, 10))
-    im.save(tmp_path / "branches.png")
-    r = wc.check(tmp_path / "branches.png", tone="light")
-    assert r["verdict"] == "warn" and any("at its darkest" in w for w in r["why"])
+def test_a_see_through_light_island_would_let_a_dark_strip_spoil_its_ink(tmp_path, monkeypatch):
+    dark = noon(tmp_path / "d.png", strip=(20, 20, 20), ground=(230, 230, 230))
+    monkeypatch.setattr(wc, "LIGHT_ISLAND", (0.97, 0.3))
+    assert any("dark ink" in w for w in wc.check(dark, tone="light")["why"])
+
+
+def test_the_light_island_in_the_check_is_the_one_the_shell_draws():
+    theme = (ROOT / "shell/config/Theme.qml").read_text()
+    line = next(ln for ln in theme.splitlines() if "color glassIsland:" in ln)
+    grey, cover = re.search(r"Qt\.rgba\((0\.97), 0\.97, 0\.97, [^)]*: (0\.\d+)\)\)", line).groups()
+    assert wc.LIGHT_ISLAND == (float(grey), float(cover))
 
 
 def test_dark_ink_contrast_matches_the_shell_gate():
     from rehearse import gate
-    for grey in (40, 119, 200):
-        img = Image.new("RGB", (4, 4), (grey,) * 3)
-        level = wc.ImageStat.Stat(wc.lightness(img)).mean[0]
-        ink = tuple(grey / 255 * (1 - wc.LIGHT_INK) for _ in range(3))
-        assert abs(wc.dark_ink_on(level) - gate.contrast(ink, (grey / 255,) * 3)) < 0.15
+    grey, cover = wc.LIGHT_ISLAND
+    for picture in (40, 119, 200):
+        level = wc.ImageStat.Stat(wc.lightness(Image.new("RGB", (4, 4), (picture,) * 3))).mean[0]
+        ground = grey * cover + picture / 255 * (1 - cover)
+        assert abs(wc.dark_ink_on(level) - gate.contrast((ground * (1 - wc.LIGHT_INK),) * 3, (ground,) * 3)) < 0.15
 
 
 def test_the_two_halves_of_a_pair_may_look_alike_but_other_pictures_may_not(tmp_path):
@@ -189,11 +191,9 @@ def test_tone_comes_from_the_name_and_can_be_said(tmp_path, capsys):
     assert wc.main(["--tone", "pink", str(tmp_path / "beach.png")]) == 2
 
 
-def test_no_picture_that_comes_with_kuwai_fails_the_check():
+def test_every_picture_that_comes_with_kuwai_passes_the_check():
     pictures = sorted((ROOT / "shell/assets/wallpapers").glob("*.webp"))
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(lambda p: wc.check(p, tone=wc.tone_of(p)), pictures))
     wc.twins(results)
-    assert {Path(r["file"]).stem: r["why"] for r in results if r["verdict"] == "fail"} == {}
-    assert {Path(r["file"]).stem for r in results if r["verdict"] == "warn"} <= {
-        "moon-reeds-light", "paper-fold-light", "water-eaves-light"}
+    assert {Path(r["file"]).stem: r["why"] for r in results if r["verdict"] != "ok"} == {}

@@ -1,6 +1,6 @@
 export const DRAWN = [
-    { name: "Rain", drawn: "rain", about: "Rain runs down a window, over your own picture." },
-    { name: "Tide", drawn: "tide", about: "A dark, quiet sea under your own picture." },
+    { name: "Rain", drawn: "rain", step: 50, about: "Rain runs down a window, over your own picture." },
+    { name: "Tide", drawn: "tide", step: 66, about: "A dark, quiet sea under your own picture." },
 ];
 
 export function cards(folder) {
@@ -20,4 +20,8 @@ export function isDrawnOn(choice, name) {
 
 export function toClear(screens, choiceOf) {
     return screens.filter(name => choiceOf(name).mode !== "shader");
+}
+
+export function stepOf(name) {
+    return (DRAWN.find(wall => wall.drawn === name) || DRAWN[0]).step;
 }

@@ -23,9 +23,9 @@ What it measures, on the picture as a 2560×1440 screen shows it (cropped to fil
   bars      letterboxing: flat near-black bands at the top or bottom
   band      the picture's mean lightness inside the theme's band (default 6–48):
             the glass is near-black, a bright picture dies behind it
-  light     a light picture sits under the light island, so strip and band turn round: kuwai's
-            dark ink on the strip fails under 3:1 and warns under 4.5:1, or when the darkest
-            twentieth of it is under 3:1 or the spread is over 14; the mean belongs in 50–90.
+  light     a light picture sits under the light island, whose own pale ground carries the
+            text: kuwai's dark ink on that ground, over the strip and its darkest twentieth,
+            fails under 3:1 and warns under 4.5:1; the mean belongs in 50–90.
             The lock is dark in both, so its clock may use its shade without a warning
   loud      the share of pixels both bright and saturated (over 20 %: warn): kuwai keeps
             colour for state
@@ -62,6 +62,7 @@ STRIP_MEAN, STRIP_SPREAD = 38.0, 14.0
 BAND = (6.0, 48.0)
 LIGHT_BAND = (50.0, 90.0)
 LIGHT_INK = 0.88
+LIGHT_ISLAND = (0.97, 0.92)
 INK_FAIL, INK_WARN = 3.0, 4.5
 LOUD_SAT, LOUD_VALUE, LOUD_SHARE = 0.55, 0.5, 0.20
 CROP_WARN = 0.30
@@ -98,14 +99,16 @@ def tone_of(path):
 
 
 def dark_ink_on(level):
-    """How well the light island's ink reads on a grey of this L*, as WCAG counts it."""
+    """How well the light island's ink reads when it lies over a grey of this L*, as WCAG counts it."""
     def lum(v):
         return ((v + 16) / 116) ** 3 if v > 8 else v / 903.3
-    ground = lum(level)
-    srgb = 1.055 * ground ** (1 / 2.4) - 0.055 if ground > 0.0031308 else 12.92 * ground
-    ink = srgb * (1 - LIGHT_INK)
-    ink = ((ink + 0.055) / 1.055) ** 2.4 if ink > 0.04045 else ink / 12.92
-    return (ground + 0.05) / (ink + 0.05)
+    def linear(c):
+        return ((c + 0.055) / 1.055) ** 2.4 if c > 0.04045 else c / 12.92
+    picture = lum(level)
+    picture = 1.055 * picture ** (1 / 2.4) - 0.055 if picture > 0.0031308 else 12.92 * picture
+    grey, cover = LIGHT_ISLAND
+    ground = grey * cover + picture * (1 - cover)
+    return (linear(ground) + 0.05) / (linear(ground * (1 - LIGHT_INK)) + 0.05)
 
 
 def darkest_twentieth(channel):
@@ -121,10 +124,10 @@ def light_strip(strip):
     """(verdict, why) for the strip under a light island, or None when its ink reads well."""
     st = ImageStat.Stat(strip)
     mean, dark = dark_ink_on(st.mean[0]), dark_ink_on(darkest_twentieth(strip))
-    if mean >= INK_WARN and dark >= INK_FAIL and st.stddev[0] <= STRIP_SPREAD:
+    if min(mean, dark) >= INK_WARN:
         return None
-    return ("fail" if mean < INK_FAIL else "warn",
-            f"dark or busy under the light island (dark ink {mean:.1f}:1, {dark:.1f}:1 at its darkest, "
+    return ("fail" if min(mean, dark) < INK_FAIL else "warn",
+            f"dark under the light island (dark ink {mean:.1f}:1, {dark:.1f}:1 at its darkest, "
             f"strip L* {st.mean[0]:.0f}±{st.stddev[0]:.0f})")
 
 

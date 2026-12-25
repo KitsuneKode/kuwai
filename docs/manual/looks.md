@@ -114,13 +114,14 @@ They keep the graphics chip working for as long as you can see them, so they sto
 
 | Where | Intel graphics chip | Shell processor use |
 | --- | --- | --- |
-| Rain or Tide on an empty desktop | 60 to 90 % busy | 8 to 14 % of a core |
+| Rain on an empty desktop | 15 % busy at 1080p, 22 % at 1440p | 7 % of a core |
+| Tide on an empty desktop | 10 % at 1080p, 18 % at 1440p | 4 to 8 % of a core |
 | Behind windows, from about 85 % covered | 3 % | 1 % |
 | On battery (unless you allow it in Settings) | 0 % | 1 % |
 | Locked: taken away completely | 6 %, for the lock itself | 4 % |
 | Off | 0 % | 1 % |
 
-Measured on 25 December 2026 in a test desktop at 60 Hz (1080p and 1440p) on an i5-13450HX that was busy with other work, so the first line is on the high side; most of it is the desktop being put together again for each of the 30 frames a second. "On battery" was simulated. They also pause while an island panel is open on that screen, and stay still under Reduce Motion.
+Measured on 25 December 2026 in a test desktop at 60 Hz (1080p and 1440p) on an i5-13450HX that was busy with other work. The first two lines are the desktop and the wallpaper together, counted as if the chip ran at its full speed; with a see-through window floating over Rain it was 28 % at 1440p. Rain moves 20 times a second and Tide 15. "On battery" was simulated. They also pause while an island panel is open on that screen, and stay still under Reduce Motion.
 
 Loops are encoded on the integrated GPU (HEVC, then H.264 over VA-API) before NVENC or the CPU. `kuwai wall add` does this for your own videos.
 

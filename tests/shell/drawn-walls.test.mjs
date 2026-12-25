@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { DRAWN, cards, cost, isDrawnOn, toClear } from '../../shell/services/drawnWalls.mjs';
+import { DRAWN, cards, cost, isDrawnOn, stepOf, toClear } from '../../shell/services/drawnWalls.mjs';
 import { functions } from '../helpers/qml.mjs';
 
 const file = p => new URL('../../' + p, import.meta.url);
@@ -49,4 +49,20 @@ test('turning a drawn wallpaper off never asks for a shader without a name', () 
   slot.shaderName = 'rain';
   win.keepName();
   expect(win.drawn).toBe('rain');
+});
+
+test('rain takes twenty steps a second and the slow sea fifteen', () => {
+  expect(DRAWN.map(w => Math.round(1000 / stepOf(w.drawn)))).toEqual([20, 15]);
+  expect(stepOf('')).toBe(stepOf('rain'));
+});
+
+test('a drawn wallpaper sends one solid frame a step and never a blank one', () => {
+  const layer = read('shell/modules/wallpaper/LiveWallpaper.qml');
+  const win = layer.slice(layer.indexOf('id: shaderWin'));
+  expect(win).toContain('interval: Drawn.stepOf(shaderWin.drawn)');
+  expect(win).toContain('surfaceFormat { opaque: true }');
+  expect(win).toContain('visible: hasStill');
+  expect(win).toContain('retainWhileLoading: true');
+  expect(win).not.toContain('ShaderEffectSource');
+  expect(win).not.toContain('shaderStill.source = ""');
 });
