@@ -60,12 +60,12 @@ export const FILM: Video = {
     "10:20. One click on Apply, and the picture, the windows and the code change colour together. One click. New colours.",
     "11:15. Mira calls. The call shows in the notch, and you answer it there. Calls ring in the notch.",
     "12:02. All windows are gone. A card offers your last session, and they return to their places. Restart. Everything comes back.",
-    "16:20. You drag a picture to the notch and drop it on My phone. The phone shows it. The first time, kuwai asks if you trust the network; the film leaves that step out.",
-    "17:10. A plan and a private chat, side by side. What you see. A line moves across, and the chat and the notch are black. What they see.",
+    "16:21. You drag a picture to the notch and drop it on My phone. The phone shows it. The first time, kuwai asks if you trust the network; the film leaves that step out.",
+    "17:11. A plan and a private chat, side by side. What you see. A line moves across, and the chat and the notch are black. What they see.",
     "17:45. Software Update takes three packages back to the versions from before. Bad update? Undo it.",
     "18:30. A bar opens over a running game and starts a recording of the next 30 seconds. Record. Keep playing.",
     "23:12. The screen locks: the moon over still water.",
-    "09:41, the next morning. The fox opens nine tails, for the day all your agents finish. kuwai. Free, for Arch Linux. kuwai.kitsunekode.in",
+    "09:41, the next morning. The fox opens nine tails, for the day all your agents finish. Then it watches your pointer. kuwai. Free, for Arch Linux. kuwai.kitsunekode.in",
   ],
 };
 
