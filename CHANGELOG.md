@@ -31,6 +31,8 @@ is listed here.
   folder all work now.
 - When Steam or the wallpapers aren't there, it says which of the two is missing and what
   to do. It works with videos only; scenes need another program.
+- **How to add** in Themes can be read at every text size: it scrolls, and nothing shows
+  through under it.
 
 ## 0.4.0 — 2026-12-24
 
