@@ -5,6 +5,18 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### kuwai knows more laptops
+- kuwai now looks for known problems of your hardware when you install it, after
+  `kuwai update-self` and in `kuwai doctor`: a missing driver or firmware, Wi-Fi and
+  camera chips that need something extra, docks, touchpads, Macs, Surface and more. It
+  says in plain words what it found and what helps ([Your hardware](docs/manual/hardware.md)).
+- Nothing is changed by itself. Advice we could not try says **Reported by others, not
+  tested by us**. The full installer adds only packages we use ourselves.
+- With NVIDIA's open driver, the full installer no longer turns on three old sleep
+  services. The driver saves the card's memory without them.
+
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing

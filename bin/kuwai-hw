@@ -13,10 +13,14 @@
   kuwai-hw wireless       yes or no
   kuwai-hw regdom         the two-letter country of the time zone, for the Wi-Fi regulatory domain
   kuwai-hw kernels        each installed kernel's package name
+  kuwai-hw known          known problems of this hardware, one tab-separated row each: install,
+                          suggest or note; its name; packages or -; what was found; what to do
+  kuwai-hw known --seen   only what shows now, one sentence each
 
 The yes/no probes exit 0 for yes and 1 for no. It reads files only:
 KUWAI_HW_SYSFS (/sys), KUWAI_HW_PROC (/proc), KUWAI_HW_ETC (/etc),
-KUWAI_HW_ZONEINFO (/usr/share/zoneinfo), KUWAI_HW_MODULES (/usr/lib/modules)
+KUWAI_HW_ZONEINFO (/usr/share/zoneinfo), KUWAI_HW_MODULES (/usr/lib/modules),
+KUWAI_HW_ROOT (/, for the package list and what system tune installed)
 and KUWAI_HW_LSPCI_FILE (saved `lspci -nn` output, read instead of the PCI bus).
 """
 import json
@@ -29,6 +33,7 @@ PROC = os.environ.get("KUWAI_HW_PROC") or "/proc"
 ETC = os.environ.get("KUWAI_HW_ETC") or "/etc"
 ZONEINFO = os.environ.get("KUWAI_HW_ZONEINFO") or "/usr/share/zoneinfo"
 MODULES = os.environ.get("KUWAI_HW_MODULES") or "/usr/lib/modules"
+ROOT = os.environ.get("KUWAI_HW_ROOT") or "/"
 LSPCI = os.environ.get("KUWAI_HW_LSPCI_FILE") or ""
 
 VENDORS = {"10de": "nvidia", "1002": "amd", "8086": "intel"}
@@ -242,6 +247,23 @@ def probe():
     }
 
 
+def known(seen):
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../lib"))
+    import kuwai_known_hardware as rules
+    try:
+        items = rules.findings(rules.places(ROOT, sys=SYSFS, proc=PROC, etc=ETC, modules=MODULES))
+    except (OSError, ValueError, KeyError):
+        print("kuwai-hw: the list of known hardware problems can't be read", file=sys.stderr)
+        return 1
+    for row in rules.plan(items):
+        if not seen:
+            print("\t".join(row))
+        elif row[0] != "note":
+            print(row[3])
+    return 0
+
+
 def yes_no(value):
     print("yes" if value else "no")
     return 0 if value else 1
@@ -302,6 +324,8 @@ def main(argv):
         if code:
             print(code)
         return 0 if code else 1
+    if cmd == "known":
+        return known("--seen" in argv[2:])
     if cmd == "kernels":
         found = kernels()
         for k in found:

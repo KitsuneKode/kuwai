@@ -18,6 +18,5 @@ while IFS= read -r k; do
     headers=1
 done < <(hw kernels)
 [ $headers = 1 ] || warn "NVIDIA: no installed kernel found, so no kernel headers queued (DKMS needs them)"
-queue_unit nvidia-suspend.service nvidia-resume.service nvidia-hibernate.service
-ok "NVIDIA: open kernel modules (GSP), with headers for each kernel and suspend hooks"
+ok "NVIDIA: open kernel modules (GSP), with headers for each kernel (they handle sleep themselves)"
 summary_add installed "NVIDIA open kernel modules (nvidia-open-dkms)"

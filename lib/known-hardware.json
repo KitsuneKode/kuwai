@@ -1,0 +1,266 @@
+{
+  "rules": [
+    {
+      "id": "low-memory",
+      "when": {"memory_below_gib": 9, "says": {"proc:swaps": "^Filename"}},
+      "unless": [{"says": {"proc:swaps": "^/"}}, {"says": {"tuned:installed": "zram-generator"}}],
+      "found": "This computer has little memory and nothing to fall back on when it fills up. Compressed memory helps.",
+      "packages": ["zram-generator"],
+      "tune": "zram",
+      "seen": true,
+      "proof": "ours",
+      "undo": "kuwai system tune --only zram --undo, then restart",
+      "source": ["https://wiki.archlinux.org/title/Zram", "omarchy:install/hardware/low-memory.sh"]
+    },
+    {
+      "id": "nvidia-driver",
+      "when": {"pci": {"vendor": "10de", "class": ["03"], "devices": ["1e00", "ffff"], "driver_not": ["nvidia", "vfio-pci"]}},
+      "unless": [{"exists": ["pkgs:nvidia-open*"]}, {"exists": ["sys:module/nvidia"]}],
+      "found": "The NVIDIA card runs without NVIDIA's own driver, so games and video are slower than they could be.",
+      "packages": ["nvidia-open-dkms", "nvidia-utils", "HEADERS"],
+      "seen": true,
+      "proof": "ours",
+      "undo": "sudo pacman -Rns nvidia-open-dkms nvidia-utils, then restart",
+      "source": ["https://wiki.archlinux.org/title/NVIDIA", "https://archlinux.org/news/nvidia-590-driver-drops-pascal-support-main-packages-switch-to-open-kernel-modules/"]
+    },
+    {
+      "id": "nvidia-idle",
+      "when": {"laptop": true, "pci": {"class": ["03"], "driver": ["i915", "xe", "amdgpu"]}, "says": {"proc:driver/nvidia/gpus/*/power": "^Runtime D3 status:\\s+Disabled"}},
+      "unless": [{"says": {"tuned:installed": "kuwai-nvidia-rtd3.conf"}}],
+      "found": "The NVIDIA card never switches off, even when nothing uses it. That drains the battery.",
+      "tune": "nvidia-rtd3",
+      "seen": true,
+      "proof": "ours",
+      "undo": "kuwai system tune --only nvidia-rtd3 --undo, then restart",
+      "source": ["https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1507", "https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/README/dynamicpowermanagement.html"]
+    },
+    {
+      "id": "nvidia-older",
+      "when": {"pci": {"vendor": "10de", "class": ["03"], "devices": ["1340", "1dff"], "driver_not": ["nvidia", "vfio-pci"]}},
+      "unless": [{"exists": ["pkgs:nvidia-580xx*"]}],
+      "found": "NVIDIA's current driver no longer supports this card. The basic driver runs it, slower.",
+      "advice": "For games, NVIDIA's older driver is in the AUR: kuwai pkg install nvidia-580xx-dkms",
+      "seen": true,
+      "proof": "reported",
+      "undo": "Remove nvidia-580xx-dkms and nvidia-580xx-utils, then restart",
+      "source": ["https://archlinux.org/news/nvidia-590-driver-drops-pascal-support-main-packages-switch-to-open-kernel-modules/", "https://wiki.archlinux.org/title/NVIDIA"]
+    },
+    {
+      "id": "video-older-intel",
+      "when": {"pci": {"vendor": "8086", "class": ["03"]}, "cpu": {"vendor": "GenuineIntel", "family": 6, "models": [42, 55, 58, 60, 69, 70, 76]}},
+      "found": "This older Intel graphics chip plays video on the processor until its own video driver is there.",
+      "packages": ["libva-intel-driver"],
+      "seen": true,
+      "proof": "reported",
+      "undo": "sudo pacman -Rns libva-intel-driver",
+      "source": ["https://wiki.archlinux.org/title/Hardware_video_acceleration", "https://github.com/intel/media-driver#supported-platforms", "https://github.com/torvalds/linux/blob/master/arch/x86/include/asm/intel-family.h"]
+    },
+    {
+      "id": "sound-firmware",
+      "when": {"pci": {"vendor": "8086", "class": ["040100", "040380"], "driver_not": ["snd_hda_intel"]}},
+      "found": "The sound chip needs firmware that isn't installed, so there may be no sound at all.",
+      "packages": ["sof-firmware"],
+      "seen": true,
+      "proof": "reported",
+      "undo": "sudo pacman -Rns sof-firmware",
+      "source": ["https://wiki.archlinux.org/title/Advanced_Linux_Sound_Architecture", "https://github.com/torvalds/linux/blob/master/sound/hda/core/intel-dsp-config.c", "omarchy:install/hardware/intel/sof-firmware.sh"]
+    },
+    {
+      "id": "camera-intel",
+      "when": {"pci": {"vendor": "8086", "driver": ["intel-ipu6"]}},
+      "found": "This laptop's built-in camera only works through libcamera, and only in apps that ask PipeWire for a camera, such as Firefox.",
+      "packages": ["pipewire-libcamera"],
+      "seen": true,
+      "proof": "reported",
+      "undo": "sudo pacman -Rns pipewire-libcamera",
+      "source": ["https://fedoraproject.org/wiki/Changes/IPU6_Camera_support", "https://wiki.archlinux.org/title/Libcamera"]
+    },
+    {
+      "id": "camera-mac",
+      "when": {"pci": {"ids": ["14e4:1570"], "driver_not": ["facetimehd"]}},
+      "found": "This Mac's built-in camera has no driver in Linux.",
+      "advice": "A driver made by volunteers is in the AUR: kuwai pkg install facetimehd-dkms. Hibernating can hang while it is loaded",
+      "seen": true,
+      "proof": "reported",
+      "undo": "Remove facetimehd-dkms",
+      "source": ["https://wiki.archlinux.org/title/Mac/Troubleshooting", "omarchy:install/hardware/apple/fix-facetimehd.sh"]
+    },
+    {
+      "id": "wifi-broadcom",
+      "when": {"pci": {"ids": ["14e4:43a0", "14e4:4331"], "network": false}},
+      "found": "This Broadcom Wi-Fi chip, common in Macs from 2012 to 2015, needs Broadcom's own driver. It can't join WPA3 networks.",
+      "packages": ["broadcom-wl-dkms", "HEADERS"],
+      "seen": true,
+      "proof": "reported",
+      "undo": "sudo pacman -Rns broadcom-wl-dkms, then restart",
+      "source": ["https://wiki.archlinux.org/title/Broadcom_wireless", "omarchy:install/hardware/fix-bcm43xx.sh"]
+    },
+    {
+      "id": "wifi-marvell",
+      "when": {"pci": {"ids": ["11ab:2b38", "11ab:2b42", "1b4b:2b42"]}},
+      "found": "This Marvell Wi-Fi chip, common in older Surface computers, needs firmware that Arch no longer installs by itself.",
+      "packages": ["linux-firmware-marvell"],
+      "seen": true,
+      "proof": "reported",
+      "undo": "sudo pacman -Rns linux-firmware-marvell",
+      "source": ["https://archlinux.org/packages/core/any/linux-firmware-marvell/", "omarchy:install/hardware/surface.sh"]
+    },
+    {
+      "id": "wifi-region",
+      "when": {"pci": {"class": ["0280"], "driver_not": ["iwlwifi", ""]}, "says": {"sys:module/cfg80211/parameters/ieee80211_regdom": "^00$"}},
+      "unless": [{"says": {"etc:conf.d/wireless-regdom": "^WIRELESS_REGDOM="}}, {"says": {"etc:modprobe.d/*.conf": "^options cfg80211 .*ieee80211_regdom=[A-Z]{2}"}}],
+      "found": "No country is set for Wi-Fi, so some networks may not show up or stay slow.",
+      "advice": "In /etc/conf.d/wireless-regdom, take the # away in front of your country, then restart. Choose the country you are in: the law sets the limits",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Put the # back",
+      "source": ["https://wiki.archlinux.org/title/Network_configuration/Wireless", "omarchy:install/hardware/set-wireless-regdom.sh"]
+    },
+    {
+      "id": "wifi-mac-password",
+      "when": {"says": {"sys:class/dmi/id/sys_vendor": "^Apple", "sys:module/brcmfmac/parameters/feature_disable": "^0$"}},
+      "found": "On Macs with this Wi-Fi chip a correct password can be refused as wrong.",
+      "advice": "If that happens, add brcmfmac.feature_disable=0x82000 to the start-up options",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["https://wiki.archlinux.org/title/Broadcom_wireless", "omarchy:install/hardware/apple/fix-brcmfmac-supplicant.sh"]
+    },
+    {
+      "id": "wifi-mediatek-slow",
+      "when": {"says": {"sys:module/mt7921e/parameters/disable_aspm": "^N$"}},
+      "found": "With this MediaTek Wi-Fi chip, pages can be slow to start loading.",
+      "advice": "If that happens, add mt7921e.disable_aspm=1 to the start-up options. The battery empties a little sooner",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["https://wiki.archlinux.org/title/Network_configuration/Wireless"]
+    },
+    {
+      "id": "wifi-intel-7",
+      "when": {"pci": {"ids": ["8086:272b", "8086:e440"]}, "says": {"sys:module/iwlwifi/parameters/disable_11be": "^N$"}},
+      "found": "This Intel Wi-Fi 7 card can be very slow on a Wi-Fi 7 network.",
+      "advice": "If that happens, add iwlwifi.disable_11be=1 to the start-up options. It then uses Wi-Fi 6",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["omarchy:install/hardware/intel/fix-wifi7-eht.sh"]
+    },
+    {
+      "id": "bluetooth-mediatek",
+      "when": {"pci": {"ids": ["14c3:7925", "14c3:0717"]}, "missing": ["sys:class/bluetooth/hci*"]},
+      "found": "Bluetooth is missing. On this MediaTek card it can get stuck when the computer restarts.",
+      "advice": "Shut down instead of restarting, take the power away for a minute, then start again",
+      "seen": true,
+      "proof": "reported",
+      "undo": "Nothing is changed",
+      "source": ["omarchy:install/hardware/fix-mt7925-bluetooth.sh", "https://bbs.archlinux.org/viewtopic.php?id=306366"]
+    },
+    {
+      "id": "touchpad-synaptics",
+      "when": {"says": {"sys:class/input/input*/name": "^SynPS/2 Synaptics TouchPad$"}},
+      "unless": [{"says": {"proc:cmdline": "psmouse\\.synaptics_intertouch="}}],
+      "found": "This touchpad uses its older, slower connection.",
+      "advice": "If scrolling with two fingers is unreliable, try psmouse.synaptics_intertouch=1 in the start-up options. Take it out if the touchpad stops after sleep",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["https://github.com/torvalds/linux/blob/master/drivers/input/mouse/synaptics.c", "https://wiki.archlinux.org/title/Lenovo_ThinkPad_X1_Carbon_(Gen_6)", "https://wiki.archlinux.org/title/Touchpad_Synaptics"]
+    },
+    {
+      "id": "keyboard-apple",
+      "when": {"says": {"sys:bus/hid/drivers/apple/*/uevent": "^HID_NAME=(?!F108Pro Dongle|SONiX|Keychron|AONE|GANSS|Hailuck|Jamesdonkey|A3R|hfd\\.cn|WKB603|TH87|HFD |2\\.4G Wireless Receiver|Thock TKL|USB Dongle|GS3104T)", "sys:module/hid_apple/parameters/fnmode": "^[13]$"}},
+      "found": "The top row of this keyboard changes brightness and volume. For F1 to F12, hold Fn.",
+      "advice": "To turn that round, add hid_apple.fnmode=2 to the start-up options",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["https://wiki.archlinux.org/title/Apple_Keyboard", "https://github.com/torvalds/linux/blob/master/drivers/hid/hid-apple.c"]
+    },
+    {
+      "id": "screen-brightness",
+      "when": {"laptop": true, "says": {"sys:class/drm/card*-eDP-*/status": "^connected$"}, "missing": ["sys:class/backlight/*"]},
+      "found": "Linux found no way to change the brightness of the built-in screen.",
+      "advice": "If acpi_backlight or nomodeset is in the start-up options, take it out. If not, try acpi_backlight=native",
+      "seen": true,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["https://wiki.archlinux.org/title/Backlight"]
+    },
+    {
+      "id": "screen-asus-b9406",
+      "when": {"pci": {"class": ["03"], "driver": ["xe"]}, "says": {"sys:class/dmi/id/sys_vendor": "^ASUS", "sys:class/dmi/id/product_name": "B9406"}},
+      "unless": [{"says": {"proc:cmdline": "xe\\.enable_panel_replay=0.*xe\\.enable_dpcd_backlight=1|xe\\.enable_dpcd_backlight=1.*xe\\.enable_panel_replay=0"}}],
+      "found": "On this ASUS ExpertBook the picture can freeze and the brightness keys can do nothing.",
+      "advice": "Add xe.enable_panel_replay=0 xe.enable_dpcd_backlight=1 to the start-up options",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up options out again",
+      "source": ["omarchy:install/hardware/asus/fix-asus-ptl-b9406-display.sh", "omarchy:install/hardware/asus/fix-asus-ptl-display-backlight.sh"]
+    },
+    {
+      "id": "screen-asus-ux5406aa",
+      "when": {"pci": {"class": ["03"], "driver": ["xe"]}, "says": {"sys:class/dmi/id/sys_vendor": "^ASUS", "sys:class/dmi/id/product_name": "UX5406AA"}},
+      "unless": [{"says": {"proc:cmdline": "xe\\.enable_dpcd_backlight=1"}}],
+      "found": "On this ASUS Zenbook the brightness keys can do nothing.",
+      "advice": "Add xe.enable_dpcd_backlight=1 to the start-up options",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["omarchy:install/hardware/asus/fix-asus-ptl-display-backlight.sh"]
+    },
+    {
+      "id": "sleep-hp-zbook",
+      "when": {"says": {"sys:class/dmi/id/sys_vendor": "^(HP|Hewlett)", "sys:class/dmi/id/product_name": "ZBook Ultra G3a 16"}},
+      "unless": [{"says": {"proc:cmdline": "iommu\\.passthrough=1"}}],
+      "found": "This HP ZBook can freeze for more than a minute when it wakes up.",
+      "advice": "Look for a newer BIOS first (kuwai firmware). If it still freezes, iommu.passthrough=1 in the start-up options helps, but built-in devices are then less separated from memory",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Take the start-up option out again",
+      "source": ["omarchy:install/hardware/hp/fix-hp-zbook-ultra-g3a-sleep.sh"]
+    },
+    {
+      "id": "dock-displaylink",
+      "when": {"says": {"sys:bus/usb/devices/*/idVendor": "^17e9$"}, "missing": ["sys:module/evdi"]},
+      "found": "Screens connected to this DisplayLink dock or adapter stay black without its driver.",
+      "advice": "Read about it first: https://wiki.archlinux.org/title/DisplayLink. The driver is in the AUR: kuwai pkg install evdi-dkms displaylink",
+      "seen": true,
+      "proof": "reported",
+      "undo": "Remove displaylink and evdi-dkms",
+      "source": ["https://wiki.archlinux.org/title/DisplayLink"]
+    },
+    {
+      "id": "surface",
+      "when": {"says": {"sys:class/dmi/id/sys_vendor": "^Microsoft Corporation$", "sys:class/dmi/id/product_name": "^Surface"}},
+      "unless": [{"says": {"modules:*/pkgbase": "^linux-surface"}}],
+      "found": "On Surface computers the touchscreen, pen and cameras may need a special kernel.",
+      "advice": "See what works on your model: https://github.com/linux-surface/linux-surface/wiki/Supported-Devices-and-Features",
+      "seen": false,
+      "proof": "reported",
+      "undo": "Nothing is changed",
+      "source": ["https://github.com/linux-surface/linux-surface"]
+    },
+    {
+      "id": "mac-t2",
+      "when": {"pci": {"ids": ["106b:1801", "106b:1802"]}},
+      "unless": [{"says": {"modules:*/pkgbase": "^linux-t2"}}],
+      "found": "On this Mac the keyboard, trackpad, sound, fans and Wi-Fi need a special kernel.",
+      "advice": "Follow https://wiki.t2linux.org before you rely on it. Wi-Fi also needs files from macOS, so don't erase macOS first",
+      "seen": true,
+      "proof": "reported",
+      "undo": "Nothing is changed",
+      "source": ["https://wiki.t2linux.org/guides/postinstall/", "omarchy:install/hardware/apple/fix-t2.sh"]
+    },
+    {
+      "id": "asus-rog",
+      "when": {"says": {"sys:class/dmi/id/sys_vendor": "^ASUSTeK COMPUTER INC\\.$", "sys:class/dmi/id/product_family": "ROG"}},
+      "found": "ASUS ROG laptops have fan curves, keyboard lights and a charge limit that a separate tool sets.",
+      "packages": ["asusctl"],
+      "seen": false,
+      "proof": "reported",
+      "undo": "sudo pacman -Rns asusctl",
+      "source": ["https://wiki.archlinux.org/title/Asusctl", "omarchy:install/hardware/asus-rog.sh"]
+    }
+  ]
+}

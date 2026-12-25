@@ -12,7 +12,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai doctor --report [FILE]    save one redacted local bug-report file (never uploaded)
   kuwai doctor --network          where a bad connection breaks: Wi-Fi, router, DNS, internet, GitHub
   kuwai doctor --hardware --report  preview anonymous hardware details for an issue (local only)
-  kuwai doctor --hardware         graphics card, disk health, heat, firmware list, encryption, Secure Boot
+  kuwai doctor --hardware         known problems of this computer, graphics card, disk health, heat, firmware list, encryption, Secure Boot
   kuwai firmware                  download the list of firmware updates and show what is waiting
   kuwai mode [NAME|list]          focus · default · glass · gaming · battery
   kuwai display [NAME|list]       everyday · accurate · design · photo · video · movie · gaming · battery

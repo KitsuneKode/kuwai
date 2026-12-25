@@ -305,6 +305,8 @@ finish_update() {
     fi
     git -C "$STABLE" diff --quiet "$prev" HEAD -- systemd || systemctl --user daemon-reload 2>/dev/null
     echo "kuwai: updated stable to $(git -C "$STABLE" log --oneline -1)"
+    known=$("$STABLE/bin/kuwai-hw" known --seen 2>/dev/null) || known=""
+    [ -z "$known" ] || printf 'kuwai: known problems of this computer (kuwai doctor --hardware says what to do):\n%s\n' "$known"
     held=$(readlink /usr/local/lib/kuwai/current 2>/dev/null); held=${held#releases/}
     if [ -n "$held" ] && [ -z "$follow" ] && [ "$held" != "$ref" ]; then
         echo "kuwai: root's copy (login entry, login screen, alarms, password prompt, update helper) is still $held: kuwai setup --system --tag $ref brings it along"

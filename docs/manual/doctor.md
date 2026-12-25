@@ -10,7 +10,7 @@ Run **`kuwai doctor`** (or `./install.sh --doctor`) whenever notifications stop 
 | **Notifications** | Checks who owns `org.freedesktop.Notifications` (`qs` vs `dunst` vs empty), `notify-send` status, sends a test notification, and checks saved Focus/DND state |
 | **Shell** | Runs `kuwai check` (load log, orphaned helpers, idle inhibitor guard, memory, CPU, compile check) and queries `limits` state |
 | **Services** | Checks `kuwai-feeds.service` and `kuwai-clipboard.service` status, plus ZapZap notification ownership if installed |
-| **Hardware** | Graphics card faults since startup, SSD health, slowing down for heat, the age of the firmware list, disk encryption, Secure Boot and the security chip. Read as you, without root; what can't be read says "unknown". `kuwai doctor --hardware` runs only these |
+| **Hardware** | [Known problems](hardware.md) of your computer, graphics card faults since startup, SSD health, slowing down for heat, the age of the firmware list, disk encryption, Secure Boot and the security chip. Read as you, without root; what can't be read says "unknown". `kuwai doctor --hardware` runs only these |
 | **Space** | Checks the system disk and separate temporary storage. Use `kuwai doctor --space` for a local breakdown. |
 | **Network** | `kuwai doctor --network` checks Wi-Fi, router, DNS, internet, GitHub web, API and SSH. A timeout can take several seconds. |
 | **Channel** | Reports whether the session runs `stable` or `dev` |

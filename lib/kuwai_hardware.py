@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distro
 import kuwai_gpu_faults as gpu_faults
+import kuwai_known_hardware as known_hardware
 
 UDISKS = "org.freedesktop.UDisks2"
 NVME = UDISKS + ".NVMe.Controller"
@@ -252,8 +253,13 @@ def graphics():
     return ("graphics-card", *gpu_faults.verdict(gpu_faults.read(), now - uptime(), now))
 
 
+def known():
+    yield from known_hardware.checks(known_hardware.places(root_dir(), sys=sys_dir(), proc=proc_dir()))
+
+
 def checks():
     yield graphics()
+    yield from known()
     yield from ssd()
     yield heat()
     yield firmware()

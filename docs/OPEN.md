@@ -30,6 +30,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 - A night with `kuwai-soak`, sleep drain, a monitor that wakes, two Bluetooth devices, song recognition over Bluetooth.
 - AMD, Intel only, a desktop, a dock, three screens, 4K: [the 15-minute checklist](HARDWARE-TESTING.md).
+- Known hardware problems: 22 of the 25 rules are only advice, because nobody here has those machines. Somebody with a Mac, a Surface, an ASUS, an older NVIDIA card or 8 GB of memory has to try them ([the table](HARDWARE.md)).
 - Orca, by somebody who uses a screen reader.
 - An outside look at the updater, the login screen and the password prompt.
 - A name for Reaper that isn't the audio program's.

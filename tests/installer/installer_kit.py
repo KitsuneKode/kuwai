@@ -84,7 +84,7 @@ class Machine:
         return self
 
     def env(self):
-        return {"KUWAI_HW_SYSFS": str(self.sys), "KUWAI_HW_PROC": str(self.proc), "KUWAI_HW_ETC": str(self.etc),
+        return {"KUWAI_HW_ROOT": str(self.base), "KUWAI_HW_SYSFS": str(self.sys), "KUWAI_HW_PROC": str(self.proc), "KUWAI_HW_ETC": str(self.etc),
                 "KUWAI_HW_ZONEINFO": str(self.zoneinfo), "KUWAI_HW_MODULES": str(self.modules)}
 
 
