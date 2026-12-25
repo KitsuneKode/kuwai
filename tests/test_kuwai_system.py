@@ -259,6 +259,19 @@ def test_root_pieces_are_staged_on_disk_in_a_folder_of_yours(tmp_path):
     assert "linked" in linked.stderr
     assert (sysroot / "usr/local/lib/kuwai/kuwai-update-root").read_text() == "old"
 
+    (home / ".cache/kuwai/system").unlink()
+    disk = tmp_path / "big-disk"
+    (home / ".cache/kuwai").rename(disk)
+    (home / ".cache/kuwai").symlink_to(disk)
+    disk.chmod(0o777)
+    shared = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert shared.returncode == 1
+    assert "other people can change" in shared.stderr
+    disk.chmod(0o755)
+    moved = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert moved.returncode == 0, moved.stderr
+    assert Path(seen.read_text().split()[0]).parent == disk / "system"
+
 
 def test_system_sync_refuses_dirty_stable_checkout(tmp_path):
     repo, rev1, _ = make_stable_repo(tmp_path)

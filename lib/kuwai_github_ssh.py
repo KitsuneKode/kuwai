@@ -4,7 +4,9 @@ import tempfile
 from pathlib import Path
 
 MARK = b"# kuwai GitHub SSH on port 443\n"
-BLOCK = MARK + b"Host github.com\n    HostName ssh.github.com\n    Port 443\nHost *\n\n"
+HOST = MARK + b"Host github.com\n    HostName ssh.github.com\n    Port 443\n"
+BLOCK = HOST + b"    ConnectTimeout 4\n    ConnectionAttempts 8\n    ServerAliveInterval 15\nHost *\n\n"
+BLOCKS = (BLOCK, HOST + b"Host *\n\n")
 
 
 def read(path):
@@ -32,16 +34,17 @@ def change(undo=False):
     try:
         before = read(path)
         original = before[0] if before else b""
-        if undo and not original.startswith(BLOCK):
+        block = next((b for b in BLOCKS if original.startswith(b)), b"") if undo else BLOCK
+        if not block:
             print("No unchanged kuwai preset at the top of the file. Nothing removed.")
             return 1
         if not undo and MARK.strip() in original:
             print("A kuwai preset already exists. Review it before changing it.")
             return 1
         print(("Remove from" if undo else "Add at") + " the top of ~/.ssh/config")
-        print(BLOCK.decode())
+        print(block.decode())
         if not undo:
-            print("Overrides later GitHub host and port settings for SSH only. Check the host key on first use.")
+            print("Overrides later GitHub host, port and waiting time for SSH only. Check the host key on first use.")
             print("Undo with kuwai doctor --github-ssh --undo")
         if input("Type yes to save this change: ").strip() != "yes":
             print("Nothing changed.")
@@ -52,7 +55,7 @@ def change(undo=False):
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
             temp = Path(tmp.name)
             try:
-                tmp.write(original[len(BLOCK):] if undo else BLOCK + original)
+                tmp.write(original[len(block):] if undo else block + original)
                 tmp.flush()
                 os.fsync(tmp.fileno())
                 if read(path) != before:
@@ -60,7 +63,7 @@ def change(undo=False):
                 os.replace(temp, path)
             finally:
                 temp.unlink(missing_ok=True)
-        print("GitHub SSH preset removed." if undo else "GitHub SSH now uses port 443.")
+        print("GitHub SSH preset removed." if undo else "GitHub SSH now uses port 443 and tries again when a connection gets lost.")
         return 0
     except (OSError, ValueError, EOFError):
         print("Could not safely update the SSH settings. Check ownership, links and recent edits.")

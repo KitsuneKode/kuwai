@@ -514,8 +514,14 @@ def workspace() -> Path:
     """Where a sync is staged: on disk, since /tmp has a quota, and yours alone. Root checks every file it takes from here."""
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai"
     work = base / "system"
-    if base.is_symlink() or work.is_symlink():
+    if work.is_symlink():
         raise RuntimeError(f"refusing a linked folder to prepare the update in: {work}")
+    if base.is_symlink():
+        base = base.resolve()
+        st = base.stat() if base.is_dir() else None
+        if st is None or st.st_uid != os.geteuid() or st.st_mode & 0o022:
+            raise RuntimeError(f"your cache folder is a link to a place other people can change: {base}")
+        work = base / "system"
     work.mkdir(parents=True, exist_ok=True)
     work.chmod(0o700)
     return work

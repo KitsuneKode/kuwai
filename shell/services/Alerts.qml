@@ -65,7 +65,8 @@ Singleton {
         for (const n of DiskHealth.loud(v.disks, disks)) out.push(n);
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
         if (hot === 3) Slow.note("heat", "");
-        if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
+        if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Hot for 30 seconds",
+            action: PowerMode.available && PowerMode.profile === "performance" ? "Use Balanced" : "" });
         if (batteryLow) out.push({ id: "battery", level: "crit", glyph: "\u{f008e}", title: "Battery low", detail: "Plug in soon" });
         for (const n of DiskHealth.notices(disks, v.disks)) out.push(n);
         const healthItems = v.health ? SessionHealth.alerts(v.health) : [];
@@ -210,6 +211,7 @@ Singleton {
             Moments.show({ glyph: alert.glyph || SessionHealth.GLYPH_BACKUP, label: "Starting " + (alert.unitLabel || "backup"), tone: Theme.textPrimary }, 2200);
             return;
         }
+        if (alert.id === "temp" && alert.action) { PowerMode.set("balanced"); return; }
         if (alert.panel === "settings" && alert.settingsPage) {
             Island.settingsPage = alert.settingsPage;
             Island.open("settings", screenName, how, "island");

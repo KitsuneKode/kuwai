@@ -83,6 +83,13 @@ is listed here.
 - **Settings → Island → Fox** still turns it off.
 
 ### Fixed
+- A window you drag or resize stays under the pointer. It used to trail behind it.
+- The warning that the processor is too hot has a button: **Use Balanced**.
+- `kuwai system sync` works when your cache folder is a link to another disk. It used to
+  refuse, so the login screen could stay old for weeks.
+- A closed window of an app no longer counts as **A background service stopped**.
+- `kuwai doctor --github-ssh` also gives up on a lost connection after 4 seconds and tries
+  again, up to eight times.
 - In **Themes**, the arrow keys move between the pictures again. From the last one in a row
   `→` goes to **Apply** and the options beside it, and `←` goes back. `Tab` goes straight to
   the options.
