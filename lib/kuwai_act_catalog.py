@@ -290,6 +290,36 @@ def catalog_doc(enums=None, principal=None, max_tier=3):
             "aliases": [{"verb": v[0], "phrase": v[1], "action": v[2], "args": v[3]} for v in VERBS]}
 
 
+def _brief(name, schema, required):
+    """One argument in a word or two: its name when that is explained once for all, else what it takes."""
+    shared = {"workspace": WORKSPACE_REF, "monitor": MONITOR_REF, "window": WINDOW_REF, "app": APP_REF}
+    if name not in shared:
+        takes = "|".join(schema["enum"]) if "enum" in schema else schema["type"]
+        if "minimum" in schema:
+            takes = f"{schema['minimum']}..{schema['maximum']}"
+        name = f"{name}={takes}"
+    return name if required else f"[{name}]"
+
+
+def catalog_text(desk_enums, principal, query=""):
+    """What an agent may put in a plan, each thing said once. Apps are only named when asked for: there can be hundreds."""
+    lines = []
+    for a in ACTIONS:
+        if a["tier"] == 1 and principal_allowed(a, principal):
+            args = [_brief(k, v, k in a["args"]["required"]) for k, v in a["args"]["properties"].items()]
+            lines.append(" ".join([a["id"], *args]))
+    apps = desk_enums["apps"]
+    found = [i for i in apps if query.casefold() in i.casefold()] if query else []
+    lines += [
+        "workspace: 1-10 on that monitor, or $origin.workspace",
+        "monitor: " + ", ".join([*desk_enums["monitors"], "1-8 from the left", *MONITOR_WORDS]),
+        "window: an address from desk_state, " + ", ".join(WINDOW_WORDS) + ', or {"app": app}',
+        "app: " + (", ".join(found[:40]) + (f" and {len(found) - 40} more" if len(found) > 40 else "") if found
+                   else f"{'none has that in its id, ' if query else ''}{len(apps)} are installed, find their ids with query"),
+    ]
+    return "\n".join(lines)
+
+
 def principal_kind(principal):
     if principal in OWNER or principal == "kuu":
         return principal

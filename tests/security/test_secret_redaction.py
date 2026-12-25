@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests/act"))
-from common import act, owner_desk
+from common import act, heard, owner_desk
 import kuwai_mcp as mcp
 
 TOKEN = "sk-ant-" + "x7Q" * 12
@@ -51,7 +51,7 @@ def test_audit_reprojects_legacy_and_untrusted_fields(tmp_path):
 
 
 @pytest.mark.parametrize("secret", SECRETS)
-def test_receipts_and_mcp_both_representations(tmp_path, secret):
+def test_receipts_and_mcp_answers(tmp_path, secret):
     hy, ex, _ = owner_desk(tmp_path)
     principal = "agent:test"
     srv = mcp.Server(ex, hy, principal)
@@ -63,11 +63,11 @@ def test_receipts_and_mcp_both_representations(tmp_path, secret):
         result = srv.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                              "params": {"name": name, "arguments": args}})["result"]
         clean(json.dumps(result))
-        assert json.loads(result["content"][0]["text"]) == result["structuredContent"]
+        heard(result)
         return result
 
     snapshot = call("desk_ui", {"format": "json"})
-    assert not snapshot["isError"] and snapshot["structuredContent"]["controls"][0]["value"] == "[secret removed]"
+    assert not snapshot["isError"] and heard(snapshot)["controls"][0]["value"] == "[secret removed]"
     assert not call("desk_ui", {})["isError"]
     assert call("desk_plan", {"steps": [{"action": secret}]})["isError"]
     assert call("desk_ui_act", {"steps": [{"ref": "test", "action": "set", "value": secret}]})["isError"]

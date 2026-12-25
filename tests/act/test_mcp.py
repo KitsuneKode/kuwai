@@ -2,7 +2,7 @@
 import io
 import json
 
-from common import act, owner_desk
+from common import act, heard, owner_desk
 
 import kuwai_mcp as mcp
 
@@ -14,7 +14,7 @@ def session(tmp_path, name="claude"):
 
 def call(srv, name, args=None, mid=1):
     r = srv.handle({"jsonrpc": "2.0", "id": mid, "method": "tools/call", "params": {"name": name, "arguments": args or {}}})
-    return r["result"]["structuredContent"], r["result"]["isError"]
+    return heard(r["result"]), r["result"]["isError"]
 
 
 def test_handshake_and_tool_annotations(tmp_path):
@@ -43,8 +43,7 @@ def test_agent_drives_only_with_a_lease_and_only_navigation(tmp_path):
     hy, ex, here, srv = session(tmp_path)
     st, err = call(srv, "desk_state")
     assert not err and all("text" not in c["title"] for c in st["clients"])
-    cat_doc, _ = call(srv, "desk_actions")
-    ids = {a["id"] for a in cat_doc["actions"]}
+    ids = {line.split()[0] for line in call(srv, "desk_actions")[0].splitlines()}
     assert "workspace.go" in ids and not any(i.startswith("panel.") for i in ids) and "session.lock" not in ids
     hy.sharing = None
     act.grant_lease(ex.store, "agent:claude", 600, hy.wall_ms())
@@ -91,3 +90,23 @@ def test_agent_gets_a_title_free_choice(tmp_path):
     res, err = call(srv, "desk_plan", {"steps": [{"action": "app.focus_or_open", "args": {"app": "kitty"}}]})
     assert err and res["status"] == "ask" and len(res["error"]["candidates"]) == 2
     assert "private title" not in json.dumps(res) and not hy.log and not hy.ipc_log
+
+
+def test_the_catalog_says_each_thing_once_and_names_apps_when_asked(tmp_path):
+    hy, ex, _, srv = session(tmp_path)
+    hy.app_list = [dict(hy.app_list[0], id=f"org.example.app{n}") for n in range(200)]
+    text, err = call(srv, "desk_actions")
+    assert not err and len(text) < 2000 and "200 are installed" in text and "org.example" not in text
+    assert "volume.set level=0..100" in text and "workspace.go workspace [monitor]" in text and "eDP-1, DP-3" in text
+    assert call(srv, "desk_actions", {"query": "app17"})[0].count("org.example.app17") == 11
+    assert call(srv, "desk_actions", {"other": 1})[1] and call(srv, "desk_actions", {"query": 3})[1]
+
+
+def test_a_model_is_told_the_choices_and_the_server_keeps_the_limits(tmp_path):
+    hy, ex, _, srv = session(tmp_path)
+    tools = srv.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})["result"]["tools"]
+    text = json.dumps([t["inputSchema"] for t in tools])
+    assert not any(word in text for word in mcp.SERVER_CHECKS)
+    assert '"enum": ["left", "right", "middle"]' in text and '"required": ["plan_id"]' in text
+    paid = json.dumps([{k: t[k] for k in ("name", "description", "inputSchema")} for t in tools], ensure_ascii=False, separators=(",", ":"))
+    assert len(paid) < 6200

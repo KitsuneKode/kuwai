@@ -1466,6 +1466,39 @@ def input_interrupted(req):
             ("expires_ms" in req and time.time() * 1000 >= req["expires_ms"]))
 
 
+class ControlReader:
+    """The process that reads and changes controls (lib/kuwai_elements.py): started when first needed, replaced when it hangs."""
+
+    def __init__(self, env):
+        self.env = env
+        self.proc = None
+        self.lock = threading.Lock()
+
+    def ask(self, req, timeout=9.0):
+        with self.lock:
+            began = time.monotonic()
+            reply = self._say(req, timeout)
+            if reply is None and "steps" not in req and time.monotonic() - began < 1:
+                reply = self._say(req, timeout)
+        return reply or {"ok": False, "code": "structure_unavailable", "message": "No accessibility reply. Inspect before retrying."}
+
+    def _say(self, req, timeout):
+        if self.proc is None or self.proc.poll() is not None:
+            self.proc = subprocess.Popen(["/usr/bin/python3", "-I", "/run/sbx-lib/kuwai_elements.py"], env=self.env, text=True,
+                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            self.proc.stdin.write(json.dumps(req) + "\n")
+            self.proc.stdin.flush()
+            if select.select([self.proc.stdout], [], [], timeout)[0]:
+                return json.loads(self.proc.stdout.readline())
+        except (OSError, ValueError):
+            pass
+        self.proc.kill()
+        self.proc.wait()
+        self.proc = None
+        return None
+
+
 def type_text(argv, text, env, timeout, interrupted):
     """Types text, or stops in the middle of it when the person takes over (then the exit status is None)."""
     with tempfile.TemporaryFile() as src, tempfile.TemporaryFile() as err:
@@ -1802,6 +1835,8 @@ def _inner_main(sid, worktree_str):
             "shell_pid": shell_proc.pid if shell_proc else None,
             "ready_at": ready_at,
         })
+
+        reader = ControlReader(c_env)
 
         def handle_req(req):
             op = req.get("op")
@@ -2230,14 +2265,7 @@ def _inner_main(sid, worktree_str):
                 return {"ok": False, "code": "share_failed", "message": "Could not share the selection."}
 
             if op == "elements":
-                try:
-                    r = subprocess.run(["/usr/bin/python3", "-I", "/run/sbx-lib/kuwai_elements.py"], env=c_env,
-                                       input=json.dumps(req), text=True, capture_output=True, timeout=8)
-                    if r.returncode == 0:
-                        return json.loads(r.stdout)
-                except (ValueError, subprocess.TimeoutExpired):
-                    pass
-                return {"ok": False, "code": "structure_unavailable", "message": "No accessibility reply. Inspect before retrying."}
+                return reader.ask(req)
 
             if op == "act":
                 argv = [str(a) for a in (req.get("argv") or [])]

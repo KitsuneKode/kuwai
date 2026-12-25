@@ -19,6 +19,16 @@ is listed here.
 - When something goes wrong, the assistant says what happened and what to do: signed
   out, plan used up and until when, no connection, or an agent that needs an update.
 
+### Agents work faster on their private desktop, and ask you less often
+- An agent can ask for several steps at once, such as filling in a form and saving it.
+  You see all of them on one card. Six test tasks need 8 approvals where they needed 15,
+  take 2.4 seconds instead of 20 and cost a tenth of the tokens.
+- A button that worked no longer counts as a failure. Three of them used to pause the
+  agent's permission, so it couldn't even add up on a calculator.
+- Codex can see the pictures of its desktop. It never could.
+- The answer says what was done, what wasn't and when kuwai can't tell. The same request
+  sent twice does nothing the second time.
+
 ### kuwai knows more laptops
 - kuwai now looks for known problems of your hardware when you install it, after
   `kuwai update-self` and in `kuwai doctor`: a missing driver or firmware, Wi-Fi and

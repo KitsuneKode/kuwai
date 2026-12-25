@@ -42604,6 +42604,7 @@
    }
   },
   {"id": "agents/private-access", "name": "agents", "panel": "ActConfirmCard", "kind": "typical", "props": {"prompt": {"id": "fixture", "principal": "agent:codex", "targets": [{"target": "New private desktop", "summary": "Run programs, view the screen, type and click for 20 minutes, even while you’re away.", "ref": "No shared folders", "confirmText": "No network."}]}}},
+  {"id": "agents/act-confirm-steps", "name": "agents", "panel": "ActConfirmCard", "kind": "worst", "props": {"prompt": {"id": "fixture", "principal": "agent:claude", "targets": [{"target": "Private desktop k3p7", "ref": "[\"New contact\", \"Name\"]", "summary": "Replace with \"Ada Lovelace\"", "confirmText": "Once within 30 seconds. No automatic undo."}, {"target": "Private desktop k3p7", "ref": "[\"New contact\", \"Email\"]", "summary": "Replace with \"ada.lovelace@example.org\"", "confirmText": "Once within 30 seconds. No automatic undo."}, {"target": "Private desktop k3p7", "ref": "[\"New contact\", \"Send news\"]", "summary": "Turn on", "confirmText": "Once within 30 seconds. Can toggle back."}, {"target": "Private desktop k3p7", "ref": "[\"New contact\", \"Save\"]", "summary": "Press", "confirmText": "Once within 30 seconds. No automatic undo."}]}}},
   {
    "id": "agents/act-confirm",
    "name": "agents",
