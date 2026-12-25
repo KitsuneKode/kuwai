@@ -7,7 +7,6 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
-import "../island/panelSwipe.mjs" as PanelSwipe
 import "../../services/keyProbe.mjs" as KeyProbe
 
 PanelWindow {
@@ -57,61 +56,38 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "kuwai-island"
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: up && panel.expanded && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: pull.keys && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     mask: Region {
-        item: win.up && (panel.expanded || panel.toasting || panel.saved) ? frame : null
-        Region { item: win.up && panel.expanded && win.dragClosing ? dragMask : null }
+        item: win.up && (panel.expanded || panel.toasting || panel.saved || win.pull.leaving) ? frame : null
+        Region { item: win.up && panel.expanded && win.pull.held ? dragMask : null }
     }
 
-    property real pull: 0
-    property bool dragClosing: false
-    property bool committing: false
-    Behavior on pull { enabled: !win.dragClosing && !win.committing; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-    function applyPull(up) {
-        if (!win.hosts || !panel.expanded) return;
-        dragClosing = true;
-        pull = PanelSwipe.pullFor(up, Math.max(0, baseH - win.pillH));
-    }
-    function finishPull(vy) {
-        if (!win.hosts) return;
-        dragClosing = false;
-        if (!panel.expanded || !PanelSwipe.closes(pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { pull = 0; return; }
-        const span = Math.max(1, win.shelfH - win.pillH);
-        const frac = Math.max(0, Math.min(1, (baseH - pull - win.pillH) / span));
-        committing = true;
-        panel.meltSpring.value = Math.pow(frac, 1 / 0.78);
-        panel.meltSpring.velocity = Math.min(0, vy * 1000 / span);
-        pull = 0;
-        committing = false;
-        Clipboard.open = false;
-        Clipboard.recordSetup = false;
-    }
-    function cancelPull() {
-        if (!win.hosts) return;
-        dragClosing = false;
-        pull = 0;
-    }
-    Connections {
-        target: win.panel
-        enabled: win.hosts
-        function onDragPulled(up) { win.applyPull(up); }
-        function onDragReleased(vy) { win.finishPull(vy); }
-        function onDragCanceled() { win.cancelPull(); }
-    }
-    Connections {
-        target: win.panel
-        function onExpandedChanged() { if (!panel.expanded) { win.dragClosing = false; win.pull = 0; } }
+    readonly property MeltPull pull: MeltPull {
+        parent: frame
+        melt: win.panel.meltSpring
+        open: win.hosts && win.panel.expanded
+        rest: win.pillH
+        full: win.shelfH
+        whole: win.baseH
+        wants: win.up && win.panel.expanded
+        property bool setup: false
+        onClosed: { setup = win.panel.setup; Clipboard.open = false; Clipboard.recordSetup = false; }
+        onReopened: {
+            win.panel.catching = true;
+            if (setup) Clipboard.recordSetup = true; else Clipboard.open = true;
+            win.panel.catching = false;
+        }
     }
 
     HyprlandFocusGrab {
         windows: [win]
-        active: win.up && panel.expanded && panel.surfaceOut.grabActive && !Island.authShowing
+        active: win.up && panel.expanded && panel.surfaceOut.grabActive && pull.claims && !Island.authShowing
         onCleared: panel.dispatchSurface({ type: "grabCleared" })
     }
     HoverHandler { id: winHover; onHoveredChanged: if (win.hosts) panel.pointerIn = hovered }
     Item {
         id: dragMask
-        visible: win.up && panel.expanded && win.dragClosing
+        visible: win.up && panel.expanded && win.pull.held
         x: frame.x; y: frame.y
         width: frame.width
         height: Math.max(frame.height, win.baseH)
@@ -162,7 +138,7 @@ PanelWindow {
         visible: win.up
         readonly property real baseW: win.lerp(win.inIsland ? win.islandW : 44, win.pillW, Math.min(1, win.pv))
         width: Math.max(1, win.lerp(win.lerp(baseW, win.shelfW, win.m), win.readW, win.rd))
-        height: Math.max(1, win.baseH - win.pull)
+        height: Math.max(1, win.pull.tall)
         x: Math.round((win.width - width) / 2)
         y: win.inIsland ? (win.notch ? 0 : 6) : 6
         radius: win.shapeRadius
@@ -259,11 +235,11 @@ PanelWindow {
             active: win.hosts && panel.warm
             asynchronous: true
             x: Math.round((frame.width - win.shelfW) / 2)
-            y: win.pull > 0 ? -win.pull : 0
+            y: -win.pull.lift
             width: win.shelfW
             height: win.shelfH
-            opacity: (panel.setup ? 0 : Math.max(0, Math.min(1, (win.m - 0.5) / 0.4))) * (1 - 0.5 * Math.min(1, Math.max(0, win.pull) / Math.max(80, win.shelfH * 0.35))) * (panel.quickLook ? Math.max(0, 1 - panel.quickLook.progress) : 1)
-            visible: opacity > 0.01 || ((panel.open && !panel.qlOpen) || win.dragClosing)
+            opacity: (panel.setup ? 0 : Math.max(0, Math.min(1, (win.m - 0.5) / 0.4))) * (1 - 0.5 * Math.min(1, win.pull.lift * win.m / Math.max(80, win.shelfH * 0.35))) * (panel.quickLook ? Math.max(0, 1 - panel.quickLook.progress) : 1)
+            visible: opacity > 0.01 || ((panel.open && !panel.qlOpen) || win.pull.held)
             sourceComponent: shelfBody
         }
         Loader {
@@ -281,62 +257,20 @@ PanelWindow {
             sourceComponent: QuickLook { panel: win.panel }
             onLoaded: panel.quickLook = item
         }
-        Item {
+        PullGrip {
             id: clipGrabber
             z: 50
+            pull: win.pull
             anchors.horizontalCenter: parent.horizontalCenter
             y: frame.height - height
-            width: Math.min(frame.width - 300, 180)
-            height: Theme.s5
-            visible: panel.expanded && !panel.reading && !panel.setup && width >= 48 && frame.height >= win.pillH + height
-            Accessible.role: Accessible.Button
+            width: Math.min(frame.width - 300, implicitWidth)
+            visible: pull.held || (panel.expanded && !panel.reading && !panel.setup && width >= 48 && frame.height >= win.pillH + height)
             Accessible.name: "Close clipboard"
             Accessible.onPressAction: Clipboard.open = false
-            MouseArea {
-                id: clipGrabArea
-                anchors.fill: parent
-                hoverEnabled: true
-                preventStealing: true
-                cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                readonly property Fling fling: Fling {}
-                property real pressY: 0
-                property bool dragging: false
-                onPressed: mouse => {
-                    pressY = mapToItem(win.contentItem, mouse.x, mouse.y).y;
-                    dragging = false;
-                    fling.reset();
-                    fling.add(0, 0);
-                }
-                onPositionChanged: mouse => {
-                    if (!pressed) return;
-                    const dy = mapToItem(win.contentItem, mouse.x, mouse.y).y - pressY;
-                    if (!dragging && Math.abs(dy) < 4) return;
-                    dragging = true;
-                    fling.add(0, dy);
-                    win.applyPull(-dy);
-                }
-                onReleased: {
-                    const was = dragging;
-                    dragging = false;
-                    if (was) win.finishPull(fling.vy());
-                }
-                onCanceled: {
-                    const was = dragging;
-                    dragging = false;
-                    if (was) win.cancelPull();
-                }
-            }
-            Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: parent.height - height - Theme.s1 - 1
-                width: 32; height: 3; radius: height / 2
-                color: clipGrabArea.dragging || clipGrabArea.containsMouse ? Theme.edge(4) : Theme.edge(1)
-                Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-            }
         }
     }
     Component {
         id: shelfBody
-        ClipboardShelf { panel: win.panel }
+        ClipboardShelf { panel: win.panel; pull: win.pull }
     }
 }
