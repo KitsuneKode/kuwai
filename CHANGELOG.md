@@ -112,6 +112,8 @@ is listed here.
 - **Settings** keeps the chosen page or search result in sight when names take two lines.
 - **System files need syncing** says **Syncing…** until the sync has ended, and says when it
   didn't finish.
+- A program that keeps crashing is told once an hour. One browser used to fill the whole
+  list.
 - A closed window of an app no longer counts as **A background service stopped**.
 - `kuwai doctor --github-ssh` also gives up on a lost connection after 4 seconds and tries
   again, up to eight times.

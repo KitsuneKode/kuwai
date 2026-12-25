@@ -168,3 +168,23 @@ def test_a_development_build_or_qt_tool_crashing_is_not_an_alert(tmp_path):
     rows = [json.loads(l) for l in out.splitlines() if l.strip()]
     assert [r["exe"] for r in rows] == ["/usr/bin/kitty", "/home/u/.local/lib/voxtype-fork/voxtype"], \
         "an agent's bench or a Qt lint crash is not your desktop's; the installed fork still is"
+
+
+def test_a_program_that_keeps_crashing_is_told_once_an_hour(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    uid = os.getuid()
+    crash = lambda pid, exe: {"time": pid, "pid": pid, "uid": uid, "gid": uid, "sig": 5, "exe": exe}
+    env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state"),
+           "KUWAI_CRASH_POLL_OOM": "0", "KUWAI_CRASH_POLL_GPU": "0"}
+    clock = lambda at: ((fake_bin / "date").write_text(f"#!/bin/sh\necho {at}\n"), (fake_bin / "date").chmod(0o755))
+    poll = lambda: [json.loads(l)["id"] for l in subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True).stdout.splitlines()]
+    clock(100000)
+    make_fake_coredumpctl(fake_bin, [crash(1, "/opt/chrome"), crash(2, "/opt/chrome"), crash(3, "/usr/bin/zen")])
+    assert poll() == ["1-1-/opt/chrome", "3-3-/usr/bin/zen"]
+    clock(103500)
+    make_fake_coredumpctl(fake_bin, [crash(4, "/opt/chrome")])
+    assert poll() == []
+    clock(103700)
+    make_fake_coredumpctl(fake_bin, [crash(4, "/opt/chrome"), crash(5, "/opt/chrome")])
+    assert poll() == ["5-5-/opt/chrome"]

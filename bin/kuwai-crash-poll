@@ -13,8 +13,8 @@ remember() {
     tmp=$(mktemp "$directory/.crashes-seen.XXXXXX")
     local input=$seen
     [ -s "$input" ] || input=/dev/null
-    if jq -cs --arg k "$id" '((.[0] // {}) | if type == "object" then . else {} end)
-        | .[$k] = true | to_entries | .[-500:] | from_entries' "$input" >"$tmp" &&
+    if jq -cs --arg k "$id" --argjson v "${1:-true}" '((.[0] // {}) | if type == "object" then . else {} end)
+        | .[$k] = $v | to_entries | .[-500:] | from_entries' "$input" >"$tmp" &&
         mv -fT -- "$tmp" "$seen"; then
         tmp=
     else
@@ -34,6 +34,7 @@ fi
 [ "${1:-}" != "--gpu" ] || exit 0
 
 uid=$(id -u)
+now=$(date +%s)
 json=$(coredumpctl list --since "3 min ago" --json=short 2>/dev/null || true)
 if [ -n "$json" ]; then
 while IFS=$'\t' read -r time pid sig exe; do
@@ -44,6 +45,11 @@ while IFS=$'\t' read -r time pid sig exe; do
         remember
         continue ;;
     esac
+    told=$(jq -r --arg k "told:$exe" '.[$k] // 0 | numbers' "$seen" 2>/dev/null || true)
+    if [ $((now - ${told:-0})) -lt 3600 ] && [ "$now" -ge "${told:-0}" ]; then
+        remember
+        continue
+    fi
     info=$(coredumpctl info "$pid" 2>/dev/null || true)
     unit=$(sed -n 's/^ *Unit: *//p' <<<"$info" | head -1)
     case $unit in docker-*|libpod-*|machine-*|*containerd*|systemd-nspawn*)
@@ -67,6 +73,8 @@ while IFS=$'\t' read -r time pid sig exe; do
     jq -cn --arg id "$id" --arg exe "$exe" --arg sig "$sig" --arg time "$time" --arg brief "$brief" \
         '{id:$id,exe:$exe,signal:$sig,time:$time,brief:$brief}'
     remember
+    id="told:$exe"
+    remember "$now"
 done < <(jq -r --argjson me "$uid" '.[] | select(.uid == $me) | [(.time // ""), (.pid // ""), (.sig // ""), (.exe // "")] | @tsv' <<<"$json" 2>/dev/null)
 fi
 
