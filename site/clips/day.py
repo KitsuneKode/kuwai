@@ -7,7 +7,6 @@ from pathlib import Path
 from PIL import Image
 
 from pane import BOLD, DIM, GREEN, OFF, RED
-from portrait import caller
 from props import sign_in
 import stage
 from stage import ROOT
@@ -23,10 +22,10 @@ KITTY = ("font_family Geist Mono\nwindow_padding_width 22\ncursor_blink_interval
 AGENTS = {"web": ("claude", "Faster sign-in"), "app": ("codex", "Search on phones"), "docs": ("gemini", "Billing guide")}
 
 
-def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0, sound=False):
+def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0):
     def keep(act):
         SHOTS[act.__name__.replace("_", "-")] = {"act": act, "hour": hour, "close": close, "shapes": shapes,
-                                                    "views": views, "look": look, "day": day, "sound": sound}
+                                                    "views": views, "look": look, "day": day}
         return act
     return keep
 
@@ -176,21 +175,47 @@ def big(s):
 ALLOW = 81, 154
 
 
-@shot("9:41:06", close="fox")
-def fox(s):
-    big(s)
-    s.glide(s.w - 2, s.h - 2, 60)
-    s.ipc("test", "fox", "rest")
+@shot("9:41:06", close="macro")
+def hello(s):
+    session(s, "web", [*SIGNIN, {"cue": "ask"}, {"ask": CLEAN, "allow": BUILD, "deny": []}], (80, s.h + 40, 420, 300))
+    team(s, "web")
+    s.glide(s.w * 0.74, s.h * 0.74, 60)
+    say(s, "kuwai set hoverDelay 400")
+    s.wait(2)
+    cue(s, "ask")
+    team(s, "web", web=f"Allow Bash: {CLEAN}?")
+    s.wait(1)
+    s.ipc("test", "fox", "off")
     s.wait(3)
     s.roll()
     s.wait(0.4)
-    s.ipc("test", "fox", "look")
-    s.mark("look")
-    s.wait(0.55)
-    team(s, "web", web=f"Allow Bash: {CLEAN}?")
-    s.ipc("test", "fox", "needs")
-    s.mark("asked")
-    s.wait(3.6)
+    s.mark("go")
+    s.glide(s.w / 2 - 26, 23, 640)
+    s.mark("notch")
+    s.wait(0.42)
+    s.glide(*s.capsule("agents"), 260)
+    s.wait(0.05)
+    s.click()
+    s.mark("open")
+    s.wait(0.7)
+    s.glide(*s.spot(*ALLOW), 440)
+    s.wait(0.06)
+    hold(s)
+    team(s, "web")
+    s.wait(0.65)
+    s.mark("leave")
+    s.glide(s.w * 0.62, s.h * 0.5, 380)
+    s.key("Escape")
+    s.mark("shut")
+    s.glide(s.w * 0.74, s.h * 0.74, 380)
+    s.wait(0.1)
+    s.feed()
+    s.ipc("test", "fox", "done")
+    s.mark("finished")
+    s.wait(1.25)
+    s.ipc("test", "fox", "off")
+    s.mark("home")
+    s.wait(3)
 
 
 @shot("9:41:12", close="macro")
@@ -237,7 +262,7 @@ def desk(s):
         page(s, "notes", "still", LIST, (730, 400, 490, 180), 16)
 
 
-LIST = f"{GREEN}✓{OFF} One step to sign in\n{GREEN}✓{OFF} Search on phones\n\033[33m◆{OFF} Call Mira back\n"
+LIST = f"{GREEN}✓{OFF} One step to sign in\n{GREEN}✓{OFF} Search on phones\n\033[33m◆{OFF} Write the guide\n"
 
 
 @shot("10:20:10")
@@ -268,20 +293,6 @@ def second(s):
     s.jail("sh", "-c", f"PATH={ROOT}/bin:$PATH kuwai look theme earthlight >/dev/null 2>&1 &")
     s.mark("apply")
     s.wait(5.5)
-
-
-@shot("11:15:20", close="macro", look="deep-field")
-def call(s):
-    caller(s.home / "mira.png")
-    s.glide(s.w * 0.60, s.h * 0.80, 60)
-    s.wait(3)
-    s.roll()
-    s.wait(0.5)
-    s.jail("sh", "-c", "notify-send -a Signal -c call.incoming -i /home/sbx/mira.png -A decline=Decline -A answer=Answer 'Mira' 'Incoming video call' &")
-    s.mark("rings")
-    s.wait(1.9)
-    tap(s, edge(s) - 48, 37, 620, "answer")
-    s.wait(1.6)
 
 
 @shot("12:02:10", look="deep-field")
@@ -321,6 +332,28 @@ def undo(s):
     s.wait(4.5)
 
 
+@shot("17:45:10", look="paper-fold-light")
+def tidy(s):
+    s.jail("kitty", "--class", "editor", "--title", "editor", "-o", f"font_size={12 if tall(s) else 16}", "nvim", "/home/sbx/session.ts", window=True)
+    sign_in(s.home / "Sign in.png")
+    s.jail("env", "GDK_BACKEND=wayland", "python3", s.here / "picture.py", "/home/sbx/Sign in.png", "340" if tall(s) else "316", "#ded8ca", window=True)
+    away(s)
+    s.wait(1)
+    for _ in range(3):
+        s.key("SUPER+ALT+L")
+        s.wait(1)
+    mess = ((-130, 190, 560, 420), (250, 430, 520, 720)) if tall(s) else ((-150, 60, 760, 440), (510, 210, 560, 660))
+    for title, (x, y, wide, high) in zip(("editor", "Sign in"), mess):
+        s.lua(f'hl.dispatch(hl.dsp.window.resize({{ window = "title:^({title})$", x = {wide}, y = {high} }})); '
+              f'hl.dispatch(hl.dsp.window.move({{ window = "title:^({title})$", x = {x}, y = {y} }}))')
+    s.wait(4)
+    s.roll()
+    s.wait(1.3)
+    s.key("SUPER+ALT+L")
+    s.mark("key")
+    s.wait(3)
+
+
 @shot("15:12:10", look="paper-fold-light")
 def slow(s):
     shim = Path(f"{s.run}.d/shims/cat")
@@ -341,32 +374,6 @@ def slow(s):
     s.key("Return")
     s.mark("look")
     s.wait(4.6)
-
-
-@shot("18:30:10", look="deep-field", sound=True)
-def game(s):
-    shim = Path(f"{s.run}.d/shims/gpu-screen-recorder")
-    shim.write_text("#!/bin/sh\nexec sleep 30\n")
-    shim.chmod(0o755)
-    s.jail("python3", s.here / "game.py", window=True)
-    s.wait(1)
-    s.lua('kuwai.game("on")')
-    s.glide(s.w * 0.5, s.h * 0.75, 60)
-    s.wait(6)
-    s.roll()
-    s.wait(1.3)
-    s.key("SUPER+G")
-    s.mark("bar")
-    s.wait(0.9)
-    tap(s, s.w / 2 + 110, 245, 560, "record")
-    s.glide(s.w / 2 + 160, s.h - 2, 500)
-    s.wait(1.6)
-    s.key("SUPER+G")
-    s.mark("again")
-    s.wait(1.3)
-    s.key("SUPER+G")
-    s.mark("shut")
-    s.wait(1.4)
 
 
 @shot("16:20:20", look="paper-fold-light")
@@ -407,7 +414,7 @@ def phone(s):
     shutil.copy(got, s.take.with_name("arrived.png"))
 
 
-CHAT = f"{BOLD}Alex{OFF}\n\nDinner at eight?\n\n{DIM}You{OFF}\nYes! Don’t tell Sam,\nit’s a surprise.\n"
+CHAT = f"{BOLD}Surprise party{OFF}\n\nCake at eight.\nLights off.\n\n{DIM}Don’t tell anyone.{OFF}\n"
 PLAN = f"{BOLD}Plan for spring{OFF}\n\n1  Ship the new sign-in\n2  Search on phones\n3  A better billing guide\n"
 
 
@@ -427,7 +434,7 @@ def sharing(s):
     s.jail("hyprctl", "dispatch", "kuwai.share_stream(true)")
     s.mark("shared")
     s.hold_until(1.2)
-    s.jail("notify-send", "-a", "Messages", "Sam", "Are you two hiding something?")
+    s.jail("notify-send", "-a", "Messages", "New message", "Is the cake ready?")
     s.hold_until(5.5)
 
 

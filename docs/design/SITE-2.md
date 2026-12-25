@@ -46,24 +46,21 @@ One calm day, from 09:41 to the next 09:41, with kuwai's fox at both ends. Each 
 
 | Clock | Shot | Words | What it shows |
 | --- | --- | --- | --- |
-| 09:41 | The fox looks at you, then its tail and eyes turn orange | Something needs you. | `shell/services/fox.mjs` |
-| 09:41 | The notch opens, you hold to allow | Answer from the notch. | `shell/services/AgentAnswers.qml` |
+| 09:41 | The pointer reaches the notch, the fox drops out beside it, a click opens the question, you hold to allow | Answer from the notch. | `shell/modules/island/FoxDen.qml`, `shell/services/AgentAnswers.qml` |
 | 10:20 | Apply, very close, then everything changes colour | One click. New colours. | `bin/kuwai-look` |
-| 11:15 | Mira calls | Calls ring in the notch. | `shell/services/calls.mjs` |
 | 12:02 | The windows are gone, then they return | Restart. / Everything comes back. | `hypr/kuwai/resilience.lua` |
 | 16:21 | A picture to the notch, dropped on My phone, and the phone | Drop it on your phone. | `lib/kuwai_phone.py` |
-| 17:11 | Your screen, and what others see while you share it | What you see. / What they see. | `hypr/kuwai/features.lua` |
-| 17:45 | Three packages go back | Bad update? / Undo it. | `lib/kuwai_undo.py` |
-| 18:30 | The game bar over a running game | Record. / Keep playing. | `shell/modules/island/GameBar.qml` |
+| 17:11 | You share your screen, then your screen and the viewers' copy of it side by side | You share your screen. / What you see / What they see / Private apps stay hidden. | `hypr/kuwai/features.lua` |
+| 17:45 | Scattered windows, and Super+Alt+L puts them side by side | Windows everywhere? / One shortcut. | `hypr/kuwai/workspaces.lua` |
 | 23:12 | The lock, the moon over still water | | `shell/modules/lock` |
 | 09:41 | Nine tails, the name, and the fox follows your pointer | kuwai. Free, for Arch Linux. kuwai.kitsunekode.in | `shell/services/fox.mjs` |
 
-Six short clips come from the same takes and go round without a seam: `--make answer colours call undo phone slow`.
+The `hero` clip is the opening on its own, without words: the pointer, the fox, a click, the question, the hold, the fox once more, the name. It is the first thing people see on a feed. Five more clips show one feature each. All go round without a seam: `--make hero answer colours undo phone slow`.
 
-- `day.py` is what happens, one function per shot. `reel.py` is the edit: where the camera goes, the words, the sounds. `lens.py` is the camera, `score.py` the sound, `props.py` the type and the page on the phone. `game.py`, `portrait.py` and `pretend.py` are the made-up game, the caller's face, and the made-up update and slow computer.
+- `day.py` is what happens, one function per shot. `reel.py` is the edit: where the camera goes, the words, the sounds. `lens.py` is the camera, `score.py` the sound, `props.py` the type and the page on the phone. `pretend.py` is the made-up update and slow computer.
 - `--draft` plays the shots small and in real time, to try a story in minutes. `--shoot` only records and `--edit` only cuts. Name shots to record just those.
 - **The slow camera.** A 4K desktop is too much for a laptop to draw and copy sixty times a second. So the test desktop runs on its own clock (`slow.c`, `--slow`), twenty-four times slower than ours. The shell, Hyprland and every program in it agree on that time, so each animation has its real length and its real curve, and every frame gets drawn. The same clock lets the notch show any hour.
-- **What is staged.** The project, the names, the notes and the agent's lines are made up. The question goes through kuwai's real ask files and gets the island's real answer. The update and its undo are a stand-in helper's words, drawn by the real panel; nothing is installed. The slow computer, and how long it has been on, is made up and judged by kuwai's own rules. The loudspeaker in the game bar plays into nothing. The fox is set to Lively; a new install starts with Quiet. The restart is every window closed at once; the offer and the way back are real. The recorder in the game shot is a stand-in that does nothing. The transfer is real: kuwai's own helper sends the picture to a stand-in phone (`handset.py`) on a made-up network inside the sandbox, and the take fails if a single byte is different. The film leaves out the question about trusting the network; the short clip shows it. The phone is drawn. The rest is the shell as it ships.
+- **What is staged.** The project, the notes and the agent's lines are samples; nobody in the film has a name. The question goes through kuwai's real ask files and gets the island's real answer. The update and its undo are a stand-in helper's words, drawn by the real panel; nothing is installed. The slow computer, and how long it has been on, is made up and judged by kuwai's own rules. The fox is set to Lively; a new install starts with Quiet. It comes out because the real pointer reaches the notch. Its last visit in the hero clip is called by the test hook, because a real one needs a job of five minutes. The notch waits 0.4 s before it grows under the pointer, not 0.22 s. The windows were scattered before the camera started; the shortcut and what it does are real. Two frames are drawn around the shared screens, and both pictures in them are real: one is the desktop, the other is what a screen recorder gets. The restart is every window closed at once; the offer and the way back are real. The transfer is real: kuwai's own helper sends the picture to a stand-in phone (`handset.py`) on a made-up network inside the sandbox, and the take fails if a single byte is different. The film leaves out the question about trusting the network; the short clip shows it. The phone is drawn. The rest is the shell as it ships.
 - The pictures of the two themes come from `KUWAI_FILM_THEMES`; kuwai's own are in the shell. Films, takes and those pictures stay out of the repository. Web copies are in `site/public/media/film`.
 
 ## Clips

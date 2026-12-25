@@ -1,4 +1,4 @@
-"""A window that holds one picture you can drag away: `picture.py FILE WIDTH`."""
+"""A window that holds one picture you can drag away: `picture.py FILE WIDTH [COLOUR AROUND IT]`."""
 import sys
 from pathlib import Path
 
@@ -33,5 +33,7 @@ box.drag_source_add_uri_targets()
 box.connect("drag-begin", held)
 box.connect("drag-data-get", lambda _, context, data, info, stamp: data.set_uris([path.as_uri()]))
 window.add(box)
+if len(sys.argv) > 3:
+    window.override_background_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(*(int(sys.argv[3][n:n + 2], 16) / 255 for n in (1, 3, 5)), 1))
 window.show_all()
 Gtk.main()

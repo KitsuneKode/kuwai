@@ -71,6 +71,7 @@ def sign_in(out, width=1170, height=2400):
     return out
 
 
+@functools.lru_cache(maxsize=8)
 def rounded(size, radius):
     big = Image.new("L", (size[0] * 4, size[1] * 4), 0)
     ImageDraw.Draw(big).rounded_rectangle([0, 0, size[0] * 4 - 1, size[1] * 4 - 1], radius * 4, fill=255)
