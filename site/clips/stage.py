@@ -84,8 +84,8 @@ class Clock:
 
 
 class Stage:
-    def __init__(self, width, height, scale=1.5, share_privacy=False, bare=True, hour=None, day=0, slow=1):
-        self.clock, self.slow = Clock(hour, day), slow
+    def __init__(self, width, height, scale=1.5, share_privacy=False, bare=True, hour=None, day=0, slow=1, apps=()):
+        self.clock, self.slow, self.apps = Clock(hour, day), slow, apps
         self.slowed = bool(hour) or slow > 1
         self.id = "f" + secrets.token_hex(2)
         self.w, self.h, self.scale = round(width / scale), round(height / scale), scale
@@ -123,7 +123,7 @@ class Stage:
         if parts:
             self.clock.make(parts)
         while True:
-            threading.Thread(target=self.only_apps, daemon=True).start()
+            threading.Thread(target=self.only_apps, args=self.apps, daemon=True).start()
             reply = self.cli("start", "--worktree", ROOT, "--id", self.id, "--film", "--monitors", monitor, *(["--slow", parts] if parts else []),
                              "--ttl", "20m", "--hard-ttl", "40m", timeout=90, check=False)
             if reply.get("ok"):

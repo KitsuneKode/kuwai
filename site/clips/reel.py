@@ -2,7 +2,7 @@
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from day import OWN
-from lens import FPS, Sprite, Take, settle, type_of, words
+from lens import FPS, Sprite, Take, keys, settle, type_of, words
 from props import rounded
 
 LATE = 99
@@ -132,9 +132,9 @@ def cover(picture, world, scale):
 PAGE = {"wide": dict(across=1280, at=[652], size=66, shadow=(0.38, 0.6)), "tall": dict(across=720, at=[880, 972], size=88, shadow=(0.36, 0.6))}
 
 
-def say(shape, lines, when):
+def say(shape, lines, when, size=None):
     """Every word of the film stands in the same place: low in the middle, clear of what the phone apps lay over a picture."""
-    page, made = PAGE[shape], []
+    page, made = dict(PAGE[shape], **({"size": size} if size else {})), []
     for n, (line, start, end) in enumerate(lines):
         row = sum(when(begin) < when(end) and when(start) < when(stop) for _, begin, stop in lines[:n])
         size = min(page["size"], page["size"] * 0.9 * page["across"] / type_of("SemiBold", page["size"]).getlength(line))
@@ -158,7 +158,11 @@ def clip(entry, shape, folder, size):
     take = Take(folder / f"{entry['take']}-{shape}.mkv")
     takes = [take] + ([Take(folder / f"{entry['take']}-{shape}-theirs.mkv")] if entry.get("mix") else [])
     when = take.when
-    said, shade, shadow = say(shape, entry.get("words", ()), when), [(when(a), when(b)) for _, a, b in entry.get("words", ())], entry["shadow"][shape] if "shadow" in entry else PAGE[shape]["shadow"]
+    said, shade, shadow = say(shape, entry.get("words", ()), when, entry.get("size")), [(when(a), when(b)) for _, a, b in entry.get("words", ())], entry["shadow"][shape] if "shadow" in entry else PAGE[shape]["shadow"]
+    for names, begin, press, stop in entry.get("keys", ()):
+        across, tall = PAGE[shape]["across"], 58 if shape == "wide" else 76
+        said += keys(names, across / 2, PAGE[shape]["at"][0] - entry["size"] * 0.78 - tall * 1.5, tall, when(begin), when(press), when(stop), across)
+        shade.append((when(begin), when(stop)))
     if entry.get("card"):
         at = when(entry["card"])
         said, shade, shadow = said + card(shape, at, entry.get("brief")), [(at - 0.3, LATE)], (0.12, 0.5)

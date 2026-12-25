@@ -158,6 +158,45 @@ def words(line, x, y, size, start, end, weight="SemiBold", tight=-0.035, anchor=
     return made
 
 
+class Key(Sprite):
+    """One key of a keyboard: it stands on its edge, goes down when the desktop gets the same key, and comes back up."""
+
+    def __init__(self, face, dark, x, y, wide, start, end, press, pinned, deep):
+        super().__init__(face, x, y, wide, start, end, rise=deep * 3, pinned=pinned)
+        self.up, self.down = self.image, Sprite(dark, x, y, wide).image
+        self.press, self.deep = press, deep
+
+    def lay(self, frame, view, now):
+        since = now - self.press
+        low = min(1, max(0, since / 0.05 + 1)) * (1 - settle(since - 0.2, 0.3))
+        image, y = self.down if low > 0.5 else self.up, self.y
+        if image is not self.image:
+            self.image, self.last = image, (None, None)
+        self.y = y + self.deep * low
+        super().lay(frame, view, now)
+        self.y = y
+
+
+def keys(names, x, y, tall, start, press, end, pinned, sharp=4):
+    """A row of keys around x, their tops at y, pressed one just after the other."""
+    unit, deep = tall * sharp, round(tall * 0.09)
+    font, gap = type_of("SemiBold", round(unit * 0.42)), tall * 0.16
+    sizes = [max(unit, round(font.getlength(name) + unit * 0.72)) for name in names]
+    x, made = x - (sum(sizes) / sharp + gap * (len(names) - 1)) / 2, []
+    for n, (name, wide) in enumerate(zip(names, sizes)):
+        faces = []
+        for tone in ("#f6f9f8", "#c9d3d0", "#8d9a96"):
+            cap = Image.new("RGBA", (wide, unit), (0, 0, 0, 0))
+            ImageDraw.Draw(cap).rounded_rectangle([0, 0, wide - 1, unit - 1], round(unit * 0.22), fill=tone)
+            ImageDraw.Draw(cap).text((wide / 2, unit * 0.655), name, font=font, fill="#15191a", anchor="ms")
+            faces.append(cap)
+        face, dark, edge = faces
+        begin, down = start + n * 0.05, press + n * 0.035
+        made += [Sprite(edge, x, y + deep, wide / sharp, begin, end, rise=deep * 3, pinned=pinned), Key(face, dark, x, y, wide / sharp, begin, end, down, pinned, deep)]
+        x += wide / sharp + gap
+    return made
+
+
 def shade(frame, clip, now):
     """The picture gets quieter under the words, and only while they are there."""
     deep = max((settle(now - start, 0.8) * (1 - min(1, max(0, (now - end) / 0.25))) for start, end in clip["shade"]), default=0)

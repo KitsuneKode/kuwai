@@ -107,7 +107,7 @@ VIM = ("vim.o.termguicolors=true vim.o.number=true vim.o.laststatus=0 vim.o.cmdh
 MIDDLE = {"moon-reeds-dark": 0.26}
 
 
-def dress(s, look="water-eaves-light"):
+def dress(s, look="water-eaves-light", fox="lively"):
     """The desktop before the camera starts: one of kuwai's own pictures, or one of its themes."""
     s.sample_news()
     if look not in PACKS:
@@ -127,7 +127,7 @@ def dress(s, look="water-eaves-light"):
     s.jail("awww-daemon", "--format", "xrgb")
     s.wait(0.6)
     first = f"kuwai look theme {look}" if look in PACKS else "kuwai look set-wallpaper /home/sbx/own.webp; kuwai appearance dark"
-    say(s, f"{first}; kuwai look app kitty on; kuwai look app neovim on; kuwai set notchFox lively; kuwai notifs clear", 90)
+    say(s, f"{first}; kuwai look app kitty on; kuwai look app neovim on; kuwai set notchFox {fox}; kuwai notifs clear", 90)
     conf = s.home / ".config/kitty/kitty.conf"
     conf.write_text(KITTY + conf.read_text())
 

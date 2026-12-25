@@ -1,0 +1,32 @@
+---
+import type { Explainer } from "../lib/explainers";
+interface Props { of: Explainer }
+const { of: it } = Astro.props;
+const shapes = it.tall ? ["wide", "tall"] : ["wide"];
+const at = (shape: string) => `/media/guides/${it.id}${shape === "tall" ? "-tall" : ""}`;
+---
+<figure class:list={["explainer", { both: it.tall }]}>
+  {shapes.map((shape) => (
+    <video class={shape} src={`${at(shape)}.mp4`} width={shape === "tall" ? 1080 : 1920} height={shape === "tall" ? 1920 : 1080} controls playsinline preload="none"
+      poster={it.tall ? undefined : `${at(shape)}.webp`} style={it.tall ? `background-image:url(${at(shape)}.webp)` : undefined} aria-label={it.description}>
+      <track kind="captions" src={`${at(shape)}.vtt`} srclang="en" label="English" />
+    </video>
+  ))}
+  <figcaption>{it.note}</figcaption>
+  <details>
+    <summary>Read what happens</summary>
+    {it.transcript!.map((line) => <p>{line}</p>)}
+  </details>
+</figure>
+<style>
+  .explainer { display: grid; gap: var(--space-sm); margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+  video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: var(--radius-r3); background: #0c0d0e center / cover; }
+  .tall { display: none; }
+  figcaption, details { max-width: 70ch; line-height: 1.45; }
+  summary { width: fit-content; min-height: 24px; cursor: pointer; color: var(--color-ink); }
+  details p { max-width: 70ch; margin-top: 8px; color: var(--color-ink-2); font-size: inherit; line-height: 1.45; }
+  @media (max-width: 40rem) and (orientation: portrait) {
+    .both .wide { display: none; }
+    .both .tall { display: block; aspect-ratio: 9 / 16; width: min(100%, 78svh * 9 / 16); margin-inline: auto; }
+  }
+</style>
