@@ -79,6 +79,7 @@ is listed here.
 
 ### Fixed
 - Changing the theme or the font no longer closes a kitty window that is just opening.
+
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing
