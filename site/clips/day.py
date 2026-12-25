@@ -314,6 +314,9 @@ def undo(s):
 
 @shot("15:12:10", look="paper-fold-light")
 def slow(s):
+    shim = Path(f"{s.run}.d/shims/cat")
+    shim.write_text('#!/bin/sh\ncase "$1" in /proc/uptime) echo "15120.00 0.00";; *) exec /usr/bin/cat "$@";; esac\n')
+    shim.chmod(0o755)
     away(s)
     s.wait(2)
     s.roll()
@@ -446,11 +449,11 @@ def nine(s):
     s.ipc("test", "fox", "rest")
     s.mark("rest")
     s.wait(1.1)
-    s.glide(s.w / 2 - 200, 116, 520)
-    s.wait(0.5)
+    s.glide(s.w / 2 - 150, 112, 520)
+    s.wait(1.15)
     s.mark("wind")
-    for x, ms in ((s.w / 2 + 190, 300), (s.w / 2 - 170, 330)):
-        s.glide(x, 122, ms)
-        s.wait(0.12)
+    for x, y, ms in ((s.w / 2 + 150, 84, 260), (s.w / 2 - 150, 92, 300)):
+        s.glide(x, y, ms)
+        s.wait(0.2)
     s.glide(s.w / 2 - 190, 134, 500)
     s.wait(2.8)
