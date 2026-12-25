@@ -42,14 +42,28 @@ class LockListsNeverRebuildInADestructor(unittest.TestCase):
         self.assertIn("onShownGroupsChanged: Qt.callLater(stack.syncModel)", notifs)
 
 
-class SaverClockIsMeasuredByItsInk(unittest.TestCase):
-    def test_the_digit_cells_come_from_the_drawn_font(self):
-        face = read("shell/components/ClockFace.qml")
-        self.assertIn('text: "0123456789"', face)
-        self.assertRegex(face, r"lift: inkPad - Math\.floor\(hours\.baselineOffset \+ ink\.y\)")
-        self.assertEqual(face.count("readonly property rect inkBox"), 3)
-        stage = read("tests/ui/rehearse.qml")
-        self.assertIn("item.parent.inkBox !== undefined", stage)
+class OneClockOnThreeScreens(unittest.TestCase):
+    def test_the_login_and_the_saver_draw_the_locks_clock(self):
+        stand = read("shell/modules/lock/LockStand.qml")
+        self.assertIn("LockClock {", stand)
+        self.assertIn("Faces.drawn(Settings.lockFace, Settings.lockFaceLook", stand)
+        for path in ("shell/modules/lock/LockFace.qml", "shell/modules/lock/LockStand.qml"):
+            for shared in ("Faces.clockPx(", "Faces.placeOf(", "Faces.dateScaleOf("):
+                self.assertIn(shared, read(path))
+        for path in ("shell/modules/lock/GreeterView.qml", "shell/modules/screensaver/SaverClock.qml"):
+            self.assertIn("LockStand {", read(path))
+            self.assertIn("stand.spot" if "Saver" in path else "spot.x", read(path))
+
+    def test_the_password_block_is_one_component(self):
+        for path in ("shell/modules/lock/GreeterView.qml", "shell/modules/lock/LockView.qml"):
+            source = read(path)
+            self.assertIn("LockEntry {", source)
+            self.assertIn("Theme.lockEntryFoot", source)
+            self.assertNotIn("PasswordPill {", source)
+
+    def test_the_login_screen_gets_the_chosen_face(self):
+        sync = read("greeter/sync")
+        self.assertIn('"lockFace","lockFaceLook"', sync)
 
     def test_the_saver_has_scenes_at_both_sizes(self):
         scenes = read("tests/ui/scenes.json")

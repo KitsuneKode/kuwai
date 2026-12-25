@@ -94,6 +94,16 @@ describe('keys from the password', () => {
   });
 });
 
+test('Right opens a card to read, Left or Esc closes it, nothing else does', () => {
+  expect(K.fold(press(KEY.Right), false)).toBe(true);
+  expect(K.fold(press(KEY.Left), false)).toBe(null);
+  expect(K.fold(press(KEY.Escape), false)).toBe(null);
+  expect(K.fold(press(KEY.Left), true)).toBe(false);
+  expect(K.fold(press(KEY.Escape), true)).toBe(false);
+  expect(K.fold(press(KEY.Right), true)).toBe(null);
+  expect(K.fold(press(KEY.Right, '', MOD.Control), false)).toBe(null);
+});
+
 test('the player has one tab stop, and arrows skip what it cannot do', () => {
   expect(K.stop(1, [true, true, true], 1)).toBe(1);
   expect(K.stop(2, [true, true, false], 1)).toBe(1);

@@ -12,6 +12,7 @@ LockCorner 1.0 LockCorner.qml
 LockCover 1.0 LockCover.qml
 LockDepthLayer 1.0 LockDepthLayer.qml
 LockDigits 1.0 LockDigits.qml
+LockEntry 1.0 LockEntry.qml
 LockEvent 1.0 LockEvent.qml
 LockFace 1.0 LockFace.qml
 LockHeard 1.0 LockHeard.qml
@@ -24,6 +25,7 @@ LockPicture 1.0 LockPicture.qml
 LockPower 1.0 LockPower.qml
 LockPowerRow 1.0 LockPowerRow.qml
 LockRest 1.0 LockRest.qml
+LockStand 1.0 LockStand.qml
 LockTransport 1.0 LockTransport.qml
 LockView 1.0 LockView.qml
 LoginArrival 1.0 LoginArrival.qml

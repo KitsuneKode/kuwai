@@ -12,6 +12,7 @@ export const mailApps = /\b(gmail|mail|thunderbird|betterbird|evolution|geary|km
 export const textApps = /\b(sms|messages|kde ?connect|kdeconnect)\b/i;
 export const webApps = /\b(firefox|librewolf|floorp|zen|ardia|chrom(e|ium)|brave|vivaldi|opera|microsoft edge|epiphany|gnome web|falkon|qutebrowser)\b/i;
 export const LOCK_GLANCE = 96;
+export const LOCK_READ = 600;
 
 /** @param {PrivacyItem} item @returns {boolean} */
 export function personal(item) {
@@ -40,6 +41,12 @@ export function glance(text, max) {
     const cap = max || LOCK_GLANCE;
     const line = String(text || "").replace(/\s+/g, " ").trim();
     return line.length > cap ? line.slice(0, cap - 1).trim() + "…" : line;
+}
+
+/** @param {unknown} text @returns {string} */
+export function reading(text) {
+    const lines = String(text || "").split(/\r?\n/).map(l => l.replace(/\s+/g, " ").trim()).filter(l => l !== "").join("\n");
+    return lines.length > LOCK_READ ? lines.slice(0, LOCK_READ - 1).trim() + "…" : lines;
 }
 
 /** @param {unknown} list @returns {string[]} */

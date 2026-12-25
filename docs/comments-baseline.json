@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5238,
+  "total_comment_lines": 5220,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -109,7 +109,7 @@
     "shell/modules/lock/ClockGround.qml": 20,
     "shell/modules/lock/Farewell.qml": 24,
     "shell/modules/lock/GoodbyeOverlay.qml": 3,
-    "shell/modules/lock/GreeterView.qml": 46,
+    "shell/modules/lock/GreeterView.qml": 28,
     "shell/modules/lock/HoldButton.qml": 6,
     "shell/modules/lock/Lock.qml": 47,
     "shell/modules/lock/LockCorner.qml": 9,

@@ -341,7 +341,7 @@ describe("press, keys and origin", () => {
     expect(src).not.toMatch(/\/\/|\/\*/);
     const cards = read("shell/modules/lock/LockNotifs.qml");
     expect(cards).toMatch(/Pressable \{\s*id: face\s*row: true/);
-    expect(cards).toMatch(/onActivated: stack\.tapped\(card\.item\)/);
+    expect(cards).toMatch(/onActivated: if \(!stack\.fresh\) stack\.tapped\(card\.item\)/);
   });
 
   const tray = (/** @type {boolean} */ reduce) => {

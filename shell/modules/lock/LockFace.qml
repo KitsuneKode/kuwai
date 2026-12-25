@@ -51,10 +51,9 @@ Item {
 
     readonly property int fullPx: Faces.clockPx(look, width, height, Theme.textScale, clock.perPx)
     readonly property int clockPx: Math.round(fullPx * stand.scale)
-    readonly property real dateScale: Math.max(1, Math.min(1.5, clockPx / 180))
+    readonly property real dateScale: Faces.dateScaleOf(clockPx)
     readonly property real gap: Math.round(clockPx * 0.09) + Theme.s2
     readonly property real blockH: (dateLine.visible ? dateLine.height + gap : 0) + clock.height
-    readonly property bool centered: look.place === "middle" && !day && !listening
     readonly property real restTop: height * Faces.topOf(look, portrait)
     readonly property var cutout: look.face === "behind" && wall !== "" ? LockDepth.of(wall) : null
     readonly property var stand: {
@@ -65,9 +64,10 @@ Item {
     }
     readonly property bool deep: stand.deep
     readonly property var drift: night ? Faces.wander(now.getHours() * 60 + now.getMinutes(), 2 * Theme.s5) : ({ x: 0, y: 0 })
-    readonly property real side: Math.round(Math.max(Theme.s5, width * 0.08))
-    readonly property real clockX: (day && !portrait ? side : (width - clock.width) / 2) + drift.x
-    readonly property real clockY: Math.round(look.face === "behind" ? stand.y * height : restTop - (centered ? blockH / 2 : 0) + blockH - clock.height) + drift.y
+    readonly property real side: Faces.sideOf(width, Theme.s5)
+    readonly property var spot: Faces.placeOf(look, { width: width, height: height }, { width: clock.width, height: blockH }, Theme.s5)
+    readonly property real clockX: spot.x + drift.x
+    readonly property real clockY: Math.round(look.face === "behind" ? stand.y * height : spot.y + blockH - clock.height) + drift.y
     readonly property real blockTop: clockY - (blockH - clock.height)
     readonly property real blockFoot: clockY + clock.height + (line.visible ? line.height + gap : 0)
     readonly property var clockPick: ClockPalette.clockInk({ mode: Settings.lockClockColor, accent: Theme.accent, mood: ground.mood, bright: ground.bright, dim: ground.dim, base: dim, most: ground.most, rich: Faces.hero(look) })
@@ -207,18 +207,22 @@ Item {
                 : Math.max(face.listening ? 0 : Math.round(face.height * 0.46), face.blockFoot + Theme.s5)
             width: Theme.sp(430)
             spacing: Theme.s3
-            LockEvent { id: nextEvent; anchors.horizontalCenter: parent.horizontalCenter; allowed: !face.day && face.look.event === "on"; sample: face.sample; now: face.now.getTime(); plate: face.plate }
+            move: Transition {
+                enabled: face.awake && !Theme.reduceMotion
+                NumberAnimation { property: "y"; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            }
+            LockEvent { id: nextEvent; anchors.horizontalCenter: parent.horizontalCenter; allowed: !face.day && face.look.event === "on" && !notifs.open; sample: face.sample; now: face.now.getTime(); plate: face.plate }
             LockCover {
                 id: cover
                 anchors.horizontalCenter: parent.horizontalCenter
-                visible: face.listening
+                visible: face.listening && !notifs.open
                 player: face.listening ? heard.player : null
                 art: face.sample ? "" : Media.safeArt
                 side: Math.round(Math.min(face.height * 0.36, face.width * 0.6))
                 ink: face.ink
                 onEnded: face.ended()
             }
-            LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; allowed: face.look.music === "on" && !face.listening; sample: face.sample; plate: face.plate; live: face.shown && face.awake && !face.sample; onEnded: face.ended() }
+            LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; allowed: face.look.music === "on" && !face.listening && !notifs.open; sample: face.sample; plate: face.plate; live: face.shown && face.awake && !face.sample; onEnded: face.ended() }
             LockNotifs {
                 id: notifs
                 anchors.horizontalCenter: parent.horizontalCenter

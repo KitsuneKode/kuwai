@@ -7,6 +7,16 @@ is listed here.
 
 ## Unreleased
 
+### One lock screen, one login, one screensaver
+- The login screen and the screensaver use the clock you chose for the lock
+  screen, the same size and in the same place, so nothing jumps between them.
+  Your picture and the password sit where the lock screen has them.
+- Notifications on the lock screen open into a list you can scroll. A card's
+  arrow opens the message right there, with the earlier ones from the same
+  conversation. Chats and codes stay hidden until you unlock.
+- "Clear all" clears what may be cleared while locked, and "Undo" brings it
+  back.
+
 ### The assistant uses the agent you already have
 - The assistant can answer with your ChatGPT account, through Codex, or with
   OpenCode and its free models. A model on this computer still works, and sends

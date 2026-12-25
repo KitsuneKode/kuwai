@@ -1,31 +1,21 @@
-// What the login screen shows (greeter.qml). Everything on one axis, as the
-// Mac's login has it: the date, the big clock and a greeting at the top
-// centre (where the lock screen puts its clock), you at the bottom centre
-// (your picture, your name, "Press any key to log in"), and under you a
-// quiet row of sleep / restart / shut down, each held to act (HoldButton),
-// then a goodbye (Farewell). The status sits in the top-right corner
-// (LockCorner). The picture is sharp at rest: it's art. The first key or
-// click focuses it, in place: the picture blurs and dims, the clock steps
-// back, your picture grows and the password pill takes the hint's place.
-// Left empty for 20 s, or on Esc, it settles back.
-//
-// Motion: once per boot the picture comes up out of black and the rest
-// rises in a short stagger. Logging in, your picture opens into your
-// desktop's wallpaper with a welcome over it, which is where the session
-// starts. A wrong password shakes the pill and flashes the ring around your
-// picture red. Reduced motion keeps only the fades.
+// What the login screen shows (greeter.qml): the lock screen's own clock
+// (LockStand) and password block (LockEntry) where the lock has them, so
+// logging in and unlocking are one screen. Its own: the picture's breath, the
+// power row in the corner, each held to act (HoldButton), then a goodbye
+// (Farewell), and your picture opening into your desktop's wallpaper. Left
+// empty for 20 s, or on Esc, it settles back.
 //
 // `lock` carries the state (greeter.qml): password, checking, error,
 // failures, leaving, farewell, submit(), name, face, wallpaper, desktopWall,
 // accent, power(action), powered().
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 import qs.config
 import qs.components
 import "../../services/powerActions.mjs" as Actions
 import "greeterLook.mjs" as Look
 import "clockPalette.mjs" as ClockPalette
+import "lockFaces.mjs" as Faces
 
 Item {
     id: view
@@ -38,13 +28,11 @@ Item {
     readonly property var clockPick: ClockPalette.clockInk({ mode: Settings.lockClockColor, accent: accent, mood: topGround.mood, bright: topGround.bright, dim: topGround.dim, base: topGround.base, most: topGround.most })
     readonly property color clockInk: Qt.rgba(clockPick.r, clockPick.g, clockPick.b, 1)
     readonly property real move: Theme.reduceMotion ? 0 : 1
-    readonly property real topShade: 0.42
-    readonly property real topReach: 0.42
+    readonly property real dimmed: Faces.dimOf(stand.look.dim)
     readonly property real bottomShade: 0.55
     readonly property real bottomReach: 0.45
-    readonly property date now: clockFace.now
-    readonly property int hour: now.getHours()
-    readonly property string greeting: hour < 5 ? "Up late" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"
+    readonly property date now: stand.now
+    readonly property alias entry: you.field
     property string look: Look.look(view.lock.look)
     readonly property bool caustic: look === "caustic"
     readonly property real restFrost: 0.4
@@ -53,8 +41,8 @@ Item {
         const c = Look.coverCrop(img.implicitWidth, img.implicitHeight, width, height);
         return Qt.vector4d(c.x, c.y, c.z, c.w);
     }
-    readonly property rect clockBox: Qt.rect(clockFace.x, clockFace.y + lift(tClock), clockFace.width, clockFace.height)
-    readonly property rect pillBox: Qt.rect((width - entry.pillWidth) / 2, you.y + pillSlot.y + lift(tHint), entry.pillWidth, entry.pillHeight)
+    readonly property rect clockBox: Qt.rect(stand.x, stand.y + lift(tClock), stand.width, stand.height)
+    readonly property rect pillBox: Qt.rect(you.pillBox.x, you.pillBox.y + lift(tHint), you.pillBox.width, you.pillBox.height)
 
     property int rippleSlot: 3
     property real age0: 1
@@ -91,10 +79,9 @@ Item {
     // One critically damped spring for every shared move, so the clock and
     // you travel as one gesture; `fp` is where things are (snaps under
     // reduced motion), `f` how visible.
-    Spring { id: focusSpring; tier: Theme.springSlow; target: view.asking || view.lock.checking || view.lock.error !== "" ? 1 : 0 }
+    Spring { id: focusSpring; tier: Theme.surfaceIn; target: view.asking || view.lock.checking || view.lock.error !== "" ? 1 : 0 }
     readonly property real f: Math.max(0, Math.min(1, focusSpring.value))
     readonly property real fp: move ? focusSpring.value : (asking || view.lock.checking || view.lock.error !== "" ? 1 : 0)
-    function mix(a, b, t) { return a + (b - a) * t; }
 
     // ── Choreography ─────────────────────────────────────────────────────
     property real tWall: 0
@@ -222,14 +209,7 @@ Item {
         }
         // Shade where the words sit: the clock at the top, you at the
         // bottom; all of it, a touch, when asking.
-        Rectangle {
-            anchors { left: parent.left; right: parent.right; top: parent.top }
-            height: parent.height * view.topReach
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, view.topShade) }
-                GradientStop { position: 1; color: "transparent" }
-            }
-        }
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, view.dimmed) }
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: parent.height * view.bottomReach
@@ -242,144 +222,56 @@ Item {
         ClockGround {
             id: topGround
             anchors.fill: parent
-            source: wall.source; ink: view.clockInk; face: clockFace; want: Math.max(Theme.lockSmallWant, ClockPalette.TARGET)
-            base: view.topShade * Math.max(0, 1 - (zone.y + zone.height) / view.topReach)
+            source: wall.source; ink: view.clockInk; want: Math.max(Theme.lockSmallWant, ClockPalette.TARGET)
+            base: view.dimmed
+            area: Qt.rect(stand.x, stand.y, stand.width, stand.height)
         }
         ClockGround {
             id: bottomGround
             anchors.fill: parent
             source: wall.source; ink: view.tint; edge: Qt.BottomEdge; want: Theme.lockSmallWant
-            area: Qt.rect(Math.min(you.x, power.x), you.y, Math.max(you.x + you.width, power.x + power.width) - Math.min(you.x, power.x), view.height - you.y)
+            area: Qt.rect(you.x, Math.min(you.y, power.y), power.x + power.width - you.x, view.height - Math.min(you.y, power.y))
             base: view.bottomShade * Math.max(0, Math.min(1, (zone.y - (1 - view.bottomReach)) / view.bottomReach))
         }
     }
 
-    // ── The clock, top centre (where the lock screen has it) ─────────────
-    // Asking, it only steps back a little: nothing travels across the screen.
-    ClockFace {
-        id: clockFace
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round(view.height * Theme.lockClockTop)
-        transformOrigin: Item.Top
-        scale: view.mix(1, 0.9, view.fp)
-        opacity: view.shown(view.tClock) * view.mix(1, 0.85, view.f)
-        transform: Translate { y: view.lift(view.tClock) }
+    LockStand {
+        id: stand
+        areaW: view.width
+        areaH: view.height
+        x: Math.round(aside ? spot.x : (view.width - width) / 2)
+        y: Math.round(spot.y)
+        opacity: view.shown(view.tClock)
         ink: view.clockInk
-        screenH: view.height
-        longDate: true
-        Label {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: view.greeting
-            size: Theme.tLockBody; weight: Theme.wMedium
-            color: Qt.alpha(view.clockInk, Theme.lockHintAlpha)
-            opacity: 1 - view.f
-        }
+        transform: [
+            Scale { origin.x: stand.width / 2; xScale: 1 - view.fp * 0.12 * view.move; yScale: xScale },
+            Translate { y: view.lift(view.tClock) - view.fp * 24 * view.move }
+        ]
     }
 
-    // ── You, bottom centre: always there; asking, the pill takes the hint's place
-    Column {
+    LockEntry {
         id: you
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: power.top; bottomMargin: Math.round(view.height * 0.05) }
-        spacing: 0
+        readonly property bool crowded: power.x < x + width + Theme.s5
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.max(Math.round(view.height * Theme.lockEntryFoot), crowded ? power.height + 2 * Theme.s5 : 0) }
         opacity: view.shown(view.tHint)
         transform: Translate { y: view.lift(view.tHint) }
-
-        Item {
-            id: avatar
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 96; height: 96
-            transformOrigin: Item.Bottom
-            scale: view.mix(0.72, 1, view.fp)
-            // The ring: the accent while greetd checks, breathing; a wrong
-            // password flashes it red once.
-            property real miss: 0
-            SequentialAnimation {
-                id: missFlash
-                NumberAnimation { target: avatar; property: "miss"; to: 1; duration: Theme.kickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                NumberAnimation { target: avatar; property: "miss"; to: 0; duration: Theme.flashFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-            }
-            Connections { target: view.lock; function onFailuresChanged() { missFlash.restart(); } }
-            Rectangle {
-                id: authRing
-                anchors.centerIn: parent
-                width: parent.width + avatar.miss * 8 * view.move; height: width
-                radius: width / 2
-                color: "transparent"
-                border.width: 2 + avatar.miss
-                border.color: Qt.tint(view.lock.checking ? view.accent : Theme.edge(3), Qt.alpha(Theme.red, avatar.miss))
-                Behavior on border.color { enabled: avatar.miss === 0; ColorAnimation { duration: Theme.colorMs } }
-                SequentialAnimation on opacity {
-                    running: view.lock.checking && !Theme.reduceMotion
-                    loops: Animation.Infinite
-                    onRunningChanged: if (!running) authRing.opacity = 1
-                    NumberAnimation { to: 0.35; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                    NumberAnimation { to: 1; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                }
-            }
-            ClippingRectangle {
-                anchors.centerIn: parent
-                width: 88; height: 88; radius: width / 2
-                color: Qt.alpha(view.accent, 0.5)
-                Label {
-                    anchors.centerIn: parent
-                    visible: face.status !== Image.Ready
-                    text: view.lock.name.charAt(0).toUpperCase()
-                    size: Theme.tLockInitial; weight: Theme.wSemibold
-                    color: "white"
-                }
-                Image {
-                    id: face
-                    anchors.fill: parent
-                    source: view.lock.face ? "file://" + view.lock.face : ""
-                    sourceSize: Qt.size(176, 176)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                }
-            }
-        }
-        Item { width: 1; height: 12 }
-        Label {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: view.lock.name
-            size: Theme.tLockName; weight: Theme.wSemibold
-            color: "white"
-        }
-        Item { width: 1; height: 16 }
-        Item {
-            id: pillSlot
-            anchors.horizontalCenter: parent.horizontalCenter
-            // Room for the pill and its line (Caps Lock, a wrong password)
-            // underneath, so either showing moves nothing.
-            width: Theme.sp(Theme.lockPillW); height: Math.max(Theme.sp(76), entry.implicitHeight)
-            Label {
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Math.round((entry.pillHeight - height) / 2) }
-                opacity: Math.max(0, 1 - view.f * 2.5)
-                visible: opacity > 0.01
-                text: "Press any key to log in"
-                size: Theme.tLockBody; weight: Theme.wMedium
-                color: Qt.alpha(view.tint, Theme.lockHintAlpha)
-            }
-            PasswordPill {
-                id: entry
-                anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
-                opacity: view.f
-                scale: 0.96 + 0.04 * Math.min(1, view.fp)
-                lock: view.lock
-                preview: view.preview
-                asking: view.asking
-                accent: view.accent
-                onActivity: view.ask()
-                onDismissed: view.asking = false
-            }
-        }
+        lock: view.lock
+        preview: view.preview
+        asking: view.asking
+        ask: view.f
+        tint: view.tint
+        accent: view.accent
+        words: "Press any key to log in"
+        placeholder: view.lock.challenge || "Enter password"
+        onActivity: view.ask()
+        onDismissed: view.asking = false
     }
 
-    // ── Sleep, restart, shut down: held, a quiet row under you ───────────
     Row {
         id: power
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Math.round(parent.height * 0.035) }
-        spacing: 30
-        opacity: view.shown(view.tPower) * view.mix(0.75, 1, view.f)
+        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 26; bottomMargin: Theme.s5 }
+        spacing: Theme.s5
+        opacity: view.shown(view.tPower) * (0.75 + 0.25 * view.f)
         transform: Translate { y: view.lift(view.tPower) }
         HoldButton { id: sleepBtn; glyph: Actions.ACTIONS.sleep.glyph; label: Actions.ACTIONS.sleep.label; verb: Actions.ACTIONS.sleep.verb; accent: view.accent; onFired: view.lock.power("suspend"); onConfirmRequested: view.confirmPower(sleepBtn, "suspend") }
         HoldButton { id: restartBtn; glyph: Actions.ACTIONS.reboot.glyph; label: Actions.ACTIONS.reboot.label; verb: Actions.ACTIONS.reboot.verb; accent: view.accent; onFired: view.lock.power("reboot"); onConfirmRequested: view.confirmPower(restartBtn, "reboot") }
@@ -442,7 +334,7 @@ Item {
                 view.ask();
                 return;
             }
-            view.revealAt = avatar.mapToItem(view, avatar.width / 2, avatar.height / 2);
+            view.revealAt = you.picture.mapToItem(view, you.picture.width / 2, you.picture.height / 2);
             outro.start();
             if (desk.status === Image.Ready || !view.lock.desktopWall) reveal.start();
         }
@@ -480,19 +372,15 @@ Item {
         property real seed: view.seed
         fragmentShader: Qt.resolvedUrl("../../shaders/greeter_breath.frag.qsb")
     }
-    ClippingRectangle {
+    Avatar {
         x: view.revealAt.x - width / 2; y: view.revealAt.y - height / 2
-        width: 88; height: 88; radius: 44
-        color: "transparent"
+        width: you.picture.width; height: width
         visible: view.tReveal > 0
         opacity: 1 - Math.min(1, view.tReveal * 4)
-        Image {
-            anchors.fill: parent
-            source: face.source
-            sourceSize: Qt.size(176, 176)
-            asynchronous: true
-            fillMode: Image.PreserveAspectCrop
-        }
+        path: you.picture.path
+        name: view.lock.name
+        user: view.lock.name
+        tint: view.tint
     }
     // The welcome, over your wallpaper as it opens.
     LoginWelcome {

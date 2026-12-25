@@ -324,16 +324,17 @@ is the same rule as the component, for tools that judge wallpapers
 
 ## The clock face on the three screens
 
-The lock, the login and the screensaver draw their date, digits and glance
-lines with one component (`shell/components/ClockFace.qml`, its lines made of
-`ClockChip`), each at its own scale (the saver's is `Theme.saverClockScale`).
+The lock, the login and the screensaver draw one clock: the chosen lock face's
+(`LockClock`), sized and placed by `lockFaces.mjs` (`clockPx`, `placeOf`), so
+going from one to another moves nothing. The lock sets it in `LockFace`, the
+other two in `LockStand`. The password block is one component too (`LockEntry`).
 The lock and login scenes stage it at 100, 120 and 200 % with the rest of the
 run: `lock/glance` (weather and Focus on a bright wallpaper) and
 `greeter/bright-wall` (the login over the same bright picture, 1920 x 1080: a
 screen scene may carry a `size`). Both read their ground from `ClockGround`,
-which samples the wallpaper once and takes its zone from the face's own size.
+which samples the wallpaper once and takes its zone from the clock's own box.
 
-The screensaver is not a scene. `bin/kuwai-ui-test --case saver --backend x11
+The screensaver has `saver/*` scenes as well. `bin/kuwai-ui-test --case saver --backend x11
 --text-scale 1|1.2|2 --output DIR` stages `SaverClock` over a painted wallpaper
 (`clock-full.png`, `clock-bare.png`, `clock-long.png`) and fails when the face
 does not fit the screen.

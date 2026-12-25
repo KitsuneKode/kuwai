@@ -97,6 +97,40 @@ ShellRoot {
             key(Qt.Key_Down, field);
             fake.password = "";
         }
+        function whole() {
+            const kept = Notifs.items.slice();
+            Notifs.undo = null;
+            Notifs.stageItems(Array.from({ length: 12 }, (_, i) => ({ nid: 50 + i, time: Date.now() - 1000 * (i + 1), app: "Files", title: "N" + i, body: "line\n".repeat(40) + "end " + i, groupKey: "w" + i, hasDefault: true })));
+            t.wait(300);
+            const list = view.notifs;
+            want("three at first", list.shownGroups.length <= 3, true);
+            list.unfold(0);
+            t.wait(500);
+            want("then all of them", list.shownGroups.length, 12);
+            want("inside the room there is", list.height <= list.room + 1, true);
+            want("the first card", at, "Files: N0");
+            key(Qt.Key_Right, "Files: N0");
+            t.wait(400);
+            want("Right opens it", list.reading, "w0");
+            want("still inside the room", list.height <= list.room + 1, true);
+            key(Qt.Key_Escape, "Files: N0");
+            want("Esc closes it first", list.reading, "");
+            key(Qt.Key_End, "Files: N11");
+            key(Qt.Key_Home, "Files: N0");
+            list.clearAll();
+            t.wait(400);
+            want("Clear all", Notifs.items.length, 0);
+            want("the keyboard goes home", at, field);
+            want("and says how to take it back", list.undoable, 12);
+            Notifs.undoClear();
+            t.wait(300);
+            want("Undo", Notifs.items.length, 12);
+            list.open = false;
+            Notifs.items = kept;
+            Notifs.undo = null;
+            t.wait(300);
+            key(Qt.Key_Escape, field);
+        }
         function menu() {
             key(Qt.Key_Backtab, "Power", Qt.ShiftModifier);
             t.wait(400);
@@ -111,6 +145,7 @@ ShellRoot {
             key(Qt.Key_Tab, field);
             key(Qt.Key_Backtab, "Power", Qt.ShiftModifier);
             key(Qt.Key_Down, "Turn off screens");
+            key(Qt.Key_Backtab, "Cleared 1 · Undo", Qt.ShiftModifier);
             key(Qt.Key_Backtab, "Files: First", Qt.ShiftModifier);
             key(Qt.Key_Escape, field);
         }
@@ -195,7 +230,7 @@ ShellRoot {
             interval: 1500
             onTriggered: {
                 scene.requestActivate();
-                for (const part of ["counted", "groups", "menu", "confirming", "vanishing", "dark"]) {
+                for (const part of ["counted", "groups", "menu", "whole", "confirming", "vanishing", "dark"]) {
                     if (scene.issue === "") scene[part]();
                     if (scene.issue !== "") { scene.issue = part + ", " + scene.issue; break; }
                 }

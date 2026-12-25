@@ -184,6 +184,8 @@ Item {
     }
 
     readonly property alias face: face
+    readonly property alias entry: unlockBox.field
+    readonly property alias hint: unlockBox.hint
     readonly property Item notifs: face.notifs
     LockFace {
         id: face
@@ -267,61 +269,23 @@ Item {
 
         // ── Unlock ───────────────────────────────────────────────────────────
         Spring { id: ask; tier: Theme.surfaceIn; target: view.asking || view.lock.checking || view.lock.error !== "" ? 1 : 0 }
-        Item {
+        LockEntry {
             id: unlockBox
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Math.round(parent.height * 0.08)
-            width: Theme.sp(Theme.lockPillW); height: Math.max(Theme.sp(76), entry.implicitHeight)
-
-            Rectangle {
-                anchors.centerIn: hint
-                width: hint.width + Theme.s5; height: hint.height + Theme.s3
-                radius: height / 2
-                opacity: hint.opacity
-                visible: hint.visible && view.hintPlate > 0.005
-                color: Qt.alpha(Theme.glassBlack, view.hintPlate)
-            }
-            Label {
-                id: hint
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                opacity: Math.max(0, 1 - ask.value * 2)
-                visible: opacity > 0.01
-                text: Cues.hintLine({ finger: !!view.lock.fingerReady, fingerSaid: view.lock.fingerSaid || "" })
-                size: Theme.tLockBody; weight: Theme.wMedium
-                color: Qt.alpha(view.tint, Theme.lockHintAlpha)
-            }
-
-            PasswordPill {
-                id: entry
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                opacity: Math.max(0, Math.min(1, (ask.value - 0.3) / 0.6))
-                transform: Translate { y: (1 - Math.min(1, ask.value)) * 14 }
-                lock: view.lock
-                preview: view.preview
-                asking: view.asking
-                plate: view.pillPlate
-                keysFirst: view.preview ? null : view
-                placeholder: view.lock.challenge ? view.lock.challenge : view.lock.openAfter ? "Unlock to open " + (view.lock.openAfter.app || "it") : "Enter password"
-                onActivity: view.ask()
-                onDismissed: { view.dropTap(); view.asking = false; }
-            }
-            Avatar {
-                x: entry.x + (entry.width - entry.pillWidth) / 2 - width - Theme.s2
-                y: entry.y
-                width: entry.pillHeight; height: width
-                opacity: entry.opacity
-                transform: Translate { y: (1 - Math.min(1, ask.value)) * 14 }
-                visible: opacity > 0.01
-                path: view.lock.face || ""
-                stamp: view.lock.faceStamp || 0
-                name: view.lock.name || ""
-                user: view.lock.name || ""
-                tint: view.tint
-                textSize: Theme.tCallout
-            }
+            anchors.bottomMargin: Math.round(parent.height * Theme.lockEntryFoot)
+            lock: view.lock
+            preview: view.preview
+            asking: view.asking
+            ask: ask.value
+            tint: view.tint
+            words: Cues.hintLine({ finger: !!view.lock.fingerReady, fingerSaid: view.lock.fingerSaid || "" })
+            placeholder: view.lock.challenge ? view.lock.challenge : view.lock.openAfter ? "Unlock to open " + (view.lock.openAfter.app || "it") : "Enter password"
+            hintPlate: view.hintPlate
+            pillPlate: view.pillPlate
+            keysFirst: view.preview ? null : view
+            onActivity: view.ask()
+            onDismissed: { view.dropTap(); view.asking = false; }
         }
     }
 

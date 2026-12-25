@@ -68,7 +68,7 @@ describe("wiring", () => {
         expect(lock).toContain("if (root.fingerTurn && PamTurn.fingerMiss(message)) { root.fingerSaid = root.note; fingerSaidFor.restart(); }");
         expect(lock).toContain('Timer { id: fingerSaidFor; interval: 4000; onTriggered: root.fingerSaid = "" }');
         expect(lock).toMatch(/function lock\(\) \{[\s\S]*?fingerSaid = "";/);
-        expect(read("shell/modules/lock/LockView.qml")).toContain('text: Cues.hintLine({ finger: !!view.lock.fingerReady, fingerSaid: view.lock.fingerSaid || "" })');
+        expect(read("shell/modules/lock/LockView.qml")).toContain('words: Cues.hintLine({ finger: !!view.lock.fingerReady, fingerSaid: view.lock.fingerSaid || "" })');
     });
 
     test("every answer PAM gets goes through answer(), so a finger-only run is known", () => {

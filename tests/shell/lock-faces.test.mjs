@@ -117,3 +117,17 @@ describe("the clock behind the picture's subject", () => {
         expect(read("shell/modules/lock/LockFace.qml")).toContain("LockDepth.of(wall)");
     });
 });
+
+describe("the lock, the login and the screensaver stand their clock in one place", () => {
+    const area = { width: 1920, height: 1080 }, block = { width: 700, height: 300 };
+    test("in the middle, at the top or at the side, as the face says", () => {
+        expect(Faces.placeOf(Faces.lookOf("quiet", []), area, block, 24)).toEqual({ x: 610, y: 1080 * 0.4 - 150 });
+        expect(Faces.placeOf(Faces.lookOf("quiet", ["quiet:place=top"]), area, block, 24).y).toBeCloseTo(1080 * 0.11, 6);
+        expect(Faces.placeOf(Faces.lookOf("day", []), area, block, 24).x).toBe(Faces.sideOf(1920, 24));
+        expect(Faces.placeOf(Faces.lookOf("day", []), { width: 1080, height: 1920 }, block, 24).x).toBe(190);
+    });
+    test("nobody else works out a size or a place", () => {
+        for (const f of ["shell/modules/lock/GreeterView.qml", "shell/modules/screensaver/SaverClock.qml"])
+            expect(read(f)).not.toMatch(/clockPx\(|topOf\(|height \* 0\.42|lockClockTop/);
+    });
+});
