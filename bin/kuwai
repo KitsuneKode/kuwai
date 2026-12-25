@@ -640,6 +640,7 @@ auth_audit() {
 
 AUTH_PINNED=/usr/local/share/kuwai/shell-auth
 AUTH_UNIT=/etc/systemd/user/kuwai-auth.service
+AUTH_RUN="/bin/sh -c 'c=9; while [ \$c = 9 ]; do /usr/bin/qs -p $AUTH_PINNED; c=\$?; done; exit \$c'"
 STABLE_DIR=${KUWAI_STABLE_DIR:-$HOME/.local/share/kuwai}
 
 clone_dirty() {
@@ -701,7 +702,7 @@ cmd_auth() {
             cp "$tmp"/shell/assets/fonts/*.ttf "$tmp/shell-auth/assets/fonts/" 2>/dev/null || true
             cp "$tmp/bin/kuwai-auth-ctl" "$tmp/shell-auth/kuwai-auth-ctl"
             chmod 0755 "$tmp/shell-auth/kuwai-auth-ctl"
-            sed 's|^ExecStart=.*$|ExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth|' "$tmp/systemd/kuwai-auth.service" > "$tmp/kuwai-auth.service"
+            sed "s|^ExecStart=.*$|ExecStart=$AUTH_RUN|" "$tmp/systemd/kuwai-auth.service" > "$tmp/kuwai-auth.service"
             local sum usum
             sum=$(cd "$tmp/shell-auth" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
             usum=$(sha256sum "$tmp/kuwai-auth.service" | cut -c1-64)

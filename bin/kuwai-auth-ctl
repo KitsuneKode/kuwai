@@ -12,6 +12,7 @@ Modes:
                                       emits summon events on stdout
     kuwai-auth-ctl status             print current auth state JSON from server
     kuwai-auth-ctl watch              stream auth state JSON lines (reconnects)
+    kuwai-auth-ctl watch --while-asked  the same, and leave when no prompt is up
     kuwai-auth-ctl summon SCREEN      ask the running prompt to move to SCREEN
 """
 import json
@@ -31,6 +32,7 @@ MAX_LINE = 4096
 MAX_CLIENTS = 32
 CLIENT_IDLE_S = 2.0
 EMFILE_PAUSE_S = 1.0
+STAY_S = 5.0
 
 
 def runtime_dir():
@@ -392,7 +394,7 @@ def client_request(payload):
         sock.close()
 
 
-def wait_for_socket(path):
+def wait_for_socket(path, seconds=30):
     import ctypes
     import select
 
@@ -404,7 +406,7 @@ def wait_for_socket(path):
         fd = libc.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
         create_or_move = 0x100 | 0x80 | 0x400 | 0x800
         if fd >= 0 and libc.inotify_add_watch(fd, os.fsencode(directory), create_or_move) >= 0:
-            end = time.monotonic() + 30
+            end = time.monotonic() + seconds
             while not os.path.lexists(path):
                 if not select.select([fd], [], [], max(0, end - time.monotonic()))[0]:
                     return
@@ -419,10 +421,11 @@ def wait_for_socket(path):
     time.sleep(1.0)
 
 
-def watch():
+def watch(stay=0):
     path = socket_path()
     empty = {"pending": "", "screen": "", "pid": "", "state": ""}
     last = None
+    seen = time.monotonic()
 
     def emit(doc):
         nonlocal last
@@ -436,10 +439,13 @@ def watch():
             sock, spid = connect_verified(path, timeout=2.0)
         except (OSError, PermissionError):
             emit(empty)
+            left = seen + stay - time.monotonic()
+            if stay and left <= 0:
+                return 0
             if os.path.lexists(path):
-                time.sleep(1.0)
+                time.sleep(0.1 if stay else 1.0)
             else:
-                wait_for_socket(path)
+                wait_for_socket(path, min(left, 30) if stay else 30)
             continue
         try:
             parent_pid = server_peer_info(spid)
@@ -477,6 +483,7 @@ def watch():
             except OSError:
                 pass
         emit(empty)
+        seen = time.monotonic()
         time.sleep(0.5)
 
 
@@ -500,7 +507,7 @@ def main(argv):
             return 0
         return 1
     if cmd == "watch":
-        return watch()
+        return watch(STAY_S if argv[1:] == ["--while-asked"] else 0)
     if cmd == "summon" and len(argv) == 2:
         screen = argv[1].strip()
         if not SCREEN_RE.fullmatch(screen):

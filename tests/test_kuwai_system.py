@@ -80,7 +80,7 @@ def populate_drifted_sysroot(sysroot: Path, rev1: str):
     (adir / "kuwai-auth-ctl").write_text("#!/bin/sh\necho auth-v1\n")
     aunit = sysroot / "etc/systemd/user/kuwai-auth.service"
     aunit.parent.mkdir(parents=True)
-    aunit.write_text("[Service]\nExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth\n")
+    aunit.write_text("[Service]\nExecStart=/bin/sh -c 'c=9; while [ $c = 9 ]; do /usr/bin/qs -p /usr/local/share/kuwai/shell-auth; c=$?; done; exit $c'\n")
 
     wake_bin = sysroot / "usr/local/libexec/kuwai-wake-root"
     wake_bin.parent.mkdir(parents=True)

@@ -163,6 +163,7 @@ Singleton {
         function onRawEvent(event) {
             if (event.name === "fullscreen" || event.name === "openwindow") { filmLook.always = true; filmLook.restart(); }
             else if (event.name === "movewindowv2" || event.name === "workspacev2" || event.name === "activespecialv2") filmLook.restart();
+            else if (event.name === "openlayer" && event.data === "kuwai-auth") root.watchAuth();
         }
     }
     Timer {
@@ -222,15 +223,19 @@ Singleton {
     readonly property string authPending: authLive ? AuthWords.believed(authWant, authCmd, authCgroup, Paths.root + "/shell-auth") : ""
     property string authScreen: ""
     property bool authTucked: false
-    StreamWatch {
+    property bool authAgain: false
+    function watchAuth() {
+        authAgain = authWatcher.running;
+        authWatcher.running = true;
+    }
+    Process {
         id: authWatcher
-        description: "authentication status"
-        firstDelay: 1000
-        maxDelay: 15000
-        command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-auth-ctl", "watch"]
-        onDisconnected: {
+        running: true
+        command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-auth-ctl", "watch", "--while-asked"]
+        onExited: {
             root.authWant = "";
             root.authAlive = false;
+            if (root.authAgain) { root.authAgain = false; Qt.callLater(() => { authWatcher.running = true; }); }
         }
         stdout: SplitParser {
             splitMarker: "\n"
