@@ -17,11 +17,13 @@ Item {
     property var behind: null
     property bool catching: false
     readonly property bool catchable: win.returning && behind !== null
+    readonly property bool opening: (what === "panel" && !win.pv.settled) || (what === "menu" && !win.mv.settled)
 
     Pull {
         id: drag
         along: ["panel", "menu", "card"].includes(g.what) ? "y" : ""
         outY: -1
+        loose: g.catchable || g.opening
         wants: g.win.notchMenuOpen || (g.win.panelHere && !Island.keyless)
         room: axis === "x" || g.kind === "rest" ? 0 : Math.max(0, g.win.sh.value - (g.win.showBar ? g.win.restH : 0))
         back: axis !== "x" && g.opens ? Theme.swipeThreshold * 2 : 0

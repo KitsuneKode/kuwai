@@ -54,6 +54,35 @@ ShellRoot {
         if (menu.open || win.menus || Island.rehearseHiddenMarks.length) return "Show all failed";
         return "";
     }
+    function checkCatch(what, top) {
+        const c = win.contentItem, x = c.width / 2, tall = () => win.frame.height;
+        const show = () => { if (what === "menu") Island.openNotchMenu(win.screenName); else { Island.screen = win.screenName; Island.via = "key"; Island.panel = what; } };
+        const shut = () => { Island.close(); Island.closeNotchMenu(); driver.wait(900); };
+        const open = () => what === "menu" ? win.notchMenuOpen : win.panelHere;
+        const at = y => driver.mouseMove(c, x, y, -1, Qt.LeftButton);
+        show(); driver.wait(1200);
+        const full = tall();
+        shut();
+        for (let go = 0; go < 12; go++) {
+            show();
+            for (let i = 0; i < 40 && tall() < full * 0.4; i++) driver.wait(8);
+            const y = top ? 10 : Math.round(tall() / 2), was = tall();
+            driver.mousePress(c, x, y); at(y + 3); at(y + 6);
+            const h = tall();
+            if (was > full * 0.9 || !win.drag.held) { driver.mouseRelease(c, x, y); shut(); continue; }
+            if (h < was - 8) return what + " jumped when caught while opening (" + was + " to " + h + ")";
+            driver.wait(200);
+            if (Math.abs(tall() - h) > 1) return what + " kept opening under the hand (" + h + " to " + tall() + ")";
+            at(y + 26);
+            if (Math.abs(tall() - h - 20) > 1) return what + " caught while opening does not follow (" + h + " to " + tall() + ")";
+            driver.wait(180);
+            driver.mouseRelease(c, x, y + 26); driver.wait(1000);
+            if (!open() || Math.abs(tall() - full) > 1) return what + " let go while opening did not finish (" + tall() + " of " + full + ")";
+            shut();
+            return "";
+        }
+        return what + " was never caught while opening";
+    }
     property var win
     property int index: 0
     property string phase: "setup"
@@ -141,7 +170,7 @@ ShellRoot {
                 if (++root.index < root.cases.length) next("setup",50);
                 else {
                     root.phase = "menu";
-                    const reason = root.checkMenu();
+                    const reason = root.checkMenu() || (Theme.reduceMotion ? "" : root.checkCatch("controls", false) || root.checkCatch("launcher", false) || root.checkCatch("controls", true) || root.checkCatch("menu", false) || root.checkCatch("menu", true));
                     console.log(root.failures || reason ? "UI_SMOKE_FAILED: " + (reason || root.failures + " landings changed direction or target") : "UI_SMOKE_CAPTURED");
                     Qt.quit();
                 }

@@ -70,7 +70,7 @@ Item {
         PointHandler {
             acceptedButtons: Qt.AllButtons
             onActiveChanged: {
-                if (!active || frameHover.hovered) return;
+                if (!active || frameHover.hovered || frame.contains(frame.mapFromItem(null, point.scenePosition))) return;
                 if (win.panelHere) Island.close();
                 else if (win.notchMenuOpen) Island.closeNotchMenu();
                 else if (split.pinnedHoverKind !== "") split.closeHoverCard();
@@ -294,7 +294,8 @@ Item {
         }
         Accessible.role: Accessible.Grouping
         Accessible.name: "Island"
-        PullHandler { pull: win.drag; enabled: win.cardHere || win.pullGesture.catchable || active }
+        PullHandler { pull: win.drag; enabled: win.cardHere || active }
+        PullCatch { z: 900; pull: win.drag }
         MouseArea {
             anchors.fill: parent
             enabled: win.cardHere

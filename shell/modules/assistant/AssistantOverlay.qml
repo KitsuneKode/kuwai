@@ -308,7 +308,6 @@ Scope {
                     visible: pull.held || (win.up && win.m > 0.7)
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height - height
-                    width: 112; height: 12
                     Accessible.name: "Close assistant"
                     Accessible.onPressAction: Assistant.hide()
                 }

@@ -16,6 +16,7 @@ Item {
     property bool held: false
     property bool wheeled: false
     property bool flying: false
+    property bool loose: false
     property bool wants: false
     property bool keys: false
     onWantsChanged: if (!wants || !held) keys = wants
