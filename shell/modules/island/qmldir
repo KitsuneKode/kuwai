@@ -43,6 +43,8 @@ DictationWords 1.0 DictationWords.qml
 DropShelf 1.0 DropShelf.qml
 DropShelfChip 1.0 DropShelfChip.qml
 DropShelfTarget 1.0 DropShelfTarget.qml
+DropShelfTargets 1.0 DropShelfTargets.qml
+DropShelfWords 1.0 DropShelfWords.qml
 FirmwareCard 1.0 FirmwareCard.qml
 FoxDen 1.0 FoxDen.qml
 FoxStage 1.0 FoxStage.qml
