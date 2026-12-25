@@ -17,13 +17,13 @@ THEME = dict(take="theme", hears="A click, and a warm chord", start="apply-1.15"
 GONE = dict(take="back", hears="A low tone", start="gone-0.7", end="gone+0.95", drift=0.004, sounds=[("lost", "gone", 1, 0.5)], chord=(["E2", "B2", "G3"], 420, []))
 BACK = dict(take="back", hears="A click, then three rising notes", start="near-0.35", end="back+2.7", drift=0.004,
             sounds=[("press", "back", 0.8, 0.7), ("back", "back+0.7", 1, 0.5)], chord=(OPEN, 1100, [(2.0, "D5"), (2.7, "B4")]))
-PHONE = dict(take="phone", hears="Something is carried, then dropped", start="grab-0.15", end="drop+0.45", drift=0.01,
+PHONE = dict(take="phone", hears="Something is carried, then dropped", start="grab-0.15", end="drop+0.3", drift=0.01,
              sounds=[("lift", "grab+0.1", 1, 0.3), ("carry", "grab+0.4", 1, 0.4), ("open", "notch-0.1", 0.6, 0.5), ("drop", "drop", 1, 0.45)],
              chord=(CALM, 1100, [(0.3, "F#4"), (1.6, "A4"), (2.8, "D5")]))
 LANDED = dict(scene="arrival", hears="It lands on the phone", start=0, end=2.3, sounds=[("land", 0.05, 1, 0.6)])
 SHARING = dict(take="sharing", hears="A soft sweep", start=0.35, end=5.5, mix="both", apart=2.05,
                sounds=[("open", "shared+0.02", 0.6, 0.5), ("wipe", 2.05, 1, 0.7)], chord=(["A2", "E3", "C#4", "G4"], 900, [(0.4, "C#5"), (3.2, "A4")]))
-TIDY = dict(take="tidy", hears="Two windows slide into place", start="key-1.25", end="key+2.3", drift=0.006,
+TIDY = dict(take="tidy", shadow={"wide": (0.3, 0.86), "tall": (0.22, 0.92)}, hears="Two windows slide into place", start="key-1.25", end="key+2.3", drift=0.006,
             sounds=[("press", "key", 0.7, 0.5), ("back", "key+0.12", 0.8, 0.5)], chord=(WARM, 900, [(1.3, "D4"), (2.4, "A4")]))
 UNDO = dict(take="undo", hears="A click, and a winding back", start="press-1.15", end="press+2.75", drift=0.01,
             sounds=[("press", "press", 0.9, 0.55), ("rewind", "press+0.4", 1, 0.5), ("back", "press+2.0", 0.8, 0.5)], chord=(WARM, 900, [(0.4, "D4"), (3.3, "A4")]))
@@ -84,8 +84,8 @@ def both(world, shape, apart):
             edge = small[0] + 2 * rim, small[1] + 2 * rim
             if x - rim >= size[0]:
                 continue
-            page.paste("#050606", (x - rim, y - rim), rounded(edge, curve + rim) if curve else None)
-            page.paste(picture.resize(small, Image.BICUBIC), (x, y), rounded(small, curve) if curve else None)
+            page.paste("#050606", (x - rim, y - rim), rounded(edge, curve + rim))
+            page.paste(picture.resize(small, Image.BICUBIC), (x, y), rounded(small, curve))
         return page
     return mix
 
@@ -158,7 +158,7 @@ def clip(entry, shape, folder, size):
     take = Take(folder / f"{entry['take']}-{shape}.mkv")
     takes = [take] + ([Take(folder / f"{entry['take']}-{shape}-theirs.mkv")] if entry.get("mix") else [])
     when = take.when
-    said, shade, shadow = say(shape, entry.get("words", ()), when), [(when(a), when(b)) for _, a, b in entry.get("words", ())], PAGE[shape]["shadow"]
+    said, shade, shadow = say(shape, entry.get("words", ()), when), [(when(a), when(b)) for _, a, b in entry.get("words", ())], entry["shadow"][shape] if "shadow" in entry else PAGE[shape]["shadow"]
     if entry.get("card"):
         at = when(entry["card"])
         said, shade, shadow = said + card(shape, at, entry.get("brief")), [(at - 0.3, LATE)], (0.12, 0.5)
