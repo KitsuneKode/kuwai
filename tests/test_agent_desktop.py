@@ -169,7 +169,7 @@ def test_the_shell_is_told_who_and_never_what(env, running):
     path = desk.index_path(env)
     doc = json.loads(path.read_text())
     assert (doc["v"], doc["desktops"], "failed" in doc) == (1, rows, False) and path.stat().st_mode & 0o077 == 0
-    assert [set(r) for r in rows] == [{"id", "agent", "folder", "net", "since", "w", "h"}]
+    assert [set(r) for r in rows] == [{"id", "agent", "folder", "net", "tools", "since", "w", "h"}]
     assert rows[0]["agent"] == "claude" and rows[0]["folder"] == "shop"
 
 

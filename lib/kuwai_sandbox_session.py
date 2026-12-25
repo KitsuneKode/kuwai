@@ -1858,6 +1858,14 @@ def _inner_main(sid, worktree_str):
             jobs = Jobs(c_env, open_windows, _match_launched_client)
             from kuwai_web import Browser
             browser = Browser(c_env, "/home/sbx", input_interrupted)
+            from kuwai_desk_film import Film
+
+            def frame():
+                try:
+                    return subprocess.run(["/usr/bin/grim", "-t", "ppm", "-"], env=c_env, capture_output=True, timeout=3).stdout
+                except subprocess.TimeoutExpired:
+                    return b""
+            film = Film(c_env, "/run/k", frame, input_interrupted)
 
         def handle_req(req):
             op = req.get("op")
@@ -2155,6 +2163,9 @@ def _inner_main(sid, worktree_str):
 
             if op == "web" and jobs:
                 return browser.answer(req)
+
+            if op == "film" and jobs:
+                return film.answer(req)
 
             if op == "run" and jobs:
                 return jobs.answer(req, lambda: input_interrupted(req), lambda: stop_flag[0])

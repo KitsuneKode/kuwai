@@ -56,6 +56,10 @@ SYSTEM_ROOTS = ("/etc", "/proc", "/sys", "/dev", "/run", "/boot", "/root", "/usr
 OPEN_SYSTEM = ("/var/tmp",)
 SHARED_ROOTS = ("/home", "/tmp", "/var/tmp", "/mnt", "/media", "/srv")
 HIDDEN_OK = (".worktrees",)
+FILM_NAME = re.compile(r"\.film-[0-9a-f]{12}\.mp4")
+KEPT_NAME = re.compile(r"[0-9]{8}-[0-9]{6}-[a-z0-9_-]{1,16}-[0-9a-f]{4}\.(?:png|mp4)")
+KEPT_FILES = 40
+KEPT_S = 7 * 86400
 BUTTONS = ("left", "right", "middle")
 
 FONTS = """<?xml version="1.0"?>
@@ -88,6 +92,9 @@ SAY = {
     "bad_url": "Give a whole address that starts with http, https or file.",
     "page_failed": "The page didn't open.",
     "no_such_file": "That file isn't on this desktop.",
+    "no_recorder": "Films need ffmpeg on this computer.",
+    "filming": "A film is being made. Stop it first.",
+    "not_filming": "No film was started.",
     "no_such_job": "No program with that name was started here.",
     "too_many_jobs": "Too many programs are running here. Stop one first.",
 }
@@ -155,6 +162,20 @@ def _locked(base):
         yield
 
 
+def keep(env, sid, kind, data):
+    """A picture or film for the person, in the cache: only theirs to read, gone after a week."""
+    folder = Path(env.get("XDG_CACHE_HOME") or Path(env.get("HOME") or Path.home()) / ".cache") / "kuwai/agent-desktops"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    kept = sorted((p for p in folder.iterdir() if KEPT_NAME.fullmatch(p.name)), key=lambda p: p.name, reverse=True)
+    for n, old in enumerate(kept):
+        if n >= KEPT_FILES - 1 or time.time() - old.stat().st_mtime > KEPT_S:
+            old.unlink(missing_ok=True)
+    path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{sid}-{secrets.token_hex(2)}.{kind}"
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        f.write(data)
+    return path
+
+
 def process_alive(rec):
     pid = rec.get("pid")
     return isinstance(pid, int) and rec.get("start") is not None and leftovers.start_ticks(pid) == rec.get("start")
@@ -219,7 +240,7 @@ def refresh_index(env, failed=None):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with _locked(base):
         rows = [{"id": sid, "agent": st["owner"]["name"].removeprefix("agent:"), "folder": Path(st["folder"]).name if st.get("folder") else "",
-                 "net": bool(st.get("net")), "since": int(st.get("created_at", 0)), "w": st["w"], "h": st["h"]}
+                 "net": bool(st.get("net")), "tools": bool(st.get("tools")), "since": int(st.get("created_at", 0)), "w": st["w"], "h": st["h"]}
                 for sid, _meta, st in live(base)]
         doc = {"v": 1, "desktops": rows, "startable": list(system_agents())}
         if failed:
@@ -511,6 +532,18 @@ class Desktop:
         """For a shell that waits on a command: the next part of what it printed, and its end once all was read."""
         ask = {"job": job, "stop": stop} if job else {"argv": argv, "cwd": cwd, "whole": True}
         return self._ask({"op": "run", "timeout": wait_s, "limit": limit, **ask}, timeout=wait_s + 10)
+
+    def film(self, stop=False):
+        """Starts a film of the desktop, or ends it and returns where the person can find it."""
+        reply = self._ask({"op": "film", "stop": stop, "generation": generation(self.meta)}, timeout=30.0)
+        if not stop:
+            return {"ok": True, "filming": True}
+        with plain_errors():
+            data = sbx.take_jail_file(self.rt, str(reply.get("film", "")), FILM_NAME)
+        if data[4:8] != b"ftyp":
+            raise DesktopError("failed", "The desktop didn't return a film.")
+        return {"ok": True, "file": str(keep(self.env, self.sid, "mp4", data)), "seconds": reply.get("seconds"),
+                **({"ended": reply["ended"]} if reply.get("ended") != "stopped" else {})}
 
     def take(self, pid=None):
         """Hold it for the person for as long as the viewer's process lives."""

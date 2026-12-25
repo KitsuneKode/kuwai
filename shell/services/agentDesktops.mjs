@@ -1,7 +1,7 @@
 // @ts-check
 import { agentName } from "../config/agentRegistry.mjs";
 
-/** @typedef {{ id: string, agent: string, folder: string, net: boolean, since: number, w: number, h: number }} AgentDesktop */
+/** @typedef {{ id: string, agent: string, folder: string, net: boolean, tools?: boolean, since: number, w: number, h: number }} AgentDesktop */
 /** @typedef {{ key: number, text: string, ctrl?: boolean, alt?: boolean, shift?: boolean, meta?: boolean }} KeyPress */
 
 const NAMES = { mcp: "An agent", you: "You" };
@@ -19,7 +19,7 @@ export function read(text) {
         if (!d || d.v !== 1 || !Array.isArray(d.desktops)) return [];
         return d.desktops.filter((/** @type {any} */ x) => x && /^[a-z0-9][a-z0-9_-]{0,15}$/.test(String(x.id)) && x.w > 0 && x.h > 0)
             .map((/** @type {any} */ x) => ({ id: String(x.id), agent: String(x.agent || "").slice(0, 32), folder: String(x.folder || "").slice(0, 80),
-                         net: x.net === true, since: Number(x.since) || 0, w: Number(x.w), h: Number(x.h) }));
+                         net: x.net === true, tools: x.tools === true, since: Number(x.since) || 0, w: Number(x.w), h: Number(x.h) }));
     } catch (e) {
         return [];
     }
@@ -69,7 +69,8 @@ export function markText(list) {
 export function detail(d, nowS) {
     const min = Math.max(0, Math.floor((nowS - d.since) / 60));
     const age = min < 1 ? "just started" : min < 60 ? min + " min" : Math.floor(min / 60) + " h " + (min % 60) + " min";
-    return [d.folder ? "Sees " + d.folder : "Sees none of your files", d.net ? "network on" : "no network", age].join(" · ");
+    const sees = d.folder ? "Sees " + d.folder + (d.tools ? " and your own tools" : "") : d.tools ? "Sees your own tools" : "Sees none of your files";
+    return [sees, d.net ? "network on" : "no network", age].join(" · ");
 }
 
 /** @param {KeyPress} e @returns {{ type: string, text?: string, key?: string } | null} */
