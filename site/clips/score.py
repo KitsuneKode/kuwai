@@ -118,7 +118,6 @@ SOUNDS = {
     "pick": lambda: join((0, felt("B4", 0.7)), (0.1, felt("E5", 0.8))),
     "rewind": lambda: join((0, air(1.1, 2400, 300, 0.6, 0.55)), *((0.1 + n * 0.32, tap(300 - 40 * n, 2600, 0.5)) for n in range(3))),
     "nine": lambda: join((0, air(0.7, 300, 3600, 0.4, 0.8)), (0.05, thud(58, 0.7, 0.7)), *((0.04 + n * 0.045, felt(name, 0.55, 3.0)) for n, name in enumerate(("D4", "F#4", "A4", "D5", "E5", "F#5", "A5", "D6", "F#6")))),
-    "gust": lambda: join((0, air(0.45, 500, 2600, 0.5, 0.8)), (0.42, air(0.5, 2400, 420, 0.4, 0.7))),
     "message": lambda: join((0, felt("B5", 0.4)), (0.11, felt("F#5", 0.45))),
     "wipe": lambda: air(1.0, 1900, 420, 0.5, 0.5),
     "minute": lambda: join((0, tap(520, 3800, 0.55)), (0.03, felt("D3", 0.8, 3.4))),

@@ -29,8 +29,8 @@ UNDO = dict(take="undo", hears="A click, and a winding back", start="press-1.15"
 GAME = dict(take="game", hears="A click, and the music plays on", start="bar-1.1", end="record+1.6", drift=0.0,
             sounds=[("open", "bar", 0.8, 0.5), ("press", "record", 1, 0.55), ("frame", "record+0.1", 1, 0.55)], chord=(["A2", "E3", "A3", "C#4"], 1400, [(0.4, "E4"), (1.2, "A4"), (3.0, "C#5"), (3.7, "E5")]))
 NIGHT = dict(take="night", hears="A lock closes", start="ring+0.3", end="ring+2.6", drift=0.02, sounds=[("lock", "ring", 1, 0.5)], chord=(["A#1", "F2", "D3", "A3"], 420, []))
-END = dict(take="nine", hears="Nine quick notes, then a breeze", start="finish-0.05", end="wind+2.3", card=True,
-           sounds=[("nine", "finish+0.7", 1, 0.5), ("mark", "rest+0.9", 0.9, 0.45), ("gust", "wind", 1, 0.6)], chord=(CALM, 1200, [(6.6, "A4")]))
+END = dict(take="nine", hears="Nine quick notes", start="finish-0.05", end="wind+2.3", card=True,
+           sounds=[("nine", "finish+0.7", 1, 0.5), ("mark", "rest+0.9", 0.9, 0.45)], chord=(CALM, 1200, [(6.6, "A4")]))
 
 
 def shot(base, camera, *said, **more):

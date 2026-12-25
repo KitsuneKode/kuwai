@@ -4,6 +4,8 @@ import os
 import shutil
 from pathlib import Path
 
+from PIL import Image
+
 from pane import BOLD, DIM, GREEN, OFF, RED
 from portrait import caller
 from props import sign_in
@@ -103,11 +105,18 @@ VIM = ("vim.o.termguicolors=true vim.o.number=true vim.o.laststatus=0 vim.o.cmdh
        "vim.opt.fillchars={eob=' '} vim.opt.shortmess:append('I')\n")
 
 
+MIDDLE = {"moon-reeds-dark": 0.26}
+
+
 def dress(s, look="water-eaves-light"):
     """The desktop before the camera starts: one of kuwai's own pictures, or one of its themes."""
     s.sample_news()
     if look not in PACKS:
-        shutil.copy(OWN / f"{look}.webp", s.home / "own.webp")
+        middle = MIDDLE.get(look, 0.5) if tall(s) else 0.5
+        with Image.open(OWN / f"{look}.webp") as picture:
+            wide = picture.height * s.w / s.h
+            left = min(max(0, picture.width * middle - wide / 2), picture.width - wide)
+            picture.crop((round(left), 0, round(left + wide), picture.height)).save(s.home / "own.webp", quality=96)
     for theme, name in PACKS.items():
         folder = s.home / ".local/state/kuwai/wallpapers" / theme
         folder.mkdir(parents=True, exist_ok=True)
