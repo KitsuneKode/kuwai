@@ -19,6 +19,7 @@ from look.font_conflicts import (
     inspect_runtime_fontconfig,
     inspect_static_conflicts,
 )
+from look.reload import reload_kitty
 
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLED_FONTS_DIR = ROOT / "shell" / "assets" / "fonts"
@@ -744,8 +745,8 @@ def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, e
     if not dry_run:
         if not receipt_kept:
             receipt_path(state_home).unlink(missing_ok=True)
-        if apply_live and shutil.which("pkill", path=env_map.get("PATH")) and any("fonts-kitty.conf" in p for p in restored_files):
-            _safe_run(["pkill", "-USR1", "-x", "kitty"], timeout=5, env=env_map)
+        if apply_live and any("fonts-kitty.conf" in p for p in restored_files):
+            reload_kitty()
 
     return {
         "ok": not errors,
@@ -968,8 +969,8 @@ def apply_app_fonts(
                             errors.append(f"gsettings set failed for {key}")
                         elif changed:
                             gsettings_changed.append(key)
-            if shutil.which("pkill", path=env_map.get("PATH")) and any("fonts-kitty.conf" in p for p in written):
-                _safe_run(["pkill", "-USR1", "-x", "kitty"], timeout=5, env=env_map)
+            if any("fonts-kitty.conf" in p for p in written):
+                reload_kitty()
         else:
             live_complete = False
 

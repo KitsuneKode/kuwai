@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5239,
+  "total_comment_lines": 5238,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -74,7 +74,7 @@
     "shell/modules/SettingsPreview.qml": 4,
     "shell/modules/Shortcuts.qml": 13,
     "shell/modules/TestHook.qml": 30,
-    "shell/modules/assistant/AssistantOverlay.qml": 65,
+    "shell/modules/assistant/AssistantOverlay.qml": 64,
     "shell/modules/clipboard/ClipCard.qml": 23,
     "shell/modules/clipboard/ClipboardPanel.qml": 94,
     "shell/modules/clipboard/DatePicker.qml": 22,

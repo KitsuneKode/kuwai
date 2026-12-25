@@ -67,6 +67,7 @@ def isolate_from_the_live_session(run_dir):
     for name in LIVE_SESSION_VARS:
         os.environ.pop(name, None)
     os.environ["XDG_RUNTIME_DIR"] = runtime
+    os.environ["KUWAI_APP_RELOAD"] = "0"
     os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path={runtime}/bus"
     os.environ["DBUS_SYSTEM_BUS_ADDRESS"] = f"unix:path={runtime}/system_bus_socket"
     for probe in (["systemctl", "--user", "show-environment"], ["busctl", "--user", "status"], ["busctl", "status"]):

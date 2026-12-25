@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from look.files import within_roots
+from look.reload import send
 from look.render import render_gtk_css, render_kitty, render_luciole, render_qtct
 from look.roles import best_ink, build_palette, contrast_ratio, ensure_contrast_on, mix, relative_luminance
 
@@ -169,15 +170,7 @@ def _scan_running_comms():
 
 
 def _signal_comm(running, names, sig):
-    sent = 0
-    for name in names:
-        for pid in running.get(name, ()):
-            try:
-                os.kill(pid, sig)
-                sent += 1
-            except OSError:
-                pass
-    return sent
+    return send([pid for name in names for pid in running.get(name, ())], sig)
 
 
 def _build_osc_sequence(palette):
