@@ -234,6 +234,48 @@ eval "$cmd"''')
         sock.close()
 
 
+@pytest.mark.parametrize("dies", [False, True], ids=["slow", "died"])
+def test_without_the_unit_a_slow_shell_is_waited_for_and_a_dead_one_replaced(tmp_path, dies):
+    root, rt, fake = tmp_path / "kuwai", tmp_path / "run", tmp_path / "fakebin"
+    for folder in (root / "bin", root / "lib", root / "shell", rt / "kuwai", fake):
+        folder.mkdir(parents=True)
+    shutil.copy(REPO / "bin/kuwai-shell", root / "bin/kuwai-shell")
+    shutil.copy(REPO / "lib/hyde.sh", root / "lib/hyde.sh")
+    shutil.copy(REPO / "shell/qml-cache.sh", root / "shell/qml-cache.sh")
+    stub(root / "bin/kuwai-migrate", "exit 0")
+    stub(root / "bin/kuwai", "exit 0")
+    launches, asked, log_dir = tmp_path / "launches", tmp_path / "asked", rt / "quickshell/by-id/new"
+    shell = subprocess.Popen(["sleep", "60"])
+    stub(fake / "systemctl", '[ "$2" = cat ] && exit 1; exit 0')
+    stub(fake / "pkill", "exit 1")
+    stub(fake / "pgrep", "exit 1")
+    stub(fake / "sleep", "exec /usr/bin/sleep 0.002")
+    stub(fake / "qs", f"""started=$(wc -l 2>/dev/null <{launches} || echo 0)
+if [ "$1" = list ]; then
+  if [ "$started" -gt {int(dies)} ]; then echo '[{{"pid": {shell.pid}}}]'; else echo '[]'; fi
+  exit 0
+fi
+echo launch >>{launches}
+mkdir -p {log_dir}
+printf 'Launching config: "%s/shell/shell.qml"\\n' {root} >{log_dir}/log.qslog""")
+    stub(fake / "busctl", f"""[ -e {launches} ] || exit 1
+echo >>{asked}
+[ "$(wc -l <{asked})" -gt 100 ] && echo 'u {shell.pid}'""")
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "XDG_RUNTIME_DIR": str(rt), "HOME": str(tmp_path),
+           "XDG_STATE_HOME": str(tmp_path / "state"), "XDG_CACHE_HOME": str(tmp_path / "cache"),
+           "XDG_CONFIG_HOME": str(tmp_path / "config")}
+    env.pop("HYPRLAND_INSTANCE_SIGNATURE", None)
+    try:
+        r = subprocess.run([root / "bin/kuwai-shell"], env=env, capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stderr
+        assert len(launches.read_text().splitlines()) == 1 + dies
+        assert shell.poll() is None, "the shell that is still starting is left alone"
+        assert (rt / "kuwai/shell.pid").read_text().strip() == str(shell.pid)
+    finally:
+        shell.kill()
+        shell.wait()
+
+
 def test_the_session_environment_goes_over_whole_but_for_a_few(tmp_path):
     fake = tmp_path / "fakebin"
     fake.mkdir()

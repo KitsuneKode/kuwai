@@ -89,6 +89,9 @@ is listed here.
 - **Colors** under a wallpaper was cut off on most screens. Everything beside the pictures
   now fits without scrolling.
 - Changing the theme or the font no longer closes a kitty window that is just opening.
+- On a computer without systemd, a slow start could leave two copies of the
+  desktop running. kuwai now waits for the first one.
+
 
 ## 0.4.0 — 2026-12-24
 

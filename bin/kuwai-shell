@@ -290,10 +290,11 @@ start_legacy() {
         if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && hyprctl dispatch "hl.dsp.exec_cmd([==[$cmd]==])" >/dev/null 2>&1; then :
         else env "${envs[@]}" "${launch[@]}" >/dev/null 2>&1; fi
         log=
-        for i in $(seq 60); do
+        for i in $(seq 450); do
             if [ $((i % 5)) -eq 0 ]; then
                 log=$(newest_log)
                 failed_to_load "$log" && broken "$log"
+                if [ "$i" -ge 60 ] && [ -n "$log" ] && { loaded "$log" || [ -z "$(shell_pids)" ]; }; then break; fi
             fi
             pid=$(owner_pid)
             [ -n "$pid" ] && [ "$(cat /proc/"$pid"/comm 2>/dev/null)" = "dunst" ] && pkill -x dunst
