@@ -16,6 +16,15 @@ import kuwai_sandbox_reader as reader
 QUIET_S = 0.5
 PATIENCE_S = 14.0
 LONG_ENOUGH_TO_NOTICE = 14
+PRETEND_MODEL = """
+import sys
+sys.path.insert(0, sys.argv[1])
+from fake_ollama import FakeOllama
+words = "The tallest mountain is **Everest**. It is 8,849 metres high.".split(" ")
+answer = [{"_sleep": 0.3}, *({"message": {"content": w + " "}} for w in words), {"done": True}]
+fake = FakeOllama([answer] * 20, {"staged:8b": ["completion"]})
+type(fake.server)(("127.0.0.1", 11434), fake.server.RequestHandlerClass).serve_forever()
+"""
 
 
 class Ear:
@@ -78,7 +87,8 @@ def repeated(said):
 
 def everyday(sb, scn):
     from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
-    _meta, folder, _state, _ctl = load_live_sandbox(sandbox_base_dir(), sb.sid)
+    _meta, folder, state, _ctl = load_live_sandbox(sandbox_base_dir(), sb.sid)
+    kuwai = os.path.join(state["worktree"], "bin/kuwai")
     ear = Ear(sb, folder, scn.ScenarioFailed)
     do = ear.do
 
@@ -107,7 +117,7 @@ def everyday(sb, scn):
                 raise scn.ScenarioFailed(f"{where}: {key} moved to {at!r} and Orca said nothing")
         return {"stops": stops}
 
-    def leaves(check, most=3):
+    def leaves(check, most=4):
         for n in range(1, most + 1):
             sb.input("key", "Escape")
             try:
@@ -117,8 +127,8 @@ def everyday(sb, scn):
                 continue
         raise scn.ScenarioFailed("Escape never went back")
 
-    def shell(*argv, timeout="1s"):
-        sb.call("launch", sb.sid, "--timeout", timeout, "--", *argv)
+    def shell(*argv, timeout=1):
+        sb.call("launch", sb.sid, "--timeout", str(timeout), "--", *argv)
 
     def notify(app, title, body, actions=()):
         import gi
@@ -165,20 +175,22 @@ def everyday(sb, scn):
 
     def notifications():
         sb.step("notification-arrives", lambda: do(lambda: notify("Mail", "Lunch on Friday", "Does one o'clock work?", ("default", "Open", "yes", "Yes")), hears=[r"Mail\. Lunch on Friday\. Does one o'clock work"]))
-        sb.step("notifications-open", lambda: do("SUPER+N", hears=[r"Search notifications", r"Lunch on Friday.*1 of"]))
+        sb.step("notifications-open", lambda: do("SUPER+N", hears=[r"Search notifications", r"\d notifications?"]))
+        sb.step("notifications-choose", lambda: do("Down", hears=[r"Lunch on Friday.*1 of \d"]))
         sb.step("notifications-walk", lambda: walk("notifications", ["Tab", "Tab"]))
         sb.step("notifications-escape", lambda: leaves(panel("notifications")))
 
         def cleared():
             sb.input("key", "SUPER+N")
             sb.wait("the notifications", panel("notifications"), timeout=6)
+            do("Down", hears=[r"1 of \d"])
             return do("Delete", hears=[r"No notifications|all caught up|\d of \d"])
         sb.step("notification-cleared", cleared)
         sb.step("notifications-close", lambda: leaves(panel("notifications")))
 
     def settings():
         sb.step("settings-open", lambda: do("SUPER+CTRL+I", hears=[r"Search settings"]))
-        for word, row in (("increase contrast", "Increase contrast"), ("reduce motion", "Reduce motion"), ("bigger targets", "targets|Larger")):
+        for word, row in (("increase contrast", "Increase contrast"), ("reduce motion", "Reduce motion"), ("larger controls", "Larger controls")):
             slug = word.replace(" ", "-")
             sb.step(f"settings-find-{slug}", lambda word=word, row=row: do("CTRL+A", "type:" + word, hears=[rf"({row}).*1 of \d+"]))
             sb.step(f"settings-go-to-{slug}", lambda row=row: do("Return", hears=[rf"({row}).*(checked|switch|on|off)"]))
@@ -188,7 +200,7 @@ def everyday(sb, scn):
 
     def clipboard():
         def stage():
-            shell("kuwai-ctl", "collect", "clipboard", "on")
+            shell(kuwai, "collect", "clipboard", "on")
             shell("sh", "-c", "for w in 'first thing copied' 'second thing copied' 'third thing copied'; do printf %s \"$w\" | cliphist store; sleep 0.05; done")
             return do("SUPER+V", hears=[r"Search the clipboard", r"third thing copied.*1 of 3"])
         sb.step("clipboard-open", stage)
@@ -198,10 +210,14 @@ def everyday(sb, scn):
         sb.step("clipboard-escape", lambda: leaves(lambda: bool(json.loads(sb.ipc("clipshelf", "keys")).get("active")), 3))
 
     def assistant():
-        sb.step("assistant-opens", lambda: do(lambda: sb.ipc("assistant", "open"), hears=[r"Ask the assistant"]))
-        sb.step("assistant-answers", lambda: do("type:/open kitty", "Return", hears=[r"Answer: Launched kitty"]))
+        def turned_on():
+            shell("python3", "-c", PRETEND_MODEL, os.path.join(state["worktree"], "tests/agent"))
+            got = do(lambda: sb.ipc("assistant", "open"), hears=[r"Turn on|Ask the assistant"])
+            return got if any("Ask the assistant" in s for s in got["said"]) else do("Return", hears=[r"Ask the assistant"])
+        sb.step("assistant-opens", turned_on)
+        sb.step("assistant-answers", lambda: do("type:How tall is it", "Return", hears=[r"Answer: The tallest mountain is Everest\. It is 8,849 metres high"], patience=25))
         sb.step("assistant-read-back", lambda: do("SHIFT+Tab", hears=[r"Conversation", r"2 of 2\. Answer"]))
-        sb.step("assistant-read-older", lambda: do("Up", hears=[r"1 of 2\. You: Launch kitty"]))
+        sb.step("assistant-read-older", lambda: do("Up", hears=[r"1 of 2\. You: How tall is it"]))
         sb.step("assistant-escape", lambda: leaves(lambda: sb.ipc("assistant", "state") == "open"))
 
     def power():
@@ -216,7 +232,10 @@ def everyday(sb, scn):
         sb.step("approval-denied", lambda: do("Escape", hears=[r"Denied"]))
 
     def screenshot():
-        sb.step("screenshot-taken", lambda: do("SUPER+ALT+P", hears=[r"screenshot|saved|copied"]))
+        def taken():
+            shell("kitty", "--title", "shot-me", "sh", "-c", "sleep 60", timeout=12)
+            return do("SUPER+CTRL+ALT+P", hears=[r"Screenshot"])
+        sb.step("screenshot-of-the-window", taken)
 
     def welcome():
         sb.step("welcome-opens", lambda: do(lambda: sb.ipc("island", "open", "welcome"), hears=[r"Welcome"]))

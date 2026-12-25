@@ -30,7 +30,7 @@ FocusScope {
         [Said.sentence([heading.text, "From " + prompt.principal]), ...asks.slice(0, 5), asks.length > 5 ? "And " + (asks.length - 5) + " more" : "", hint.text]
             .forEach((s, i) => Announce.say(s, { key: "approval-" + i, wait: Theme.settleMs + i }));
     }
-    onKeyboardChanged: if (keyboard) Announce.say(hint.text, { key: "approval-keys" })
+    onKeyboardChanged: if (keyboard) Qt.callLater(() => Announce.say(hint.text, { key: "approval-keys" }))
     Component.onCompleted: tell()
     Timer { id: ready; interval: Theme.settleMs; running: true }
     onSeenChanged: if (seen) ready.restart()

@@ -29,11 +29,21 @@ Item {
         Announce.forget("answer-");
         Said.split(text).forEach((p, i) => Announce.say(p, { key: "answer-" + i }));
     }
-    onCountChanged: if (at >= count) at = count - 1
-    onBusyChanged: {
-        if (busy) { Announce.say("Answering", { key: "answer-0", wait: Theme.stepMs }); return; }
+    property bool awaited: false
+    function newest() {
         const last = OllamaService.messages[count - 1];
-        if (!error && last && last.role === "assistant") readOut(wordsOf(last));
+        if (busy || !last || last.role !== "assistant" || !(awaited || Date.now() - (last.timestamp || 0) < Theme.stepMs)) return;
+        awaited = false;
+        readOut(wordsOf(last));
+    }
+    onCountChanged: {
+        if (at >= count) at = count - 1;
+        Qt.callLater(newest);
+    }
+    onBusyChanged: {
+        awaited = !busy && !error;
+        if (busy) Announce.say("Answering", { key: "answer-0", wait: Theme.stepMs });
+        else Qt.callLater(newest);
     }
 
     visible: scroll.visible && count > 0

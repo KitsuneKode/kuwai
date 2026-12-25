@@ -578,6 +578,11 @@ def validate_worktree(path_str):
     return wt, wt == live_root
 
 
+def slowness(load=None, cores=None):
+    """How much longer to wait for a start while the computer is this busy: 1 to 3 times."""
+    return max(1.0, min(3.0, (os.getloadavg()[0] if load is None else load) / (2.0 * (cores or os.cpu_count() or 1))))
+
+
 def seed_fake_home(home_dir, worktree, seed_name=None):
     for rel in (".config/hypr", ".config/kuwai", ".local/state/kuwai", ".local/share/fonts", ".cache/kuwai", ".cache/quickshell", ".cache/fontconfig"):
         (home_dir / rel).mkdir(parents=True, exist_ok=True)
@@ -838,6 +843,7 @@ def build_bwrap_argv(
         "XDG_CACHE_HOME": "/home/sbx/.cache",
         "XDG_RUNTIME_DIR": "/run/k",
         "KUWAI_SANDBOX_SESSION": sid,
+        "OLLAMA_HOST": "http://127.0.0.1:11434",
         "KUWAI_GPU": "intel",
         "AQ_BACKENDS": "headless",
         "AQ_NO_MODIFIERS": "1",
@@ -1773,7 +1779,7 @@ def _inner_main(sid, worktree_str):
             shell_proc = spawn(shell_command(worktree, rt), qs_env, shell_log)
             (rt / "kuwai").mkdir(parents=True, exist_ok=True)
             (rt / "kuwai/shell.pid").write_text(f"{shell_proc.pid}\n", encoding="utf-8")
-            qs_deadline = time.monotonic() + 20.0
+            qs_deadline = time.monotonic() + 20.0 * slowness()
             while time.monotonic() < qs_deadline and not stop_flag[0]:
                 if shell_proc.poll() is not None:
                     shell_fail_reason = f"qs exited with code {shell_proc.returncode}"
@@ -1796,7 +1802,7 @@ def _inner_main(sid, worktree_str):
                 write_ready({
                     "ok": False,
                     "code": "shell_failed_to_load",
-                    "message": shell_fail_reason or "Quickshell did not reach Configuration Loaded within 20s",
+                    "message": shell_fail_reason or f"Quickshell did not reach Configuration Loaded within {round(20 * slowness())}s",
                     "hypr_instance": sig,
                     "wayland_display": wd,
                     "shell_log": shell_qs_log,
@@ -2528,7 +2534,7 @@ def boot_session(base, sid, unit_name, sup_argv, env, hard_ttl_s, limits=None, u
         sup_pid = p.pid
 
     ready_file = rt_dir / "ready.json"
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + 30.0 * slowness()
     ready_data = None
     while time.monotonic() < deadline:
         if ready_file.is_file():

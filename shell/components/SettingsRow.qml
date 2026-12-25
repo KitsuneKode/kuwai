@@ -57,11 +57,10 @@ Item {
         });
     }
     Component.onDestruction: ControlRegistry.unregisterControl(row._regId)
-    // For a screen reader only: sighted, the ↺ beside the control says it.
-    readonly property string provenance: changed ? "Changed from the default" : ""
     Accessible.role: Accessible.Grouping
     Accessible.name: label
-    Accessible.description: detail + (provenance ? ". " + provenance : "")
+    Accessible.description: detail
+    Accessible.ignored: label === ""
     default property alias control: slot.data
     width: parent ? parent.width : 480
     // Full help wraps. Constrained controls move below it without conflicting anchors.

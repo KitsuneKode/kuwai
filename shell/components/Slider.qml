@@ -230,7 +230,8 @@ FocusScope {
     // fifth; Home/End to the ends. ↑↓ on a slider lying flat go to the next row.
     Item {
         id: stop
-        property int value: s.percent
+        readonly property var shownPercent: /^(\d{1,3})\s?%$/.exec(s.valueText)
+        property int value: shownPercent ? Math.min(100, Number(shownPercent[1])) : s.percent
         property int minimumValue: 0
         property int maximumValue: 100
         anchors.fill: parent
@@ -241,7 +242,7 @@ FocusScope {
         Accessible.onIncreaseAction: s.nudge(1)
         Accessible.onDecreaseAction: s.nudge(-1)
         Keys.forwardTo: [sliderKeys]
-        Spoken { id: spoken; live: stop.activeFocus; text: s.valueText === s.percent + "%" ? "" : s.valueText; wait: Theme.settleMs }
+        Spoken { id: spoken; live: stop.activeFocus; text: stop.shownPercent ? "" : s.valueText; wait: Theme.settleMs }
         FocusRing { cornerRadius: track.radius }
     }
     function nudge(dir, reason, source) {
