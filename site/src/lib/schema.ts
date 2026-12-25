@@ -65,7 +65,7 @@ export const FILM: Video = {
     "17:45. Software Update takes three packages back to the versions from before. Bad update? Undo it.",
     "18:30. A bar opens over a running game and starts a recording of the next 30 seconds. Record. Keep playing.",
     "23:12. The screen locks: the moon over still water.",
-    "09:41, the next morning. The fox opens nine tails, for the day all your agents finish. Then it watches your pointer. kuwai. Free, for Arch Linux. kuwai.kitsunekode.in",
+    "09:41, the next morning. The fox opens nine tails, as it does when a long job is done. Then it watches your pointer. kuwai. Free, for Arch Linux. kuwai.kitsunekode.in",
   ],
 };
 
