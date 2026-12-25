@@ -15,7 +15,7 @@ StartLimitIntervalSec=0
 
 [Service]
 # Don't inherit loader or Qt search overrides from the user manager.
-UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QS_CONFIG_PATH QML_DISK_CACHE QML_DISK_CACHE_PATH QML_FORCE_DISK_CACHE
+UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QS_CONFIG_PATH QML_DISK_CACHE QML_DISK_CACHE_PATH QML_FORCE_DISK_CACHE __GLX_VENDOR_LIBRARY_NAME
 Environment=QML_DISABLE_DISK_CACHE=1
 # No crash handler: it writes a memory dump (which could hold what you typed)
 # and relaunches on its own. systemd restarts it instead.
