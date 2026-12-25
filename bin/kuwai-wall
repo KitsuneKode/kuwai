@@ -245,9 +245,9 @@ prune_art() {
 }
 
 restore() {
-        screens="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/wallpapers.json"
+        placed="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/wallpapers.json"
         look="$(dirname "$(readlink -f "$0")")/kuwai-look"
-        if [ "$#" -gt 0 ] || { [ -f "$screens" ] && [ -x "$look" ]; }; then
+        if [ "$#" -gt 0 ] || { [ -f "$placed" ] && [ -x "$look" ]; }; then
             local fallback_wall fallback=()
             fallback_wall=$(hyde_wall_set)
             [ -f "$fallback_wall" ] && fallback=(--fallback-wall "$(readlink -f "$fallback_wall")")
