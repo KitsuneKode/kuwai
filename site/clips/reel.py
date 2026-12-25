@@ -9,7 +9,7 @@ LATE = 99
 CALM, WARM, OPEN, LOW = ["D3", "A3", "E4", "F#4"], ["B2", "F#3", "D4", "A4"], ["G2", "D3", "B3", "F#4"], ["E3", "B3", "D4", "G4"]
 
 FOX = dict(take="fox", hears="Quiet music, and a small bell", start=0.25, end="asked+2.5", drift=0.03, sounds=[("peek", "look", 0.8, 0.5), ("dot", "asked+0.02", 1, 0.5)], chord=(CALM, 700, [(2.3, "A4")]))
-ASK = dict(take="ask", hears="A button is held, then a click", start="asked+1.3", end="done+0.95", drift=0.01,
+ASK = dict(take="ask", hears="A button is held, then a click", start="asked+1.65", end="done+0.95", drift=0.01,
            sounds=[("open", "open", 0.9, 0.45), ("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(0.5, "D5"), (3.9, "F#4")]))
 THEME = dict(take="theme", hears="A click, and a warm chord", start="apply-1.15", end="apply+2.9", drift=0.008,
              sounds=[("press", "apply", 0.8, 0.55), ("bloom", "apply+0.15", 1, 0.5)], chord=(OPEN, 1300, [(1.9, "B4"), (2.5, "D5"), (3.4, "F#5")]))
@@ -129,7 +129,7 @@ def cover(picture, world, scale):
     return big.crop((left, top, left + wide, top + tall))
 
 
-PAGE = {"wide": dict(across=1280, at=[652], size=66, shadow=(0.38, 0.6)), "tall": dict(across=720, at=[846, 938], size=88, shadow=(0.36, 0.6))}
+PAGE = {"wide": dict(across=1280, at=[652], size=66, shadow=(0.38, 0.6)), "tall": dict(across=720, at=[880, 972], size=88, shadow=(0.36, 0.6))}
 
 
 def say(shape, lines, when):
@@ -144,7 +144,7 @@ def say(shape, lines, when):
 
 def card(shape, at):
     """The end: the same quiet water, the name and two short lines."""
-    across, name, free, home, big, small = (1280, 432, 494, 536, 144, 33) if shape == "wide" else (720, 640, 724, 780, 172, 42)
+    across, name, free, home, big, small = (1280, 424, 572, 618, 144, 34) if shape == "wide" else (720, 640, 724, 780, 172, 42)
     return [*words("kuwai", across / 2, name, big, at, LATE, "SemiBold", -0.05, "m", pinned=across),
             *words("Free, for Arch Linux", across / 2, free, small, at + 0.35, LATE, "Medium", -0.015, "m", pinned=across),
             *words("kuwai.kitsunekode.in", across / 2, home, small, at + 0.5, LATE, "Medium", -0.015, "m", pinned=across)]

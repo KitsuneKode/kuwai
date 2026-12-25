@@ -71,6 +71,8 @@ def captions(cues, out):
     """The words and the sounds as a track a browser can show."""
     def stamp(at):
         return f"{int(at // 3600):02}:{int(at // 60 % 60):02}:{at % 60:06.3f}"
+    follow = [start for start, _, _ in cues[1:]] + [cues[-1][1]]
+    cues = [(start, min(end, after), text) for (start, end, text), after in zip(cues, follow)]
     out.write_text("WEBVTT\n\n" + "\n".join(f"{stamp(start)} --> {stamp(end)}\n{text}\n" for start, end, text in cues))
 
 
