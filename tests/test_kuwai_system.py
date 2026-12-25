@@ -501,3 +501,21 @@ def test_system_tune_previews_applies_with_one_prompt_and_undoes(tmp_path):
     assert not (sysroot / "etc/tmpfiles.d/kuwai-mglru.conf").exists()
     assert not (sysroot / "etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf").exists()
     assert len(pkexec_count.read_text().splitlines()) == 2
+
+
+def test_status_says_a_sync_is_running_and_a_second_one_waits_for_it(tmp_path):
+    import fcntl
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home"), "KUWAI_STABLE_DIR": str(repo), "KUWAI_SYSROOT": str(sysroot)}
+    status = lambda: json.loads(run_kuwai(["system", "status", "--stable", "--json"], env=env).stdout)
+    assert status()["syncing"] is False
+    work = tmp_path / "home/.cache/kuwai/system"
+    work.mkdir(parents=True)
+    with open(work / "sync.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert status()["syncing"] is True
+        second = run_kuwai(["system", "sync", "--stable"], env=env)
+        assert second.returncode == 1 and "still running" in second.stderr
+    assert status()["syncing"] is False

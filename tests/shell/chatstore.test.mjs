@@ -283,3 +283,24 @@ describe("OllamaService store", () => {
     expect(s.chatMatches(b, "chat 1")).toBe(true);                  // the title
   });
 });
+
+describe("a chat that is gone leaves nothing for the next one", () => {
+  test("deleting the last chat drops its summary and its queued messages", () => {
+    const s = service({});
+    s.ensureInitialSession();
+    const id = s.activeSessionId;
+    Object.assign(s, { messages: [user("secret", 1)], summary: "a secret plan", summaryUpTo: 1, lastStats: { promptEvalCount: 9 }, queue: [{ id: "q1", text: "more", session: id }] });
+    s.deleteSession(id);
+    expect([s.sessions.length, s.messages, s.summary, s.summaryUpTo, s.lastStats, s.queue]).toEqual([1, [], "", 0, null, []]);
+  });
+  test("an empty chat with a message waiting is kept when a new chat starts", () => {
+    const s = service({});
+    s.ensureInitialSession();
+    const id = s.activeSessionId = "111";
+    s.sessions = [Object.assign({}, s.sessions[0], { id })];
+    s.queue = [{ id: "q1", text: "hello", session: id }];
+    s.newChat();
+    expect(s.sessions.map(x => x.id)).toContain(id);
+    expect(s.activeSessionId).not.toBe(id);
+  });
+});

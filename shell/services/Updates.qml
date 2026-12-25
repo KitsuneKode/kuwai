@@ -889,6 +889,7 @@ Singleton {
     UpdatesSystem { id: systemCtl }
     property alias systemDrift: systemCtl.systemDrift
     property alias systemSyncing: systemCtl.systemSyncing
+    property alias systemFailed: systemCtl.systemFailed
     readonly property alias systemHasDrift: systemCtl.systemHasDrift
     readonly property alias systemDriftDetail: systemCtl.systemDriftDetail
     function checkSystem() { systemCtl.checkSystem(); }

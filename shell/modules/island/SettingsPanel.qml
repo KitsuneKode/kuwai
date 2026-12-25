@@ -48,6 +48,11 @@ FocusScope {
     onResultsChanged: { pick = 0; if (results.length) show(0, false); else if (query !== "") { target = ""; targetKey = ""; } }
     onQueryChanged: { sideFlick.contentY = 0; if (!query) { target = ""; targetKey = ""; markLater.restart(); } }
     property bool goPending: false
+    function revealCurrent() { if (query) revealPick(); else sideFlick.reveal(current); }
+    function revealPick() {
+        const row = query ? resRep.itemAt(pick) : null;
+        if (row) sideFlick.revealAt(row.y, row.height);
+    }
     function show(i, go) {
         const r = results[i];
         if (!r) return;
@@ -56,7 +61,7 @@ FocusScope {
         targetKey = r.row ? (r.row.key || "") : "";
         targetGroup = r.row ? r.row.group : "";
         goPending = go;
-        sideFlick.revealAt(i * (Theme.sp(44) + 2), Theme.sp(44));
+        Qt.callLater(settings.revealPick);
         const si = sections.findIndex(x => x.id === r.section.id);
         if (si >= 0 && si !== current) current = si;     // onCurrentChanged marks once the page is in
         else markLater.restart();
@@ -220,9 +225,12 @@ FocusScope {
           }
           function revealAt(y, h) {
               const end = Math.max(0, contentHeight + bottomMargin - height);
-              if (y - Theme.s5 < contentY) contentY = Math.max(0, y - Theme.s5);
-              else if (y + h + Theme.s5 > contentY + height) contentY = Math.min(end, y + h + Theme.s5 - height);
+              const clear = Theme.sp(24);
+              if (y - clear < contentY) contentY = Math.max(0, y - clear);
+              else if (y + h + clear > contentY + height) contentY = Math.min(end, y + h + clear - height);
           }
+          onHeightChanged: if (!moving) Qt.callLater(settings.revealCurrent)
+          onContentHeightChanged: if (!moving) Qt.callLater(settings.revealCurrent)
         Item {
             id: sideWrap
             visible: !settings.query
@@ -321,6 +329,7 @@ FocusScope {
             Accessible.role: Accessible.List
             Accessible.name: "Search results"
             Repeater {
+                id: resRep
                 model: ScriptModel { values: RowKeys.withKeys(settings.results, RowKeys.settingRowKey); objectProp: "rowKey" }
                 Rectangle {
                     id: res

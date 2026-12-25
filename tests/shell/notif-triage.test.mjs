@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { triage, authAsk } from "../../shell/services/notifTriage.mjs";
+import { triage, authAsk, tellsAnyway } from "../../shell/services/notifTriage.mjs";
+import { functions } from "../helpers/qml.mjs";
 
 const n = (o) => ({ app: "", summary: "", body: "", urgency: 1, actions: [], hints: {}, ...o });
 const kitty = { appId: "kitty", class: "kitty", title: "~/Projects/rice" };
@@ -138,4 +139,17 @@ test("Notifs.deliver never double-fires on both a side toast and Moments/peek", 
     calls.length = 0;
     mk({ bar: "island", islandFor: true, place: "notch" }).deliver({ app: "Battery", popup: true }, false);
     expect(calls).toEqual(["arrived"]);
+});
+
+test("a short-lived notice the notch would show is told, then leaves", () => {
+    const now = { away: false, calm: false, place: "notch" };
+    const critical = { app: "Battery", urgency: 2, severity: "critical" };
+    expect(tellsAnyway(critical, now)).toBe(true);
+    expect(tellsAnyway(critical, Object.assign({}, now, { away: true }))).toBe(false);
+    expect(tellsAnyway(critical, Object.assign({}, now, { place: "centre" }))).toBe(false);
+    expect(tellsAnyway({ app: "Codex", severity: "critical" }, now)).toBe(false);
+    const gone = [];
+    const peek = { fleeting: true }, waiting = { fleeting: true }, read = { fleeting: true }, toast = { fleeting: true, popup: true }, told = { fleeting: true }, kept = {};
+    functions("shell/services/Notifs.qml", ["endFleeting"], { items: [peek, waiting, read, toast, told, kept], peek, peekQueue: [waiting], reading: read, dismiss: i => gone.push(i) }).endFleeting();
+    expect(gone).toEqual([told]);
 });

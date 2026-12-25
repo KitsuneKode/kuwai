@@ -308,3 +308,13 @@ export function gesturePaletteEntries(kv, opts) {
     }
     return out;
 }
+
+/** @param {string | undefined} layout @param {string | undefined} variant @param {string} id @returns {{ layout: string, variant: string }} */
+export function toggleLayout(layout, variant, id) {
+    const variants = String(variant || "").split(",");
+    const pairs = String(layout || "us").split(",").map((name, i) => ({ name, variant: variants[i] || "" })).filter(x => x.name);
+    const kept = pairs.filter(x => x.name !== id);
+    const next = kept.length < pairs.length ? kept : pairs.concat([{ name: id, variant: "" }]);
+    if (!next.length) next.push({ name: "us", variant: "" });
+    return { layout: next.map(x => x.name).join(","), variant: next.some(x => x.variant) ? next.map(x => x.variant).join(",") : "" };
+}

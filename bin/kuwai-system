@@ -2,6 +2,7 @@
 """Unified status and single-prompt sync for kuwai's root-owned pieces."""
 import argparse
 from functools import wraps
+import fcntl
 import hashlib
 import json
 import os
@@ -527,6 +528,28 @@ def workspace() -> Path:
     return work
 
 
+def sync_lock(work: Path):
+    lock = open(work / "sync.lock", "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise RuntimeError("another sync is still running; wait for it to finish") from None
+    return lock
+
+
+def sync_running() -> bool:
+    path = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai/system/sync.lock"
+    try:
+        with open(path) as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def as_root_prefix() -> list:
     if os.geteuid() == 0 or os.environ.get("KUWAI_SYSTEM_DIRECT") == "1":
         return []
@@ -829,7 +852,7 @@ def cmd_status(args) -> int:
         return 1
     report = compute_status(target)
     if args.json:
-        print(json.dumps(report))
+        print(json.dumps(dict(report, syncing=sync_running())))
     elif args.check:
         print_status_check(report)
     else:
@@ -845,10 +868,18 @@ def cmd_sync(args) -> int:
     try:
         target = resolve_target(mode, args.tag or "", for_sync=True)
         work = workspace()
+        lock = None if args.dry_run else sync_lock(work)
     except (OSError, RuntimeError) as exc:
         print(f"kuwai system sync: {exc}", file=sys.stderr)
         return 1
+    try:
+        return prepare_sync(args, target, work)
+    finally:
+        if lock:
+            lock.close()
 
+
+def prepare_sync(args, target, work) -> int:
     if not target.get("fetch_release"):
         return sync_target(args, target, work, [])
     with tempfile.TemporaryDirectory(prefix="release-", dir=work) as cache:

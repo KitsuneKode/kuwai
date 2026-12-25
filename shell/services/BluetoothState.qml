@@ -261,12 +261,12 @@ Singleton {
     function act(d) {
         if (!d || busy(d)) return;
         setError(d.address, "");
-        if (!d.paired) {
-            setWantConnect(d.address, true);
-            d.pair();
-        } else if (d.connected) {
+        if (d.connected) {
             setWantConnect(d.address, false);
             d.disconnect();
+        } else if (!d.paired) {
+            setWantConnect(d.address, true);
+            d.pair();
         } else {
             setWantConnect(d.address, true);
             d.connect();

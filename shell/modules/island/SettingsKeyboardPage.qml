@@ -20,9 +20,8 @@ Column {
         { id: "pt", label: "Portuguese" }, { id: "ru", label: "Russian" }, { id: "ua", label: "Ukrainian" },
         { id: "pl", label: "Polish" }, { id: "in", label: "Hindi" }, { id: "jp", label: "Japanese" }]
     function toggle(id) {
-        let l = layouts.includes(id) ? layouts.filter(x => x !== id) : layouts.concat([id]);
-        if (!l.length) l = ["us"];
-        Quickshell.execDetached([kuwai, "keyboard", l.join(",")]);
+        const next = Catalog.toggleLayout(kv.kb_layout, kv.kb_variant, id);
+        Quickshell.execDetached([kuwai, "keyboard", next.layout, next.variant]);
     }
     SettingsGroup {
         SettingsRow {

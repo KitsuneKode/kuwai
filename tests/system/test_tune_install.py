@@ -2,6 +2,7 @@ import configparser
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -782,3 +783,23 @@ def test_battery_limit_is_opt_in_needs_a_battery_with_one_and_undoes(tmp_path):
     assert undone.returncode == 0 and "keeps its limit" in undone.stdout
     assert not script.exists() and not unit.exists()
     assert not any("battery-limit" in row for row in manifest(fake))
+
+
+@pytest.mark.parametrize("before", ["masked", "enabled"])
+def test_wait_online_is_only_recorded_when_kuwai_turned_it_off(tmp_path, before):
+    fake = machine(tmp_path)
+    copy = tmp_path / "tune"
+    shutil.copytree(TUNE, copy)
+    script = copy / "install"
+    script.write_text(script.read_text().replace('[ -n "$ROOT" ] && LIVE=0', ":", 1))
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    asked = tmp_path / "asked"
+    (tools / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "{asked}"\n[ "$1" != is-enabled ] || echo {before}\n')
+    (tools / "systemctl").chmod(0o755)
+    env = {"PATH": f"{tools}:{os.environ['PATH']}", "HOME": str(tmp_path)}
+    done = subprocess.run([str(script), "--root", str(fake), "--only", "wait-online"], env=env, capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    ours = before == "enabled"
+    assert ("mask NetworkManager-wait-online.service" in manifest(fake)) == ours
+    assert ("mask NetworkManager-wait-online.service" in asked.read_text().splitlines()) == ours

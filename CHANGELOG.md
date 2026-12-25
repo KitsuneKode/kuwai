@@ -99,6 +99,19 @@ is listed here.
 - The warning that the processor is too hot has a button: **Use Balanced**.
 - `kuwai system sync` works when your cache folder is a link to another disk. It used to
   refuse, so the login screen could stay old for weeks.
+- Undoing the installation says so when part of it couldn't be undone, and can be run again.
+  It used to say "undone" either way.
+- Undoing **wait-online** no longer turns the network wait back on when it was already off
+  before kuwai.
+- A short critical notification that only the notch would show is shown. It used to vanish.
+- Adding a keyboard layout in **Settings** keeps the variant of the others, such as
+  nodeadkeys.
+- After you delete your last chat, the assistant forgets its summary and its waiting
+  messages. A new chat no longer takes the place of an empty one that has a message waiting.
+- A Bluetooth device that is connected but not paired disconnects when you click it.
+- **Settings** keeps the chosen page or search result in sight when names take two lines.
+- **System files need syncing** says **Syncing…** until the sync has ended, and says when it
+  didn't finish.
 - A closed window of an app no longer counts as **A background service stopped**.
 - `kuwai doctor --github-ssh` also gives up on a lost connection after 4 seconds and tries
   again, up to eight times.

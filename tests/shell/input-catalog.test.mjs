@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { STARTER, starterOf, ESSENTIALS, CHIPS, GROUP_ORDER, iconOf, glyphNames } from "../../shell/services/shortcutMeta.mjs";
-import { TRACKPAD_GESTURES, MAC_KEY_SUMMARY, gestureAction, gesturePaletteEntries } from "../../shell/services/inputCatalog.mjs";
+import { TRACKPAD_GESTURES, MAC_KEY_SUMMARY, gestureAction, gesturePaletteEntries, toggleLayout } from "../../shell/services/inputCatalog.mjs";
 import { entries as phosphor } from "../../shell/config/icons.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
@@ -63,4 +63,12 @@ describe("gestures and input catalog", () => {
     expect(src).toContain("kuwai.mac_keys(true)");
     expect(src).toContain("kuwai.mac_keys(false)");
   });
+});
+
+test("adding or removing a layout keeps the variants of the others", () => {
+  expect(toggleLayout("us,de", "intl,nodeadkeys", "fr")).toEqual({ layout: "us,de,fr", variant: "intl,nodeadkeys," });
+  expect(toggleLayout("us,de", "intl,nodeadkeys", "us")).toEqual({ layout: "de", variant: "nodeadkeys" });
+  expect(toggleLayout("us,de", ",nodeadkeys", "de")).toEqual({ layout: "us", variant: "" });
+  expect(toggleLayout("de", "nodeadkeys", "de")).toEqual({ layout: "us", variant: "" });
+  expect(toggleLayout(undefined, undefined, "de")).toEqual({ layout: "us,de", variant: "" });
 });

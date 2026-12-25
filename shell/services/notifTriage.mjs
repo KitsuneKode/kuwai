@@ -221,6 +221,11 @@ export function waitsForYou(i) {
     return kind === "auth" || kind === "agent-needs" || kind === "critical";
 }
 
+/** @param {RouteItem} i @param {{ away?: boolean, calm?: boolean, place?: string }} ctx @returns {boolean} */
+export function tellsAnyway(i, ctx) {
+    return !ctx.away && !ctx.calm && ctx.place === "notch" && !isAgent(i);
+}
+
 /** @param {RouteItem} i @returns {boolean} */
 export function offersNow(i) { return waitsForYou(i) || kindOf(i) === "call"; }
 

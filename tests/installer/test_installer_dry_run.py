@@ -166,3 +166,24 @@ def test_first_run_marks_itself_done_and_retries_a_failed_step(fakes, home, tmp_
     assert (state / "kuwai/done/first-run-user").exists()
     assert len(fakes.calls("systemctl")) == calls_before
     assert len(fakes.calls("notify-send")) == 1
+
+
+@pytest.mark.parametrize("root_part", [0, 1])
+def test_undo_that_failed_says_so_and_can_run_again(fakes, home, machine, tmp_path, root_part):
+    import shutil
+    repo = tmp_path / "kuwai"
+    for part in ("bin", "install", "lib"):
+        shutil.copytree(ROOT / part, repo / part, symlinks=True)
+    for path, code in ((repo / "install/apply-system.sh", root_part), (repo / "install.sh", 0)):
+        path.write_text(f"#!/bin/sh\nexit {code}\n")
+        path.chmod(0o755)
+    env = base_env(fakes, home, **machine.env())
+    (home / "target").mkdir()
+    marked = run([repo / "bin/kuwai-done", "mark", "installer-packages"], env)
+    assert marked.returncode == 0, marked.stderr
+    r = run([repo / "bin/kuwai-installer", "--undo", "--yes", "--trust-clone", "--root", home / "target"], env, timeout=60)
+    out = r.stdout + r.stderr
+    assert r.returncode == root_part, out
+    assert ("undone; the log stays" in out) == (not root_part)
+    assert ("not everything was undone" in out) == bool(root_part)
+    assert run([repo / "bin/kuwai-done", "check", "installer-packages"], env).returncode == (0 if root_part else 1)
