@@ -17,7 +17,8 @@ const BURST = [3000, 66], SWEEP = [[900, 48], [820, 44], [700, 38], [600, 32], [
 const TAIL = ["rx", "ry", "long", "a0", "a1", "a2", "a3", "a4", "a5", "sink", "hip", "lit"];
 const FANS = ["o1", "o2", "o3", "o4"];
 const BODY_AFTER = 0.05, HEAD_AFTER = 0.12, CURL_AFTER = 0.055, TAIL_AFTER = 0.06, WAVE = 0.022;
-const AIR = [210, 9], SWAY_MAX = 1, REST_AT = 0.01;
+const AIR = [256, 7.6], NOD = [1200, 48], TRAIL = [620, 34], SWAY_MAX = 1, REST_AT = 0.01, SWING_AT = 0.016;
+export const SWING_DEG = 12;
 const ANGLES = ["tilt", "earL", "earR", "a0", "a1", "a2", "a3", "a4", "a5"], LENGTHS = ["hx", "hy", "rx", "ry", "long", "sink"];
 
 /** @param {string} k */
@@ -33,7 +34,7 @@ export function create() {
     /** @type {Record<string, Sprung>} */
     const figure = {};
     for (const k of KEYS) figure[k] = { x: POSES.gone[k], v: 0, to: POSES.gone[k], next: POSES.gone[k], wait: 0, give: springOf(k) };
-    return { pose: "gone", eyes: "gone", out: false, flip: 1, air: 0, gale: 0, figure, act: "", clock: 0, beat: 0, turned: false, still: true };
+    return { pose: "gone", eyes: "gone", out: false, flip: 1, air: 0, gale: 0, nod: { x: 0, v: 0 }, trail: { x: 0, v: 0 }, figure, act: "", clock: 0, beat: 0, turned: false, still: true };
 }
 /** @typedef {ReturnType<typeof create>} Body */
 
@@ -73,9 +74,10 @@ export function come(b, pose, act, side, toward = 0) {
     if (b.pose === "needs" && toward && toward !== b.flip) { b.figure.a4.to = b.figure.a4.next = -100; b.figure.a5.to = b.figure.a5.next = -150; }
     if (fresh) for (const k of ["hx", "size", "rx", "fan"]) { b.figure[k].x = b.figure[k].to = b.figure[k].next; b.figure[k].v = 0; }
     if (!b.act && b.pose !== "done") flick(b);
+    if (fresh && !b.act) b.gale = TRACE * b.flip;
 }
 
-const HELLO_SPRING = [1700, 62], HELLO_TAIL = 0.05;
+const HELLO_SPRING = [1700, 62], HELLO_TAIL = 0.05, HELLO_PUSH = 16, TRACE = 2.5;
 /** @param {Body} b @param {number} lean */
 export function hello(b, lean) {
     const fresh = !b.out && b.figure.ry.x < -20;
@@ -83,11 +85,12 @@ export function hello(b, lean) {
     if (!fresh) return;
     for (const k of KEYS) {
         const s = b.figure[k];
-        s.wait = TAIL.includes(k) ? HELLO_TAIL : 0;
+        s.wait = TAIL.includes(k) && k !== "sink" ? HELLO_TAIL : 0;
         if (["hy", "ry", "sink", "long"].includes(k)) s.give = HELLO_SPRING;
         if (!s.wait) s.to = s.next;
     }
-    gust(b, 9 * lean);
+    b.air = b.nod.x = b.trail.x = -lean;
+    b.gale = HELLO_PUSH * lean;
 }
 
 /** @param {Body} b */
@@ -134,6 +137,12 @@ function pull(s, h) {
     s.x += s.v * h;
 }
 
+/** @param {{ x: number, v: number }} s @param {number[]} give @param {number} to @param {number} h */
+function chase(s, give, to, h) {
+    s.v += (give[0] * (to - s.x) - give[1] * s.v) * h;
+    s.x += s.v * h;
+}
+
 /**
  * @param {Body} b
  * @param {number} dt
@@ -150,7 +159,9 @@ export function step(b, dt, push = 0) {
         for (const k of KEYS) pull(b.figure[k], h);
         b.gale += (-AIR[0] * b.air - AIR[1] * b.gale - wind) * h;
         b.air += b.gale * h;
-        if (Math.abs(b.air) > SWAY_MAX) { b.air = Math.sign(b.air) * SWAY_MAX; b.gale *= -0.2; }
+        if (Math.abs(b.air) > SWAY_MAX) { b.air = Math.sign(b.air) * SWAY_MAX; b.gale = 0; }
+        chase(b.nod, NOD, b.air, h);
+        chase(b.trail, TRAIL, b.nod.x, h);
     }
     if (settled(b, wind)) rest(b); else b.still = false;
     return b;
@@ -165,41 +176,48 @@ export function gone(b) { return !b.out && b.figure.ry.x + b.figure.long.x < -6 
 function settled(b, wind) { return !b.act && Math.abs(wind) <= 0.5 && poised(b); }
 /** @param {Body} b */
 export function poised(b) {
-    if (Math.abs(b.air) > REST_AT || Math.abs(b.gale) > REST_AT * 30) return false;
+    if ([[b.air, b.gale], [b.nod.x, b.nod.v], [b.trail.x, b.trail.v]].some(([x, v]) => Math.abs(x) > SWING_AT || Math.abs(v) > SWING_AT * 16)) return false;
     return KEYS.every(k => { const s = b.figure[k], e = near(k); return !(s.wait > 0) && Math.abs(s.x - s.to) < e && Math.abs(s.v) < e * 30; });
 }
 
 /** @param {Body} b */
 export function rest(b) {
     b.act = "";
-    b.air = 0;
-    b.gale = 0;
+    b.air = b.gale = b.nod.x = b.nod.v = b.trail.x = b.trail.v = 0;
     for (const k of KEYS) { const s = b.figure[k]; s.x = s.to = s.next; s.v = 0; s.wait = 0; }
     b.still = true;
     return b;
 }
 
-/** @param {string} pose @param {string} act @param {number} side @param {number} toward @param {number} at @param {boolean} [leaving] */
-export function posed(pose, act, side, toward, at, leaving = false) {
+/** @param {string} pose @param {string} act @param {number} side @param {number} toward @param {number} at @param {boolean} [leaving] @param {number} [lean] */
+export function posed(pose, act, side, toward, at, leaving = false, lean = 0) {
     const b = create();
-    come(b, pose, act, side, toward);
+    if (lean) hello(b, lean); else come(b, pose, act, side, toward);
     if (leaving) { rest(b); leave(b); }
     for (let t = 0; t < at; t += 0.02) step(b, Math.min(0.02, at - t));
     return b;
 }
 
+const CHEEK = 15, WHIP = [0, 0.4, 0.9, 1.5, 2.2, 2.8];
+/** @param {number} x @param {number} y @param {number} deg @returns {[number, number]} */
+function hang(x, y, deg) {
+    const c = Math.cos(deg * Math.PI / 180), s = Math.sin(deg * Math.PI / 180);
+    return [x * c - y * s, x * s + y * c];
+}
 /** @param {Body} b @returns {Figure} */
 export function figureOf(b) {
     /** @type {Record<string, number>} */
     const f = { flip: b.flip };
     for (const k of KEYS) f[k] = b.figure[k].x;
-    const sway = b.air * b.flip;
-    f.a2 -= sway * 3;
-    f.a3 -= sway * 7;
-    f.a4 -= sway * 12;
-    f.a5 -= sway * 16;
-    f.earL += sway * 3;
-    f.earR -= sway * 3;
+    const turn = -SWING_DEG * b.flip, sway = b.air * turn, nod = b.nod.x * turn, late = (b.trail.x - b.air) * turn;
+    f.sway = sway;
+    [f.hx, f.hy] = hang(f.hx, f.hy + CHEEK, nod);
+    f.hy -= CHEEK;
+    f.tilt += nod;
+    [f.rx, f.ry] = hang(f.rx, f.ry, sway);
+    WHIP.forEach((w, i) => { f["a" + i] += sway + late * w; });
+    f.earL += (b.nod.x - b.air) * turn;
+    f.earR += (b.nod.x - b.air) * turn;
     f.blink = clamp(f.blink, 0, 1);
     f.lit = clamp(f.lit, 0, 1);
     return /** @type {Figure} */ (/** @type {unknown} */ (f));

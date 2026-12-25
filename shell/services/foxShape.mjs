@@ -2,11 +2,11 @@
 
 /** @typedef {[number, number]} P */
 /** @typedef {[number, number, number, number]} Q */
-/** @typedef {{ hx: number, hy: number, size: number, tilt: number, turn: number, blink: number, wide: number, earL: number, earR: number, rx: number, ry: number, long: number, a0: number, a1: number, a2: number, a3: number, a4: number, a5: number, lit: number, sink: number, hip: number, fan: number, o1: number, o2: number, o3: number, o4: number, flip?: number }} Figure */
+/** @typedef {{ hx: number, hy: number, size: number, tilt: number, turn: number, blink: number, wide: number, earL: number, earR: number, rx: number, ry: number, long: number, a0: number, a1: number, a2: number, a3: number, a4: number, a5: number, lit: number, sink: number, hip: number, fan: number, o1: number, o2: number, o3: number, o4: number, flip?: number, sway?: number }} Figure */
 /** @typedef {{ role: string, points: P[], wide?: number }} Part */
 /** @typedef {{ tone: string, happy: boolean }} Mood */
 
-export const KEYS = /** @type {(Exclude<keyof Figure, "flip">)[]} */ (["hx", "hy", "size", "tilt", "turn", "blink", "wide", "earL", "earR", "rx", "ry", "long", "a0", "a1", "a2", "a3", "a4", "a5", "lit", "sink", "hip", "fan", "o1", "o2", "o3", "o4"]);
+export const KEYS = /** @type {(Exclude<keyof Figure, "flip" | "sway">)[]} */ (["hx", "hy", "size", "tilt", "turn", "blink", "wide", "earL", "earR", "rx", "ry", "long", "a0", "a1", "a2", "a3", "a4", "a5", "lit", "sink", "hip", "fan", "o1", "o2", "o3", "o4"]);
 export const TALL = 52;
 export const SPAN = 82;
 export const SWING = 13;
@@ -173,7 +173,7 @@ export function parts(f, mood, n = 8) {
     const back = curve(BACKS[0].map((p, i) => /** @type {P} */ ([0, 1].map(k => {
         const v = p[k] + (BACKS[1][i][k] - p[k]) * hip;
         return v + (BACKS[2][i][k] - v) * open + k * f.sink;
-    }))), n);
+    }))).map(p => spin(p, f.sway || 0)), n);
     const stem = Math.min(-20, f.ry - 1), fur = /** @type {P[]} */ ([[f.rx - GIRTH[0], stem]]).concat(hide(tail, n), [[f.rx + GIRTH[0], stem]]);
     const s = Math.sin(f.turn * TURN * RAD), c = Math.cos(f.turn * TURN * RAD);
     /** @param {Q} q @param {number} m @param {number} ear @returns {P} */
@@ -189,7 +189,7 @@ export function parts(f, mood, n = 8) {
     const out = [
         { role: "line", points: back, wide: RIM }, { role: "line", points: fur, wide: RIM },
         { role: "base", points: back }, { role: "base", points: fur },
-        { role: "line", points: ply > 0 ? crease(HAUNCH, ply, n) : [] },
+        { role: "line", points: ply > 0 ? crease(HAUNCH.map(p => spin(p, f.sway || 0)), ply, n) : [] },
         { role: "line", points: ply > 0 ? crease([0.2, 0.32, 0.44, 0.56, 0.68, 0.76].map(at => on(tail, at, 0.94)), ply, n) : [] },
         { role: "tone", points: blaze(tail, FLAME, lit, n, (1 - 0.16 * open) * Math.min(1, 50 / f.long)) }, { role: mood.tone === "pale" ? "none" : "heart", points: blaze(tail, CORE, lit, n, (1 - 0.16 * open) * Math.min(1, 50 / f.long)) },
         { role: "line", points: skull, wide: RIM }, { role: "base", points: skull }
