@@ -238,7 +238,7 @@ CLIPS = {
                     ([(0, 350, 0, 680, 1.2), ("notch+0.1", 350, 0, 640, 1.1)], ("Drop it on", "grab+0.55", LATE), ("your phone.", "grab+0.65", LATE))),
               {"wide": LANDED, "tall": LANDED}],
     "slow": [alone(SLOW, 0.05, "look+5.0",
-                   ([(0, 640, 0, 1200, 1.2), ("ask", 640, 210, 760, 1.3)], ("Ask why it’s slow.", "ask+0.3", "look+0.9"), ("It tells you.", "look+1.5", LATE)),
+                   ([(0, 640, 0, 1200, 1.2), ("ask", 640, 0, 1100, 1.3), ("look+0.2", 640, 0, 860, 1.4)], ("Ask why it’s slow.", "ask+0.3", "look+0.9"), ("It tells you.", "look+1.5", LATE)),
                    ([(0, 360, 0, 720, 1.2), ("ask", 360, 0, 660, 1.3)], ("Ask why", "ask+0.3", "look+0.9"), ("it’s slow.", "ask+0.4", "look+0.9"), ("It tells you.", "look+1.5", LATE)))],
 }
 
