@@ -35,6 +35,7 @@ Your old session is still there: choose it at login. [Something broke](something
 | `mpv`, `mpvpaper` | Live wallpapers |
 | `ddcutil` | Brightness of external monitors |
 | `python-aiohttp`, `qrencode` | [Sending files to a phone](sharing.md) |
+| `bubblewrap` | [The assistant](assistant.md) through ChatGPT or OpenCode |
 | `kdeconnect` | An Android phone's battery, ringing and replies |
 | `networkmanager`, `bluez-utils` | Wi-Fi and Bluetooth panels |
 | `udisks2` | Opening and ejecting USB drives |

@@ -89,6 +89,7 @@ optdepends=(
   'zenity: choosing a picture file for your account'
   'efibootmgr: restarting into another system once'
   'qrencode: the code a phone scans to share a file'
+  'bubblewrap: the assistant through ChatGPT or OpenCode'
   'python-aiohttp: sending files to a phone or someone nearby'
   "kdeconnect: an Android phone's battery, ringing and replies"
   'songrec: naming the song that is playing'
