@@ -4,6 +4,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,59 @@ SYSFS_CANDIDATES = (
     Path("/sys/devices/platform/legion/battery_conservation"),
     Path("/sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode"),
 )
+
+SUPPLIES = "/sys/class/power_supply"
+LIMIT = 80
+ROOT_SCRIPT = r'''cd /sys/class/power_supply || exit 1
+put() { [ ! -f "$1" ] || printf '%s\n' "$2" >"$1"; } 2>/dev/null
+get() { [ -f "$1" ] && read -r got <"$1"; } 2>/dev/null
+found=1
+for b in *; do
+    get "$b/type" && [ "$got" = Battery ] || continue
+    ! get "$b/scope" || [ "$got" != Device ] || continue
+    types=
+    ! get "$b/charge_types" || types=$got
+    if get "$b/charge_control_end_threshold"; then
+        [ "$found" = 2 ] || found=0
+        if [ "$1" = on ]; then
+            put "$b/charge_control_start_threshold" 70
+            put "$b/charge_control_end_threshold" 80
+            put "$b/charge_control_start_threshold" 70
+            case $types in *Custom*) put "$b/charge_types" Custom ;; esac
+            get "$b/charge_control_end_threshold" && [ "$got" -gt 0 ] && [ "$got" -lt 100 ] || found=2
+        else
+            case $types in
+                *Custom*Standard*|*Standard*Custom*) put "$b/charge_types" Standard ;;
+                *) put "$b/charge_control_end_threshold" 100
+                   put "$b/charge_control_start_threshold" 0 ;;
+            esac
+        fi
+    else
+        case $types in *Long_Life*) ;; *) continue ;; esac
+        [ "$found" = 2 ] || found=0
+        if [ "$1" = on ]; then put "$b/charge_types" Long_Life; else put "$b/charge_types" Standard; fi
+    fi
+done
+exit "$found"
+'''
+
+
+def supplies() -> Path:
+    return Path(os.environ.get("KUWAI_POWER_SUPPLY", SUPPLIES))
+
+
+def field(path: Path) -> str:
+    try:
+        return path.read_text().strip()
+    except OSError:
+        return ""
+
+
+def writable(path: Path) -> bool:
+    try:
+        return bool(path.stat().st_mode & 0o222)
+    except OSError:
+        return False
 
 
 def sysfs_path() -> Path | None:
@@ -25,9 +79,42 @@ def sysfs_path() -> Path | None:
     return None
 
 
-def state_file() -> Path:
+def state_file(name: str = "battery-top-up-once") -> Path:
     base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
-    return base / "kuwai" / "battery-top-up-once"
+    return base / "kuwai" / name
+
+
+def battery_stop(battery: Path) -> int | None:
+    """Percent this battery stops at now: 100 is no limit, 0 a limit without a number, None no limit offered."""
+    types = field(battery / "charge_types")
+    end = field(battery / "charge_control_end_threshold")
+    if end.isdigit() and writable(battery / "charge_control_end_threshold"):
+        ignored = "Custom" in types and "[Custom]" not in types
+        return int(end) if 0 < int(end) < 100 and not ignored else 100
+    if "Long_Life" in types and writable(battery / "charge_types"):
+        return 0 if "[Long_Life]" in types else 100
+    return None
+
+
+def look() -> dict | None:
+    path = sysfs_path()
+    if path:
+        on = read_enabled(path)
+        return {"path": path, "enabled": on, "any": on}
+    if os.environ.get("KUWAI_BATTERY_LIMIT_SYSFS"):
+        return None
+    found = []
+    for supply in sorted(supplies().glob("*")):
+        if field(supply / "type") == "Battery" and field(supply / "scope") != "Device":
+            stop = battery_stop(supply)
+            if stop is not None:
+                found.append((supply, stop))
+    if not found:
+        return None
+    limited = [stop for _, stop in found if stop < 100]
+    numbered = any(field(supply / "charge_control_end_threshold").isdigit() for supply, _ in found)
+    return {"path": None, "enabled": len(limited) == len(found), "any": bool(limited),
+            "at": max(limited) if limited else LIMIT if numbered else 0}
 
 
 def read_enabled(path: Path) -> bool:
@@ -40,16 +127,8 @@ def read_enabled(path: Path) -> bool:
 def top_up_finished() -> bool:
     if os.environ.get("KUWAI_BATTERY_LIMIT_SYSFS") and not os.environ.get("KUWAI_POWER_SUPPLY"):
         return False
-    root = Path(os.environ.get("KUWAI_POWER_SUPPLY", "/sys/class/power_supply"))
-
-    def field(path: Path) -> str:
-        try:
-            return path.read_text().strip()
-        except OSError:
-            return ""
-
     mains, batteries = [], []
-    for supply in root.glob("*"):
+    for supply in supplies().glob("*"):
         kind = field(supply / "type")
         if kind == "Mains":
             mains.append(field(supply / "online"))
@@ -76,23 +155,42 @@ def write_limit(path: Path, on: bool) -> int:
     return 0 if read_enabled(path) == on else 1
 
 
+def write_batteries(on: bool) -> int:
+    script, asked = ROOT_SCRIPT, ["pkexec"]
+    if str(supplies()) != SUPPLIES:
+        script, asked = script.replace(SUPPLIES, shlex.quote(str(supplies())), 1), []
+    proc = subprocess.run([*asked, "/usr/bin/sh", "-c", script, "sh", "on" if on else "off"], check=False)
+    now = look()
+    if now and (now["enabled"] if on else not now["any"]):
+        return 0
+    return proc.returncode or 1
+
+
 def main(argv: list[str]) -> int:
     action = argv[1] if len(argv) > 1 else "status"
     as_json = "--json" in argv[2:]
-    path = sysfs_path()
-    if path is None:
+    now = look()
+    if now is None:
         if as_json:
             print(json.dumps({"supported": False, "enabled": False, "once": False}))
         else:
             print("unsupported")
         return 0 if action == "status" else 1
 
-    once_path = state_file()
+    path = now["path"]
+    once_path, wanted_path = state_file(), state_file("battery-limit-wanted")
     if action == "status":
-        enabled = read_enabled(path)
+        enabled = now["enabled"]
         once = once_path.exists() and not enabled
         if as_json:
-            print(json.dumps({"supported": True, "enabled": enabled, "once": once, "path": str(path)}))
+            said = {"supported": True, "enabled": enabled, "once": once}
+            if path:
+                said["path"] = str(path)
+            else:
+                said["at"] = now["at"]
+                said["note"] = ("" if enabled or once else "partly" if now["any"]
+                                else "forgotten" if wanted_path.exists() else "")
+            print(json.dumps(said))
         else:
             print("once" if once else ("on" if enabled else "off"))
         return 0
@@ -102,7 +200,8 @@ def main(argv: list[str]) -> int:
     once_path.parent.mkdir(parents=True, exist_ok=True)
     with once_path.with_suffix(".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        enabled = read_enabled(path)
+        now = look() or now
+        enabled = now["enabled"]
         if action == "reconcile":
             if not once_path.exists() or (not enabled and not top_up_finished()):
                 return 0
@@ -112,9 +211,16 @@ def main(argv: list[str]) -> int:
                 return 1
             once_path.write_text("1\n", encoding="utf-8")
         want = not enabled if action == "toggle" else action == "on"
-        rc = 0 if want == enabled else write_limit(path, want)
-        if (not rc and action != "once") or (rc and action == "once" and read_enabled(path)):
+        if want == (enabled if want else now["any"]):
+            rc = 0
+        else:
+            rc = write_limit(path, want) if path else write_batteries(want)
+        if (not rc and action != "once") or (rc and action == "once" and (look() or now)["enabled"]):
             once_path.unlink(missing_ok=True)
+        if not path and not rc and want:
+            wanted_path.write_text("1\n", encoding="utf-8")
+        elif not path and not rc and action != "once":
+            wanted_path.unlink(missing_ok=True)
         return rc
 
 

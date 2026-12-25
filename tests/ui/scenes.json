@@ -81078,6 +81078,9 @@
     ]
    ]
   },
+  {"id": "power/charge-limit-forgotten", "name": "power", "panel": "PowerPanel", "kind": "worst", "set": [["Battery", "stage", {"present": true, "laptop": true, "percentage": 0.93, "state": "charging", "onBattery": false, "timeToFull": 900, "timeToEmpty": 0}], ["Battery", "limit", {"supported": true, "enabled": false, "once": false, "at": 80, "note": "forgotten"}]]},
+  {"id": "power/charge-limit-one-battery", "name": "power", "panel": "PowerPanel", "kind": "worst", "set": [["Battery", "stage", {"present": true, "laptop": true, "percentage": 0.93, "state": "charging", "onBattery": false, "timeToFull": 900, "timeToEmpty": 0}], ["Battery", "limit", {"supported": true, "enabled": false, "once": false, "at": 80, "note": "partly"}]]},
+  {"id": "power/charge-limit-no-number", "name": "power", "panel": "PowerPanel", "kind": "typical", "set": [["Battery", "stage", {"present": true, "laptop": true, "percentage": 0.93, "state": "charging", "onBattery": false, "timeToFull": 900, "timeToEmpty": 0}], ["Battery", "limit", {"supported": true, "enabled": true, "once": false, "at": 0}]]},
   {
    "id": "power/charge-limit-once",
    "name": "power",

@@ -674,7 +674,7 @@ FocusScope {
                     height: Theme.s2
                     value: Math.max(0, Battery.pct) / 100
                     trackColor: Theme.platterDim
-                    marker: Battery.limit.enabled ? 0.8 : -1
+                    marker: Battery.limitMark
                     Accessible.ignored: true
                 }
                 Label { width: parent.width; elide: Text.ElideRight; text: Battery.status; size: Theme.tFootnote; color: Theme.textTertiary }

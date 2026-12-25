@@ -207,7 +207,7 @@ FocusScope {
                         height: Theme.s2 - 2
                         value: Math.max(0, batPage.pct) / 100
                         trackColor: Theme.platterDim
-                        marker: Battery.limit.enabled ? 0.8 : -1
+                        marker: Battery.limitMark
                         Accessible.ignored: true
                     }
                 }
@@ -238,8 +238,8 @@ FocusScope {
                             height: Theme.sp(28); size: Theme.tFootnote
                             kind: "secondary"
                             enabled: !Battery.limitBusy && (!Battery.limit.enabled || Battery.canTopUp)
-                            text: Battery.limit.enabled ? "Top up once" : "Limit to 80%"
-                            label: Battery.limit.enabled ? "Charge to full once, then back to 80%" : "Limit charge to 80%"
+                            text: Battery.limit.enabled ? "Top up once" : Battery.limitTitle === "Limit charge" ? "Limit" : "Limit to 80%"
+                            label: Battery.limit.enabled ? "Charge to full once, then " + Battery.limitBack : Battery.limitTitle
                             onClicked: Battery.limit.enabled ? Battery.topUpOnce() : Battery.setLimit(true)
                         }
                     }

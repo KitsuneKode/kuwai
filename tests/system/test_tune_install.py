@@ -15,7 +15,7 @@ STATS = TUNE / "usr/lib/systemd/system-sleep/kuwai-sleep-stats"
 REBIND = TUNE / "usr/local/lib/kuwai/nvidia-rtd3-rebind"
 PARTS = ["sysctl", "thp", "mglru", "zram", "oomd", "logind", "resolved", "initramfs", "wait-online", "sleep-stats",
          "power", "thermald", "nvidia-rtd3", "cpuidle", "nvme", "session", "zswap", "audio-rt", "wifi-latency",
-         "shutdown", "journal", "hibernate", "session-noswap", "agent-limits"]
+         "shutdown", "journal", "hibernate", "session-noswap", "agent-limits", "battery-limit"]
 FILES = {
     "sysctl": ["etc/sysctl.d/90-kuwai-power.conf", "etc/modules-load.d/90-kuwai-bbr.conf"],
     "thp": ["etc/tmpfiles.d/kuwai-thp.conf"],
@@ -45,6 +45,7 @@ OPTIONAL = {
     "hibernate": ["etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf", "etc/systemd/logind.conf.d/30-kuwai-sleep.conf"],
     "session-noswap": ["etc/systemd/user/session.slice.d/20-kuwai-noswap.conf", "etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf"],
     "agent-limits": ["etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf", "etc/systemd/user/app-batch.slice.d/20-kuwai-limits.conf"],
+    "battery-limit": ["usr/local/lib/kuwai/battery-limit", "etc/systemd/system/kuwai-battery-limit.service"],
 }
 RAM_KB = 24296148
 
@@ -758,3 +759,26 @@ def test_rtd3_sets_pci_power_control_auto_when_enabled(tmp_path):
            "KUWAI_RTD3_RUN": str(run_dir), "KUWAI_RTD3_TIMEOUT": "5"}
     out = subprocess.run([str(REBIND)], env=env, capture_output=True, text=True, timeout=30)
     assert out.returncode == 0 and ctrl.read_text().strip() == "auto"
+
+
+def test_battery_limit_is_opt_in_needs_a_battery_with_one_and_undoes(tmp_path):
+    none = machine(tmp_path / "none")
+    assert "skipped battery-limit: not on this machine" in run(none, "--only", "battery-limit").stdout
+    fake = machine(tmp_path / "with")
+    battery = fake / "sys/class/power_supply/BAT0"
+    battery.mkdir(parents=True)
+    (battery / "charge_control_end_threshold").write_text("100\n")
+    assert run(fake).returncode == 0
+    assert not (fake / OPTIONAL["battery-limit"][0]).exists(), "never part of a plain install"
+    dry = run(fake, "--only", "battery-limit", "--dry-run")
+    assert "would: install" in dry.stdout and not (fake / OPTIONAL["battery-limit"][0]).exists()
+    done = run(fake, "--only", "battery-limit")
+    assert done.returncode == 0, done.stderr
+    script, unit = (fake / rel for rel in OPTIONAL["battery-limit"])
+    assert oct(script.stat().st_mode & 0o777) == "0o755"
+    assert "ExecStart=/usr/local/lib/kuwai/battery-limit\n" in unit.read_text()
+    assert "enable kuwai-battery-limit.service" in manifest(fake)
+    undone = run(fake, "--undo", "--only", "battery-limit")
+    assert undone.returncode == 0 and "keeps its limit" in undone.stdout
+    assert not script.exists() and not unit.exists()
+    assert not any("battery-limit" in row for row in manifest(fake))
