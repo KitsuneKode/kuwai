@@ -1,5 +1,6 @@
 """The three explainers: what happens in each shot, and the edit. The scripts are in docs/design/EXPLAINERS.md, and every key and command comes from the manual."""
 import json
+import shutil
 import subprocess
 
 from PIL import Image
@@ -164,6 +165,10 @@ def order(s):
 
 @shot("9:46:06", look="deep-field")
 def stuck(s):
+    s.stand_in("*/kuwai-storage*", "exit 0")
+    tools = s.home / ".local/bin"
+    tools.mkdir(parents=True, exist_ok=True)
+    shutil.copy(s.run.with_name(s.run.name + ".d") / "shims/python3", tools / "python3")
     (s.home / ".local/state/kuwai/seen-version").write_text((ROOT / "VERSION").read_text())
     code(s)
     tiled(s, "notes", "still", NOTE, 16)
@@ -360,7 +365,7 @@ def rows(s):
             {"ask": BUILD, "allow": [x for row in (f"$ {BUILD}", "  bundling 214 modules", "  dist/index.js   184 kB") for x in (f"{DIM}{row}{OFF}", 0.4)], "deny": []}]
 
 
-@shot("14:06:06", close="macro", shapes=("wide", "tall"), look="paper-fold-light")
+@shot("14:06:06", close="macro", shapes=("wide", "tall"), look="paper-fold-light", slow=8)
 def answer(s):
     agent_home(s)
     say(s, CONNECT)
@@ -376,7 +381,7 @@ def answer(s):
     s.wait(0.3)
     (s.run / "one").touch()
     s.mark("asked")
-    s.wait(2)
+    s.wait(1.8)
     s.glide(*s.capsule("agents"), 600)
     s.wait(0.05)
     s.click()
@@ -463,10 +468,10 @@ START = [
 ]
 TRY = [
     step("look-first", "paste-0.1", "enter+3.2", FULL, ("First, only look.", "paste+0.4", LATE), hears="A key, then text runs past", sounds=[("press", "enter", 0.7, 0.5)], chord=(LOW, 800, [(1.2, "G4"), (3.4, "B4")])),
-    step("look-first", "enter+5.2", "enter+8.2", FULL, ("Nothing has changed.", "enter+5.6", LATE), hears="One soft note", sounds=[("dot", "enter+5.7", 0.7, 0.5)], chord=(CALM, 900, [(1.6, "D5")])),
-    step("install", "paste-0.1", "go+1.0", FULL, ("It waits for your yes.", "enter+1.2", LATE), hears="Keys", sounds=[("press", "enter", 0.7, 0.5), ("press", "yes", 0.7, 0.5), ("press", "go", 0.7, 0.5)],
+    step("look-first", "enter+5.2", "enter+8.2", [(0, 640, 0, 1280, 1.2), ("enter+5.4", 500, 400, 860, 1.4)], ("Nothing has changed.", "enter+5.6", LATE), hears="One soft note", sounds=[("dot", "enter+5.7", 0.7, 0.5)], chord=(CALM, 900, [(1.6, "D5")])),
+    step("install", "paste-0.1", "go+1.0", [(0, 640, 0, 1280, 1.2), ("enter+1.8", 500, 400, 860, 1.4)], ("It waits for your yes.", "enter+1.2", LATE), hears="Keys", sounds=[("press", "enter", 0.7, 0.5), ("press", "yes", 0.7, 0.5), ("press", "go", 0.7, 0.5)],
          chord=(WARM, 900, [(1.8, "D4"), (4.2, "F#4")])),
-    step("install", "last+1.2", "last+4.6", FULL, ("Log out. Choose kuwai at login.", "last+1.5", LATE), hears="One soft note", sounds=[("dot", "last+1.6", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "B4")])),
+    step("install", "last+1.2", "last+4.6", [(0, 640, 0, 1280, 1.2), ("last+1.4", 500, 400, 860, 1.4)], ("Log out. Choose kuwai at login.", "last+1.5", LATE), hears="One soft note", sounds=[("dot", "last+1.6", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "B4")])),
     step("landed", "go-0.1", "notch+2.6", [(0, 384, 180, 700, 1.2), ("go+0.4", 384, 90, 420, 1.6)], ("Your old desktop is still there.", "go+0.7", LATE),
          hears="A small bell", sounds=[("peek", "notch+0.1", 0.8, 0.5)], chord=(OPEN, 1200, [(1.5, "D5")])),
     step("remove", "paste-0.1", "enter+4.4", FULL, ("Changed your mind? One line.", "paste+0.3", LATE), hears="A key, then a winding back", sounds=[("press", "enter", 0.7, 0.5), ("rewind", "enter+0.3", 0.9, 0.5)],
