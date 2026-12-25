@@ -1,11 +1,11 @@
 """The three explainers: what happens in each shot, and the edit. The scripts are in docs/design/EXPLAINERS.md, and every key and command comes from the manual."""
 import json
-import os
-import shutil
 import subprocess
 
+from PIL import Image
+
 import reel
-from day import CODE, READ, SHOTS, away, edge, page, place, say, tall
+from day import OWN, READ, SHOTS, away, desk, page, place, say, tall
 from pane import BOLD, DIM, GREEN, OFF, RED
 from reel import CALM, LATE, LOW, OPEN, WARM
 from stage import ROOT
@@ -16,17 +16,21 @@ REMOVE = "~/.local/share/kuwai/install.sh --uninstall"
 CONNECT = "kuwai agents connect claude --answer"
 FORCE, BUILD = "git push --force origin main", "rm -rf dist && bun run build"
 RELEASE = "v0.4.0"
+QUIET = "bind '\"\\e[57387u\":\"\"'\n"
 
 
-def shot(hour, close="wide", shapes=("wide",), look="water-eaves-light", apps=()):
+def shot(hour, close="wide", shapes=("wide",), look="water-eaves-light", apps=(), slow=None):
     def keep(act):
         SHOTS["x-" + act.__name__.replace("_", "-")] = {"act": act, "hour": hour, "close": close, "shapes": shapes, "views": ("own",), "look": look, "day": 0,
-                                                       "apps": apps, "fox": "quiet"}
+                                                       "apps": apps, "fox": "off", "slow": slow}
         return act
     return keep
 
 
 NOTE = f"{BOLD}Today{OFF}\n\n{GREEN}✓{OFF} Install kuwai\n{DIM}○{OFF} Look around\n{DIM}○{OFF} Choose a look\n"
+
+
+SHORT = f"{BOLD}Today{OFF}\n\n{GREEN}✓{OFF} Install kuwai\n"
 
 
 def tiled(s, app, kind, words, size):
@@ -35,29 +39,61 @@ def tiled(s, app, kind, words, size):
     s.jail("kitty", "--class", app, "--title", app, "-o", f"font_size={size}", "python3", s.here / "pane.py", kind, f"/home/sbx/{text.name}", window=True)
 
 
+def music(s):
+    """Something playing, as on most days: a picture of kuwai's own on the cover, and a made-up title."""
+    with Image.open(OWN / "paper-fold-light.webp") as picture:
+        side = picture.height
+        picture.crop(((picture.width - side) // 2, 0, (picture.width + side) // 2, side)).resize((600, 600)).convert("RGB").save(s.home / "cover.jpg")
+    s.jail("python3", s.here / "player.py", "Still Water", "Sample artist", "/home/sbx/cover.jpg", "214")
+
+
+CALM_PC = """#!/bin/sh
+case "$*" in *runtime_status*) ;; *) exec /usr/bin/setpriv "$@";; esac
+exec /usr/bin/setpriv "$@" | awk '/^cpu/ { n[$1]++; print $1, n[$1] * 9, 0, n[$1] * 5, n[$1] * 86, 0, 0, 0, 0; fflush(); next }
+/^temps/ { print "temps", 47000, 0, 100000; fflush(); next } { print; fflush() }'
+"""
+
+
+def calm(s):
+    """The load and the warmth of a computer that isn't busy making a film."""
+    shim = s.run.with_name(s.run.name + ".d") / "shims/setpriv"
+    shim.write_text(CALM_PC)
+    shim.chmod(0o755)
+
+
+def prompt(s, folder, more=""):
+    """A plain prompt in every terminal that opens."""
+    (s.home / "plain.bash").write_text(f"{QUIET}PATH={ROOT}/bin:$PATH\nPS1='\\[\\e[1m\\]{folder}\\[\\e[0m\\] $ '\n")
+    conf = s.home / ".config/kitty/kitty.conf"
+    conf.write_text(f"font_size 16\nshell bash --rcfile /home/sbx/plain.bash\n{more}" + conf.read_text())
+
+
 def code(s, size=15):
     s.jail("kitty", "--class", "editor", "--title", "editor", "-o", f"font_size={size}", "nvim", "/home/sbx/session.ts", window=True)
 
 
 @shot("9:41:06", close="macro")
 def notch(s):
-    page(s, "notes", "still", NOTE, (150, 190, 468, 220), 14)
+    calm(s)
+    music(s)
     s.glide(s.w * 0.7, s.h * 0.9, 60)
-    s.wait(3)
+    s.wait(5)
     s.roll()
     s.wait(0.25)
     s.mark("go")
-    s.glide(s.w / 2 + 30, 20, 760)
+    s.glide(s.w / 2 + 48, 74, 900)
+    s.wait(3)
     s.mark("notch")
-    s.wait(3.2)
-    s.mark("open")
+    s.glide(s.w / 2 + 14, 12, 300)
     s.click()
-    s.wait(4)
+    s.mark("open")
+    s.wait(6)
 
 
 @shot("9:42:06", apps=("kitty", "org.kde.dolphin"))
 def find(s):
-    page(s, "notes", "still", NOTE, (400, 200, 480, 300), 16)
+    prompt(s, "~")
+    tiled(s, "notes", "still", NOTE, 16)
     away(s)
     s.wait(3)
     s.roll()
@@ -65,34 +101,32 @@ def find(s):
     s.key("SUPER+A")
     s.mark("key")
     s.until("the launcher", lambda: s.island()["frameBox"][2] > 500)
-    s.wait(0.6)
+    s.wait(1.1)
     s.mark("typing")
     s.text("terminal", each=0.12)
     s.mark("typed")
-    s.wait(0.9)
+    s.wait(1.5)
     s.key("Return")
     s.mark("enter")
-    s.wait(4)
+    s.wait(5)
 
 
 @shot("9:43:06")
 def choose(s):
-    code(s)
-    tiled(s, "notes", "still", NOTE, 16)
-    s.key("SUPER+CTRL+ALT+L")
+    desk(s)
     away(s)
     s.wait(5)
     s.roll()
     s.wait(1)
     s.key("SUPER+SHIFT+T")
     s.mark("key")
-    s.wait(1.5)
+    s.wait(2.3)
     s.key("Right")
     s.mark("next")
-    s.wait(1.5)
+    s.wait(2.1)
     s.key("Return")
     s.mark("enter")
-    s.wait(4.5)
+    s.wait(5.8)
 
 
 @shot("9:44:06", look="deep-field")
@@ -104,11 +138,11 @@ def sheet(s):
     s.wait(1)
     s.key("SUPER+slash")
     s.mark("key")
-    s.wait(1.6)
+    s.wait(2.6)
     s.mark("typing")
     s.text("screenshot", each=0.1)
     s.mark("typed")
-    s.wait(3.5)
+    s.wait(5)
 
 
 @shot("9:45:06", look="deep-field")
@@ -122,16 +156,25 @@ def order(s):
     s.wait(1.2)
     s.key("SUPER+CTRL+ALT+L")
     s.mark("key")
-    s.wait(3.5)
+    s.wait(4.4)
+    s.key("SUPER+CTRL+ALT+L")
+    s.mark("again")
+    s.wait(4)
 
 
 @shot("9:46:06", look="deep-field")
 def stuck(s):
+    (s.home / ".local/state/kuwai/seen-version").write_text((ROOT / "VERSION").read_text())
     code(s)
     tiled(s, "notes", "still", NOTE, 16)
     s.key("SUPER+CTRL+ALT+L")
+    s.jail("pkill", "-KILL", "-x", "qs")
+    s.key("SUPER+CTRL+ALT+BackSpace")
+    s.wait(4)
+    s.until("the first start", lambda: back(s), 60)
     s.glide(s.w * 0.62, s.h * 0.62, 60)
-    s.wait(5)
+    hush(s)
+    s.wait(12)
     s.jail("pkill", "-STOP", "-x", "qs")
     s.roll()
     s.wait(0.3)
@@ -144,20 +187,24 @@ def stuck(s):
     s.wait(1)
     s.key("SUPER+CTRL+ALT+BackSpace")
     s.mark("key")
-    s.until("the old one to go", lambda: "qs" not in say(s, "pgrep -xl qs"), 20)
+    s.until("the frozen one to go", lambda: not back(s), 20)
     s.mark("gone")
-    s.wait(1)
+    s.wait(0.6)
     s.glide(s.w * 0.62, s.h * 0.62, 500)
-    s.until("the island", lambda: back(s), 60)
+    s.until("the new one", lambda: back(s), 60)
+    hush(s)
     s.mark("back")
-    s.wait(3)
+    s.wait(5)
+
+
+def hush(s):
+    """No warnings about the computer this is filmed on, from a shell the stage didn't start itself."""
+    s.until("the new shell's ear", lambda: "o" in say(s, f"WAYLAND_DISPLAY=wayland-1 qs ipc -p {ROOT}/shell call test quiet on >/dev/null 2>&1 && echo ok"), 20)
 
 
 def back(s):
-    try:
-        return s.island()["frameBox"][2] > 50
-    except Exception:
-        return False
+    """The notch is on the screen: Hyprland says so, whichever shell drew it."""
+    return "kuwai-islandbar" in say(s, "hyprctl layers")
 
 
 def mirror(s):
@@ -182,15 +229,15 @@ exec /usr/bin/git "$@"
 """
 
 
-def terminal(s, *before, box=(60, 90, 1160, 600), size=17):
+def terminal(s, *before, box=(60, 60, 1160, 500), size=17):
     """A terminal on a computer that never had kuwai: a home of its own, an empty system folder, the packages already there."""
     mirror(s)
     tools = s.home / "tools"
     tools.mkdir()
-    for name, script in (("git", SWAP), ("pacman", '#!/bin/sh\n[ "$1" = -Q ]\n'), ("hyprlock", "#!/bin/sh\n")):
+    for name, script in (("git", SWAP), ("pacman", '#!/bin/sh\n[ "$1" = -Q ]\n'), ("hyprlock", "#!/bin/sh\n"), ("fc-list", "#!/bin/sh\necho Inter\nexec /usr/bin/fc-list \"$@\"\n")):
         (tools / name).write_text(script)
         (tools / name).chmod(0o755)
-    (s.home / "you.bash").write_text("PS1='\\[\\e[1m\\]~\\[\\e[0m\\] $ '\ncd\n")
+    (s.home / "you.bash").write_text(f"{QUIET}PS1='\\[\\e[1m\\]~\\[\\e[0m\\] $ '\ncd\n")
     env = ["env", "-i", "HOME=/home/you", "USER=you", "TERM=xterm-kitty", "LANG=C.UTF-8", "TMPDIR=/tmp", "PATH=/home/sbx/tools:/usr/bin", "KUWAI_SYSROOT=/tmp/system"]
     fonts = "mkdir -p /home/you/.config/fontconfig /home/you/.config/hypr /tmp/system; cp /home/sbx/.config/fontconfig/fonts.conf /home/you/.config/fontconfig/"
     s.jail("sh", "-c", fonts)
@@ -199,7 +246,7 @@ def terminal(s, *before, box=(60, 90, 1160, 600), size=17):
         got = say(s, f"{' '.join(env)} sh -c {json.dumps(f'cd; {answers} | script -qec {json.dumps(command)} /dev/null')}", 120)
         if "Traceback" in got or "not found" in got:
             raise RuntimeError(got[-600:])
-    s.jail("kitty", "--class", "terminal", "--title", "terminal", "-o", f"font_size={size}", *env, "bash", "--rcfile", "/home/sbx/you.bash", window=True)
+    s.jail("kitty", "--class", "terminal", "--title", "terminal", "-o", f"font_size={size}", *env, "python3", s.here / "through.py", "/tmp/system/", "/", "bash", "--rcfile", "/home/sbx/you.bash", window=True)
     place(s, "terminal", *box)
 
 
@@ -209,12 +256,7 @@ def paste(s, words):
     s.key("CTRL+SHIFT+V")
 
 
-def screen(s):
-    """What the terminal shows now, as the shell inside it left it."""
-    return say(s, "ls /home/you/.local/state/kuwai 2>/dev/null; ls /home/you/.cache/kuwai/releases 2>/dev/null")
-
-
-@shot("20:10:06", look="paper-fold-light")
+@shot("20:10:06", look="paper-fold-light", slow=4)
 def look_first(s):
     terminal(s)
     away(s)
@@ -229,7 +271,7 @@ def look_first(s):
     s.wait(9)
 
 
-@shot("20:14:06", look="paper-fold-light")
+@shot("20:14:06", look="paper-fold-light", slow=4)
 def install(s):
     terminal(s, (PREVIEW, "true"))
     away(s)
@@ -257,7 +299,7 @@ def install(s):
     s.wait(5)
 
 
-@shot("20:31:06", look="paper-fold-light")
+@shot("20:31:06", look="paper-fold-light", slow=4)
 def remove(s):
     terminal(s, (PREVIEW, "true"), (INSTALL, "printf 'y\\nn\\nn\\n'"))
     away(s)
@@ -274,7 +316,6 @@ def remove(s):
 
 @shot("20:20:06", close="macro", look="paper-fold-light")
 def landed(s):
-    page(s, "notes", "still", NOTE, (150, 190, 468, 220), 14)
     s.glide(s.w * 0.7, s.h * 0.9, 60)
     s.wait(3)
     s.roll()
@@ -297,9 +338,9 @@ def agent_home(s):
 @shot("14:05:06", shapes=("wide", "tall"), look="paper-fold-light")
 def connect(s):
     agent_home(s)
-    (s.home / "clip.bash").write_text(f"PATH={ROOT}/bin:$PATH\nPS1='\\[\\e[1m\\]web\\[\\e[0m\\] $ '\ncd\n")
-    s.jail("kitty", "--class", "terminal", "--title", "terminal", "-o", f"font_size={17 if tall(s) else 20}", "bash", "--rcfile", "/home/sbx/clip.bash", window=True)
-    place(s, "terminal", *((40, 200, 640, 560) if tall(s) else (140, 130, 1000, 460)))
+    (s.home / "clip.bash").write_text(f"{QUIET}PATH={ROOT}/bin:$PATH\nPS1='\\[\\e[1m\\]web\\[\\e[0m\\] $ '\ncd\n")
+    s.jail("kitty", "--class", "terminal", "--title", "terminal", "-o", f"font_size={16 if tall(s) else 20}", "bash", "--rcfile", "/home/sbx/clip.bash", window=True)
+    place(s, "terminal", *((30, 200, 660, 520) if tall(s) else (140, 130, 1000, 460)))
     away(s)
     s.wait(3)
     s.roll()
@@ -326,10 +367,10 @@ def answer(s):
     say(s, "kuwai set hoverDelay 400")
     script = s.home / "agent.json"
     script.write_text(json.dumps({"title": "Faster sign-in", "rows": rows(s)}))
-    s.jail("kitty", "--class", "film", "--title", "claude", "-o", "font_size=13", "python3", s.here / "pane.py", "hooked", "/home/sbx/agent.json", window=True)
-    place(s, "claude", *((40, 420, 460, 260) if tall(s) else (24, 150, 330, 250)))
-    page(s, "notes", "still", NOTE, (40, 700, 460, 220) if tall(s) else (414, 150, 330, 250), 13)
-    s.glide(s.w * 0.7, s.h * 0.9, 60)
+    s.jail("kitty", "--class", "film", "--title", "claude", "-o", "font_size=12", "python3", s.here / "pane.py", "hooked", "/home/sbx/agent.json", window=True)
+    place(s, "claude", *((40, 735, 460, 215) if tall(s) else (24, 150, 350, 250)))
+    page(s, "notes", "still", SHORT, (40, 390, 460, 220) if tall(s) else (394, 150, 350, 250), 12)
+    s.glide(s.w * 0.7, s.h * (0.38 if tall(s) else 0.9), 60)
     s.wait(4)
     s.roll()
     s.wait(0.3)
@@ -346,7 +387,7 @@ def answer(s):
     s.wait(0.15)
     s.mark("deny")
     s.click()
-    s.wait(2.2)
+    s.wait(2.8)
     (s.run / "two").touch()
     s.mark("again")
     s.wait(1.6)
@@ -367,9 +408,22 @@ def off(s):
     away(s)
     s.wait(2)
     s.ipc("island", "settings", "agents")
-    s.wait(4)
+    s.wait(3)
+    s.at = s.w * 0.6, 300
+    for _ in range(4):
+        s.ask(op="input", kind="scroll", x=s.at[0], y=s.at[1], dy=20)
+        s.wait(0.3)
+    s.wait(1.5)
     s.roll()
-    s.wait(4)
+    s.wait(0.3)
+    s.mark("go")
+    s.glide(*((636, 410) if tall(s) else (978, 338)), 700)
+    s.wait(0.35)
+    s.mark("off")
+    s.click()
+    s.wait(0.6)
+    s.glide(s.at[0] - 60, s.at[1] + 40, 500)
+    s.wait(3)
 
 
 TEXT = {"wide": 54, "tall": 76}
@@ -384,25 +438,27 @@ def pressed(names, mark, end, before=0.75):
     return names, f"{mark}-{before}", mark, end
 
 
-FULL, NEAR = [(0, 640, 0, 1280, 1.2)], [(0, 640, 0, 1000, 1.2)]
+FULL = [(0, 640, 0, 1280, 1.2)]
 START = [
-    step("notch", "go-0.1", "notch+2.6", [(0, 384, 120, 560, 1.2), ("go+0.4", 384, 60, 330, 1.4)], ("This is the notch.", "go+0.7", LATE),
-         hears="A small bell", sounds=[("peek", "notch+0.1", 0.8, 0.5)], chord=(CALM, 1000, [(1.6, "D5"), (3.0, "A4")])),
-    step("notch", "open-0.5", "open+3.4", [(0, 384, 60, 330, 1.2), ("open", 384, 170, 640, 1.0)], ("Click it to open it.", "open-0.3", LATE),
+    step("notch", "go-0.1", "notch-0.05", [(0, 384, 120, 640, 1.2), ("go+0.2", 384, 60, 340, 1.4)], ("This is the notch.", "go+0.7", LATE),
+         hears="A small bell", sounds=[("peek", "go+0.8", 0.8, 0.5)], chord=(CALM, 1000, [(1.6, "D5"), (3.0, "A4")])),
+    step("notch", "notch-0.05", "open+5.3", [(0, 384, 60, 340, 1.2), ("open-0.1", 384, 170, 600, 1.0)], ("Click it to open it.", "notch", LATE),
          hears="A click", sounds=[("open", "open", 0.9, 0.45)], chord=(CALM, 1100, [(1.4, "F#4")])),
-    step("find", "key-1.0", "enter+2.6", FULL, ("Find any app.", "key-0.6", LATE), keys=[pressed(("Super", "A"), "key", "typing-0.1"), pressed(("Enter",), "enter", "enter+1.2")],
+    step("find", "key-1.0", "enter+4", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 940, 1.2), ("enter+0.3", 640, 0, 1280, 1.0)], ("Find any app.", "key-0.6", LATE), keys=[pressed(("Super", "A"), "key", "typing-0.1"), pressed(("Enter",), "enter", "enter+1.2")],
          hears="Keys, then a window opens", sounds=[("press", "key", 0.7, 0.5), ("open", "key+0.1", 0.7, 0.5), ("press", "enter", 0.7, 0.5)], typed=8, chord=(WARM, 1000, [(1.2, "D5"), (4.2, "F#4")])),
-    step("choose", "key-1.0", "enter+3.2", FULL, ("Choose a look.", "key-0.6", LATE),
+    step("choose", "key-1.0", "enter+4.8", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 1080, 1.2), ("enter+0.3", 640, 0, 1280, 1.2)], ("Choose a look.", "key-0.6", LATE),
          keys=[pressed(("Super", "Shift", "T"), "key", "next-0.85"), pressed(("→",), "next", "enter-0.8", 0.55), pressed(("Enter",), "enter", "enter+1.2", 0.55)],
          hears="Keys, then a warm chord", sounds=[("press", "key", 0.7, 0.5), ("open", "key+0.1", 0.7, 0.5), ("press", "next", 0.6, 0.55), ("press", "enter", 0.7, 0.5), ("bloom", "enter+0.2", 1, 0.5)],
          chord=(OPEN, 1300, [(1.4, "D5"), (4.8, "F#5")])),
-    step("sheet", "key-1.0", "typed+2.4", FULL, ("Forgot a key? Look it up.", "key-0.6", LATE), keys=[pressed(("Super", "/"), "key", "typing-0.1")],
+    step("sheet", "key-1.0", "typed+4", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 1060, 1.2)], ("Forgot a key? Look it up.", "key-0.6", LATE), keys=[pressed(("Super", "/"), "key", "typing-0.1")],
          hears="Keys", sounds=[("press", "key", 0.7, 0.5), ("open", "key+0.1", 0.7, 0.5)], typed=10, chord=(WARM, 1000, [(1.5, "A4"), (4.0, "D5")])),
-    step("order", "key-1.3", "key+2.9", FULL, ("Put your windows in order.", "key-0.9", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "L"), "key", "key+1.4", 0.9)],
+    step("order", "key-1.2", "key+3.4", FULL, ("Put your windows in order.", "key-0.9", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "L"), "key", "key+1.4", 0.9)],
          hears="Keys, then windows slide into place", sounds=[("press", "key", 0.7, 0.5), ("back", "key+0.12", 0.8, 0.5)], chord=(OPEN, 1000, [(1.5, "D4"), (2.9, "B4")])),
-    step("stuck", "go-0.1", "gone+0.8", FULL, ("Notch stuck? Start it again.", "go+0.5", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "Backspace"), "key", "gone+0.6", 0.9)],
+    step("order", "again-0.9", "again+3.2", FULL, ("Again, and they go back.", "again-0.6", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "L"), "again", "again+1.4", 0.6)],
+         hears="Keys, then windows slide back", sounds=[("press", "again", 0.7, 0.5), ("rewind", "again+0.12", 0.8, 0.5)], chord=(WARM, 900, [(1.6, "D5")])),
+    step("stuck", "go-0.1", "gone+0.8", [(0, 640, 0, 1280, 1.2), ("go+0.2", 820, 0, 920, 1.4)], ("Notch stuck? Start it again.", "go+0.5", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "Backspace"), "key", "gone+0.6", 0.9)],
          hears="A low tone", sounds=[("press", "key", 0.7, 0.5), ("lost", "gone", 0.9, 0.5)], chord=(LOW, 700, [(1.4, "G4")])),
-    step("stuck", "back-0.5", "back+2.7", FULL, ("A few seconds later, it’s back.", "back-0.4", LATE),
+    step("stuck", "back-0.5", "back+4.6", [(0, 820, 0, 920, 1.2)], ("A few seconds later, it’s back.", "back-0.4", LATE),
          hears="Three rising notes", sounds=[("back", "back", 1, 0.5)], chord=(WARM, 1000, [(1.6, "D5")])),
 ]
 TRY = [
@@ -418,21 +474,23 @@ TRY = [
 ]
 AGENTS = {
     "wide": [
-        step("connect", "typing-0.2", "enter+2.8", [(0, 640, 340, 1100, 1.2)], ("One command connects it.", "typing+0.4", LATE), hears="Typing", typed=len(CONNECT), sounds=[("press", "enter", 0.7, 0.5)],
+        step("connect", "typing-0.2", "enter+3.6", FULL, ("One command connects it.", "typing+0.4", LATE), hears="Typing", typed=len(CONNECT), sounds=[("press", "enter", 0.7, 0.5)],
              chord=(WARM, 900, [(2.4, "D5"), (4.4, "F#4")])),
         step("answer", "asked-0.2", "read+0.1", [(0, 384, 150, 620, 1.2), ("asked+0.4", 384, 70, 400, 1.3), ("open-0.1", 384, 170, 640, 1.0)], ("Orange means it needs you.", "asked+0.4", LATE),
              hears="A small bell, then a click", sounds=[("dot", "asked+0.3", 0.8, 0.5), ("open", "open", 0.9, 0.45)], chord=(CALM, 1000, [(1.8, "D5")])),
         step("answer", "read-0.1", "again-0.2", [(0, 400, 158, 560, 1.2)], ("Not this one? Deny.", "read+0.05", LATE), hears="A click", sounds=[("no", "deny", 0.7, 0.55)], chord=(LOW, 900, [(1.7, "G4")])),
-        step("answer", "again+0.4", "done+2.4", [(0, 400, 158, 560, 1.2)], ("Hold to allow.", "again+0.7", LATE), hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
+        step("answer", "again+0.4", "done+3.2", [(0, 400, 158, 560, 1.2)], ("Hold to allow.", "again+0.7", LATE), hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
+        step("off", "go-0.1", "off+3.9", [(0, 746, 325, 800, 1.2)], ("Turn it off any time.", "go+0.3", LATE), hears="A click", sounds=[("press", "off", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "D5")])),
     ],
     "tall": [
-        step("connect", "typing-0.2", "enter+2.8", [(0, 360, 0, 720, 1.2)], ("One command", "typing+0.4", LATE), ("connects it.", "typing+0.5", LATE), shape="tall", hears="Typing", typed=len(CONNECT),
+        step("connect", "typing-0.2", "enter+3.6", [(0, 360, 0, 720, 1.2)], ("One command", "typing+0.4", LATE), ("connects it.", "typing+0.5", LATE), shape="tall", hears="Typing", typed=len(CONNECT),
              sounds=[("press", "enter", 0.7, 0.5)], chord=(WARM, 900, [(2.4, "D5"), (4.4, "F#4")])),
         step("answer", "asked-0.2", "read+0.1", [(0, 270, 0, 540, 1.2), ("asked+0.4", 270, 0, 380, 1.3), ("open-0.1", 270, 0, 540, 1.0)], ("Orange means", "asked+0.4", LATE), ("it needs you.", "asked+0.5", LATE), shape="tall",
              hears="A small bell, then a click", sounds=[("dot", "asked+0.3", 0.8, 0.5), ("open", "open", 0.9, 0.45)], chord=(CALM, 1000, [(1.8, "D5")])),
         step("answer", "read-0.1", "again-0.2", [(0, 270, 0, 520, 1.2)], ("Not this one?", "read+0.05", LATE), ("Deny.", "read+0.15", LATE), shape="tall", hears="A click", sounds=[("no", "deny", 0.7, 0.55)],
              chord=(LOW, 900, [(1.7, "G4")])),
-        step("answer", "again+0.4", "done+2.4", [(0, 270, 0, 520, 1.2)], ("Hold to allow.", "again+0.7", LATE), shape="tall", hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
+        step("answer", "again+0.4", "done+3.2", [(0, 270, 0, 520, 1.2)], ("Hold to allow.", "again+0.7", LATE), shape="tall", hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
+        step("off", "go-0.1", "off+3.9", [(0, 400, 60, 600, 1.2)], ("Turn it off", "go+0.3", LATE), ("any time.", "go+0.4", LATE), shape="tall", hears="A click", sounds=[("press", "off", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "D5")])),
     ],
 }
 REST = dict(reel.END, hears="A quiet chord", start="rest+0.2", end="wind+1.5", card="rest+0.45", drift=0, words=(), sounds=[("mark", "rest+0.6", 0.9, 0.45)], chord=(CALM, 1200, [(2.6, "A4")]))

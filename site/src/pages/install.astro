@@ -2,8 +2,11 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Command from "../components/Command.astro";
 import CopyScript from "../components/CopyScript.astro";
+import Explainer from "../components/Explainer.astro";
+import { TRY } from "../lib/explainers";
 import { FINGERPRINT, INSTALL, PREVIEW, REMOVE, REMOVE_DRY, REPO } from "../lib/install";
 import { shortcut } from "../lib/facts";
+import { video } from "../lib/schema";
 const menu = shortcut("Super+/").split("+");
 ---
 <BaseLayout
@@ -13,6 +16,7 @@ const menu = shortcut("Super+/").split("+");
   crumbs={[{ name: "Install", path: "/install/" }]}
   ogImage="/og-install.jpg"
   ogAlt="Install kuwai, one step at a time. Look before anything changes."
+  things={video(TRY)}
 >
   <main>
     <header class="page-head">
@@ -21,6 +25,14 @@ const menu = shortcut("Super+/").split("+");
         <p class="lead">Six steps on plain Arch Linux. Nothing on your desktop changes before step four, and each step says how to get back.</p>
       </div>
     </header>
+
+    <section class="container pair watch" aria-labelledby="watch-title">
+      <div>
+        <h2 id="watch-title">Try it, and go back</h2>
+        <p>The whole way in and out again, in about half a minute.</p>
+      </div>
+      <Explainer of={TRY} />
+    </section>
 
     <section class="container walk" aria-label="Steps">
       <aside class="note">
@@ -126,5 +138,8 @@ const menu = shortcut("Super+/").split("+");
       </div>
     </section>
   </main>
+  <style>
+    .watch { margin-bottom: var(--space-3xl); }
+  </style>
   <CopyScript />
 </BaseLayout>

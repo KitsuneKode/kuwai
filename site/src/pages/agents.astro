@@ -2,6 +2,8 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import Command from "../components/Command.astro";
 import CopyScript from "../components/CopyScript.astro";
+import Explainer from "../components/Explainer.astro";
+import { AGENTS } from "../lib/explainers";
 import { coming, holdSeconds, version } from "../lib/facts";
 import { video } from "../lib/schema";
 import hook from "../snippets/ask-on-desktop.sh?raw";
@@ -9,13 +11,6 @@ import settings from "../snippets/claude-settings.json?raw";
 
 const updated = "2026-12-24";
 const soon = coming("Answer your agents from any terminal");
-const clip = video({
-  file: "/media/clips/agent-ask-allow.mp4",
-  poster: "/media/clips/agent-ask-allow-poster.webp",
-  name: "Allowing a coding agent’s command from the notch on Linux",
-  description: "An agent asks to run a build on a kuwai desktop. The request opens in the notch, Allow is held, and the build starts in the terminal.",
-  published: "2026-12-04T19:43:03+05:30",
-});
 ---
 <BaseLayout
   title="Answer Claude Code and Codex from a notch on Linux"
@@ -25,7 +20,7 @@ const clip = video({
   updated={updated}
   ogImage="/og-agents.jpg"
   ogAlt="Answer your agents from the notch. An agent on a kuwai desktop asks whether it may run a command."
-  things={clip}
+  things={video(AGENTS)}
 >
   <main>
     <header class="page-head">
@@ -42,10 +37,7 @@ const clip = video({
           <h2 id="see-title">What it looks like</h2>
           <p>The agent’s mark turns orange. The command opens in full. One that deletes files, forces something or needs root has to be held for {holdSeconds} seconds before it runs.</p>
         </div>
-        <figure class="figure-wide flush">
-          <video src="/media/clips/agent-ask-allow.mp4" width="760" height="480" muted playsinline controls preload="none" poster="/media/clips/agent-ask-allow-poster.webp" aria-label="An agent asks to run a build. The request opens in the notch, Allow is held, and the build starts in the terminal."></video>
-          <figcaption>8 seconds, without sound. Recorded in a separate Hyprland session with a test request.</figcaption>
-        </figure>
+        <Explainer of={AGENTS} />
       </div>
     </section>
 

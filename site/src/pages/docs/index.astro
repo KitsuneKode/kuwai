@@ -1,7 +1,10 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { groupDocs, loadDocs } from "../../lib/docs";
+import Explainer from "../../components/Explainer.astro";
+import { START } from "../../lib/explainers";
 import { released, upcoming, version } from "../../lib/facts";
+import { video } from "../../lib/schema";
 
 const docs = loadDocs();
 const groups = groupDocs(docs);
@@ -18,6 +21,7 @@ const starts = [
   canonicalPath="/docs/"
   crumbs={[{ name: "Manual", path: "/docs/" }]}
   ogImage="/og-docs.png"
+  things={video(START)}
 >
   <main class="manual">
     <header class="page-head">
@@ -27,6 +31,10 @@ const starts = [
       <ul class="starts">
         {starts.map((s) => <li><a href={s.href}><b>{s.title}</b><span>{s.text}</span></a></li>)}
       </ul>
+      <section class="watch" aria-labelledby="watch-title">
+        <div><h2 id="watch-title">Your first five minutes</h2><p>The keys to try first, and the one to press if the notch gets stuck.</p></div>
+        <Explainer of={START} />
+      </section>
       {upcoming.length > 0 && (
         <details class="next" id="next">
           <summary>This manual already describes the next version. What changed since {version}</summary>
@@ -59,6 +67,7 @@ const starts = [
     span { color: var(--color-ink-2); line-height: 1.45; }
     section { display: grid; gap: var(--space-md); padding-top: clamp(3rem, 6vw, 5rem); }
     h2 { font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.25rem); letter-spacing: -0.035em; line-height: 1.08; }
+    .watch p { max-width: 34ch; margin-top: var(--space-sm); color: var(--color-ink-2); line-height: 1.45; }
     section li a { display: grid; gap: 2px 2rem; padding: 14px 0; border-top: 1px solid var(--color-rule-strong); }
     section li a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
     section li b { font-size: 1.0625rem; }

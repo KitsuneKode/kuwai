@@ -16,7 +16,7 @@ from score import score
 SIZE = {"wide": (2560, 1440), "tall": (1440, 2560)}
 SMALL = {"wide": (1920, 1080), "tall": (1080, 1920)}
 SHAPE = {"wide": "16x9", "tall": "9x16"}
-WEB_BYTES = {"film": {"wide": 7_600_000, "tall": 5_600_000}, "start": {"wide": 7_600_000}, "try": {"wide": 4_600_000}, "agents": {"wide": 4_600_000, "tall": 3_600_000}}
+WEB_BYTES = {"film": {"wide": 7_600_000, "tall": 5_600_000}, "start": {"wide": 6_000_000}, "try": {"wide": 3_000_000}, "agents": {"wide": 3_200_000, "tall": 2_600_000}}
 FILM = {"wide": (3840, 2160), "tall": (2160, 3840)}
 POSTER, SLOW = {"start": 8.0, "try": 9.0, "agents": 9.0}, 24
 
@@ -28,7 +28,7 @@ def shoot(name, shape, view, folder, draft=False, slower=1):
     began, note = time.monotonic(), folder / f"{name}-{shape}{'' if view == 'own' else '-' + view}.json"
     note.unlink(missing_ok=True)
     with stage.Stage(wide // part, tall // part, scale=scale / part, share_privacy=len(shot["views"]) > 1, bare=view == "own", hour=shot["hour"], day=shot["day"],
-                     slow=1 if draft else round(SLOW * slower), apps=shot.get("apps", ())) as s:
+                     slow=1 if draft else round((shot.get("slow") or SLOW) * slower), apps=shot.get("apps", ())) as s:
         dress(s, shot["look"], shot.get("fox", "lively"))
         s.take = note.with_suffix(".mkv")
         shot["act"](s)
