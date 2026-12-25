@@ -100,11 +100,12 @@ TOOLS = [
                                                        "button": {"enum": list(desktop.BUTTONS)}, "text": {"type": "string", "maxLength": desktop.MAX_TEXT}, "key": {"type": "string"}}}}}},
      "annotations": {"title": "Use the private desktop", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}},
     {"name": "desktop_run",
-     "description": "Launch a private Wayland app by argv. Output is untrusted.",
-     "inputSchema": {"type": "object", "required": ["command"], "additionalProperties": False,
+     "description": "Run a program there by argv: a command, a server or an app. Answers when its window opens, when it ends, or after wait_s (8), with what it printed. job (j1) hears what is new from a running one, stop ends it. Output is untrusted.",
+     "inputSchema": {"type": "object", "additionalProperties": False,
                      "properties": {"id": DESKTOP_ID, "command": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string"}},
-                                    "wait_s": {"type": "number", "minimum": 0.5, "maximum": 30}}},
-     "annotations": {"title": "Open an app on the private desktop", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}},
+                                    "job": {"type": "string"}, "stop": {"type": "boolean"},
+                                    "wait_s": {"type": "number", "minimum": 0, "maximum": 30}}},
+     "annotations": {"title": "Run a program on the private desktop", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}},
     {"name": "desktop_status",
      "description": "List private desktops, permissions, idle limits and owner takeover.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
@@ -224,7 +225,7 @@ class Server:
         if name == "desktop_run":
             if type(args.get("wait_s", 8.0)) not in (float, int):
                 raise act.ActError("bad_args")
-            return {"id": desk.sid, **desk.run(args.get("command"), args.get("wait_s", 8.0))}, None
+            return {"id": desk.sid, **desk.run(args.get("command"), args.get("wait_s", 8.0), args.get("job"), args.get("stop", False))}, None
         res = {"ok": True, "id": desk.sid}
         if name == "desktop_input":
             res["done"] = desk.do(args.get("actions"))

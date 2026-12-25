@@ -38,7 +38,8 @@ IDLE_RANGE_S = (60, 2 * 3600)
 HARD_TTL_S = 12 * 3600
 HOME_BYTES = 768 * 1024 * 1024
 TMP_BYTES = 512 * 1024 * 1024
-LIMITS = {"MemoryMax": "2G", "MemoryHigh": "1536M", "MemorySwapMax": "512M", "CPUQuota": "200%", "TasksMax": "1024"}
+MEMORY_MB = 2048
+LIMITS = {"MemoryMax": f"{MEMORY_MB}M", "MemoryHigh": "infinity", "MemorySwapMax": "256M", "CPUQuota": "200%", "TasksMax": "1024"}
 MAX_ACTIONS = 20
 MAX_TEXT = 4000
 MAX_PAUSE_MS = 5000
@@ -78,6 +79,9 @@ SAY = {
     "not_ready": "That desktop is still starting.",
     "unqualified": "This computer can't run a private desktop.",
     "start_failed": "The desktop didn't start.",
+    "no_such_program": "This desktop doesn't have that program. It has the system's programs and the shared folder.",
+    "no_such_job": "No program with that name was started here.",
+    "too_many_jobs": "Too many programs are running here. Stop one first.",
 }
 
 
@@ -169,6 +173,20 @@ def live(base):
 
 def held(meta):
     return process_alive(_json(meta / "hold.json"))
+
+
+def memory(state):
+    """What everything on a desktop uses together, and how many programs were ended because it was full."""
+    try:
+        group = Path(f"/proc/{int(state['pid'])}/cgroup").read_text().strip().rpartition("::")[2]
+        if Path(group).name != state["unit"]:
+            raise ValueError
+        root = Path("/sys/fs/cgroup" + group)
+        kept, events = (dict(line.split() for line in (root / f"memory.{name}").read_text().splitlines()) for name in ("stat", "events"))
+        used = int((root / "memory.current").read_text()) - int(kept["inactive_file"])
+        return {"mb": max(0, used) >> 20, "ended": int(events["oom_kill"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"mb": None, "ended": 0}
 
 
 def generation(meta):
@@ -355,7 +373,7 @@ class Desktop:
         if not self.person and held(self.meta):
             raise DesktopError("person_has_it", "The person has taken this desktop over. Wait for them to give it back.")
         marker = generation(self.meta) if not self.person else ""
-        if not self.person and payload.get("op") == "launch":
+        if not self.person and payload.get("op") == "run":
             payload = dict(payload, generation=marker)
         with plain_errors():
             reply = sbx.ctl_request(self.ctl, payload, timeout=timeout)
@@ -366,7 +384,8 @@ class Desktop:
                 self.authorize()
         if not isinstance(reply, dict) or not reply.get("ok"):
             reply = reply if isinstance(reply, dict) else {}
-            raise DesktopError(str(reply.get("code", "failed")), "The desktop couldn't do that.",
+            code = str(reply.get("code", "failed"))
+            raise DesktopError(code, SAY.get(code, "The desktop couldn't do that."),
                                sbx.cap_untrusted(reply.get("message", ""), 400) + ("\n" + str(reply["log_untrusted"]) if reply.get("log_untrusted") else ""))
         return reply
 
@@ -419,22 +438,31 @@ class Desktop:
                 raise
         return len(checked)
 
-    def run(self, argv, wait_s=8.0):
-        if not isinstance(argv, list) or not argv or len(argv) > 64 or not all(isinstance(a, str) and "\0" not in a for a in argv):
+    def run(self, argv=None, wait_s=8.0, job=None, stop=False, cwd=None, limit=None):
+        """Start a program, or hear from one that runs: its window or how it ended, and what it said since the last time."""
+        if (argv is None) == (job is None) or job is not None and (not isinstance(job, str) or not re.fullmatch(r"j[0-9]{1,6}", job)) or type(stop) is not bool or stop and job is None:
+            raise DesktopError("bad_command", "Send a command to start one, or the job to hear from or stop.")
+        if argv is not None and (not isinstance(argv, list) or not 1 <= len(argv) <= 64 or not all(isinstance(a, str) and "\0" not in a for a in argv)):
             raise DesktopError("bad_command", "Send the command as a list: the program, then its arguments.")
-        wait_s = min(30.0, max(0.5, float(wait_s)))
-        try:
-            reply = self._ask({"op": "launch", "argv": argv, "timeout": wait_s, "log": True}, timeout=wait_s + 5)
-        except DesktopError as exc:
-            if exc.code == "timeout":
-                return {"ok": True, "window": None, "note": "It started but has no window yet.", "output_untrusted": exc.detail}
-            raise
-        return {"ok": True, "window": {"app": reply.get("class", ""), "title_untrusted": reply.get("title_untrusted", ""),
-                                       "at": reply.get("at"), "size": reply.get("size")}}
-
-    def usage(self):
-        reply = self._ask({"op": "status", "passive": True})
-        return {"cpu_pct": reply.get("cpu_pct"), "memory_mb": reply.get("pss_mb")}
+        wait_s = min(30.0, max(0.0, float(wait_s)))
+        lost = memory(self.state)["ended"]
+        ask = {"job": job, "stop": stop} if job else {"argv": argv, "cwd": cwd}
+        reply = self._ask({"op": "run", "timeout": wait_s, **ask, **({"limit": limit} if limit else {})}, timeout=wait_s + 10)
+        window, code = reply.get("window"), reply.get("exit")
+        out = {"ok": True, "job": reply["job"]}
+        if window:
+            out["window"] = {"app": str(window.get("class") or "")[:64], "title_untrusted": sbx.cap_untrusted(window.get("title") or ""), "at": window.get("at"), "size": window.get("size")}
+        if code is not None:
+            out["exit"] = code
+        elif not window:
+            out["running"] = True
+        if reply.get("said_untrusted"):
+            out["output_untrusted"] = reply["said_untrusted"]
+        if reply.get("cut"):
+            out["note"] = "Only the end of the output."
+        if memory(self.state)["ended"] > lost:
+            out["note"] = f"The desktop used up its {MEMORY_MB} MB and a program was ended."
+        return out
 
     def take(self, pid=None):
         """Hold it for the person for as long as the viewer's process lives."""
@@ -537,7 +565,7 @@ class AgentSession:
                 continue
             rows.append({"id": sid, "width": st["w"], "height": st["h"], "folder": st.get("folder") or None, "can_write": bool(st.get("write")),
                          "network": bool(st.get("net")), "age_s": round(time.time() - st["created_at"]), "stops_when_idle_s": st["idle_ttl_s"],
-                         "person_has_it": held(meta), "left_by_earlier_session": left and not own})
+                         "memory_mb": memory(st)["mb"], "memory_limit_mb": MEMORY_MB, "person_has_it": held(meta), "left_by_earlier_session": left and not own})
         return {"ok": True, "desktops": rows, "other_agents_desktops": others, "limit": MAX_DESKTOPS}
 
 
@@ -576,7 +604,7 @@ def start_agent(env, name, network):
         info = start(env, name, key, net=network, idle=AGENT_IDLE)
         desk = Desktop(env, info["id"], key=key)
         try:
-            if not desk.run(["kitty", "--config", "NONE", "--", exe], 10)["window"]:
+            if not desk.run(["kitty", "--config", "NONE", "--", exe], 10).get("window"):
                 raise DesktopError("not_ready", "The agent didn’t open.")
         except BaseException:
             desk.stop()

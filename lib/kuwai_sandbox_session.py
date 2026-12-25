@@ -1837,6 +1837,17 @@ def _inner_main(sid, worktree_str):
         })
 
         reader = ControlReader(c_env)
+        jobs = None
+        if c_env.get("KUWAI_AGENT_DESKTOP") == "1":
+            from kuwai_desk_jobs import Jobs
+
+            def open_windows():
+                try:
+                    listed = _run_hyprctl(c_env, ["clients"], json_mode=True, timeout=2.0)
+                    return [c for c in json.loads(listed.stdout) if isinstance(c, dict)]
+                except (ValueError, subprocess.TimeoutExpired):
+                    return []
+            jobs = Jobs(c_env, open_windows, _match_launched_client)
 
         def handle_req(req):
             op = req.get("op")
@@ -2131,6 +2142,9 @@ def _inner_main(sid, worktree_str):
                                 pass
                     res["elements"] = elements
                 return res
+
+            if op == "run" and jobs:
+                return jobs.answer(req, lambda: input_interrupted(req), lambda: stop_flag[0])
 
             if op == "launch":
                 t0 = time.monotonic()

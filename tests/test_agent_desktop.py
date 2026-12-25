@@ -143,7 +143,7 @@ def test_while_the_person_has_it_the_agent_can_do_nothing(env, running):
     with pytest.raises(desk.DesktopError):
         agent.take()
     person.take()
-    for act in (lambda: agent.do([{"type": "text", "text": "x"}]), lambda: agent.picture(), lambda: agent.run(["kitty"]), lambda: agent.usage()):
+    for act in (lambda: agent.do([{"type": "text", "text": "x"}]), lambda: agent.picture(), lambda: agent.run(["kitty"]), lambda: agent.run(job="j1")):
         with pytest.raises(desk.DesktopError) as e:
             act()
         assert e.value.code == "person_has_it"
@@ -421,3 +421,23 @@ def test_crop_is_checked_before_capture_and_never_includes_other_titles(env, run
     assert d.picture(crop=[10, 24, 160, 64])[1] == []
     assert running.asked[0]["crop"] == "160x64+10+24"
     assert running.asked[0]["layers"] is False
+
+
+def test_running_a_program_says_how_it_ended_and_checks_what_is_asked(env, running, monkeypatch):
+    running()
+    agent = desk.Desktop(env, "k7q2", key="mine")
+    monkeypatch.setattr(sbx, "ctl_request", lambda _s, payload, timeout=0: running.asked.append(payload) or {
+        "ok": True, "job": "j1", "exit": 1, "said_untrusted": "no\n", "cut": True})
+    assert agent.run(["npm", "test"]) == {"ok": True, "job": "j1", "exit": 1, "output_untrusted": "no\n", "note": "Only the end of the output."}
+    assert running.asked[-1]["op"] == "run" and "generation" in running.asked[-1]
+    before = len(running.asked)
+    for bad in (dict(), dict(argv=["a"], job="j1"), dict(job="../x"), dict(argv=["a"], stop=True), dict(argv=["a\0"]), dict(argv="ls")):
+        with pytest.raises(desk.DesktopError) as e:
+            agent.run(**bad)
+        assert e.value.code == "bad_command"
+    assert len(running.asked) == before
+
+
+def test_memory_is_only_read_from_the_desktops_own_group():
+    assert desk.memory({"pid": os.getpid(), "unit": "kuwai-desk-none.service"}) == {"mb": None, "ended": 0}
+    assert desk.memory({}) == {"mb": None, "ended": 0}

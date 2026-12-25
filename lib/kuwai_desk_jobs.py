@@ -1,0 +1,134 @@
+"""The programs an agent starts on its private desktop: what each one said, whether it ended, and how to end it.
+
+A program keeps a short name (j1) for as long as the desktop runs. Only the end of what it printed is kept, in memory.
+Each one is offered to the kernel first when the desktop runs out of memory, so the screen itself survives.
+"""
+import os
+import shutil
+import signal
+import subprocess
+import threading
+import time
+
+KEEP = 256 * 1024
+TOLD = 4000
+MAX_JOBS = 64
+LAUNCHER_S = .4
+STOP_S = 2.0
+FIRST_TO_GO = "500"
+
+
+class Job:
+    def __init__(self, name, argv, env, cwd=None):
+        self.name = name
+        self.told = self.size = 0
+        self.kept = bytearray()
+        self.lock = threading.Lock()
+        self.proc = subprocess.Popen(["/usr/bin/choom", "-n", FIRST_TO_GO, "--", *argv], env=env, cwd=cwd, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
+
+    def _read(self):
+        while chunk := os.read(self.proc.stdout.fileno(), 65536):
+            with self.lock:
+                self.kept += chunk
+                self.size += len(chunk)
+                del self.kept[:-KEEP]
+
+    def news(self, limit=TOLD):
+        """What it printed since the last time anybody asked, or the end of that."""
+        if self.proc.poll() is not None:
+            self.reader.join(.2)
+        with self.lock:
+            fresh = min(self.size - self.told, len(self.kept))
+            text = bytes(self.kept[len(self.kept) - fresh:])
+            self.told, missed = self.size, self.size - self.told > limit
+        return text[-limit:].decode(errors="replace"), missed
+
+    def stop(self):
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(self.proc.pid, sig)
+            except ProcessLookupError:
+                break
+            end = time.monotonic() + STOP_S
+            while time.monotonic() < end and self._group_lives():
+                self.proc.poll()
+                time.sleep(.03)
+        self.proc.poll()
+
+    def _group_lives(self):
+        try:
+            os.killpg(self.proc.pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+
+
+def folder(cwd, home):
+    """Where a program starts: the folder asked for when it is on this desktop, else the shared one."""
+    return cwd if cwd and os.path.isdir(cwd) else home
+
+
+class Jobs:
+    def __init__(self, env, clients, match):
+        self.env = env
+        self.clients = clients
+        self.match = match
+        self.all = {}
+        self.count = 0
+        self.lock = threading.Lock()
+
+    def answer(self, req, interrupted, stopping):
+        """One request: start argv, or hear from (or end) the job it names. Waits for a window, the end, or the time given."""
+        seconds = min(120.0, max(0.0, float(req.get("timeout", 5.0))))
+        limit = min(KEEP, max(200, int(req.get("limit", TOLD))))
+        if "job" in req:
+            job = self.all.get(req["job"])
+            if job is None:
+                return {"ok": False, "code": "no_such_job", "message": "no program has that name"}
+            if req.get("stop"):
+                job.stop()
+            return self._tell(job, None, self._wait(job, seconds, interrupted, stopping, said=True), limit)
+        argv = [str(a) for a in req.get("argv") or []]
+        cwd = folder(req.get("cwd"), os.getcwd())
+        found = shutil.which(argv[0] if not argv[0].startswith("./") else os.path.join(cwd, argv[0]), path=self.env.get("PATH")) if argv else None
+        if not found:
+            return {"ok": False, "code": "no_such_program", "message": "it isn't in /usr, /opt or the shared folder"}
+        before = {c.get("address") for c in self.clients()}
+        with self.lock:
+            if sum(j.proc.poll() is None for j in self.all.values()) >= MAX_JOBS:
+                return {"ok": False, "code": "too_many_jobs", "message": "too many programs are running"}
+            if interrupted():
+                return {"ok": False, "code": "person_has_it", "message": "the person took over"}
+            self.count += 1
+            try:
+                job = Job(f"j{self.count}", argv, {**self.env, "PWD": cwd}, cwd)
+            except OSError as exc:
+                return {"ok": False, "code": "launch_failed", "message": str(exc)}
+            self.all[job.name] = job
+        return self._tell(job, before, self._wait(job, seconds, interrupted, stopping, before), limit)
+
+    def _wait(self, job, seconds, interrupted, stopping, before=None, said=False):
+        end, ended = time.monotonic() + seconds, None
+        while True:
+            if before is not None:
+                window = self.match(self.clients(), before, job.proc.pid, app_exited_zero=job.proc.poll() == 0)
+                if window:
+                    return window
+            code = job.proc.poll()
+            if code is not None:
+                ended = ended or time.monotonic()
+                if code or before is None or time.monotonic() - ended > LAUNCHER_S:
+                    return None
+            if said and job.size > job.told or time.monotonic() >= end or stopping() or interrupted():
+                return None
+            time.sleep(.05)
+
+    def _tell(self, job, before, window, limit):
+        text, missed = job.news(limit)
+        reply = {"ok": True, "job": job.name, "exit": job.proc.poll(), "said_untrusted": text, "cut": missed}
+        if window:
+            reply["window"] = {k: window.get(k) for k in ("class", "title", "at", "size")}
+        return reply
