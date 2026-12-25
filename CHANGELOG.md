@@ -55,9 +55,6 @@ is listed here.
 - Choosing another picture keeps the rain, and each screen's rain falls over that screen's
   own picture.
 - Turning one of them off could restart the shell. It no longer does.
-
-### Fixed
-- Changing the theme or the font no longer closes a kitty window that is just opening.
 - They ask much less of the graphics chip: on a 1440p screen Rain went from about 90 % of an
   Intel chip to 22 %, and looks the same.
 - A video wallpaper asks for less too, about half as much on the same screen: the desktop no
@@ -71,6 +68,9 @@ is listed here.
   to do. It works with videos only; scenes need another program.
 - **How to add** in Themes can be read at every text size: it scrolls, and nothing shows
   through under it.
+
+### Fixed
+- Changing the theme or the font no longer closes a kitty window that is just opening.
 
 ## 0.4.0 — 2026-12-24
 
