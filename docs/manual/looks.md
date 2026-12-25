@@ -86,7 +86,27 @@ kuwai wall play NAME|FILE               # play one now
 
 Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallpapers/live/`). Step through them with **`Super+Ctrl+]`** and **`Super+Ctrl+[`**. They pause automatically when windows cover them and stay off on battery unless enabled in Settings.
 
-Two live wallpapers, Rain and Tide, need no video: a shader draws them over the theme's still picture, at half resolution and about 30 frames a second. No panel offers them yet. Like video, they draw only when uncovered and pause while an island panel is open on that screen; they stay still under Reduce Motion and unload when the screen locks or blanks.
+### Rain and Tide
+
+Two live wallpapers need no video. **Rain** runs down a window over your own picture, and **Tide** puts a dark, quiet sea under it. Choose one in **Themes → Live**; **Play on** picks one display or all of them. Your picture stays: choose another one and the rain falls over that.
+
+```sh
+kuwai wall draw rain                    # on every screen
+kuwai wall draw tide --output DP-3      # on one
+kuwai wall off                          # back to the still picture
+```
+
+They keep the graphics chip working for as long as you can see them, so they stop by themselves:
+
+| Where | Intel graphics chip | Shell processor use |
+| --- | --- | --- |
+| Rain or Tide on an empty desktop | 60 to 90 % busy | 8 to 14 % of a core |
+| Behind windows, from about 85 % covered | 3 % | 1 % |
+| On battery (unless you allow it in Settings) | 0 % | 1 % |
+| Locked: taken away completely | 6 %, for the lock itself | 4 % |
+| Off | 0 % | 1 % |
+
+Measured on 25 December 2026 in a test desktop at 60 Hz (1080p and 1440p) on an i5-13450HX that was busy with other work, so the first line is on the high side; most of it is the desktop being put together again for each of the 30 frames a second. "On battery" was simulated. They also pause while an island panel is open on that screen, and stay still under Reduce Motion.
 
 Loops are encoded on the integrated GPU (HEVC, then H.264 over VA-API) before NVENC or the CPU. `kuwai wall add` does this for your own videos.
 

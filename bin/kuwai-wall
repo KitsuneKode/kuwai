@@ -19,6 +19,8 @@ Live wallpapers: add your own, and play them in the shell.
   kuwai-wall list                          the library, in play order
   kuwai-wall play NAME|FILE                play one now
   kuwai-wall play NAME|FILE --output NAME   play on one display
+  kuwai-wall draw rain|tide [--output NAME] a live wallpaper with no video: rain or
+                                          a sea, drawn over your own picture
   kuwai-wall off [--output NAME]            return to the still wallpaper
   kuwai-wall pond OUTPUT [FALLBACK.mp4]    run the interactive koi pond
   kuwai-wall set IMAGE                     the still wallpaper, set with awww and
@@ -124,6 +126,18 @@ import() {
         fi
     done
     echo "imported $n video wallpapers; $skipped scene/web ones skipped"
+}
+
+draw() {
+    local name=${1:-} only="" screens
+    case "$name" in rain|tide) ;; *) echo "usage: kuwai-wall draw rain|tide [--output NAME]" >&2; return 2 ;; esac
+    if [ "${2:-}" = --output ]; then only=${3:?display name required}
+    elif [ "$#" -ne 1 ]; then echo "usage: kuwai-wall draw rain|tide [--output NAME]" >&2; return 2; fi
+    if [ -n "$only" ]; then "$SCRIPT" target "$only" shader "$name"; return; fi
+    screens=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null)
+    [ -n "$screens" ] || { echo "No screen was found to draw on." >&2; return 1; }
+    mapfile -t screens <<<"$screens"
+    "$SCRIPT" draw "$name" "${screens[@]}"
 }
 
 THUMBS="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/live-thumbs"
@@ -267,6 +281,7 @@ case "${1:-list}" in
     pond-surface)
             page=$(python3 "$POND/interactive.py" 2>/dev/null || python3 "$POND/interactive.py" --path) || exit 1
             exec env GDK_BACKEND=wayland GSK_RENDERER="${GSK_RENDERER:-gl}" python3 "$POND/pond_surface.py" "${2:?display name required}" "$page" ;;
+    draw)   shift; draw "$@" ;;
     import) shift; import "$@" ;;
     list)   while IFS= read -r -d '' p; do printf '%s\n' "${p##*/}"; done < <(live_files) ;;
     poster) f=${2:?usage: kuwai-wall poster NAME|FILE}; [ -f "$f" ] || f=$(find -L "$LIB" -maxdepth 1 -iname "*$f*" | sort -V | head -1)

@@ -418,7 +418,12 @@ Scope {
                 mask: Region {}
                 color: "transparent"
                 readonly property size half: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
-                readonly property string wallUrl: Hyde.wallpaper !== "" ? "file://" + Hyde.wallpaper : ""
+                readonly property string wall: Hyde.wallpaperFor(slot.modelData ? slot.modelData.name : "")
+                readonly property string wallUrl: wall !== "" ? "file://" + wall : ""
+                property string drawn: ""
+                function keepName() { if (slot.shaderName !== "") drawn = slot.shaderName; }
+                Component.onCompleted: keepName()
+                Connections { target: slot; function onShaderNameChanged() { shaderWin.keepName(); } }
                 function reloadStill() { shaderStill.source = ""; shaderStill.source = wallUrl; }
                 onWallUrlChanged: reloadStill()
                 Connections { target: WallFx; function onPhaseChanged() { if (WallFx.phase === "") shaderWin.reloadStill(); } }
@@ -435,12 +440,12 @@ Scope {
                     id: shaderFx
                     width: shaderWin.half.width
                     height: shaderWin.half.height
-                    visible: shaderStill.status === Image.Ready
+                    visible: shaderStill.status === Image.Ready && shaderWin.drawn !== ""
                     property var wall: shaderStill
                     property vector2d size: Qt.vector2d(width, height)
                     property vector2d wallSize: Qt.vector2d(Math.max(1, shaderStill.implicitWidth), Math.max(1, shaderStill.implicitHeight))
                     property real time: 0
-                    fragmentShader: Qt.resolvedUrl("../../shaders/wall_" + slot.shaderName + ".frag.qsb")
+                    fragmentShader: shaderWin.drawn === "" ? "" : Qt.resolvedUrl("../../shaders/wall_" + shaderWin.drawn + ".frag.qsb")
                     Timer {
                         interval: 33
                         repeat: true

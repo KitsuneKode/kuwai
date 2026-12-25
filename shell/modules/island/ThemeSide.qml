@@ -7,6 +7,7 @@ import qs.components
 import qs.services
 import qs.modules.screensaver
 import qs.components.ui as Ui
+import "../../services/drawnWalls.mjs" as Drawn
 
 Flickable {
     id: side
@@ -360,6 +361,7 @@ Flickable {
                     wrapMode: Text.Wrap
                     text: {
                         const inUse = picker.isItemCurrent(preview.it);
+                        if (picker.drawnSelected) return preview.it.about;
                         if (picker.pondSelected) return inUse ? "Video loop in use" : "Video loop · ↵ to play";
                         if (preview.it && preview.it.interactive) return inUse ? "Active on " + picker.pondOutput + " · click clear desktop to splash" : "Interactive WebGL pond on " + picker.pondOutput + " · ↵ to start";
                         if (picker.mode === "lock") {
@@ -376,7 +378,8 @@ Flickable {
                     size: Theme.tSub
                     color: Theme.textSecondary
                 }
-                Label { visible: picker.mode === "live" && !picker.pondSelected && !(preview.it && preview.it.interactive); width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai wall add FILE.mp4 \"name\""; size: Theme.tFootnote; color: Theme.textTertiary }
+                Label { visible: picker.drawnSelected; width: parent.width; wrapMode: Text.Wrap; text: Drawn.cost(Settings.liveOnBattery, picker.drawnStill); size: Theme.tFootnote; color: Theme.textTertiary }
+                Label { visible: picker.mode === "live" && !picker.drawnSelected && !picker.pondSelected && !(preview.it && preview.it.interactive); width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai wall add FILE.mp4 \"name\""; size: Theme.tFootnote; color: Theme.textTertiary }
                 Label { visible: picker.mode === "saver"; width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai saver add FILE.mp4"; size: Theme.tFootnote; color: Theme.textTertiary }
             }
         }

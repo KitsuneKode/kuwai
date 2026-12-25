@@ -61,3 +61,6 @@ cropped to 16:9, resized and saved as WebP. Other changes are listed with each.
   steppe-night  "Night" by Arkhip Kuindzhi, 1905-08
                 Licence  public domain
                 Source   https://commons.wikimedia.org/wiki/File:0854Ha._Kuindzhi_A._Night.jpg
+
+The preview of Rain is drawn over chikugo-evening and the preview of Tide over
+steppe-night (shell/assets/livewall/).

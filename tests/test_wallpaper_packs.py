@@ -117,7 +117,7 @@ def test_the_pictures_that_come_with_kuwai():
 def test_every_picture_that_comes_with_kuwai_is_credited():
     folder = ROOT / packs.OWN
     ours, others = (folder / "CREDITS.txt").read_text().split("By other people")
-    entries = {block.split()[0]: block for block in others.split("\n\n") if block.startswith("  ")}
+    entries = {block.split()[0]: block for block in others.split("\n\n") if block.strip("\n").startswith("  ")}
     stems = {p.stem.rpartition("-")[0] for p in folder.glob("*.webp")}
     assert {"paper-fold", "water-eaves", "moon-reeds"} | set(entries) == stems
     assert all(name in ours for name in stems - set(entries))
