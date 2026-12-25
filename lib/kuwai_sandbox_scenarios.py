@@ -1159,7 +1159,7 @@ def scenario_mission_control(sb):
 WALK_PANELS = (
     {"name": "launcher", "chord": "SUPER+A"},
     {"name": "settings", "chord": "SUPER+CTRL+I", "act": ("Down", None)},
-    {"name": "theme", "chord": "SUPER+SHIFT+T", "act": ("Right", None)},
+    {"name": "theme", "chord": "SUPER+SHIFT+T", "act": ("Right", None), "beside": "ALT+2"},
     {"name": "keys", "chord": "SUPER+slash"},
     {"name": "notifications", "chord": "SUPER+N"},
     {"name": "controls", "chord": "SUPER+CTRL+space"},
@@ -1267,6 +1267,36 @@ def _walk_panel(sb, panel, n):
             _good_stop(f"{panel['name']} after {key}", focus)
         return {"key": key, "focus": focus.get("name")}
 
+    def chosen():
+        sb.input("key", panel["beside"])
+        time.sleep(1.0)
+        def press(key):
+            sb.input("key", key)
+            time.sleep(0.15)
+            focus, keys = _focus_now(sb, panel)
+            _good_stop(f"{panel['name']} after {key}", focus)
+            return keys.get("item"), focus.get("name")
+        _, keys = _focus_now(sb, panel)
+        card, seen = keys.get("item"), [_focus_now(sb, panel)[0].get("name")]
+        while len(seen) < 7:
+            item, name = press("Right")
+            if item != card:
+                break
+            if name in seen:
+                raise ScenarioFailed(f"{panel['name']}: Right stayed on {name!r}")
+            seen.append(name)
+        if len(seen) < 3 or item == card:
+            raise ScenarioFailed(f"{panel['name']}: Right passed {seen} and ended on {name!r}, not in the options beside them")
+        option = name
+        press("Down")
+        item, name = press("Left")
+        if item != card or name != seen[-1]:
+            raise ScenarioFailed(f"{panel['name']}: Left from the options went to {name!r}, not back to {seen[-1]!r}")
+        item, name = press("Tab")
+        if name != option:
+            raise ScenarioFailed(f"{panel['name']}: Tab from a picture went to {name!r}, not to {option!r}")
+        return {"cards": seen, "option": option}
+
     def closed():
         presses = 0
         for _ in range(5):
@@ -1283,6 +1313,8 @@ def _walk_panel(sb, panel, n):
     sb.step(f"{panel['name']}-arrow-walk", arrowed)
     if panel.get("act"):
         sb.step(f"{panel['name']}-act", acted)
+    if panel.get("beside"):
+        sb.step(f"{panel['name']}-choose", chosen)
     sb.step(f"{panel['name']}-esc-gives-keys-back", closed)
 
 

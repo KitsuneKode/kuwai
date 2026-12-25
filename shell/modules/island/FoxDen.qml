@@ -9,7 +9,9 @@ Item {
     required property var win
     readonly property var frame: win.frame
     readonly property real under: win.restH / 34
-    readonly property real unit: place === "strip" ? M.stripUnit(floor) : under
+    property real hoverX: 0
+    property int lean: 0
+    readonly property real unit: place === "strip" ? M.stripUnit(floor) : lean ? under * M.HELLO : under
     readonly property bool called: Fox.cue !== null && Fox.screen === win.screenName
     readonly property bool busy: win.panelHere || win.notchMenuOpen || win.cardHere || win.voxWords || win.voxSat.out || win.recSat.out || win.dropShelf.visible || !win.outNow
     property string place: Fox.staged ? Fox.staged.place || "" : ""
@@ -19,7 +21,7 @@ Item {
         for (const p of win.split.pills) if (p && p.out && p.visible) far = Math.max(far, p.x + p.width);
         return far;
     }
-    readonly property real anchorX: place === "strip" ? M.besideX(edge, unit) : mid
+    readonly property real anchorX: place === "strip" ? M.besideX(edge, unit) : lean ? M.hangX(frame.x, frame.width, lean) : mid
     readonly property real lip: place === "strip" ? 0 : frame.y + frame.height
     readonly property real floor: win.exclusiveZone
     readonly property int toward: {
@@ -45,16 +47,25 @@ Item {
         if (!called) return;
         if (busy) { Fox.refuse("busy"); return; }
         if (stage.active) { stage.item.enter(Fox.cue); return; }
-        if (Fox.staged && place) { stage.active = true; return; }
+        if (Fox.staged && place) { lean = Fox.cue.lean || 0; stage.active = true; return; }
+        if (Fox.cue.lean) { check(); return; }
         if (Hyprland.monitors.values.length) Hyprland.refreshToplevels();
         look.restart();
     }
     function check() {
         if (!called || (Fox.staged && place)) return;
+        if (Fox.cue.lean) {
+            if (stage.active) return;
+            place = "under";
+            lean = Fox.cue.lean;
+            stage.active = true;
+            return;
+        }
         const at = seatNow();
         if (!at || (stage.active && at !== place)) { Fox.refuse("no room"); return; }
         if (stage.active) return;
         place = at;
+        lean = 0;
         stage.active = true;
     }
     Timer { id: look; interval: Theme.durInstant; onTriggered: den.check() }
@@ -67,7 +78,7 @@ Item {
     }
     Connections {
         target: den.win
-        function onHoveredChanged() { if (den.win.hovered) Fox.hovered(den.win.screenName); }
+        function onHoveredChanged() { if (den.win.hovered) Fox.hovered(den.win.screenName, den.hoverX - den.frame.width / 2); else Fox.left(den.win.screenName); }
         function onScreenWsChanged() { if (den.called) Fox.drop(); }
         function onGrownChanged() { if (stage.active) look.restart(); }
     }

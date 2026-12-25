@@ -50,9 +50,10 @@ Singleton {
         why = r.why;
         if (!r.cue || !M.takes(cue, r.cue)) return;
         const before = memory;
-        if (show(r.cue, where)) { memory = r.memory; undo = before; save.restart(); }
+        if (show(r.cue, where) && r.memory !== before) { memory = r.memory; undo = before; save.restart(); }
     }
-    function hovered(where) { hear({ kind: "hover" }, where); }
+    function hovered(where, side) { hear({ kind: "hover", side: side }, where); }
+    function left(where) { if (cue && cue.lean && screen === where) drop(); }
     Timer { id: until; onTriggered: root.drop() }
 
     FileView {

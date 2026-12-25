@@ -712,8 +712,9 @@ so inspect the isolated `companion/` rehearsal scenes for visual changes.
 
 ## The fox
 
-A small character that lives in the notch. It looks out when something needs you or a
-long job ended well, and does not exist otherwise. It never idles, takes a click or
+A small character that lives in the notch. It says hello from the far side when your
+pointer reaches the notch, looks out when something needs you or a long job ended well,
+and does not exist otherwise. It never idles, takes a click or
 covers text, and it stays in while Kuu, a panel or a card has the island. It is made of
 the notch's own colour, so it is black in the dark appearance and white with an ink-dipped
 tail in the light one. Rules, research and timings: `docs/design/CHARACTER.md`.

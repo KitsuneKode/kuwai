@@ -143,7 +143,7 @@
       "maxLength": 512,
       "section": "island",
       "label": "Fox in the notch",
-      "detail": "A small fox that looks out of the notch when something needs you or a long job is done",
+      "detail": "A small fox that says hello when you reach the notch, and looks out when something needs you or a long job is done",
       "group": "Fox",
       "searchTerms": "fox kitsune character mascot companion pet notch quiet lively off",
       "requires": [],

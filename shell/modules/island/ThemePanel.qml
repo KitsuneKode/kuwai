@@ -16,7 +16,8 @@ FocusScope {
     implicitWidth: Theme.panelXL
     readonly property real galleryH: Math.min(Theme.panelMaxH, 66 + 3 * (Math.round(Math.floor((Theme.panelXL - 32 - 330) / 4) * 0.5625) + 40)
         + 40 + (Theme.textScale > 1.5 ? 80 : Theme.textScale > 1.1 ? 30 : 0) + (mode === "wallpapers" ? Theme.sp(Theme.s5 * 2) : 0))
-    implicitHeight: showPacks && packLoader.item ? Math.max(galleryH, packLoader.y + packLoader.item.implicitHeight + Theme.s4) : galleryH
+    implicitHeight: showPacks && packLoader.item ? Math.max(galleryH, packLoader.y + packLoader.item.implicitHeight + Theme.s4) : Math.max(galleryH, Math.min(Theme.panelMaxH, galleryTop + sideNeeds + side.anchors.bottomMargin))
+    property real sideNeeds: 0
 
     property bool previewPlaying: false
     onCurrentChanged: { previewPlaying = false; if (grid.currentIndex !== current) grid.currentIndex = current; }
@@ -637,31 +638,43 @@ FocusScope {
         current: picker.current
         onMoved: i => picker.show(i)
     }
+    function goTab(id) { mode = id; if (!showPacks && !searchInput.activeFocus) toGrid(); }
     function chord(k, m) {
         const held = m & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier);
         const at = Nav.digitTab(k, m, modes.length);
-        if (at >= 0) { mode = modes[at]; return true; }
+        if (at >= 0) { goTab(modes[at]); return true; }
         if (held === Qt.ControlModifier && k === Qt.Key_D && mode === "themes") { toggleFav(current); return true; }
         if (held === Qt.ControlModifier && k === Qt.Key_R && !showPacks) { pickRandom(); return true; }
         return false;
     }
     function onGrid() {
         const it = picker.Window.activeFocusItem;
-        return it === picker || it === grid;
+        return it === picker || it === grid || (!!it && it === grid.currentItem);
+    }
+    property KeyPath sidePath: KeyPath { scope: side }
+    function sideKey(event) {
+        const dir = Nav.chorded(event.modifiers) || event.modifiers & Qt.ShiftModifier ? "" : Nav.direction(event.key);
+        const at = picker.Window.activeFocusItem;
+        if (!dir || !side.visible || !sidePath.owns(at)) return false;
+        if (sidePath.go(at, dir)) return true;
+        if (dir === "left") { toGrid(); return true; }
+        return dir === "right" || dir === "down";
     }
     readonly property var keyMap: ({ home: grid, more: themeHints.keys.map(h => ({ k: h[0] === "← → ↑ ↓" ? ["↑", "↓", "←", "→"] : h[0].split("+"), t: h[1] })).concat([{ k: ["/"], t: "Filter" }]) })
     function gridKey(event) {
         const k = event.key, m = event.modifiers;
         const step = Nav.tabCycle(k, m);
-        if (step) { mode = modes[Nav.cycleIndex(modes.indexOf(mode), modes.length, step)]; return true; }
+        if (step) { goTab(modes[Nav.cycleIndex(modes.indexOf(mode), modes.length, step)]); return true; }
         if (chord(k, m)) return true;
         if (showPacks || event.text === "?") return false;
+        if (!guide && sideKey(event)) return true;
         const navKey = Nav.navigates(k, gridKeys.options()) || Nav.activates(k);
         if (navKey && (guide || !onGrid())) return false;
         if (((k === Qt.Key_Slash && Nav.bare(m)) || (k === Qt.Key_F && (m & Qt.ControlModifier) && !(m & (Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier)))) && listed) { openFilter(""); return true; }
         if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!event.isAutoRepeat && !Nav.chorded(m)) apply(current); return true; }
         if (k === Qt.Key_Space && mode === "lock") { if (onIt && !event.isAutoRepeat && !Nav.chorded(m)) previewLockOrLogin(); return true; }
         if (k === Qt.Key_Space) { if (canPreview && !event.isAutoRepeat) previewPlaying = !previewPlaying; return true; }
+        if (Nav.direction(k) === "right" && Nav.bare(m) && ((current + 1) % cols === 0 || current >= items.length - 1) && side.visible && sidePath.enter(true)) return true;
         if (navKey) return gridKeys.handle(event);
         if (listed && Nav.printable(event.text, m)) { openFilter(event.text); return true; }
         return false;
@@ -761,13 +774,6 @@ FocusScope {
         }
     }
 
-    ThemeSide {
-        id: side
-        picker: picker
-    }
-    ScrollFade { flickable: side; active: !picker.showPacks }
-    ScrollHint { flickable: side; inside: true }
-
     Item {
         id: cardsSkeleton
         x: grid.x; y: grid.y
@@ -839,12 +845,19 @@ FocusScope {
         }
     }
 
+    ThemeSide {
+        id: side
+        picker: picker
+    }
+    ScrollFade { flickable: side; active: !picker.showPacks }
+    ScrollHint { flickable: side; inside: true }
+
     Row {
         id: themeHints
         anchors { left: parent.left; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: 14 }
         visible: !picker.showPacks && picker.items.length > 0 && Theme.textScale <= 1.5
         readonly property real room: side.x - Theme.s2 - x
-        readonly property var keys: [["← → ↑ ↓", "Choose"], ...((picker.needsRender && KoiRender.state === "rendering") ? [] : [["↵", picker.needsRender ? "Render" : picker.mode === "saver" ? "Use" : "Apply"]]),
+        readonly property var keys: [["← → ↑ ↓", "Choose"], ...((picker.needsRender && KoiRender.state === "rendering") ? [] : [["↵", picker.needsRender ? "Render" : picker.mode === "saver" ? "Use" : "Apply"]]), ["Tab", "Options"],
                     ["Ctrl+Tab", ({ themes: "Wallpapers", wallpapers: "Lock", lock: "Live", live: "Screensaver", saver: "Themes" })[picker.mode]]]
                 .concat(picker.canPreview ? [["space", picker.previewPlaying ? "Stop preview" : "Preview"]] : [])
                 .concat(picker.mode === "lock" ? [["space", "Open preview"]] : [])

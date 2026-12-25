@@ -227,7 +227,7 @@
    {"id": "lock/notifications", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]}, {"id": "lock/media-bright", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]},
    "settings/pointer",
    "system/activity-ask", "system/ports", "system/activity-stuck", "system/activity-server",
-   "fox/rest", "fox/look", "fox/needs", "fox/done", "fox/nine", "fox/leaving", "fox/nine-beside", "fox/rest-black", "fox/rest-white", "fox/large-rest", "fox/large-needs", "fox/large-nine", "game/playing",
+   "fox/rest", "fox/hello", "fox/look", "fox/needs", "fox/done", "fox/nine", "fox/leaving", "fox/nine-beside", "fox/rest-black", "fox/rest-white", "fox/large-rest", "fox/large-needs", "fox/large-nine", "game/playing",
    "live/music",
    "live/needs-you",
    "live/needs-long",
@@ -5817,6 +5817,104 @@
     "wallTarget": "",
     "touched": true,
     "current": 1
+   },
+   "set": [
+    [
+     "Island",
+     "screen",
+     "DP-3"
+    ],
+    [
+     "Settings",
+     "call",
+     "set",
+     [
+      "wallDayNight",
+      true
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "theme",
+   "panel": "ThemePanel",
+   "id": "theme/wall-options",
+   "kind": "typical",
+   "props": {
+    "liveDisplays": ["DP-3", "eDP-1"],
+    "loading": false,
+    "mode": "wallpapers",
+    "info": {
+     "current": "earthlight",
+     "mode": 0,
+     "modes": [
+      "theme",
+      "auto",
+      "dark",
+      "light"
+     ],
+     "themes": [],
+     "wallpapers": [
+      {
+       "name": "Aurora from orbit",
+       "path": "/home/test/cover-sample.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "night",
+       "palette": ["#2a1a12", "#6b3b26", "#b9502c", "#d98c63", "#e9b591", "#f3d9c3", "#ffffff"]
+      },
+      {
+       "name": "02-sunrise-over-the-alps",
+       "path": "/home/test/walls/sunrise.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "day",
+       "palette": ["#2a1a12", "#6b3b26", "#b9502c", "#d98c63", "#e9b591", "#f3d9c3", "#ffffff"]
+      },
+      {
+       "name": "Harbour at dusk",
+       "path": "/home/test/walls/harbour.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "",
+       "palette": ["#2a1a12", "#6b3b26", "#b9502c", "#d98c63", "#e9b591", "#f3d9c3", "#ffffff"]
+      }
+     ],
+     "monitors": [
+      {
+       "name": "DP-3",
+       "description": "Acer Technologies XV272U V 0x0000A1B2",
+       "identity": "Acer Technologies XV272U V 0x0000A1B2",
+       "focused": true,
+       "wallpaper": "/home/test/cover-sample.png",
+       "custom": true
+      },
+      {
+       "name": "eDP-1",
+       "description": "BOE 0x095F",
+       "identity": "BOE 0x095F",
+       "focused": false,
+       "wallpaper": "/home/test/walls/harbour.png",
+       "custom": false
+      }
+     ],
+     "screenWallpapers": {
+      "DP-3": "/home/test/cover-sample.png",
+      "eDP-1": "/home/test/walls/harbour.png"
+     },
+     "dayNight": {
+      "default": {
+       "day": "/home/test/walls/sunrise.png",
+       "night": ""
+      },
+      "screens": {
+       "DP-3": {
+        "day": "",
+        "night": "/home/test/cover-sample.png"
+       }
+      }
+     }
+    },
+    "wallTarget": "DP-3",
+    "touched": true,
+    "current": 0
    },
    "set": [
     [
@@ -93565,6 +93663,8 @@
   {"id": "live/mouse", "name": "live", "panel": "LivePanel", "kind": "typical", "set": [["Live", "staged", {"at": "music", "things": [{"kind": "rec", "title": "Recording", "detail": "DP-3", "time": "1:04", "tone": "rec", "act": {"word": "Stop", "icon": "stop"}}, {"kind": "timer", "id": "timer:1", "title": "Tea", "detail": "left", "time": "4:12", "tone": "timer", "act": {"word": "Pause", "icon": "pause"}}, {"kind": "music", "title": "Weightless", "detail": "Marconi Union", "act": {"word": "Pause", "icon": "pause"}}, {"kind": "agents", "title": "Agents", "detail": "3 working"}, {"kind": "updates", "title": "31 updates", "detail": "Ready to install", "act": {"word": "Check again", "icon": "arrow-clockwise"}}, {"kind": "caffeine", "title": "Caffeine", "detail": "until 18:30", "tone": "awake", "act": {"word": "Turn off", "icon": "x"}}], "key": false}]]},
   {"id": "lock/keys-notifications", "name": "lock", "panel": "../lock/LockView", "size": [1920, 1080], "kind": "typical", "screen": true, "settle": 2000, "hide": ["TextMorph"], "props": {"lock": "@lock", "preview": true}, "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Hyde", "wallpaper", "/home/test/walls/bright.jpg"], ["Notifs", "shareKnown", true], ["Media", "active", null], ["Media", "staged", true], ["Notifs", "items", []], ["Media", "call", "stagePlayer", [{"identity": "Spotify", "desktopEntry": "spotify", "dbusName": "org.mpris.MediaPlayer2.spotify", "trackTitle": "Slow Tide", "trackArtist": "The Paper Lanterns", "trackArtUrl": "file:///home/test/cover-sample.png", "metadata": {}, "playbackState": 2, "isPlaying": false, "canGoNext": true, "canGoPrevious": true, "canTogglePlaying": true}]], ["Notifs", "call", "stageItems", [[{"nid": 941, "time": "@now-60000ms", "app": "Calendar", "title": "Standup", "body": "In 10 minutes, room 2", "groupKey": "cal", "hasDefault": true}, {"nid": 942, "time": "@now-300000ms", "app": "Deploy", "title": "Staging is live", "body": "Version 4.2 went out to staging.", "groupKey": "deploy", "hasDefault": true}]]], ["PowerActions", "staged", true], ["PowerActions", "answer", {"can": {"sleep": "yes", "hibernate": "yes", "reboot": "yes", "poweroff": "yes"}, "sleep": "ready", "end": "ready", "ticket": ""}], ["PowerActions", "notice", ""]], "steps": [{"calls": [["~LockNotifs.focusAt", [0]]], "wait": 500}]},
   {"id": "fox/rest", "name": "island", "panel": "IslandBar", "window": true, "kind": "typical", "settle": 1400, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", false], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Alerts", "active", []], ["Alerts", "banner", null], ["Calendar", "events", []], ["T3Code", "alive", false], ["T3Code", "running", 0], ["T3Code", "rawItems", []], ["Notifs", "shareKnown", true], ["Moments", "now", null], ["Moments", "card", null], ["Fox", "staged", {"place": "under"}], ["Fox", "screen", "@screen"], ["Fox", "cue", {"pose": "rest", "act": "", "hold": 0, "rank": 9}]]},
+  {"id": "fox/hello", "name": "island", "panel": "IslandBar", "window": true, "kind": "typical", "settle": 1400, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", false], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Alerts", "active", []], ["Alerts", "banner", null], ["Calendar", "events", []], ["T3Code", "alive", false], ["T3Code", "running", 0], ["T3Code", "rawItems", []], ["Notifs", "shareKnown", true], ["Moments", "now", null], ["Moments", "card", null], ["Fox", "staged", {"place": "under"}], ["Fox", "screen", "@screen"], ["Fox", "cue", {"pose": "rest", "act": "", "hold": 0, "rank": 9, "lean": 1}]]},
+  {"id": "fox/hello-left", "name": "island", "panel": "IslandBar", "window": true, "kind": "typical", "settle": 1400, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", false], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Alerts", "active", []], ["Alerts", "banner", null], ["Calendar", "events", []], ["T3Code", "alive", false], ["T3Code", "running", 0], ["T3Code", "rawItems", []], ["Notifs", "shareKnown", true], ["Moments", "now", null], ["Moments", "card", null], ["Fox", "staged", {"place": "under"}], ["Fox", "screen", "@screen"], ["Fox", "cue", {"pose": "rest", "act": "", "hold": 0, "rank": 9, "lean": -1}]]},
   {"id": "fox/look", "name": "island", "panel": "IslandBar", "window": true, "kind": "typical", "settle": 1400, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", false], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Alerts", "active", []], ["Alerts", "banner", null], ["Calendar", "events", []], ["T3Code", "alive", false], ["T3Code", "running", 0], ["T3Code", "rawItems", []], ["Notifs", "shareKnown", true], ["Moments", "now", null], ["Moments", "card", null], ["Fox", "staged", {"place": "under"}], ["Fox", "screen", "@screen"], ["Fox", "cue", {"pose": "look", "act": "", "hold": 0, "rank": 9}]]},
   {"id": "fox/needs", "name": "island", "panel": "IslandBar", "window": true, "kind": "typical", "settle": 1400, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", false], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Alerts", "active", []], ["Alerts", "banner", null], ["Calendar", "events", []], ["T3Code", "alive", false], ["T3Code", "running", 0], ["T3Code", "rawItems", []], ["Notifs", "shareKnown", true], ["Moments", "now", null], ["Moments", "card", null], ["Fox", "staged", {"place": "under"}], ["Fox", "screen", "@screen"], ["Fox", "cue", {"pose": "needs", "act": "", "hold": 0, "rank": 9}]]},
   {"id": "fox/done", "name": "island", "panel": "IslandBar", "window": true, "kind": "typical", "settle": 1400, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", false], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Alerts", "active", []], ["Alerts", "banner", null], ["Calendar", "events", []], ["T3Code", "alive", false], ["T3Code", "running", 0], ["T3Code", "rawItems", []], ["Notifs", "shareKnown", true], ["Moments", "now", null], ["Moments", "card", null], ["Fox", "staged", {"place": "under"}], ["Fox", "screen", "@screen"], ["Fox", "cue", {"pose": "done", "act": "", "hold": 0, "rank": 9}]]},

@@ -77,7 +77,17 @@ is listed here.
 - The helper that lets a video or a call keep the screen on uses 6 MB instead of 15, and
   no longer needs `python-gobject`.
 
+### The fox says hello
+- Reach the notch with the pointer and the fox looks out on the other side, swings once and
+  hangs there while the notch opens. It is gone as soon as you leave.
+- **Settings → Island → Fox** still turns it off.
+
 ### Fixed
+- In **Themes**, the arrow keys move between the pictures again. From the last one in a row
+  `→` goes to **Apply** and the options beside it, and `←` goes back. `Tab` goes straight to
+  the options.
+- **Colors** under a wallpaper was cut off on most screens. Everything beside the pictures
+  now fits without scrolling.
 - Changing the theme or the font no longer closes a kitty window that is just opening.
 
 ## 0.4.0 — 2026-12-24

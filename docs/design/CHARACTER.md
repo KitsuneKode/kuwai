@@ -30,7 +30,7 @@ either report what an agent does or do nothing at all; only the first earns its 
 
 ## The rules that follow
 
-1. It carries news or stays away. No idle loop, no typing or volume tricks.
+1. It carries news, or answers your pointer. Otherwise it stays away: no idle loop, no typing or volume tricks.
 2. The everyday gesture is under 400 ms. It never holds up a panel, takes a click or covers text.
 3. One finisher, about a second, only for a result that was checked, a few times a day at most.
 4. The face stays put and the tail does the work. Every frame can be interrupted, and it leaves head first, flame last.
@@ -60,8 +60,14 @@ Before these came a paper moth. Hanging upside down from the notch, it looked li
 | An agent needs you | orange eyes and flame, tail lifted, for 5 s, the same one at most every 10 min; it leaves as soon as nothing waits | same |
 | An agent is done | closed green eyes and the tail curled round, for 1.4 s after 10 min of work, 10 min apart | after 1 min, 2 min apart |
 | A command or update ended well | nine tails after 10 min, 45 min apart, 3 a day | after 5 min, 20 min apart, 5 a day |
-| First hover of the day | it looks out, 1.5 s | same |
+| Your pointer reaches the notch | it says hello from the side away from the pointer, for as long as you stay | same |
 | Failed, interrupted, out of quota | nothing | nothing |
+
+The hello is one gesture with the notch. The face is out in about 70 ms and settled in 130,
+the tail follows and swings out, and it hangs from the notch's own edge, so it rides along
+when the notch opens. It is gone 150 ms after you leave, and it goes in when a panel opens.
+It may hang over the top of a window, because your pointer is at the notch and not there,
+and it never takes a click. It uses up none of the counts above.
 
 While it rests it turns once to a pointer that comes near and flicks an ear, and a fast
 pointer moves its tail. It stays away while the screen is shared (or that is unknown yet),

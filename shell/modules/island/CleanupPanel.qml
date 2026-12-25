@@ -160,7 +160,7 @@ FocusScope {
     }
     function onList() {
         const it = cp.Window.activeFocusItem;
-        return it === cp || it === list;
+        return it === cp || it === list || (!!it && it === list.currentItem);
     }
     property ListKeys rowKeys: ListKeys {
         count: cp.rows.length

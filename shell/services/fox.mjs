@@ -3,9 +3,9 @@ import { KEYS, MOODS, POSES, SPAN, TALL, clamp } from "./foxShape.mjs";
 
 /** @typedef {import("./foxShape.mjs").Figure} Figure */
 /** @typedef {{ x: number, v: number, to: number, next: number, wait: number, give: number[] }} Sprung */
-/** @typedef {{ day: string, hoverDay: string, finishes: number[], visitAt: number, said: Record<string, number> }} Memory */
-/** @typedef {{ kind: string, key?: string, seconds?: number, failed?: boolean, verified?: boolean }} Happening */
-/** @typedef {{ pose: string, act: string, hold: number, rank: number }} Cue */
+/** @typedef {{ day: string, finishes: number[], visitAt: number, said: Record<string, number> }} Memory */
+/** @typedef {{ kind: string, key?: string, seconds?: number, failed?: boolean, verified?: boolean, side?: number }} Happening */
+/** @typedef {{ pose: string, act: string, hold: number, rank: number, lean?: number }} Cue */
 /** @typedef {{ x: number, y: number, w: number, h: number }} Box */
 
 export const SPRINGS = { drop: [1069, 57.5], quick: [3329, 115] };
@@ -73,6 +73,21 @@ export function come(b, pose, act, side, toward = 0) {
     if (b.pose === "needs" && toward && toward !== b.flip) { b.figure.a4.to = b.figure.a4.next = -100; b.figure.a5.to = b.figure.a5.next = -150; }
     if (fresh) for (const k of ["hx", "size", "rx", "fan"]) { b.figure[k].x = b.figure[k].to = b.figure[k].next; b.figure[k].v = 0; }
     if (!b.act && b.pose !== "done") flick(b);
+}
+
+const HELLO_SPRING = [1700, 62], HELLO_TAIL = 0.05;
+/** @param {Body} b @param {number} lean */
+export function hello(b, lean) {
+    const fresh = !b.out && b.figure.ry.x < -20;
+    come(b, "rest", "", -lean);
+    if (!fresh) return;
+    for (const k of KEYS) {
+        const s = b.figure[k];
+        s.wait = TAIL.includes(k) ? HELLO_TAIL : 0;
+        if (["hy", "ry", "sink", "long"].includes(k)) s.give = HELLO_SPRING;
+        if (!s.wait) s.to = s.next;
+    }
+    gust(b, 9 * lean);
 }
 
 /** @param {Body} b */
@@ -197,7 +212,7 @@ const TEMPER = {
     quiet: { small: 600, big: 600, most: 3, apart: 45 * 60000, smallApart: 10 * 60000 },
     lively: { small: 60, big: 300, most: 5, apart: 20 * 60000, smallApart: 120000 }
 };
-const HOLD = { hover: 1500, needs: 5000, done: 1400 };
+const HOLD = { needs: 5000, done: 1400 };
 const SAID_FOR = 10 * 60000;
 
 /** @param {Record<string, number>} all @param {(v: number) => boolean} keep */
@@ -209,7 +224,7 @@ function only(all, keep) {
 }
 
 /** @returns {Memory} */
-export function blank() { return { day: "", hoverDay: "", finishes: [], visitAt: 0, said: {} }; }
+export function blank() { return { day: "", finishes: [], visitAt: 0, said: {} }; }
 
 /** @param {string} text @returns {Memory} */
 export function recall(text) {
@@ -218,7 +233,7 @@ export function recall(text) {
         if (!o || typeof o !== "object") return blank();
         const said = o.said && typeof o.said === "object" && !Array.isArray(o.said) ? o.said : {};
         return {
-            day: String(o.day || ""), hoverDay: String(o.hoverDay || ""), visitAt: Number(o.visitAt) || 0,
+            day: String(o.day || ""), visitAt: Number(o.visitAt) || 0,
             finishes: Array.isArray(o.finishes) ? o.finishes.map(Number).filter(Number.isFinite) : [],
             said: only(said, v => Number.isFinite(v))
         };
@@ -259,8 +274,7 @@ export function decide(level, memory, news, barred, now) {
         said: only(memory.said, t => now - t < SAID_FOR && t <= now) });
     if (barred) return no(barred);
     if (news.kind === "hover") {
-        if (m.hoverDay === today) return no("met today");
-        return { cue: { pose: "rest", act: "", hold: HOLD.hover, rank: 1 }, memory: Object.assign({}, m, { hoverDay: today, visitAt: now }), why: "" };
+        return { cue: { pose: "rest", act: "", hold: 0, rank: 1, lean: news.side && news.side > 0 ? -1 : 1 }, memory, why: "" };
     }
     if (news.kind === "needs") {
         const key = String(news.key || "");
@@ -309,6 +323,11 @@ export function follow(before, sessions, now) {
     }
     return { seen, news };
 }
+
+export const HELLO = 0.7;
+const ASIDE = 0.21;
+/** @param {number} left @param {number} width @param {number} lean */
+export function hangX(left, width, lean) { return left + width * (0.5 + ASIDE * lean); }
 
 const LEAST = 28;
 /** @param {number} edge @param {number} unit */

@@ -10,7 +10,7 @@ describe("when it may appear", () => {
     test("off never shows, whatever happens", () => {
         for (const kind of ["hover", "needs", "done"]) expect(tell("off", { kind, key: "a", seconds: 9999 }).cue).toBeNull();
     });
-    test("quiet: something needs you, a long job done, the first hover of the day", () => {
+    test("quiet: something needs you, a long job done, your pointer at the notch", () => {
         expect(tell("quiet", { kind: "needs", key: "a" }).cue.pose).toBe("needs");
         expect(tell("quiet", { kind: "done", seconds: 700, verified: true }).cue.act).toBe("finish");
         expect(tell("quiet", { kind: "done", seconds: 90 }).cue).toBeNull();
@@ -41,10 +41,23 @@ describe("when it may appear", () => {
 });
 
 describe("rarity", () => {
-    test("one hover a day", () => {
-        const a = tell("quiet", { kind: "hover" });
-        expect(tell("quiet", { kind: "hover" }, "", a.memory, NOON + 5 * MIN).cue).toBeNull();
-        expect(tell("quiet", { kind: "hover" }, "", a.memory, NOON + 24 * 60 * MIN).cue).not.toBeNull();
+    test("a hello every time you reach the notch, from the side away from the pointer, and it uses nothing up", () => {
+        const memory = M.blank();
+        const left = tell("quiet", { kind: "hover", side: -40 }, "", memory), right = tell("quiet", { kind: "hover", side: 40 }, "", left.memory, NOON + 1);
+        expect([left.cue.lean, right.cue.lean]).toEqual([1, -1]);
+        expect(right.memory).toBe(memory);
+        expect(M.hangX(100, 200, 1)).toBeGreaterThan(200);
+        expect(M.hangX(100, 200, -1)).toBeLessThan(200);
+    });
+    test("the hello shows its face within 100 ms, swings, and comes to rest within a second and a half", () => {
+        const b = M.create();
+        M.hello(b, 1);
+        run(b, 0.1);
+        expect(b.figure.hy.x).toBeGreaterThan(-12);
+        let most = 0;
+        for (let i = 0; i < 84; i++) { M.step(b, 1 / 60); most = Math.max(most, Math.abs(b.air)); }
+        expect(most).toBeGreaterThan(0.15);
+        expect(b.still).toBe(true);
     });
     test("three finishers a day at most, and never two within 45 minutes", () => {
         let memory = M.blank(), shown = 0, last = -Infinity;

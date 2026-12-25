@@ -273,7 +273,7 @@ FocusScope {
     }
     function onList() {
         const it = ap.Window.activeFocusItem;
-        return it === ap || it === list;
+        return it === ap || it === list || (!!it && it === list.currentItem);
     }
     property ListKeys rowKeys: ListKeys {
         count: ap.rows.length

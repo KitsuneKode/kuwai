@@ -19,6 +19,8 @@ Flickable {
     anchors { right: parent.right; rightMargin: 22 - Theme.s1; top: parent.top; topMargin: picker.galleryTop; bottom: parent.bottom; bottomMargin: 14 }
     width: 310 + 2 * Theme.s1
     contentHeight: sideCol.height
+    readonly property real natural: preview.height + Theme.s3 + (controls.visible ? controls.implicitHeight : 0)
+    onNaturalChanged: if (natural > picker.sideNeeds) picker.sideNeeds = natural
     interactive: contentHeight > height
     boundsBehavior: Flickable.StopAtBounds
     clip: true

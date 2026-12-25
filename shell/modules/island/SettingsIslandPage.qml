@@ -129,8 +129,8 @@ Column {
             key: "notchFox"
             label: "Fox in the notch"
             detail: Settings.notchFox === "off" ? "Never shows"
-                  : Settings.notchFox === "lively" ? "Also for shorter jobs, and a little more often"
-                  : "When something needs you or a long job is done"
+                  : Settings.notchFox === "lively" ? "Says hello at the notch, and shows up for shorter jobs too"
+                  : "Says hello at the notch, and when something needs you or a long job is done"
             Segmented {
                 options: [{ id: "off", label: "Off" }, { id: "quiet", label: "Quiet" }, { id: "lively", label: "Lively" }]
                 current: Settings.notchFox

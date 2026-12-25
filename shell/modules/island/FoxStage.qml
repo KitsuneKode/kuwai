@@ -28,7 +28,8 @@ Item {
         fade.stop();
         const pin = Fox.staged ? Fox.staged.at : undefined;
         if (pin !== undefined) { body = M.posed(cue.pose, cue.act, -1, host.toward, pin, Fox.staged.leaving === true); publish(); return; }
-        M.come(body, cue.pose, still ? "" : cue.act, Pointer.x - host.win.modelData.x < host.win.screenW / 2 ? -1 : 1, cue.pose === "needs" ? host.toward : 0);
+        if (cue.lean) M.hello(body, cue.lean);
+        else M.come(body, cue.pose, still ? "" : cue.act, Pointer.x - host.win.modelData.x < host.win.screenW / 2 ? -1 : 1, cue.pose === "needs" ? host.toward : 0);
         if (!still) { opacity = 1; go(); return; }
         M.rest(body);
         publish();
