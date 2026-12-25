@@ -5,7 +5,7 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
-## Unreleased
+## 0.5.0 — 2026-12-26
 
 ### One lock screen, one login, one screensaver
 - The login screen and the screensaver use the clock you chose for the lock
@@ -123,6 +123,12 @@ is listed here.
 - Reach the notch with the pointer and the fox looks out on the other side, swings once and
   hangs there while the notch opens. It is gone as soon as you leave.
 - **Settings → Island → Fox** still turns it off.
+
+### Pulling feels the same everywhere
+- Panels, cards, the clipboard, notes and the assistant follow the pointer or two fingers
+  one to one. Past the end they give a little and come back with the speed you left them.
+- You can catch a panel while it is still closing, and pull it open again.
+- `Esc` puts back what you are holding.
 
 ### Fixed
 - Firmware updates show up by themselves. kuwai read a list that nothing on

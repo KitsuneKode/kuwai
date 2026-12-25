@@ -28,6 +28,8 @@ test('the shipped changelog has notes for the shipped version', () => {
   expect(iconForGroup('Who is calling')).toBe('phone-call');
   expect(iconForGroup('Undo the last system update')).toBe('arrow-counter-clockwise');
   expect(iconForGroup('Put a saved machine back')).toBe('floppy-disk');
+  expect(iconForGroup('kuwai knows more laptops')).toBe('laptop');
+  expect(iconForGroup('Pulling feels the same everywhere')).toBe('hand-grabbing');
   const md = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
   expect(notesFor(md, v).length).toBeGreaterThan(2);
 });

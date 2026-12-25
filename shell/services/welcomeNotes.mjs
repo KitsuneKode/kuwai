@@ -60,10 +60,13 @@ export function iconForGroup(group) {
   if (/reply|mail/.test(g)) return "envelope-simple";
   if (/subtitle|film/.test(g)) return "subtitles";
   if (/keyboard/.test(g)) return "keyboard";
-  if (/graphics|battery/.test(g)) return "battery-high";
-  if (/faster|lighter/.test(g)) return "lightning";
+  if (/graphics|battery|charging/.test(g)) return "battery-high";
+  if (/laptop/.test(g)) return "laptop";
+  if (/pulling|drag/.test(g)) return "hand-grabbing";
+  if (/faster|lighter|less memory/.test(g)) return "lightning";
   if (/polish|design|theme|look|ui/.test(g)) return "paint-brush";
   if (/welcome|start/.test(g)) return "hand-waving";
+  if (/assistant/.test(g)) return "chat-circle-dots";
   if (/agent|voice|dictat/.test(g)) return "robot";
   return "list-bullets";
 }
