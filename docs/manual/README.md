@@ -38,6 +38,7 @@ Start with the first two. The rest answer one question each, or describe one par
 | [Settings](settings.md) | Every section, and changing settings from a terminal |
 | [Updates](updates.md) | Reviewing AUR packages, one password per update, cleaning up |
 | [Doctor](doctor.md) | What the health check looks at |
+| [Your hardware](hardware.md) | Known problems of laptops and parts, and what helps |
 | [Boot](boot.md) | The boot splash |
 | [System tuning](system-tune.md) | Boot, sleep, memory and power settings |
 | [Security](security.md) | What runs as root, where secrets live, known limits |

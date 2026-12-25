@@ -19,6 +19,16 @@ is listed here.
 - When something goes wrong, the assistant says what happened and what to do: signed
   out, plan used up and until when, no connection, or an agent that needs an update.
 
+### kuwai knows more laptops
+- kuwai now looks for known problems of your hardware when you install it, after
+  `kuwai update-self` and in `kuwai doctor`: a missing driver or firmware, Wi-Fi and
+  camera chips that need something extra, docks, touchpads, Macs, Surface and more. It
+  says in plain words what it found and what helps ([Your hardware](docs/manual/hardware.md)).
+- Nothing is changed by itself. Advice we could not try says **Reported by others, not
+  tested by us**. The full installer adds only packages we use ourselves.
+- With NVIDIA's open driver, the full installer no longer turns on three old sleep
+  services. The driver saves the card's memory without them.
+
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing

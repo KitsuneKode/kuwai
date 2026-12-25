@@ -91,7 +91,8 @@ def test_install_inside_a_root_and_undo_it(sysroot, fakes, tmp_path):
     assert transaction.count("mesa") <= 1
     assert not any("-Syu" in c or c.startswith("-S ") for c in fakes.calls("pacman"))
     assert fakes.calls("sudo") == [] and fakes.calls("systemctl") == [] and fakes.calls("mkinitcpio") == []
-    assert "not run under --root: systemctl enable nvidia-suspend.service" in out
+    assert "nvidia-suspend.service" not in out
+    assert "known problems: none that need anything more on this computer" in out
     assert (sysroot / "usr/local/bin/kuwai-session").is_file()
     assert (sysroot / "usr/share/plymouth/themes/kuwai/kuwai.plymouth").is_file()
     rows = receipt(sysroot)
@@ -169,7 +170,7 @@ def test_as_root_no_override_from_the_callers_environment_survives():
     text = APPLY.read_text()
     block = text[text.index('if [ "$(id -u)" = 0 ]; then\n    unset'):]
     block = block[:block.index("\nfi\n")]
-    for name in ("KUWAI_PACMAN", "KUWAI_HW", "KUWAI_HW_SYSFS", "KUWAI_HW_PROC", "KUWAI_HW_LSPCI_FILE",
+    for name in ("KUWAI_PACMAN", "KUWAI_HW", "KUWAI_HW_SYSFS", "KUWAI_HW_PROC", "KUWAI_HW_LSPCI_FILE", "KUWAI_HW_ROOT",
                  "KUWAI_INSTALL_LOG", "KUWAI_SUMMARY_FILE", "KUWAI_SYSROOT"):
         assert f" {name} " in block.replace("\\\n", " ") + " ", name
     assert text.index("unset KUWAI_PACMAN") < text.index("from_release \"$REPO\"")

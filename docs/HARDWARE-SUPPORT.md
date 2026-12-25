@@ -1,5 +1,7 @@
 # Hardware and installation evidence
 
+Known problems of single machines and parts are in [Known hardware problems](HARDWARE.md). This page is about what was tried.
+
 Evidence as of 24 December 2026. **Fixture** means the real decision code ran against simulated devices. **Rehearsal** means a private X11 display drew the panels with software rendering. Neither establishes real driver behavior. See the [15-minute checklist](HARDWARE-TESTING.md) to contribute a result.
 
 | Machine or scenario | What passed | Evidence | Still needs a person |

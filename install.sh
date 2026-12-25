@@ -170,6 +170,11 @@ check_deps() {
                 warn "suggested for GPU video decode: sudo pacman -S --needed $vpkg — $vwhy"
             done < <("$REPO/bin/kuwai-video" packages 2>/dev/null || true)
         fi
+        while IFS=$'\t' read -r _ _ _ found todo; do
+            [ -n "$found" ] || continue
+            warn "this computer: $found"
+            say "      → $todo"
+        done < <("$REPO/bin/kuwai-hw" known 2>/dev/null || true)
     fi
     local have; have=$(fc-list : family 2>/dev/null | tr ',' '\n' || true)
     local sf=0; grep -qx -- "SF Pro Text" <<<"$have" && grep -qx -- "SF Pro Display" <<<"$have" && sf=1

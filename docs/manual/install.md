@@ -10,6 +10,8 @@ git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai && ~/Project
 
 Run it as your normal user, with Git, Python and GnuPG installed. It checks the release, shows what it will change, and stops until you say yes; Enter alone cancels. To only look, use `--preview --deps`. To check the newest release and install nothing, use `--verify-only`. With `--yes`, or without a terminal, it doesn't ask.
 
+It also says if your computer has a [known hardware problem](hardware.md), and what helps.
+
 It asks for your password to add missing packages, the login session and the password prompt. It also asks whether to keep a clipboard history and whether to show GitHub and Gmail notifications. Both are off unless you say yes.
 
 ## Start it
