@@ -126,3 +126,9 @@ test('the swipe and Delete both ask the same guard', () => {
   expect(swipe).toMatch(/if \(held\) \{ refused\(\); return; \}/);
   expect(swipe).toMatch(/held \? Theme\.swipeDamp\(translation\.x\) : translation\.x/);
 });
+
+test('a card pushed along while it still fades in ends up whole', () => {
+  const src = readFileSync(new URL('../../shell/modules/lock/LockNotifs.qml', import.meta.url), 'utf8');
+  const displaced = src.slice(src.indexOf('displaced: Transition'), src.indexOf('remove: Transition'));
+  expect(displaced).toMatch(/properties: "opacity,scale"; to: 1/);
+});

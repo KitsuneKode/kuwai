@@ -222,8 +222,8 @@ Column {
             }
         }
         displaced: Transition {
-            enabled: !Theme.reduceMotion
-            NumberAnimation { property: "y"; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { property: "y"; duration: Theme.reduceMotion ? 0 : Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { properties: "opacity,scale"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
         remove: Transition {
             NumberAnimation { property: "opacity"; to: 0; duration: Theme.microMs }
