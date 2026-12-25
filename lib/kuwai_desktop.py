@@ -17,7 +17,9 @@ import json
 import os
 import re
 import secrets
+import select
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -36,9 +38,11 @@ HZ = 30
 DEFAULT_IDLE = "20m"
 IDLE_RANGE_S = (60, 2 * 3600)
 HARD_TTL_S = 12 * 3600
+GRACE_S = 60
 HOME_BYTES = 768 * 1024 * 1024
 TMP_BYTES = 512 * 1024 * 1024
-LIMITS = {"MemoryMax": "2G", "MemoryHigh": "1536M", "MemorySwapMax": "512M", "CPUQuota": "200%", "TasksMax": "1024"}
+MEMORY_MB = 2048
+LIMITS = {"MemoryMax": f"{MEMORY_MB}M", "MemoryHigh": "infinity", "MemorySwapMax": "256M", "CPUQuota": "200%", "TasksMax": "1024"}
 MAX_ACTIONS = 20
 MAX_TEXT = 4000
 MAX_PAUSE_MS = 5000
@@ -52,6 +56,10 @@ SYSTEM_ROOTS = ("/etc", "/proc", "/sys", "/dev", "/run", "/boot", "/root", "/usr
 OPEN_SYSTEM = ("/var/tmp",)
 SHARED_ROOTS = ("/home", "/tmp", "/var/tmp", "/mnt", "/media", "/srv")
 HIDDEN_OK = (".worktrees",)
+FILM_NAME = re.compile(r"\.film-[0-9a-f]{12}\.mp4")
+KEPT_NAME = re.compile(r"[0-9]{8}-[0-9]{6}-[a-z0-9_-]{1,16}-[0-9a-f]{4}\.(?:png|mp4)")
+KEPT_FILES = 40
+KEPT_S = 7 * 86400
 BUTTONS = ("left", "right", "middle")
 
 FONTS = """<?xml version="1.0"?>
@@ -78,6 +86,17 @@ SAY = {
     "not_ready": "That desktop is still starting.",
     "unqualified": "This computer can't run a private desktop.",
     "start_failed": "The desktop didn't start.",
+    "no_such_program": "This desktop doesn't have that program. It has the system's programs and the shared folder.",
+    "no_browser": "This desktop has no browser. One installed for the whole system would show up here.",
+    "no_page": "No page is open. Give a url.",
+    "bad_url": "Give a whole address that starts with http, https or file.",
+    "page_failed": "The page didn't open.",
+    "no_such_file": "That file isn't on this desktop.",
+    "no_recorder": "Films need ffmpeg on this computer.",
+    "filming": "A film is being made. Stop it first.",
+    "not_filming": "No film was started.",
+    "no_such_job": "No program with that name was started here.",
+    "too_many_jobs": "Too many programs are running here. Stop one first.",
 }
 
 
@@ -143,6 +162,20 @@ def _locked(base):
         yield
 
 
+def keep(env, sid, kind, data):
+    """A picture or film for the person, in the cache: only theirs to read, gone after a week."""
+    folder = Path(env.get("XDG_CACHE_HOME") or Path(env.get("HOME") or Path.home()) / ".cache") / "kuwai/agent-desktops"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    kept = sorted((p for p in folder.iterdir() if KEPT_NAME.fullmatch(p.name)), key=lambda p: p.name, reverse=True)
+    for n, old in enumerate(kept):
+        if n >= KEPT_FILES - 1 or time.time() - old.stat().st_mtime > KEPT_S:
+            old.unlink(missing_ok=True)
+    path = folder / f"{time.strftime('%Y%m%d-%H%M%S')}-{sid}-{secrets.token_hex(2)}.{kind}"
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+        f.write(data)
+    return path
+
+
 def process_alive(rec):
     pid = rec.get("pid")
     return isinstance(pid, int) and rec.get("start") is not None and leftovers.start_ticks(pid) == rec.get("start")
@@ -171,6 +204,20 @@ def held(meta):
     return process_alive(_json(meta / "hold.json"))
 
 
+def memory(state):
+    """What everything on a desktop uses together, and how many programs were ended because it was full."""
+    try:
+        group = Path(f"/proc/{int(state['pid'])}/cgroup").read_text().strip().rpartition("::")[2]
+        if Path(group).name != state["unit"]:
+            raise ValueError
+        root = Path("/sys/fs/cgroup" + group)
+        kept, events = (dict(line.split() for line in (root / f"memory.{name}").read_text().splitlines()) for name in ("stat", "events"))
+        used = int((root / "memory.current").read_text()) - int(kept["inactive_file"])
+        return {"mb": max(0, used) >> 20, "ended": int(events["oom_kill"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"mb": None, "ended": 0}
+
+
 def generation(meta):
     return _json(meta / "generation").get("id", "")
 
@@ -193,7 +240,7 @@ def refresh_index(env, failed=None):
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with _locked(base):
         rows = [{"id": sid, "agent": st["owner"]["name"].removeprefix("agent:"), "folder": Path(st["folder"]).name if st.get("folder") else "",
-                 "net": bool(st.get("net")), "since": int(st.get("created_at", 0)), "w": st["w"], "h": st["h"]}
+                 "net": bool(st.get("net")), "tools": bool(st.get("tools")), "since": int(st.get("created_at", 0)), "w": st["w"], "h": st["h"]}
                 for sid, _meta, st in live(base)]
         doc = {"v": 1, "desktops": rows, "startable": list(system_agents())}
         if failed:
@@ -221,6 +268,35 @@ def check_folder(raw, env):
             if part.startswith(".") and part not in HIDDEN_OK and "worktrees" not in parts[i + 1:-1]:
                 raise DesktopError("bad_folder", "A hidden folder can hold keys and logins, so it can't be shared.")
     return path
+
+
+def toolchains(env):
+    """The person's own compilers and runtimes, which a desktop can be shown: only the folders with programs, never a settings folder."""
+    home = Path(env.get("HOME") or Path.home())
+    found = []
+
+    def add(name, *folders, bins=()):
+        real = [f.resolve() for f in folders if f.is_dir()]
+        if real and all(f.stat().st_uid == os.getuid() for f in real):
+            found.append({"name": name, "folders": [str(f) for f in real], "bins": [str(b.resolve()) for b in bins if b.is_dir()]})
+
+    def newest(folder, pattern):
+        def version(path):
+            return [int(n) for n in re.findall(r"[0-9]+", str(path.relative_to(folder)))]
+        return max(folder.glob(pattern), key=version, default=None) if folder.is_dir() else None
+
+    fnm = home / ".local/share/fnm"
+    node = next((n for n in (fnm / "aliases/default", newest(fnm / "node-versions", "*/installation"), newest(home / ".nvm/versions/node", "v*")) if n and (n / "bin/node").exists()), None)
+    if node:
+        add("Node", node / "bin", node / "lib", bins=[node / "bin"])
+    add("Bun", home / ".bun/bin", bins=[home / ".bun/bin"])
+    add("Deno", home / ".deno/bin", bins=[home / ".deno/bin"])
+    rust = newest(home / ".rustup/toolchains", "stable-*") or newest(home / ".rustup/toolchains", "*")
+    if rust:
+        add("Rust", rust, bins=[rust / "bin"])
+    add("Python", home / ".local/share/uv/python")
+    add("test browsers", home / ".cache/ms-playwright")
+    return found
 
 
 def parse_size(spec):
@@ -258,7 +334,7 @@ def render_config(w, h):
     ]) + "\n"
 
 
-def start(env, agent, key, folder=None, write=False, net=False, size=None, idle=None, owner_pid=None):
+def start(env, agent, key, folder=None, write=False, net=False, size=None, idle=None, owner_pid=None, tools=False, tied=False):
     t0 = time.monotonic()
     env = dict(env)
     base = base_dir(env)
@@ -296,11 +372,17 @@ def start(env, agent, key, folder=None, write=False, net=False, size=None, idle=
             if Path("/proc/keys").exists():
                 binds.append(("--ro-bind", "/dev/null", "/proc/keys"))
             binds.append(("--ro-bind", meta / "fonts.conf", "/home/sbx/.config/fontconfig/fonts.conf"))
+            app_env, kits = dict(APP_ENV), toolchains(env) if tools else []
+            for kit in kits:
+                binds += [("--ro-bind", f) for f in kit["folders"]]
+                if kit["name"] == "test browsers":
+                    app_env["PLAYWRIGHT_BROWSERS_PATH"] = kit["folders"][0]
+            app_env["PATH"] = ":".join(["/run/sbx-bin", *(b for kit in kits for b in kit["bins"]), "/usr/bin", "/bin"])
             if share:
                 binds.append(("--bind" if write else "--ro-bind", share))
             argv = sbx.build_bwrap_argv(
                 sid=sid, worktree=None, rt_dir=rt_dir, meta_dir=meta, render_node_path=render["path"], allow_net=net, env=env,
-                binds=binds, workdir=share, extra_env=APP_ENV, home_bytes=HOME_BYTES, tmp_bytes=TMP_BYTES)
+                binds=binds, workdir=share, extra_env=app_env, home_bytes=HOME_BYTES, tmp_bytes=TMP_BYTES)
             _write_json(meta / "launch.json", {"worktree": str(share or ""), "bwrap_argv": argv})
             ready, pid, unit_used = sbx.boot_session(
                 base, sid, unit, [sys.executable, str(ENTRY), "_run", sid], env, HARD_TTL_S + 60, limits=LIMITS,
@@ -310,14 +392,14 @@ def start(env, agent, key, folder=None, write=False, net=False, size=None, idle=
                 "id": sid, "ready": True, "created_at": now, "expires_at": now + HARD_TTL_S, "idle_ttl_s": idle_s,
                 "hypr_instance": ready["hypr_instance"], "wayland_display": ready["wayland_display"],
                 "folder": str(share) if share else "", "write": bool(write), "net": bool(net), "w": w, "h": h,
-                "unit": unit_used, "pid": pid, "owner": {"name": str(agent), "key": _hash(key), **identity(owner_pid)}})
+                "tools": [kit["name"] for kit in kits], "tied": bool(tied), "grace_s": GRACE_S, "unit": unit_used, "pid": pid, "owner": {"name": str(agent), "key": _hash(key), **identity(owner_pid)}})
         except BaseException:
             sbx._force_stop(base, sid, unit if sbx._has_systemd_user() else None)
             refresh_index(env)
             raise
     refresh_index(env)
     return {"ok": True, "id": sid, "width": w, "height": h, "folder": str(share) if share else None, "can_write": bool(write),
-            "network": bool(net), "stops_when_idle_s": idle_s, "ms": round((time.monotonic() - t0) * 1000)}
+            "network": bool(net), **({"tools": [kit["name"] for kit in kits]} if tools else {}), "stops_when_idle_s": idle_s, "ms": round((time.monotonic() - t0) * 1000)}
 
 
 class Desktop:
@@ -355,7 +437,7 @@ class Desktop:
         if not self.person and held(self.meta):
             raise DesktopError("person_has_it", "The person has taken this desktop over. Wait for them to give it back.")
         marker = generation(self.meta) if not self.person else ""
-        if not self.person and payload.get("op") == "launch":
+        if not self.person and payload.get("op") == "run":
             payload = dict(payload, generation=marker)
         with plain_errors():
             reply = sbx.ctl_request(self.ctl, payload, timeout=timeout)
@@ -366,7 +448,8 @@ class Desktop:
                 self.authorize()
         if not isinstance(reply, dict) or not reply.get("ok"):
             reply = reply if isinstance(reply, dict) else {}
-            raise DesktopError(str(reply.get("code", "failed")), "The desktop couldn't do that.",
+            code = str(reply.get("code", "failed"))
+            raise DesktopError(code, SAY.get(code, "The desktop couldn't do that."),
                                sbx.cap_untrusted(reply.get("message", ""), 400) + ("\n" + str(reply["log_untrusted"]) if reply.get("log_untrusted") else ""))
         return reply
 
@@ -419,22 +502,48 @@ class Desktop:
                 raise
         return len(checked)
 
-    def run(self, argv, wait_s=8.0):
-        if not isinstance(argv, list) or not argv or len(argv) > 64 or not all(isinstance(a, str) and "\0" not in a for a in argv):
+    def run(self, argv=None, wait_s=8.0, job=None, stop=False, cwd=None, limit=None):
+        """Start a program, or hear from one that runs: its window or how it ended, and what it said since the last time."""
+        if (argv is None) == (job is None) or job is not None and (not isinstance(job, str) or not re.fullmatch(r"j[0-9]{1,6}", job)) or type(stop) is not bool or stop and job is None:
+            raise DesktopError("bad_command", "Send a command to start one, or the job to hear from or stop.")
+        if argv is not None and (not isinstance(argv, list) or not 1 <= len(argv) <= 64 or not all(isinstance(a, str) and "\0" not in a for a in argv)):
             raise DesktopError("bad_command", "Send the command as a list: the program, then its arguments.")
-        wait_s = min(30.0, max(0.5, float(wait_s)))
-        try:
-            reply = self._ask({"op": "launch", "argv": argv, "timeout": wait_s, "log": True}, timeout=wait_s + 5)
-        except DesktopError as exc:
-            if exc.code == "timeout":
-                return {"ok": True, "window": None, "note": "It started but has no window yet.", "output_untrusted": exc.detail}
-            raise
-        return {"ok": True, "window": {"app": reply.get("class", ""), "title_untrusted": reply.get("title_untrusted", ""),
-                                       "at": reply.get("at"), "size": reply.get("size")}}
+        wait_s = min(30.0, max(0.0, float(wait_s)))
+        lost = memory(self.state)["ended"]
+        ask = {"job": job, "stop": stop} if job else {"argv": argv, "cwd": cwd}
+        reply = self._ask({"op": "run", "timeout": wait_s, **ask, **({"limit": limit} if limit else {})}, timeout=wait_s + 10)
+        window, code = reply.get("window"), reply.get("exit")
+        out = {"ok": True, "job": reply["job"]}
+        if window:
+            out["window"] = {"app": str(window.get("class") or "")[:64], "title_untrusted": sbx.cap_untrusted(window.get("title") or ""), "at": window.get("at"), "size": window.get("size")}
+        if code is not None:
+            out["exit"] = code
+        elif not window:
+            out["running"] = True
+        if reply.get("said_untrusted"):
+            out["output_untrusted"] = reply["said_untrusted"]
+        if reply.get("cut"):
+            out["note"] = "Only the end of the output."
+        if memory(self.state)["ended"] > lost:
+            out["note"] = f"The desktop used up its {MEMORY_MB} MB and a program was ended."
+        return out
 
-    def usage(self):
-        reply = self._ask({"op": "status", "passive": True})
-        return {"cpu_pct": reply.get("cpu_pct"), "memory_mb": reply.get("pss_mb")}
+    def follow(self, job, wait_s, limit, argv=None, cwd=None, stop=False):
+        """For a shell that waits on a command: the next part of what it printed, and its end once all was read."""
+        ask = {"job": job, "stop": stop} if job else {"argv": argv, "cwd": cwd, "whole": True}
+        return self._ask({"op": "run", "timeout": wait_s, "limit": limit, **ask}, timeout=wait_s + 10)
+
+    def film(self, stop=False):
+        """Starts a film of the desktop, or ends it and returns where the person can find it."""
+        reply = self._ask({"op": "film", "stop": stop, "generation": generation(self.meta)}, timeout=30.0)
+        if not stop:
+            return {"ok": True, "filming": True}
+        with plain_errors():
+            data = sbx.take_jail_file(self.rt, str(reply.get("film", "")), FILM_NAME)
+        if data[4:8] != b"ftyp":
+            raise DesktopError("failed", "The desktop didn't return a film.")
+        return {"ok": True, "file": str(keep(self.env, self.sid, "mp4", data)), "seconds": reply.get("seconds"),
+                **({"ended": reply["ended"]} if reply.get("ended") != "stopped" else {})}
 
     def take(self, pid=None):
         """Hold it for the person for as long as the viewer's process lives."""
@@ -525,7 +634,7 @@ class AgentSession:
         have = self.mine()
         if have and not another:
             raise DesktopError("already", f"You already have desktop {have[0]}. Use it, stop it, or ask for another.")
-        return start(self.env, self.agent, self.key, **kw)
+        return start(self.env, self.agent, self.key, tied=True, **kw)
 
     def status(self):
         rows, others = [], 0
@@ -537,7 +646,7 @@ class AgentSession:
                 continue
             rows.append({"id": sid, "width": st["w"], "height": st["h"], "folder": st.get("folder") or None, "can_write": bool(st.get("write")),
                          "network": bool(st.get("net")), "age_s": round(time.time() - st["created_at"]), "stops_when_idle_s": st["idle_ttl_s"],
-                         "person_has_it": held(meta), "left_by_earlier_session": left and not own})
+                         "memory_mb": memory(st)["mb"], "memory_limit_mb": MEMORY_MB, **({"tools": st["tools"]} if st.get("tools") else {}), "person_has_it": held(meta), "left_by_earlier_session": left and not own})
         return {"ok": True, "desktops": rows, "other_agents_desktops": others, "limit": MAX_DESKTOPS}
 
 
@@ -576,7 +685,7 @@ def start_agent(env, name, network):
         info = start(env, name, key, net=network, idle=AGENT_IDLE)
         desk = Desktop(env, info["id"], key=key)
         try:
-            if not desk.run(["kitty", "--config", "NONE", "--", exe], 10)["window"]:
+            if not desk.run(["kitty", "--config", "NONE", "--", exe], 10).get("window"):
                 raise DesktopError("not_ready", "The agent didn’t open.")
         except BaseException:
             desk.stop()
@@ -670,6 +779,38 @@ def watch(env, sid, inp, outp):
     return 0
 
 
+def wait_for_end(rec, seconds=None):
+    """Until this process ends, without polling; at once when it already has."""
+    try:
+        fd = os.pidfd_open(rec["pid"])
+    except (OSError, KeyError, TypeError):
+        return
+    try:
+        if process_alive(rec):
+            select.select([fd], [], [], seconds)
+    finally:
+        os.close(fd)
+
+
+def end_with_agent(meta, stop, tick=1.0):
+    """A desktop goes a minute after the agent that asked for it, unless its next session picked it up or the person holds it."""
+    while meta.is_dir():
+        state = _json(meta / "state.json")
+        if not state.get("ready"):
+            time.sleep(tick)
+            continue
+        if not state.get("tied"):
+            return
+        wait_for_end(state["owner"])
+        end = time.monotonic() + state.get("grace_s", GRACE_S)
+        while time.monotonic() < end or held(meta):
+            time.sleep(min(tick, .2 + max(0, end - time.monotonic())))
+            if _json(meta / "state.json").get("owner") != state["owner"]:
+                break
+        else:
+            return stop()
+
+
 def _list_text(env):
     rows = live(base_dir(env))
     if not rows:
@@ -715,6 +856,9 @@ def parser():
     c.add_argument("id")
     c.add_argument("--key", required=True)
     c.add_argument("actions")
+    c = sub.add_parser("exec", help="from an agent's shell: run a command on the desktop that agent has, e.g. kuwai desktop exec -- npm run dev")
+    c.add_argument("--id", help="which one, when the agent has several")
+    c.add_argument("argv", nargs="+")
     c = sub.add_parser("_run")
     c.add_argument("id")
     sub.add_parser("_index")
@@ -736,10 +880,15 @@ def command(args, env):
         refresh_index(env)
         return 0
     if args.cmd == "_run":
+        me = threading.main_thread()
+        threading.Thread(target=end_with_agent, args=(base_dir(env) / f"{args.id}.d", lambda: signal.pthread_kill(me.ident, signal.SIGTERM)), daemon=True).start()
         try:
             return sbx._supervisor_main(args.id)
         finally:
             refresh_index(env)
+    if args.cmd == "exec":
+        from kuwai_desk_shell import execute
+        return execute(live(base_dir(env)), args.argv, args.id)
     if args.cmd == "_watch":
         return watch(env, args.id, sys.stdin, sys.stdout)
     if args.cmd == "agent":

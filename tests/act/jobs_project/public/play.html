@@ -1,0 +1,23 @@
+<!doctype html>
+<title>play</title>
+<style>
+  body { margin: 0; height: 3000px }
+  div { position: absolute; top: 100px; width: 100px; height: 100px; background: #c33 }
+  #to { left: 400px; background: #3c3 }
+  #from { left: 100px }
+  input { position: absolute; top: 300px; left: 100px; width: 300px }
+</style>
+<div id="from" draggable="true">drag</div>
+<div id="to">drop</div>
+<input id="field">
+<script>
+  const seen = new Set();
+  const see = what => { seen.add(what); document.title = "play " + [...seen].sort().join(" ") };
+  from.ondragstart = e => e.dataTransfer.setData("text", "x");
+  to.ondragover = e => e.preventDefault();
+  to.ondrop = e => { e.preventDefault(); see("drop") };
+  onscroll = () => see("scroll");
+  oncontextmenu = e => { e.preventDefault(); see("menu") };
+  onkeydown = e => { if (e.ctrlKey && e.key === "k") { e.preventDefault(); see("shortcut") } };
+  field.oninput = () => see("typed:" + field.value);
+</script>

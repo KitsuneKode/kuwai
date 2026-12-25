@@ -13,6 +13,7 @@ from kuwai_desktop import DesktopError, held, generation as epoch
 
 MAX_STEPS = 12
 MAX_LINES = 60
+PAGE_LINES = 120
 FRESH_S = 60
 PATIENCE_S = 2
 KEPT = 16
@@ -29,7 +30,10 @@ WHY = {
     "windows": "A window opened or closed, so the rest was not done.",
     "stale": "The next control is gone or not what was approved, so the rest was not done.",
     "slow": "Time ran out, so the rest was not done.",
+    "covered": "Something lies over the next control, so it and the rest were not done.",
 }
+WEB = "web:"
+OFFLINE = " This desktop has no network. It only reaches servers that were started on it with desktop_run."
 
 
 def check(desk, generation):
@@ -86,10 +90,13 @@ class Inspection:
         book = self.names.get(sid, {}).get(str(name)[:1], {})
         return next((key for key, given in book.items() if given == name), name)
 
-    def tag(self, sid, generation, about, rows, title=""):
+    def place(self, sid, key):
+        return self.name(sid, "p" if key.startswith(WEB) else "w", key)
+
+    def tag(self, sid, generation, about, rows, title="", url=""):
         self.count += 1
         tag = f"{self.salt}.{self.count}"
-        self.views[tag] = dict(sid=sid, generation=generation, about=about, rows=rows, title=title, at=time.monotonic())
+        self.views[tag] = dict(sid=sid, generation=generation, about=about, rows=rows, title=title, url=url, at=time.monotonic())
         while len(self.views) > KEPT:
             self.views.pop(next(iter(self.views)))
         return tag
@@ -100,13 +107,17 @@ class Inspection:
             words.append("= " + quoted(row["value"]))
         if "checked" in row:
             words.append("on" if row["checked"] else "off")
+        if row.get("options"):
+            words.append("of " + " ".join(quoted(o) for o in row["options"]))
         if row.get("disabled"):
             words.append("disabled")
+        elif row["role"] == "password":
+            words.append("not read, needs desktop_input or the person")
         elif row["role"] == "entry" and "action" not in row:
             words.append("needs desktop_input" if row.get("keys") else "read-only")
         return " ".join(words)
 
-    def lines(self, sid, view, prior=None, query=""):
+    def lines(self, sid, view, prior=None, query="", skip=0):
         """The whole list, or what is not as it was. What is in a closed menu is only told when it was asked for."""
         rows = [r for r in view["controls"] if query or not r.get("hidden")]
         gone = []
@@ -116,17 +127,19 @@ class Inspection:
             gone = [self.name(sid, "e", r["ref"]) for r in prior if r["ref"] not in refs]
             before = {r["ref"]: self.line(sid, r) for r in prior}
             rows = [r for r in rows if before.get(r["ref"]) != self.line(sid, r)]
-        out = [self.line(sid, r) for r in rows[:MAX_LINES]]
-        if len(rows) > MAX_LINES or view.get("cut"):
-            out.append(f"{len(rows) - MAX_LINES} more. Use query." if len(rows) > MAX_LINES else "Some were left out. Use query.")
+        most, how = (PAGE_LINES, f"Use query, or skip {skip + PAGE_LINES}.") if "url" in view else (MAX_LINES, "Use query.")
+        rows = rows[skip:]
+        out = [self.line(sid, r) for r in rows[:most]]
+        if len(rows) > most or view.get("cut"):
+            out.append(f"{len(rows) - most} more. {how}" if len(rows) > most else "Some were left out. Use query.")
         return out + (["gone " + spans(gone)] if gone else [])
 
     def heading(self, sid, tag, view):
-        return f"{tag} {self.name(sid, 'w', view['window'])} {quoted(view['title'])}"
+        return f"{tag} {self.place(sid, view['window'])} {quoted(view['title'])}" + (" at " + quoted(view["url"]) if "url" in view else "")
 
-    def ask(self, desk, req):
+    def ask(self, desk, req, **more):
         try:
-            return desk._ask(req)
+            return desk._ask(req, **more)
         except DesktopError as exc:
             raise DesktopError(exc.code, SAY[exc.code], exc.detail) if exc.code in SAY else exc
 
@@ -147,21 +160,56 @@ class Inspection:
             if old and old["about"] == about and old["rows"] == rows:
                 return f"{fresh} unchanged"
             return "\n".join([f"{fresh} windows. {UNTRUSTED}" if rows else f"{fresh} no window has that title"] + self.windows(sid, rows))
-        view = self.read(desk, generation, window, query, wait)
+        return self.shown(sid, generation, self.read(desk, generation, window, query, wait), query, old)
+
+    def shown(self, sid, generation, view, query, old, skip=0):
+        """A window or a page as lines: all of it, or what changed since an earlier look at the same."""
         view["controls"] = [r for r in view["controls"] if query.casefold() in r["name"].casefold()]
         about = (view["window"], query)
-        fresh = self.tag(sid, generation, about, view["controls"], view["title"])
+        fresh = self.tag(sid, generation, about, view["controls"], view["title"], view.get("url", ""))
         prior = old["rows"] if old and old["about"] == about and old["generation"] == generation else None
-        said = self.lines(sid, view, prior, query)
+        head = self.heading(sid, fresh, view)
+        said = self.lines(sid, view, prior, query, skip)
+        beside = self.beside(sid, view)
         if prior is not None:
-            return "\n".join([self.heading(sid, fresh, view) + CHANGED] + said) if said else f"{fresh} unchanged"
+            return "\n".join([head + CHANGED] + said + beside) if said or beside else f"{fresh} unchanged"
         if not said:
-            said = ["No control has that in its name." if query else "This app doesn't describe its controls. Use desktop_look."]
-        return "\n".join([f"{self.heading(sid, fresh, view)}. {UNTRUSTED}"] + said)
+            said = ["Nothing has that in its name." if query else "This page is empty." if "url" in view else "This app doesn't describe its controls. Use desktop_look."]
+        return "\n".join([f"{head}. {UNTRUSTED}"] + said + beside)
+
+    def beside(self, sid, view):
+        """What a browser says next to a page: errors in its console, and the other pages that are open."""
+        return [f"console {t['kind']} {quoted(t['text'])}" for t in view.get("trouble", [])] + [
+            f"also open {self.place(sid, p['window'])} {quoted(p['title'])}" for p in view.get("pages", [])]
+
+    def web(self, desk, url=None, page=None, query="", since=None, wait=0, skip=0):
+        """Open an address in the desktop's browser, or read the page that is open."""
+        if (not isinstance(query, str) or len(query) > 120 or type(wait) is not int or not 0 <= wait <= 10 or type(skip) is not int or not 0 <= skip <= 10000
+                or not all(x is None or isinstance(x, str) for x in (url, page))):
+            bad("Check the url, page, query, wait and skip.")
+        sid, generation = desk.sid, epoch(desk.meta)
+        self.last.pop(sid, None)
+        check(desk, generation)
+        view = self.page(desk, generation, self.key(sid, page).removeprefix(WEB) if page else None, query, wait, url)
+        return self.shown(sid, generation, view, query, self.views.get(since), skip)
+
+    def page(self, desk, generation, page, query="", wait=0, url=None):
+        ask = {k: v for k, v in (("url", url), ("page", page)) if v is not None}
+        try:
+            view = self.ask(desk, dict(op="web", generation=generation, query=query, wait=wait, **ask), timeout=45 + wait)
+        except DesktopError as exc:
+            if exc.code == "page_failed" and not desk.state.get("net"):
+                raise DesktopError(exc.code, exc.message + OFFLINE, exc.detail)
+            raise
+        check(desk, generation)
+        return view
 
     def read(self, desk, generation, window, query="", wait=0):
         check(desk, generation)
-        view = self.ask(desk, dict(op="elements", window=self.key(desk.sid, window), query=query, wait=wait))
+        key = self.key(desk.sid, window)
+        if key.startswith(WEB):
+            return self.page(desk, generation, key.removeprefix(WEB), query, wait)
+        view = self.ask(desk, dict(op="elements", window=key, query=query, wait=wait))
         check(desk, generation)
         return view
 
@@ -193,14 +241,15 @@ class Inspection:
             view = self.read(desk, generation, view["window"], late, PATIENCE_S)
             rows = [self.pick(sid, view, step) for step in steps]
         targets = [self.target(sid, view, row, step.get("value")) for row, step in zip(rows, steps)]
-        req = dict(op="elements", generation=generation, window=view["window"],
+        web = view["window"].startswith(WEB)
+        req = dict(op="web" if web else "elements", generation=generation, window=view["window"],
                    steps=[dict(ref=row["ref"], guard=row["guard"], value=step.get("value")) for row, step in zip(rows, steps)])
         started = []
 
         def execute():
             check(desk, generation)
             started.append(True)
-            result = self.ask(desk, req)
+            result = self.ask(desk, req, **({"timeout": 45.0} if web else {}))
             check(desk, generation)
             return result
 
@@ -232,7 +281,7 @@ class Inspection:
         if window is not None and self.key(desk.sid, window) not in (view["about"][0], view["title"]):
             bad("That etag is of another window.")
         check(desk, view["generation"])
-        return view["generation"], dict(window=view["about"][0], title=view["title"], controls=view["rows"], part=bool(view["about"][1]))
+        return view["generation"], dict(window=view["about"][0], title=view["title"], controls=view["rows"], part=bool(view["about"][1]), **({"url": view["url"]} if view["url"] else {}))
 
     @staticmethod
     def named(view, step):
@@ -268,12 +317,13 @@ class Inspection:
         elif op in ("fill", "type") and isinstance(value, str) and len(value) <= (128 if op == "type" else 512):
             if not value.isprintable() or act.redact(value) != value:
                 bad()
-            summary = ("Type " if op == "type" else "Replace with ") + json.dumps(value, ensure_ascii=False)
+            how = {"choice": "Choose ", "file": "Attach "}.get(row["role"], "Type " if op == "type" else "Replace with ")
+            summary = how + json.dumps(value, ensure_ascii=False)
         elif op == "press" and value is None:
             summary = "Press"
         else:
             bad("That control doesn't take that value: true or false for a switch, text for a field, none for a button.")
-        return dict(target="Private desktop " + sid, summary=summary, ref=json.dumps([view["title"], row["name"]], ensure_ascii=True),
+        return dict(target="Private desktop " + sid, summary=summary, ref=json.dumps([view["title"], *([view["url"][:120]] if "url" in view else []), row["name"]], ensure_ascii=True),
                     confirmText="Once within 30 seconds. " + ("Can toggle back." if op == "check" else "No automatic undo."))
 
     def outcome(self, sid, generation, view, rows, result):
@@ -289,14 +339,15 @@ class Inspection:
         elif state != "done":
             out[0] += " " + WHY[state]
         if now is None:
-            out.append(f"{self.name(sid, 'w', view['window'])} closed")
+            out.append(f"{self.place(sid, view['window'])} closed")
         else:
-            tag = self.tag(sid, generation, (now["window"], ""), now["controls"], now["title"])
+            tag = self.tag(sid, generation, (now["window"], ""), now["controls"], now["title"], now.get("url", ""))
             changes = self.lines(sid, now, result["before"] if view.get("part") else view["controls"])
             out.append(self.heading(sid, tag, now) + (CHANGED if changes else ", nothing changed in it"))
             out += changes
         for w in result["opened"]:
-            out.append(f"opened {self.name(sid, 'w', w['id'])} {quoted(w['title'])}")
+            out.append(f"opened {self.place(sid, w['id'])} {quoted(w['title'])}")
+        out += self.beside(sid, dict(trouble=result.get("trouble", [])))
         if result.get("beside"):
             beside = result["beside"]
             tag = self.tag(sid, generation, (beside["window"], ""), beside["controls"], beside["title"])

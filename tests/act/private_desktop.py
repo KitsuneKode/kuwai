@@ -74,11 +74,7 @@ def main():
         agent, person = desktop.Desktop(env, sid, key=key), desktop.Desktop(env, sid)
         try:
             def says(script):
-                try:
-                    agent.run(["sh", "-c", script], 1)
-                    return True
-                except desktop.DesktopError:
-                    return False
+                return agent.run(["sh", "-c", script], 1).get("exit") == 0
 
             def size():
                 return (agent.rt / "typed").stat(follow_symlinks=False).st_size

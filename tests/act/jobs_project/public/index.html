@@ -1,0 +1,16 @@
+<!doctype html>
+<title>Coffee orders</title>
+<h1>Order coffee</h1>
+<p>Fresh beans every week. Delivery takes two days.</p>
+<nav><a href="/play.html">Play</a></nav>
+<form method="post" action="/order">
+  <label>Name <input name="name"></label><br>
+  <label>City <input name="city"></label><br>
+  <label>Password <input type="password" value="hidden-canary"></label><br>
+  <label>Size <select name="size"><option>Small<option>Large</select></label><br>
+  <label><input type="checkbox" name="news"> Send news</label><br>
+  <label><input type="radio" name="how" value="pick"> Pick up</label><br>
+  <label>Receipt <input type="file" name="receipt"></label><br>
+  <button>Place order</button>
+</form>
+<script>console.error("missing stock list")</script>
