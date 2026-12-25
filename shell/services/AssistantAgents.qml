@@ -129,7 +129,7 @@ Singleton {
             next = [];
             dropped = false;
             root.starting = true;
-            command = ["setpriv", "--pdeathsig", "TERM", "--", root.bin, "run"].concat(want);
+            runner.command = ["setpriv", "--pdeathsig", "TERM", "--", root.bin, "run"].concat(want);
             running = true;
         }
         stdinEnabled: true

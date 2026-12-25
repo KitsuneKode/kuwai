@@ -26,11 +26,11 @@ FocusScope {
         else if (move === "fresh") OllamaService.chooseInNewChat(row.agent, row.id);
         closed();
     }
-    Keys.onEscapePressed: e => { e.accepted = true; done(""); }
+    Shortcut { sequence: "Escape"; enabled: root.open; onActivated: root.done("") }
     Spring { id: fade; tier: Theme.springModerate; epsilon: 0.002; target: root.open ? 1 : 0 }
 
     Rectangle { anchors.fill: parent; radius: root.radius; color: Theme.scrim(0.45 * Math.min(1, fade.value)) }
-    MouseArea { anchors.fill: parent; enabled: root.open; hoverEnabled: true; onClicked: root.done("") }
+    MouseArea { anchors.fill: parent; enabled: root.open; hoverEnabled: true; onClicked: root.done(""); Accessible.ignored: true }
 
     Item {
         id: card

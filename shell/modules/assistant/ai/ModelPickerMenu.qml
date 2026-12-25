@@ -250,6 +250,7 @@ Item {
                     }
                     Item {
                         id: body
+                        Accessible.ignored: true
                         y: lead.height
                         width: parent.width
                         height: details.implicitHeight + Theme.s4
