@@ -92,7 +92,6 @@ is listed here.
 - On a computer without systemd, a slow start could leave two copies of the
   desktop running. kuwai now waits for the first one.
 
-
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing
