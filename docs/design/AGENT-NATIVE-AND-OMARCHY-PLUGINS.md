@@ -395,7 +395,7 @@ Inside those totals, the long-running interpreters:
 | `brightness.py --serve` | 19 MiB |
 | `kuwai-feeds` | 18 MiB |
 | `kuwai-bt-agent` | 16 MiB |
-| `kuwai-inhibit` | 15 MiB |
+| `kuwai-inhibit` (6 MiB since 2026-12-25, without PyGObject) | 15 MiB |
 | `kuwai-auth-ctl` (two processes: `serve`, `watch`) | 12 MiB |
 | `kuwai-screentime watch` | 5 MiB |
 | `kuwai-power-watch` | 4 MiB |

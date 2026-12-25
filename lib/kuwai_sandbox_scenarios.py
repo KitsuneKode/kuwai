@@ -468,7 +468,9 @@ def _send_notes(sid, count, side, tag):
         Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
     for k in range(count):
         row = bytes((x * 7 + k) & 255 for x in range(side * 4))
-        image = GLib.Variant("(iiibiiay)", (side, side, side * 4, True, 8, 4, row * side))
+        pixels = GLib.Variant.new_from_bytes(GLib.VariantType("ay"), GLib.Bytes.new(row * side), True)
+        shape = [GLib.Variant(kind, value) for kind, value in zip("iiibii", (side, side, side * 4, True, 8, 4))]
+        image = GLib.Variant.new_tuple(*shape, pixels)
         bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
                       GLib.Variant("(susssasa{sv}i)", (f"Chat {k % 5}", 0, "", f"{tag} {k}", f"Message {k}", [], {"image-data": image}, 4000)),
                       None, Gio.DBusCallFlags.NONE, 5000, None)
