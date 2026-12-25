@@ -87,6 +87,7 @@ Item {
         if (card.item && card.item.face === card) card.item.face = null;
         if (typingHere) card.stack.typing = Math.max(0, card.stack.typing - 1);
         if (card.stack.typing === 0) card.stack.typingOn = "";
+        if (swiping) { card.stack.interacting = false; }
         if (card.stack.keyCard === card) card.stack.keyCard = null;
     }
 
@@ -195,87 +196,34 @@ Item {
     }
 
     // ── Swipe ────────────────────────────────────────────────────────────
-    // While the pointer is down the card is the pointer (each move snaps the
-    // springs: no easing, no lag). Let go and a spring finishes it, seeded
-    // with the pointer's speed (Fling), home or out; grabbing it again
-    // mid-flight catches it where it is. The fade is the way out itself, so
-    // a caught exit is never left half-faded.
-    Spring { id: sx; tier: Theme.springModerate; epsilon: 0.5; onSettledChanged: card.swipeLanded() }
-    Spring { id: sy; tier: Theme.springModerate; epsilon: 0.5; onSettledChanged: card.swipeLanded() }
-    Fling { id: fling }
-    readonly property real swipeX: sx.value
-    readonly property real swipeY: sy.value
-    property bool swiping: false
-    property bool swipingOut: false
-    property string swipeAxis: ""
-    property real grabX: 0
-    property real grabY: 0
-    property real outFrom: 0
-    property real outTo: 0
-    readonly property real swipeFade: !swipingOut ? 1
-        : Math.max(0, Math.min(1, 1 - Math.abs((swipeAxis === "x" ? swipeX : swipeY) - outFrom) / Math.max(1, Math.abs(outTo - outFrom))))
-    function swipeLanded() {
-        if (swipingOut && sx.settled && sy.settled) Notifs.drop(card.item);
+    // The one drag (components/Pull.qml), out to the right or up. The fade is
+    // the way out itself, so a caught exit is never left half-faded.
+    readonly property real swipeX: swipe.shiftX
+    readonly property real swipeY: swipe.shiftY
+    readonly property bool swiping: swipe.held
+    readonly property real swipeFade: 1 - swipe.gone
+    onSwipingChanged: {
+        card.stack.interacting = swiping;
     }
     function setFlung(on) {
         if (on) card.item.reach = card.lastY + card.height;
         card.item.flung = on;
     }
+    Pull {
+        id: swipe
+        onTaken: card.setFlung(false)
+        onWent: (way, speed) => {
+            card.setFlung(true);
+            fly(at + (axis === "x" ? card.width : card.height), Math.max(0, speed));
+        }
+        onFlown: Notifs.drop(card.item)
+    }
+    PullHandler { pull: swipe }
 
     transform: [
         Translate { x: card.swipeX; y: card.swipeY },
         Scale { id: pulse; origin.x: card.width / 2; origin.y: card.height / 2 }
     ]
-
-    DragHandler {
-        id: drag
-        target: null
-        dragThreshold: Theme.s1
-        onActiveChanged: {
-            if (active) {
-                // Caught mid-flight (going home, or on its way out): it stays
-                // where it is and follows the pointer from there.
-                card.swipingOut = false;
-                card.setFlung(false);
-                card.grabX = sx.value; card.grabY = sy.value;
-                sx.snap(sx.value); sy.snap(sy.value);
-                fling.reset();
-                card.swiping = true;
-                card.swipeAxis = card.grabX !== 0 ? "x" : card.grabY !== 0 ? "y" : "";
-                card.stack.interacting = true;
-                return;
-            }
-            card.stack.interacting = false;
-            card.swiping = false;
-            const x = card.swipeAxis === "x";
-            const s = x ? sx : sy;
-            const away = x ? 1 : -1;                         // right, up: away from the corner
-            const amount = s.value * away;                   // how far out
-            const flick = (x ? fling.vx() : fling.vy()) * away;   // px/ms, + is outward
-            // Out past the distance, or flicked outward; a flick back home
-            // keeps it even past the distance (it changed its mind).
-            if (card.swipeAxis && amount > 0 && flick > -Theme.swipeFlick && (amount >= Theme.swipeThreshold || flick > Theme.swipeFlick)) {
-                card.swipingOut = true;
-                card.setFlung(true);
-                card.outFrom = s.value;
-                card.outTo = s.value + away * (x ? card.width : card.height);
-                s.velocity = Math.max(0, flick) * away * 1000;
-                s.target = card.outTo;
-            } else {
-                s.velocity = amount > 0 ? flick * away * 1000 : 0;   // the damped side gets no throw
-                s.target = 0;
-            }
-            card.swipeLanded();                              // reduced motion: already there
-        }
-        onTranslationChanged: {
-            const dx = translation.x, dy = translation.y;
-            fling.add(dx, dy);
-            if (!card.swipeAxis && (Math.abs(dx) > 1 || Math.abs(dy) > 1))
-                card.swipeAxis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
-            if (card.swipeAxis === "x") { const v = card.grabX + dx; sx.snap(v > 0 ? v : Theme.swipeDamp(v)); }
-            else if (card.swipeAxis === "y") { const v = card.grabY + dy; sy.snap(v < 0 ? v : Theme.swipeDamp(v)); }
-        }
-    }
 
     HoverHandler {
         id: hover

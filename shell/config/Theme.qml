@@ -8,6 +8,7 @@ import "dictationPalette.mjs" as DictationPalette
 import "agentRegistry.mjs" as AgentRegistry
 import "appearance.mjs" as Appearance
 import "feel.mjs" as Feel
+import "pull.mjs" as Pull
 
 Singleton {
     id: root
@@ -815,13 +816,11 @@ Singleton {
     readonly property int toastGuardMs: 600
     readonly property int toastLingerMs: copiedMs
     readonly property int swipeThreshold: 45
+    readonly property real swipeShort: swipeThreshold * 0.65
     readonly property real swipeVelocity: 0.11
     readonly property real swipeFlick: 0.5
     readonly property int swipeOutMs: durBase
-    function swipeDamp(d) {
-        const damped = d / (1.5 + Math.abs(d) / 20);
-        return Math.abs(damped) < Math.abs(d) ? damped : d;
-    }
+    function swipeDamp(d) { return Pull.resist(d); }
 
     readonly property int barGap: 6
     readonly property int kuuPillW: 66
