@@ -2,8 +2,11 @@
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
 from pathlib import Path
 
 import pytest
@@ -14,15 +17,43 @@ def has_gi():
     return subprocess.run([sys.executable, "-c", "from gi.repository import Gio"], capture_output=True).returncode == 0
 
 
-pytestmark = pytest.mark.skipif(not shutil.which("dbus-run-session") or not has_gi(), reason="needs dbus-run-session and PyGObject")
+on_a_bus = pytest.mark.skipif(not shutil.which("dbus-run-session") or not has_gi(), reason="needs dbus-run-session and PyGObject")
 
 
-def test_without_pygobject_it_says_so_and_is_not_retried(tmp_path):
+def test_it_answers_without_pygobject_and_an_absent_bus_is_no_other_owner(tmp_path):
     fake = tmp_path / "gi"
     fake.mkdir()
     (fake / "__init__.py").write_text("raise ImportError('no gi')\n")
-    r = subprocess.run([sys.executable, str(BIN)], env={**os.environ, "PYTHONPATH": str(tmp_path)}, capture_output=True, timeout=10)
-    assert r.returncode == 4
+    env = {**os.environ, "PYTHONPATH": str(tmp_path), "DBUS_SESSION_BUS_ADDRESS": f"unix:path={tmp_path}/none"}
+    r = subprocess.run([sys.executable, str(BIN)], env=env, capture_output=True, timeout=10)
+    assert r.returncode == 1
+
+
+def load():
+    loader = SourceFileLoader("kuwai_inhibit", str(BIN))
+    module = module_from_spec(spec_from_loader("kuwai_inhibit", loader))
+    loader.exec_module(module)
+    return module
+
+
+def test_messages_read_back_in_either_byte_order():
+    m = load()
+    body = m.Out()
+    body.s("Zen")
+    body.s("Playing a película")
+    data = m.pack(m.CALL, 7, [(1, "o", "/ScreenSaver"), (3, "s", "Inhibit"), (7, "s", ":1.9"), (8, "g", "ss")], bytes(body.data))
+    assert m.size_of(data[:15]) == 0
+    assert m.size_of(data) == len(data)
+    got = m.unpack(data)
+    assert (got["path"], got["member"], got["sender"], got["serial"]) == ("/ScreenSaver", "Inhibit", ":1.9", 7)
+    assert got["body"].values("ss") == ["Zen", "Playing a película"]
+    big = struct.pack(">cBBBIII", b"B", 1, 0, 1, 4, 9, 15) + b"\x03\x01s\0" + struct.pack(">I", 6) + b"GetFoo\0" + b"\0" + struct.pack(">I", 77)
+    assert m.size_of(big) == len(big)
+    got = m.unpack(big)
+    assert (got["member"], got["serial"], got["body"].values("u")) == ("GetFoo", 9, [77])
+    assert m.plain("/tmp/a%20b%2c") == b"/tmp/a b,"
+    assert m.clean("  call\n\tin\x7fprogress ") == "call in progress"
+
 
 DRIVER = r'''
 import json, subprocess, sys, time
@@ -44,13 +75,25 @@ call(two, "/ScreenSaver", "Inhibit", ("Discord", "call\nin progress"), "(ss)"); 
 call(two, "/ScreenSaver", "UnInhibit", (a,), "(u)")
 call(one, "/ScreenSaver", "UnInhibit", (a,), "(u)"); read()
 active = call(one, "/ScreenSaver", "GetActive", None, None)
+def refused(*a):
+    try: call(*a)
+    except GLib.Error as e: return Gio.dbus_error_get_remote_error(e)
+bad = [refused(one, "/ScreenSaver", "Inhibit", ("x",), "(s)"), refused(one, "/ScreenSaver", "Nope", None, None), refused(one, "/", "GetActive", None, None)]
+seen = one.call_sync("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.DBus.Introspectable", "Introspect", None, None, 0, 2000, None).unpack()[0]
+one.call_sync("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.DBus.Peer", "Ping", None, None, 0, 2000, None)
 two.close_sync(None); read()
+many = client()
+for i in range(32): call(many, "/ScreenSaver", "Inhibit", ("App", str(i)), "(ss)"); read()
+bad.append(refused(many, "/ScreenSaver", "Inhibit", ("App", "one more"), "(ss)"))
+many.close_sync(None); read()
+last = lines.pop(); del lines[5:]
 second = subprocess.run([sys.argv[1]], timeout=10).returncode
 bridge.kill()
-print(json.dumps({"lines": lines, "active": active, "second": second}))
+print(json.dumps({"lines": lines, "active": active, "second": second, "bad": bad, "seen": "UnInhibit" in seen, "last": last}))
 '''
 
 
+@on_a_bus
 def test_holds_come_and_go_with_their_app_and_a_second_owner_steps_aside():
     env = {k: v for k, v in os.environ.items() if k != "DBUS_SESSION_BUS_ADDRESS"}
     r = subprocess.run(["dbus-run-session", "--", sys.executable, "-c", DRIVER, str(BIN)], env=env, capture_output=True, text=True, timeout=60)
@@ -65,3 +108,7 @@ def test_holds_come_and_go_with_their_app_and_a_second_owner_steps_aside():
     ]
     assert got["active"] == [False]
     assert got["second"] == 3
+    error = "org.freedesktop.DBus.Error."
+    assert got["bad"] == [error + "InvalidArgs", error + "UnknownMethod", error + "UnknownMethod", error + "LimitsExceeded"]
+    assert got["seen"] is True
+    assert got["last"] == []
