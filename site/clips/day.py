@@ -1,24 +1,32 @@
-"""The launch film's day: one function per shot, each on its own test desktop at its own hour."""
+"""The film's day: one function per shot, each on its own test desktop at its own hour. A shot starts and ends at rest, so it also works as a clip."""
 import json
+import os
 import shutil
+from pathlib import Path
+
+from PIL import Image
 
 from pane import BOLD, DIM, GREEN, OFF, RED
+from portrait import caller
 from props import sign_in
 import stage
 from stage import ROOT
 
 SHOTS = {}
-SCALE = {"macro": {"wide": 5, "tall": 4}, "wide": {"wide": 3, "tall": 3}}
-READ, GONE = f"{DIM}●{OFF}", f"{GREEN}✓{OFF}"
+SCALE = {"fox": {"wide": 6, "tall": 6}, "macro": {"wide": 5, "tall": 4}, "wide": {"wide": 3, "tall": 3}}
+THEMES = Path(os.environ.get("KUWAI_FILM_THEMES", "/home/kitsunekode/Depot2/kuwai-film/pictures"))
+OWN = ROOT / "shell/assets/wallpapers"
+PACKS = {"deep-field": "01-cosmic-cliffs", "earthlight": "11-sunrise-aurora-europe"}
+READ = f"{DIM}●{OFF}"
 KITTY = ("font_family Geist Mono\nwindow_padding_width 22\ncursor_blink_interval 0\nconfirm_os_window_close 0\n"
          "background_opacity 1.0\nenable_audio_bell no\n")
 AGENTS = {"web": ("claude", "Faster sign-in"), "app": ("codex", "Search on phones"), "docs": ("gemini", "Billing guide")}
 
 
-def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="light", day=0, slow=8):
+def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0, sound=False):
     def keep(act):
         SHOTS[act.__name__.replace("_", "-")] = {"act": act, "hour": hour, "close": close, "shapes": shapes,
-                                                    "views": views, "look": look, "day": day, "slow": slow}
+                                                    "views": views, "look": look, "day": day, "sound": sound}
         return act
     return keep
 
@@ -32,28 +40,11 @@ def say(s, command, patience=20):
     return out.read_text()
 
 
-def dress(s, look="light"):
-    for part in ("light", "dark"):
-        shutil.copy(stage.WALLS / f"01-still-pond-{part}.webp", s.home / f"pond-{part}.webp")
-    s.jail("awww-daemon", "--format", "xrgb")
-    s.wait(0.6)
-    now = "dark" if look == "dark" else "light"
-    say(s, f"kuwai look set-wallpaper /home/sbx/pond-{now}.webp; kuwai look set-day-night day /home/sbx/pond-light.webp;"
-           f"kuwai look set-day-night night /home/sbx/pond-dark.webp; kuwai appearance {look}; kuwai set wallTransition sweep;"
-           f"kuwai set wallDayNight {str(look == 'auto').lower()}; kuwai look app kitty on; kuwai notifs clear")
-    conf = s.home / ".config/kitty/kitty.conf"
-    conf.write_text(KITTY + conf.read_text())
-
-
 def place(s, title, x, y, wide, tall):
     pick = f'window = "title:^({title})$"'
     s.lua(f'hl.dispatch(hl.dsp.window.float({{ {pick}, action = "enable" }})); '
           f"hl.dispatch(hl.dsp.window.resize({{ {pick}, x = {wide}, y = {tall} }})); "
           f"hl.dispatch(hl.dsp.window.move({{ {pick}, x = {x}, y = {y} }}))")
-
-
-def focus(s, title):
-    s.lua(f'hl.dispatch(hl.dsp.focus({{ window = "title:^({title})$" }}))')
 
 
 def window(s, title, box, size, kind, words):
@@ -62,10 +53,6 @@ def window(s, title, box, size, kind, words):
     s.jail("kitty", "--class", "film", "--title", title, "-o", f"font_size={size}", "python3", s.here / "pane.py", kind, f"/home/sbx/{page.name}",
            window=True)
     place(s, title, *box)
-
-
-def note(s, words, box, size=15):
-    window(s, "Release notes", box, size, "paper", f"{BOLD}Release notes{OFF}\n\n{words}")
 
 
 def session(s, name, rows, box, size=15):
@@ -103,14 +90,114 @@ def hold(s, seconds=0.95):
     s.mark("done")
 
 
-ALLOW, DENY = (81, 154), (193, 154)
+CODE = """import { ponds } from "./water"
+
+// One step, and you are in.
+export async function signIn(email: string) {
+  const link = await ponds.link(email)
+  if (!link.fresh) throw new Error("Try again")
+  return { ok: true, sent: 1, to: email }
+}
+
+export const homes = ["lake", "shore", "reeds"]
+"""
+VIM = ("vim.o.termguicolors=true vim.o.number=true vim.o.laststatus=0 vim.o.cmdheight=0 vim.o.ruler=false vim.o.showmode=false vim.o.swapfile=false vim.o.wrap=false "
+       "vim.opt.fillchars={eob=' '} vim.opt.shortmess:append('I')\n")
 
 
-@shot("9:41:06", close="macro")
-def hook(s):
-    session(s, "web", [*SIGNIN, {"cue": "ask"}, {"ask": CLEAN, "allow": BUILD, "deny": []}], (80, s.h - 60, 420, 300))
+MIDDLE = {"moon-reeds-dark": 0.26}
+
+
+def dress(s, look="water-eaves-light"):
+    """The desktop before the camera starts: one of kuwai's own pictures, or one of its themes."""
+    s.sample_news()
+    if look not in PACKS:
+        middle = MIDDLE.get(look, 0.5) if tall(s) else 0.5
+        with Image.open(OWN / f"{look}.webp") as picture:
+            wide = picture.height * s.w / s.h
+            left = min(max(0, picture.width * middle - wide / 2), picture.width - wide)
+            picture.crop((round(left), 0, round(left + wide), picture.height)).save(s.home / "own.webp", quality=96)
+    for theme, name in PACKS.items():
+        folder = s.home / ".local/state/kuwai/wallpapers" / theme
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copy(THEMES / f"{theme}-{name}.jpg", folder / f"{name}.jpg")
+    vim = s.home / ".config/nvim"
+    vim.mkdir(parents=True, exist_ok=True)
+    (vim / "init.lua").write_text(VIM)
+    (s.home / "session.ts").write_text(CODE)
+    s.jail("awww-daemon", "--format", "xrgb")
+    s.wait(0.6)
+    first = f"kuwai look theme {look}" if look in PACKS else "kuwai look set-wallpaper /home/sbx/own.webp; kuwai appearance dark"
+    say(s, f"{first}; kuwai look app kitty on; kuwai look app neovim on; kuwai set notchFox lively; kuwai notifs clear", 90)
+    conf = s.home / ".config/kitty/kitty.conf"
+    conf.write_text(KITTY + conf.read_text())
+
+
+def tall(s):
+    return s.h > s.w
+
+
+def editor(s, box, size=15, app="editor"):
+    s.jail("kitty", "--class", app, "--title", app, "-o", f"font_size={size}", "nvim", "/home/sbx/session.ts", window=True)
+    place(s, app, *box)
+
+
+def page(s, app, kind, words, box, size=15):
+    """A window with an app name of its own, so kuwai can put it back later."""
+    text = s.home / f"{app}.txt"
+    text.write_text(words)
+    s.jail("kitty", "--class", app, "--title", app, "-o", f"font_size={size}", "python3", s.here / "pane.py", kind, f"/home/sbx/{text.name}", window=True)
+    place(s, app, *box)
+
+
+def away(s):
+    """The pointer waits at the edge of the picture."""
+    s.glide(s.w * 0.72, s.h - 2, 60)
+
+
+def edge(s):
+    """Where the open panel ends on the right."""
+    x, _, wide, _ = s.island()["frameBox"]
+    return (s.w - min(s.w, 1120)) / 2 + x + wide
+
+
+def tap(s, x, y, ms, mark, rest=0.10):
+    s.glide(x, y, ms)
+    s.wait(rest)
+    s.mark(mark)
+    s.click()
+
+
+def big(s):
+    say(s, "kuwai set textScale 2")
+    s.wait(1)
+
+
+ALLOW = 81, 154
+
+
+@shot("9:41:06", close="fox")
+def fox(s):
+    big(s)
+    s.glide(s.w - 2, s.h - 2, 60)
+    s.ipc("test", "fox", "rest")
+    s.wait(3)
+    s.roll()
+    s.wait(0.4)
+    s.ipc("test", "fox", "look")
+    s.mark("look")
+    s.wait(0.55)
+    team(s, "web", web=f"Allow Bash: {CLEAN}?")
+    s.ipc("test", "fox", "needs")
+    s.mark("asked")
+    s.wait(3.6)
+
+
+@shot("9:41:12", close="macro")
+def ask(s):
+    session(s, "web", [*SIGNIN, {"cue": "ask"}, {"ask": CLEAN, "allow": BUILD, "deny": []}], (80, s.h + 40, 420, 300))
     team(s, "web")
-    s.glide(s.w * 0.12, s.h * 0.7, 60)
+    s.glide(s.w * 0.30, s.h * 0.62, 60)
     say(s, "kuwai set hoverDelay 400")
     s.wait(3)
     s.roll()
@@ -118,153 +205,177 @@ def hook(s):
     cue(s, "ask")
     team(s, "web", web=f"Allow Bash: {CLEAN}?")
     s.mark("asked")
-    s.wait(1.7)
-    open_agents(s, 640)
-    s.wait(0.75)
-    s.glide(*s.spot(*ALLOW), 520)
+    s.wait(1.5)
+    open_agents(s, 560)
+    s.wait(0.7)
+    s.glide(*s.spot(*ALLOW), 480)
+    s.wait(0.08)
     hold(s)
     team(s, "web")
-    s.glide(*s.spot(ALLOW[0] - 34, ALLOW[1] + 36), 420)
-    s.wait(0.8)
-
-
-@shot("9:41:24")
-def build(s):
-    tall = s.h > s.w
-    paper, desk = ((50, 730, 620, 350), (50, 290, 620, 410)) if tall else ((70, 300, 520, 330), (650, 220, 560, 410))
-    session(s, "web", [*SIGNIN, {"cue": "ask"}, {"ask": CLEAN, "allow": [*BUILD, f"{GONE} Build passed"], "deny": []}], desk, 15)
-    note(s, "Signing in takes one step now.\n", paper, 17)
-    team(s, "web")
-    focus(s, "Release notes")
-    s.wait(1)
-    cue(s, "ask")
-    team(s, "web", web=f"Allow Bash: {CLEAN}?")
-    s.wait(1)
-    open_agents(s, 200)
-    s.wait(1)
-    s.glide(*s.spot(*ALLOW), 260)
-    s.wait(0.5)
-    s.roll()
-    s.wait(0.1)
-    hold(s)
-    team(s, "web")
-    s.wait(0.5)
+    s.glide(*s.spot(ALLOW[0] - 34, ALLOW[1] + 60), 420)
+    s.wait(0.7)
     s.key("Escape")
     s.mark("shut")
-    s.wait(0.25)
-    s.glide(paper[0] + paper[2] * 0.8, paper[1] + paper[3] * 0.72, 460)
-    s.mark("typing")
-    s.text("Old links still work.", each=0.07)
-    s.mark("typed")
+    s.wait(0.55)
+    s.feed()
+    s.ipc("test", "fox", "done")
+    s.mark("finished")
     s.wait(1.6)
+    s.ipc("test", "fox", "off")
+    s.wait(1.2)
 
 
-QUESTION = [f"{BOLD}Which page first?{OFF}", "  1  Orders", "  2  People"]
+def desk(s):
+    """The work of the day: the code, what the tests say, a note."""
+    if tall(s):
+        editor(s, (40, 130, 640, 330), 14)
+        page(s, "tests", "chart", "", (40, 490, 310, 230), 10)
+        page(s, "notes", "still", LIST, (370, 490, 310, 230), 13)
+    else:
+        editor(s, (60, 120, 640, 460), 14)
+        page(s, "tests", "chart", "", (730, 120, 490, 250), 16)
+        page(s, "notes", "still", LIST, (730, 400, 490, 180), 16)
 
 
-@shot("10:52:20")
-def three(s):
-    tall = s.h > s.w
-    at = {"app": (40, 330, 640, 290), "web": (40, 640, 640, 290), "docs": (40, 950, 640, 290)} if tall else {
-        "app": (36, 262, 388, 340), "web": (446, 262, 388, 340), "docs": (856, 262, 388, 340)}
-    session(s, "web", [f"{READ} Read login.tsx", 0.6, f"{READ} Edit login.tsx    {GREEN}+12{OFF} {RED}-30{OFF}", {"cue": "go"}, 0.5,
-                       f"{READ} Run the sign-in tests", 0.9, f"{GONE} 48 tests passed"], at["web"])
-    session(s, "docs", [f"{READ} Read billing.md", 0.6, f"{READ} Edit billing.md   {GREEN}+22{OFF} {RED}-8{OFF}", {"cue": "go"}, 1.2,
-                        f"{READ} Edit refunds.md   {GREEN}+9{OFF} {RED}-2{OFF}", {"cue": "next"}, f"\n{BOLD}Keep the old prices?{OFF}\n  1  Yes\n  2  No\a"], at["docs"])
-    page = s.home / "app.json"
-    page.write_text(json.dumps({"rows": [f"{BOLD}Search on phones{OFF}\n", f"{READ} Read search.tsx", f"{READ} Edit results.tsx  {GREEN}+31{OFF} {RED}-12{OFF}",
-                                         {"cue": "wait"}, "\n" + "\n".join(QUESTION) + "\a", {"key": [f"\n{READ} Start with People", 0.4,
-                                                                                                  f"{READ} Edit people.tsx   {GREEN}+18{OFF} {RED}-4{OFF}"]}]}))
-    s.jail("kitty", "--class", "film", "--title", "Search on phones", "-o", "font_size=15", "python3", s.here / "pane.py", "session", "/home/sbx/app.json",
-           window=True)
-    place(s, "Search on phones", *at["app"])
-    focus(s, "Faster sign-in")
-    team(s)
-    s.glide(s.w * 0.5, s.h * 0.97, 60)
+LIST = f"{GREEN}✓{OFF} One step to sign in\n{GREEN}✓{OFF} Search on phones\n\033[33m◆{OFF} Call Mira back\n"
+
+
+@shot("10:20:10")
+def theme(s):
+    desk(s)
+    away(s)
+    s.wait(3)
+    s.key("SUPER+SHIFT+T")
     s.wait(3)
     s.roll()
     s.wait(0.3)
-    cue(s, "go")
-    s.wait(0.9)
-    cue(s, "wait")
-    team(s, app="Which page first?")
-    s.mark("asked")
-    s.wait(1.5)
-    s.key("SUPER+Escape")
-    s.mark("jump")
-    s.wait(1.1)
-    s.key("2")
-    s.mark("answer")
-    team(s)
-    s.wait(0.9)
-    cue(s, "next")
-    team(s, docs="Keep the old prices?")
-    s.mark("next")
-    s.wait(0.9)
-    s.key("SUPER+Escape")
-    s.mark("again")
-    s.wait(1.5)
-
-
-@shot("11:38:10", close="macro")
-def deny(s):
-    push = "git push --force origin main"
-    session(s, "docs", [{"cue": "ask"}, {"ask": push, "allow": [], "deny": []}], (80, s.h - 40, 420, 300))
-    team(s, "docs")
-    s.glide(s.w * 0.62, s.h * 0.72, 60)
-    s.wait(2)
-    cue(s, "ask")
-    team(s, "docs", docs=f"Allow Bash: {push}?")
-    s.wait(1)
-    open_agents(s, 200)
-    s.wait(0.4)
-    s.glide(s.w * 0.66, s.h * 0.62, 200)
-    s.wait(1.2)
-    s.roll()
-    s.wait(0.5)
-    s.glide(*s.spot(*DENY), 560)
+    left = edge(s) - s.island()["frameBox"][2]
+    tap(s, left + (65 if tall(s) else 90), 100 if tall(s) else 120, 620, "pick")
+    s.wait(0.25)
+    tap(s, edge(s) - 176, 352, 480, "apply")
     s.wait(0.1)
-    s.mark("press")
-    s.click()
-    s.wait(0.1)
-    team(s, "docs")
-    s.wait(1.9)
+    s.glide(s.w * 0.86, s.h - 2, 700)
+    s.wait(4.6)
 
 
-@shot("14:20:15", slow=14)
-def snap(s):
-    tall = s.h > s.w
-    note(s, "Signing in takes one step now.\nOld links still work.\n", (70, 220, 540, 330), 17)
-    session(s, "app", [f"{READ} Edit people.tsx   {GREEN}+18{OFF} {RED}-4{OFF}", f"{READ} Edit results.tsx  {GREEN}+7{OFF} {RED}-3{OFF}",
-                       f"{GONE} Search works on phones"], (330, 280, 560, 330), 17)
-    team(s)
-    s.glide(620, 420, 60)
+@shot("10:20:40", look="deep-field")
+def second(s):
+    desk(s)
+    away(s)
     s.wait(3)
     s.roll()
-    s.jail("sh", "-c", "wtype -M logo -s 3600 -m logo &")
-    s.wait(0.35)
-    s.order(do="press")
-    s.wait(0.1)
-    s.mark("throw")
-    s.order(do="glide", **{"from": s.at}, to=(s.w - 3, 400), ms=640, w=s.w, h=s.h, curve="throw", bow=24)
-    s.at = (s.w - 3, 400)
-    s.mark("edge")
-    s.wait(1.0)
-    s.order(do="release")
-    s.mark("land")
+    s.wait(0.3)
+    s.jail("sh", "-c", f"PATH={ROOT}/bin:$PATH kuwai look theme earthlight >/dev/null 2>&1 &")
+    s.mark("apply")
+    s.wait(5.5)
+
+
+@shot("11:15:20", close="macro", look="deep-field")
+def call(s):
+    caller(s.home / "mira.png")
+    s.glide(s.w * 0.60, s.h * 0.80, 60)
+    s.wait(3)
+    s.roll()
+    s.wait(0.5)
+    s.jail("sh", "-c", "notify-send -a Signal -c call.incoming -i /home/sbx/mira.png -A decline=Decline -A answer=Answer 'Mira' 'Incoming video call' &")
+    s.mark("rings")
+    s.wait(1.9)
+    tap(s, edge(s) - 48, 37, 620, "answer")
     s.wait(1.6)
 
 
-@shot("13:07:20", slow=10)
+@shot("12:02:10", look="deep-field")
+def back(s):
+    desk(s)
+    away(s)
+    s.wait(2)
+    say(s, "kuwai session save")
+    s.wait(1)
+    s.roll()
+    s.wait(1)
+    s.lua('for _, w in ipairs(hl.get_windows()) do hl.dispatch(hl.dsp.window.close({ window = "address:" .. w.address })) end')
+    s.mark("gone")
+    s.wait(0.7)
+    s.jail("sh", "-c", f"PATH={ROOT}/bin:$PATH kuwai session offer &")
+    s.mark("offer")
+    s.wait(1.3)
+    s.glide(s.w - 283, 118, 420)
+    s.mark("near")
+    s.wait(0.4)
+    tap(s, s.w - 283, 149, 160, "back")
+    s.wait(3.5)
+
+
+@shot("17:45:10", look="paper-fold-light")
+def undo(s):
+    away(s)
+    s.wait(2)
+    s.key("SUPER+CTRL+SHIFT+U")
+    s.wait(4)
+    s.roll()
+    s.wait(0.5)
+    tap(s, s.w / 2, 172, 560, "open")
+    s.wait(1.5)
+    s.mark("read")
+    tap(s, edge(s) - 72, 301, 520, "press")
+    s.wait(4.5)
+
+
+@shot("15:12:10", look="paper-fold-light")
+def slow(s):
+    shim = Path(f"{s.run}.d/shims/cat")
+    shim.write_text('#!/bin/sh\ncase "$1" in /proc/uptime) echo "15120.00 0.00";; *) exec /usr/bin/cat "$@";; esac\n')
+    shim.chmod(0o755)
+    away(s)
+    s.wait(2)
+    s.roll()
+    s.wait(0.4)
+    s.key("SUPER+A")
+    s.mark("ask")
+    s.until("the launcher", lambda: s.island()["frameBox"][2] > 500)
+    s.wait(0.45)
+    s.mark("typing")
+    s.text("slow", each=0.13)
+    s.mark("typed")
+    s.wait(0.6)
+    s.key("Return")
+    s.mark("look")
+    s.wait(4.6)
+
+
+@shot("18:30:10", look="deep-field", sound=True)
+def game(s):
+    shim = Path(f"{s.run}.d/shims/gpu-screen-recorder")
+    shim.write_text("#!/bin/sh\nexec sleep 30\n")
+    shim.chmod(0o755)
+    s.jail("python3", s.here / "game.py", window=True)
+    s.wait(1)
+    s.lua('kuwai.game("on")')
+    s.glide(s.w * 0.5, s.h * 0.75, 60)
+    s.wait(6)
+    s.roll()
+    s.wait(1.3)
+    s.key("SUPER+G")
+    s.mark("bar")
+    s.wait(0.9)
+    tap(s, s.w / 2 + 110, 245, 560, "record")
+    s.glide(s.w / 2 + 160, s.h - 2, 500)
+    s.wait(1.6)
+    s.key("SUPER+G")
+    s.mark("again")
+    s.wait(1.3)
+    s.key("SUPER+G")
+    s.mark("shut")
+    s.wait(1.4)
+
+
+@shot("16:20:20", look="paper-fold-light")
 def phone(s):
-    tall = s.h > s.w
     s.home_network()
     sign_in(s.home / "Sign in.png")
     s.jail("env", "GDK_BACKEND=wayland", "python3", s.here / "picture.py", "/home/sbx/Sign in.png", "215", window=True)
-    at = (90, 620) if tall else (120, 190)
+    at = (90, 230) if tall(s) else (150, 170)
     place(s, "Sign in", *at, 215, 441)
-    if not tall:
-        session(s, "app", [f"{READ} Edit people.tsx   {GREEN}+18{OFF} {RED}-4{OFF}", f"{READ} Edit results.tsx  {GREEN}+7{OFF} {RED}-3{OFF}"], (690, 300, 520, 330), 17)
     team(s)
     s.glide(at[0] + 150, at[1] + 330, 60)
     s.wait(3)
@@ -283,7 +394,7 @@ def phone(s):
     s.wait(0.55)
     s.order(do="release")
     s.mark("drop")
-    s.wait(0.6)
+    s.wait(1.3)
     s.glide(s.w / 2 - 169, 159, 420)
     s.wait(0.12)
     s.click()
@@ -296,58 +407,17 @@ def phone(s):
     shutil.copy(got, s.take.with_name("arrived.png"))
 
 
-STUDIO = r"""
-mkdir -p .ssh studio; chmod 700 .ssh
-ssh-keygen -q -t ed25519 -N '' -f .ssh/id; ssh-keygen -q -t ed25519 -N '' -f studio/host
-cp .ssh/id.pub .ssh/authorized_keys; chmod 600 .ssh/authorized_keys
-printf '%s\n' 'HostKey /home/sbx/studio/host' 'UsePAM no' 'SetEnv LANG=C.UTF-8' 'PasswordAuthentication no' 'StrictModes no' 'PrintMotd no' 'PrintLastLog no' \
-  'AuthorizedKeysFile /home/sbx/.ssh/authorized_keys' > studio/sshd
-printf 'Host studio\n  HostName 127.0.0.1\n  Port 2222\n  User sbx\n  IdentityFile ~/.ssh/id\n' > .ssh/config
-echo "[127.0.0.1]:2222 $(cut -d' ' -f1,2 studio/host.pub)" > .ssh/known_hosts
-printf 'set -g status off\nset -g default-terminal xterm-256color\n' > .tmux.conf
-"""
-
-
-@shot("15:46:10")
-def computers(s):
-    tall = s.h > s.w
-    say(s, STUDIO)
-    s.jail("sh", "-c", f"exec python3 {s.here / 'studio.py'} /home/sbx/studio")
-    s.until("the other computer", (s.home / "studio/pid").exists)
-    say(s, f"LANG=C.UTF-8 tmux -u new-session -d -s kuwai -x 90 -y 30 'python3 {s.here / 'pane.py'} tests'")
-    s.jail("sh", "-c", f"PATH={ROOT}/bin:$PATH exec kitty --class film --title studio -o font_size=17 kuwai-computers open studio", window=True)
-    place(s, "studio", *((50, 330, 620, 480) if tall else (210, 230, 844, 390)))
-    team(s, "web", "docs")
-    s.glide(s.w * 0.5, s.h * 0.97, 60)
-    s.wait(4)
-    live = s.run / "kuwai/computers.json"
-    linked = lambda: (json.loads(live.read_text())["computers"].get("studio") or {}).get("link")
-    s.until("the connection", lambda: linked() == "on")
-    s.roll()
-    s.wait(1.0)
-    studio = (s.home / "studio/pid").read_text()
-    s.jail("kill", "-USR1", studio)
-    s.mark("cut")
-    s.wait(1.6)
-    s.jail("kill", "-USR2", studio)
-    s.mark("back")
-    s.until("the way back", lambda: linked() == "on", 12)
-    s.mark("home")
-    s.wait(3.2)
-
-
 CHAT = f"{BOLD}Alex{OFF}\n\nDinner at eight?\n\n{DIM}You{OFF}\nYes! Don’t tell Sam,\nit’s a surprise.\n"
 PLAN = f"{BOLD}Plan for spring{OFF}\n\n1  Ship the new sign-in\n2  Search on phones\n3  A better billing guide\n"
 
 
-@shot("16:30:12", views=("own", "theirs"))
+@shot("17:10:12", views=("own", "theirs"), look="paper-fold-light")
 def sharing(s):
-    tall = s.h > s.w
-    window(s, "Plan", (50, 200, 620, 400) if tall else (56, 96, 630, 496), 22, "still", PLAN)
+    window(s, "Plan", (50, 110, 620, 300) if tall(s) else (56, 150, 630, 340), 22, "still", PLAN)
     page = s.home / "chat.txt"
     page.write_text(CHAT)
     s.jail("kitty", "--class", "Signal", "--title", "Signal", "-o", "font_size=22", "python3", s.here / "pane.py", "still", "/home/sbx/chat.txt", window=True)
-    place(s, "Signal", *((50, 660, 620, 460) if tall else (726, 96, 500, 496)))
+    place(s, "Signal", *((50, 440, 620, 330) if tall(s) else (726, 150, 500, 340)))
     team(s)
     s.glide(s.w * 0.5, s.h * 0.97, 60)
     s.jail("sh", "-c", "kitty --class hyprland-share-picker sh -c 'sleep 1.2' >/dev/null 2>&1 &")
@@ -361,26 +431,10 @@ def sharing(s):
     s.hold_until(5.5)
 
 
-@shot("19:58:20", look="auto", slow=16)
-def dusk(s):
-    tall = s.h > s.w
-    note(s, "Signing in takes one step now.\nOld links still work.\nSearch works on phones.\n", (50, 740, 620, 340) if tall else (70, 290, 530, 330), 17)
-    session(s, "docs", [f"{READ} Edit billing.md   {GREEN}+22{OFF} {RED}-8{OFF}", f"{READ} Edit refunds.md   {GREEN}+9{OFF} {RED}-2{OFF}\n",
-                        f"{GONE} Billing guide is ready"], (50, 370, 620, 340) if tall else (680, 220, 530, 330), 17)
-    team(s, "docs")
-    s.glide(s.w * 0.5, s.h * 0.97, 60)
-    s.wait(3)
-    s.clock.turn_to("19:59:55")
-    s.wait(1.6)
-    s.roll()
-    s.mark("start")
-    s.marks["night"] = round(s.seen() + s.clock.until("20:00:00"), 3)
-    s.wait(s.clock.until("20:00:00") + 5.0)
-
-
-@shot("23:12:20", look="dark", slow=14)
-def lock(s):
+@shot("23:11:50", look="moon-reeds-dark")
+def night(s):
     s.any_password()
+    desk(s)
     s.glide(s.w - 2, s.h - 2, 60)
     s.wait(3)
     s.roll()
@@ -388,22 +442,27 @@ def lock(s):
     s.ipc("lock", "lock")
     s.until("the lock", lambda: s.ipc("lock", "state") == "locked")
     s.mark("ring")
-    s.wait(2.6)
+    s.wait(2.8)
 
 
-@shot("7:30:10", day=1, slow=14)
-def morning(s):
-    s.any_password()
+@shot("9:41:06", close="fox", day=1)
+def nine(s):
+    big(s)
     s.glide(s.w - 2, s.h - 2, 60)
     s.wait(3)
-    s.ipc("lock", "lock")
-    s.until("the lock", lambda: s.ipc("lock", "state") == "locked")
-    s.wait(2.5)
     s.roll()
-    s.wait(0.3)
-    s.text("sample", each=0.09)
-    s.wait(0.2)
-    s.key("Return")
-    s.mark("open")
-    s.until("the desktop", lambda: s.ipc("lock", "state") == "unlocked")
-    s.wait(3.5)
+    s.wait(0.25)
+    s.ipc("test", "fox", "finish")
+    s.mark("finish")
+    s.wait(2.6)
+    s.ipc("test", "fox", "rest")
+    s.mark("rest")
+    s.wait(1.1)
+    s.glide(s.w / 2 - 150, 112, 520)
+    s.wait(1.15)
+    s.mark("wind")
+    for x, y, ms in ((s.w / 2 + 150, 84, 260), (s.w / 2 - 150, 92, 300)):
+        s.glide(x, y, ms)
+        s.wait(0.2)
+    s.glide(s.w / 2 - 190, 134, 500)
+    s.wait(2.8)

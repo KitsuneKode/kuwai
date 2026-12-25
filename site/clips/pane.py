@@ -2,6 +2,7 @@
 import json
 import os
 import secrets
+import signal
 import sys
 import termios
 import time
@@ -52,9 +53,6 @@ def play(rows, who):
             time.sleep(row)
         elif "cue" in row:
             cue(row["cue"])
-        elif "key" in row:
-            sys.stdin.read(1)
-            play(row["key"], who)
         else:
             show(f"{AMBER}◆{OFF} Wants to run\n  {BOLD}{row['ask']}{OFF}")
             said = ask(who["key"], who["agent"], row["ask"])
@@ -81,15 +79,19 @@ def agent():
     time.sleep(600)
 
 
-def tests():
-    """A long job on the other computer. It counts whether or not anybody is looking."""
+def steady(words):
+    """The same words again whenever the window gets its real size."""
     hide_cursor()
-    show(f"{BOLD}Move the tests to Bun{OFF}\n{DIM}Codex on studio{OFF}\n\n")
-    for n in range(96, 313):
-        done = round(n / 312 * 30)
-        print(f"\r{GREEN}{'▄' * done}{OFF}{FAINT}{'▄' * (30 - done)}{OFF}  {BOLD}{n}{OFF} of 312", end="", flush=True)
-        time.sleep(0.11)
-    time.sleep(600)
+    signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGWINCH])
+    while True:
+        print("\033[H" + words.rstrip("\n").replace("\n", "\033[K\n") + "\033[J", end="", flush=True)
+        signal.sigtimedwait([signal.SIGWINCH], 0.4)
+
+
+def chart():
+    """A week of tests, in the theme's own colours."""
+    rows = (("Sign in", 31, 22), ("Search", 34, 18), ("Billing", 35, 14), ("Phones", 36, 20), ("Islands", 32, 11))
+    steady("\n".join(f"\033[37m{name:<9}{OFF}\033[{tone}m{'█' * long}{OFF}" for name, tone, long in rows))
 
 
 def paper():
@@ -105,10 +107,8 @@ def paper():
 
 
 def still():
-    hide_cursor()
-    print(Path(sys.argv[2]).read_text(), end="", flush=True)
-    time.sleep(600)
+    steady(Path(sys.argv[2]).read_text())
 
 
 if __name__ == "__main__":
-    {"agent": agent, "session": session, "paper": paper, "still": still, "tests": tests}[sys.argv[1]]()
+    {"agent": agent, "session": session, "paper": paper, "still": still, "chart": chart}[sys.argv[1]]()

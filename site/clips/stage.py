@@ -84,13 +84,14 @@ class Clock:
 
 
 class Stage:
-    def __init__(self, width, height, scale=1.5, share_privacy=False, bare=True, hour=None, day=0, slow=1):
+    def __init__(self, width, height, scale=1.5, share_privacy=False, bare=True, hour=None, day=0, slow=1, sound=False):
         self.clock, self.slow = Clock(hour, day), slow
         self.slowed = bool(hour) or slow > 1
         self.id = "f" + secrets.token_hex(2)
         self.w, self.h, self.scale = round(width / scale), round(height / scale), scale
         self.film = width, height
         self.at = (self.w * 0.5, self.h * 0.86)
+        self.cases, self.sound = [], sound
         self.captions, self.marks, self.start, self.take = [], {}, None, None
         self.open(f"{width}x{height}@60:{scale}")
         self.run = Path(f"/run/user/{os.getuid()}/ksb/{self.id}")
@@ -122,6 +123,9 @@ class Stage:
         if parts:
             self.clock.make(parts)
         while True:
+            threading.Thread(target=self.only_apps, daemon=True).start()
+            if self.sound:
+                threading.Thread(target=self.speakers, daemon=True).start()
             reply = self.cli("start", "--worktree", ROOT, "--id", self.id, "--film", "--monitors", monitor, *(["--slow", parts] if parts else []),
                              "--ttl", "20m", "--hard-ttl", "40m", timeout=90, check=False)
             if reply.get("ok"):
@@ -129,7 +133,7 @@ class Stage:
                     self.clock.page = Path(f"/run/user/{os.getuid()}/ksb/{self.id}/clock")
                     shutil.rmtree(parts)
                 return
-            if (reply.get("error") or {}).get("code") != "too_many_sandboxes" or time.monotonic() > end:
+            if (reply.get("error") or {}).get("code") not in ("too_many_sandboxes", "shell_failed_to_load") or time.monotonic() > end:
                 raise StageError(f"start: {reply.get('error')}")
             time.sleep(3)
 
@@ -239,15 +243,49 @@ class Stage:
 
         threading.Thread(target=answer, daemon=True).start()
 
+    def stand_in(self, pattern, script):
+        """One of kuwai's Python helpers answers with made-up news instead of this computer's own."""
+        self.cases.append(f"{pattern}) {script};;")
+        shim = Path(f"{self.run}.d/shims/python3")
+        part = shim.with_suffix(".new")
+        part.write_text("#!/bin/sh\ncase \"$*\" in " + " ".join(self.cases) + ' esac; exec /usr/bin/python3 "$@"\n')
+        part.chmod(0o755)
+        part.rename(shim)
+
+    def sample_news(self):
+        for helper in ("update", "slow"):
+            self.stand_in(f"*/kuwai-{helper}*", f'shift; exec /usr/bin/python3 {HERE}/pretend.py {ROOT}/bin {helper} "$@"')
+
+        self.stand_in("*/kuwai-system*", """echo '{"drifted": []}'""")
+
+    def speakers(self, patience=20):
+        """A loudspeaker that goes nowhere, on a sound server of the sandbox's own."""
+        place = Path(f"/run/user/{os.getuid()}/ksb/{self.id}")
+        end = time.monotonic() + patience
+        while not place.exists() and time.monotonic() < end:
+            time.sleep(0.01)
+        room = Path(f"{place}.d/home/sound.conf")
+        room.parent.mkdir(parents=True, exist_ok=True)
+        parts = ("protocol-native", "client-node", "adapter", "metadata", "link-factory", "access")
+        room.write_text("context.properties = { core.daemon = true core.name = pipewire-0 }\n"
+                        "context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }\n"
+                        "context.modules = [ " + " ".join(f"{{ name = libpipewire-module-{part} }}" for part in parts) + " ]\n"
+                        "context.objects = [ { factory = metadata args = { metadata.name = default metadata.values = [ "
+                        '{ key = default.audio.sink type = "Spa:String:JSON" value = { "name": "speakers" } } ] } } '
+                        '{ factory = adapter args = { factory.name = support.null-audio-sink node.name = speakers node.description = "Speakers" '
+                        "media.class = Audio/Sink audio.position = [ FL FR ] object.linger = true } } ]\n")
+        subprocess.run(["setpriv", "--pdeathsig", "TERM", "pipewire", "-c", room], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                       env={"PATH": "/usr/bin", "XDG_RUNTIME_DIR": str(place), "PIPEWIRE_RUNTIME_DIR": str(place)})
+
     def home_network(self):
         """Sending to the phone happens on a made-up network inside the sandbox's closed one, and there's a phone on it that kuwai has met."""
         real = max((d for d in Path("/sys/class/net").iterdir() if (d / "device").exists()), key=lambda d: (d / "wireless").exists()).name
         link = json.dumps([{"ifname": real, "addr_info": [{"local": HOME_NETWORK[0], "prefixlen": 24}]}])
         shims = Path(f"{self.run}.d/shims")
         join = "; ".join(["ip link set lo up", *(f"ip address add {address}/24 dev lo" for address in HOME_NETWORK)])
+        self.stand_in("*\" phone\"", f'exec unshare -Urn sh -c \'export PATH=/usr/bin OPENSSL_CONF=/home/sbx/openssl.cnf; {join}; python3 {HERE}/handset.py /home/sbx/phone {HOME_NETWORK[1]} >/home/sbx/phone.log 2>&1 & '
+                      'sleep 0.3; export PATH=/run/sbx-bin:/usr/bin; exec /usr/bin/python3 "$@"\' sh "$@"')
         scripts = {
-            "python3": f'case "$*" in *" phone") exec unshare -Urn sh -c \'export PATH=/usr/bin OPENSSL_CONF=/home/sbx/openssl.cnf; {join}; python3 {HERE}/handset.py /home/sbx/phone {HOME_NETWORK[1]} >/home/sbx/phone.log 2>&1 & '
-                       'sleep 0.3; export PATH=/run/sbx-bin:/usr/bin; exec /usr/bin/python3 "$@"\' sh "$@";; esac; exec /usr/bin/python3 "$@"',
             "ip": f"case \"$*\" in *address*) echo '{link}';; *) exec /usr/bin/ip \"$@\";; esac",
             "nmcli": 'case "$*" in *GENERAL.CON-UUID*) printf "00000000-0000-4000-8000-000000000001\\nHome\\n";; *) exec /usr/bin/nmcli "$@";; esac',
         }
@@ -256,13 +294,19 @@ class Stage:
             (shims / name).write_text(f"#!/bin/sh\n{script}\n")
             (shims / name).chmod(0o755)
 
-    def only_apps(self, *keep):
-        """The launcher lists sample apps, not what this machine has installed."""
-        mine = self.home / ".local/share/applications"
+    def only_apps(self, *keep, patience=20):
+        """The launcher lists sample apps, not what this machine has installed. It reads them once, as it starts."""
+        home = Path(f"/run/user/{os.getuid()}/ksb/{self.id}.d/home")
+        end = time.monotonic() + patience
+        while not (home / ".config").exists() and time.monotonic() < end:
+            time.sleep(0.01)
+        mine = home / ".local/share/applications"
         mine.mkdir(parents=True, exist_ok=True)
         for entry in Path("/usr/share/applications").rglob("*.desktop"):
-            if entry.stem not in keep:
-                name = str(entry.relative_to("/usr/share/applications")).replace("/", "-")
+            name = str(entry.relative_to("/usr/share/applications")).replace("/", "-")
+            if entry.stem in keep:
+                (mine / name).unlink(missing_ok=True)
+            else:
                 (mine / name).write_text("[Desktop Entry]\nType=Application\nName=Hidden\nExec=true\nNoDisplay=true\n")
 
     def report(self, target, fn):

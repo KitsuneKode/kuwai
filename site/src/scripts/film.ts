@@ -11,6 +11,7 @@ export function startFilm() {
       const file = upright ? video.dataset.tall! : video.dataset.wide!;
       film.toggleAttribute("data-upright", upright);
       video.poster = `${file}.webp`;
+      pick<HTMLTrackElement>("track", film).src = `${file}.vtt`;
       video.src = `${file}.mp4`;
     }
     film.showModal();

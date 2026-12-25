@@ -42,27 +42,29 @@ Without JavaScript the first screen is a finished picture of the same moment, an
 
 ## The launch film
 
-One day with three agents at one lake, and you never lose your place. The clock in the notch runs from 09:41 to the next morning. `python3 site/clips/launch.py` makes it from nothing: 16:9 with and without sound, a small one for the web, and a 9:16 cut that has its own staging.
+One calm day, from 09:41 to the next 09:41, with kuwai's fox at both ends. Each shot shows one thing and says at most five words, always in the same place. Our own pictures carry the day (Water eaves in the morning, Paper fold in the afternoon, Moon reeds at night); the one burst of colour is the theme change. `python3 site/clips/launch.py` makes it from nothing: 16:9 and 9:16, each with its own staging, with and without sound, a small one for the web, posters and captions.
 
-| Clock | Shot | Words |
-| --- | --- | --- |
-| 09:41 | The notch, very close. A question arrives. It opens, you hold to allow | Claude wants to run `rm -rf dist` |
-| 09:41 | The build runs, you go on typing | You never left your note. |
-| 10:52 | Three terminals, a key to each one that waits | Three agents. One needs you. / One key takes you there. |
-| 11:38 | `git push --force`, denied | You can say no. |
-| 13:07 | A picture to the notch, dropped on My phone, Trust once, Transfer complete, and the phone | To your phone, over your own Wi-Fi. |
-| 14:20 | A window thrown at an edge, the frame, the landing | |
-| 15:46 | A terminal on another computer, its line cut and joined again | The connection dropped. / The work didn't. |
-| 16:30 | Your screen, and what others see while you share it | What you see. / What they see. |
-| 20:00 | Sunset, by the desktop's own clock | The sun goes down. Your desktop follows. |
-| 23:12, 07:30 | Lock, and the ring that opens it on the morning | |
-| | The end, on the desktop itself | kuwai. Never lose your place. Free, for Arch Linux. kuwai.kitsunekode.in |
+| Clock | Shot | Words | What it shows |
+| --- | --- | --- | --- |
+| 09:41 | The fox looks at you, then its tail and eyes turn orange | Something needs you. | `shell/services/fox.mjs` |
+| 09:41 | The notch opens, you hold to allow | Answer from the notch. | `shell/services/AgentAnswers.qml` |
+| 10:20 | Apply, very close, then everything changes colour | One click. New colours. | `bin/kuwai-look` |
+| 11:15 | Mira calls | Calls ring in the notch. | `shell/services/calls.mjs` |
+| 12:02 | The windows are gone, then they return | Restart. / Everything comes back. | `hypr/kuwai/resilience.lua` |
+| 16:21 | A picture to the notch, dropped on My phone, and the phone | Drop it on your phone. | `lib/kuwai_phone.py` |
+| 17:11 | Your screen, and what others see while you share it | What you see. / What they see. | `hypr/kuwai/features.lua` |
+| 17:45 | Three packages go back | Bad update? / Undo it. | `lib/kuwai_undo.py` |
+| 18:30 | The game bar over a running game | Record. / Keep playing. | `shell/modules/island/GameBar.qml` |
+| 23:12 | The lock, the moon over still water | | `shell/modules/lock` |
+| 09:41 | Nine tails, the name, and the fox follows your pointer | kuwai. Free, for Arch Linux. kuwai.kitsunekode.in | `shell/services/fox.mjs` |
 
-- `day.py` is what happens, one function per shot. `reel.py` is the edit: where the camera goes, the words, the sounds. `lens.py` is the camera, `score.py` the sound, `props.py` the type and the one thing kuwai doesn't draw, the phone.
+Six short clips come from the same takes and go round without a seam: `--make answer colours call undo phone slow`.
+
+- `day.py` is what happens, one function per shot. `reel.py` is the edit: where the camera goes, the words, the sounds. `lens.py` is the camera, `score.py` the sound, `props.py` the type and the page on the phone. `game.py`, `portrait.py` and `pretend.py` are the made-up game, the caller's face, and the made-up update and slow computer.
 - `--draft` plays the shots small and in real time, to try a story in minutes. `--shoot` only records and `--edit` only cuts. Name shots to record just those.
-- **The slow camera.** A 4K desktop is too much for a laptop to draw and copy sixty times a second. So the test desktop runs on its own clock (`slow.c`, `--slow`), eight to sixteen times slower than ours. The shell, Hyprland and every program in it agree on that time, so each animation has its real length and its real curve, and every frame gets drawn. The same clock lets the notch show any hour.
-- **What is staged.** The project, the names, the notes and the agents' lines are made up. The questions go through kuwai's real ask files and get the island's real answers. The other computer is SSH's own server on the test desktop. The transfer is real too: kuwai's own helper sends the picture to a stand-in phone (`handset.py`) on a made-up network inside the sandbox, the take fails if a single byte is different, and the phone shows the file that arrived. That phone is drawn, and it says yes by itself. The rest is the shell as it ships.
-- The pictures come from `KUWAI_FILM_WALLS`. Films, takes and pictures stay out of the repository.
+- **The slow camera.** A 4K desktop is too much for a laptop to draw and copy sixty times a second. So the test desktop runs on its own clock (`slow.c`, `--slow`), twenty-four times slower than ours. The shell, Hyprland and every program in it agree on that time, so each animation has its real length and its real curve, and every frame gets drawn. The same clock lets the notch show any hour.
+- **What is staged.** The project, the names, the notes and the agent's lines are made up. The question goes through kuwai's real ask files and gets the island's real answer. The update and its undo are a stand-in helper's words, drawn by the real panel; nothing is installed. The slow computer, and how long it has been on, is made up and judged by kuwai's own rules. The loudspeaker in the game bar plays into nothing. The fox is set to Lively; a new install starts with Quiet. The restart is every window closed at once; the offer and the way back are real. The recorder in the game shot is a stand-in that does nothing. The transfer is real: kuwai's own helper sends the picture to a stand-in phone (`handset.py`) on a made-up network inside the sandbox, and the take fails if a single byte is different. The film leaves out the question about trusting the network; the short clip shows it. The phone is drawn. The rest is the shell as it ships.
+- The pictures of the two themes come from `KUWAI_FILM_THEMES`; kuwai's own are in the shell. Films, takes and those pictures stay out of the repository. Web copies are in `site/public/media/film`.
 
 ## Clips
 
