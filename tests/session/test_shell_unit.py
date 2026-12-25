@@ -301,3 +301,21 @@ def test_an_update_restarts_only_the_helpers_whose_files_changed(tmp_path):
     assert ran("@1000", at=2000) == ["--user try-restart a.service", "--user start a.service"]
     assert ran("@2000", at=1000) == ["--user start a.service"]
     assert ran("", at=2000) == ["--user start a.service"], "one that isn't running just starts"
+
+
+def test_the_shell_keeps_its_compiled_shaders_apart_from_the_browsers(tmp_path):
+    fake, seen = tmp_path / "bin", tmp_path / "seen"
+    fake.mkdir()
+    stub(fake / "qs", f'env >{seen}')
+    text = (REPO / "bin/kuwai-shell").read_text()
+    store = re.search(r"^GL_STORE=.*$", text, re.M)[0]
+    body = re.search(r"^run\(\) \{.*?^\}", text, re.M | re.S)[0]
+    quiet = "private_dirs() { :; }; stop_dunst() { :; }; qml_cache() { :; }"
+    subprocess.run(["bash", "-c", f'{store}\n{quiet}\n{body}\nKUWAI=/ SHELL_DIR=/ QML_LINKS=/ QML_STORE=/ RT="$1"\nmkdir -p "$RT/kuwai"\nrun',
+                    "bash", tmp_path], env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path)}, check=True)
+    own = tmp_path / ".cache/kuwai/gl"
+    assert f"__GL_SHADER_DISK_CACHE_PATH={own}" in seen.read_text().splitlines()
+    assert own.stat().st_mode & 0o777 == 0o700
+    assert text.count('__GL_SHADER_DISK_CACHE_PATH=') == 2, "the unit and the legacy start"
+    apps = (REPO / "shell/services/Apps.qml").read_text()
+    assert apps.count("__GL_SHADER_DISK_CACHE_PATH: null") == apps.count("MALLOC_CONF: null") == 2
