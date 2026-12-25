@@ -5,7 +5,6 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
-import "islandGestures.mjs" as IslandGestures
 import "panelSwipe.mjs" as PanelSwipe
 import "notchWheel.mjs" as NotchWheel
 
@@ -58,6 +57,11 @@ Item {
             if (rest.activity === "update") { Island.open("updates", rest.bar.screenName, "pointer", "island"); return true; }
             if (rest.activity === "shazam") { Activities.shazamOpen(rest.bar.screenName); return true; }
             if (rest.activity === "media") { Island.open("media", rest.bar.screenName, "pointer", "island"); return true; }
+        }
+        if (rest.bar.assistHere) {
+            const d = OllamaService.bgDone;
+            OllamaService.openSession(d ? d.sessionId : OllamaService.streaming ? OllamaService.draftSessionId : "");
+            return true;
         }
         if (!Notifs.centerOpen) {
             Notifs.toggleCenter(x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
@@ -679,10 +683,7 @@ Item {
     }
 
     readonly property bool agentMoment: activity === "moment" && !!Moments.now && !!Moments.now.go
-    Spring { id: pull; tier: Theme.springFast; epsilon: 0.3 }
-    Spring { id: nudgeX; tier: Theme.springFast; epsilon: 0.3 }
-    Fling { id: pullFling }
-    transform: Translate { x: nudgeX.value; y: pull.value }
+    transform: Translate { x: rest.bar.drag.shiftX }
     HoverHandler { enabled: rest.agentMoment && rest.compact; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         enabled: rest.agentMoment
@@ -698,58 +699,18 @@ Item {
         }
     }
     Item {
-        anchors.fill: parent
+        anchors { fill: parent; leftMargin: -Theme.s4; rightMargin: -Theme.s4 }
         z: -1
-        DragHandler {
-            target: null
-            dragThreshold: 4
-            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-            property string axis: ""
-            property bool canceled: false
-            onCanceled: canceled = true
-            onActiveChanged: {
-                if (active) {
-                    canceled = false;
-                    axis = "";
-                    pullFling.reset();
-                    pullFling.add(0, 0);
-                    pull.snap(pull.value);
-                    nudgeX.snap(nudgeX.value);
-                    return;
-                }
-                if (canceled) {
-                    pull.target = 0;
-                    nudgeX.target = 0;
-                    return;
-                }
-                const usedAxis = axis || IslandGestures.lockAxis(translation.x, translation.y, "", 4);
-                const vx = pullFling.vx() * 1000, vy = pullFling.vy();
-                if (usedAxis === "x") {
-                    rest.bar.sideSwipe(translation.x, vx);
-                    nudgeX.velocity = Theme.reduceMotion ? 0 : vx;
-                    nudgeX.target = 0;
-                    pull.target = 0;
-                    return;
-                }
-                const m = rest.agentMoment ? Moments.now : null, d = translation.y;
-                const down = d > 28 || vy > Theme.swipeFlick, up = d < -22 || vy < -Theme.swipeFlick;
-                if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
-                else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
-                else if (!m && up && rest.musicSides && !Media.playing) Media.dismiss();
-                else if (!m && down && rest.musicSides && rest.overMusic(centroid.pressPosition.x, centroid.pressPosition.y)) Island.open("media", rest.bar.screenName, "pointer", "island");
-                else if (!m && down) rest.pullDown(centroid.pressPosition.x, centroid.pressPosition.y);
-                pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
-                pull.target = 0;
-                nudgeX.target = 0;
-            }
-            onTranslationChanged: {
-                if (!active) return;
-                pullFling.add(translation.x, translation.y);
-                axis = IslandGestures.lockAxis(translation.x, translation.y, axis, 6);
-                if (axis === "x") nudgeX.snap(Theme.swipeDamp(translation.x) * 0.65);
-                else if (axis === "y") pull.snap(Theme.swipeDamp(translation.y));
-            }
-        }
+        PullHandler { pull: rest.bar.drag }
+    }
+    function pulled(way, press) {
+        const m = rest.agentMoment ? Moments.now : null, p = rest.mapFromItem(null, press.x, press.y);
+        if (m) {
+            if (way > 0 && m.dismiss) m.dismiss();
+            Moments.dismissNow();
+            if (way < 0 && m.list) m.list(rest.bar.screenName);
+        } else if (way < 0) rest.pullDown(p.x, p.y);
+        else if (rest.musicSides && !Media.playing) Media.dismiss();
     }
 
     TapHandler {

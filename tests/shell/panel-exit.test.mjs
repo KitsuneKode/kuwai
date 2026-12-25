@@ -45,19 +45,16 @@ describe('the content leaves with the shape', () => {
 
   test('closing, it fades on its spring alone and shrinks with the shape instead of being cut when the shape clips it', () => {
     expect(bar).toMatch(/readonly property real k: !leaving \? [^\n]* : PanelSwipe\.exitReveal\(pv\.value\)/);
-    expect(bar).toMatch(/opacity: leaving \? k : k \* \(win\.panelTracking \? 1 : fit\.shown\)/);
+    expect(bar).toMatch(/opacity: leaving \? k : k \* fit\.shown/);
     expect(bar).toMatch(/leaving \? Math\.min\(0\.95 \+ 0\.05 \* k, win\.exitScale\(width, height\)\)/);
     expect(bar).toMatch(/\(panelScope\.leaving \? 0 : -8\) \* \(1 - panelScope\.k\)/);
   });
 
-  test('drag and glance-wheel state resets cleanly and is sequence-guarded across panel/hover/full changes', () => {
-    expect(bar).toMatch(/function resetPanelDrag\(\)/);
-    expect(bar).toMatch(/function resetGlanceWheel\(\)/);
-    expect(bar).toMatch(/if \(had\) win\.pull = 0/);
-    expect(bar).toMatch(/onHoverFullChanged: \{ glanceSeq\+\+; if \(!hoverFull\) markExit\(\); resetGlanceWheel\(\); \}/);
-    expect(bar).toMatch(/pullGesture\.glanceWheelSeq !== win\.glanceSeq/);
-    expect(closing).toMatch(/resetPanelDrag\(\)/);
-    expect(closing).toMatch(/resetGlanceWheel\(\)/);
+  test('a drag is dropped when a surface opens and handed to the shape when it leaves', () => {
+    expect(bar).toMatch(/onShownPanelChanged: \{ pullGesture\.reset\(\);/);
+    expect(bar).toMatch(/onHoverFullChanged: \{ pullGesture\.settle\(\); if \(!hoverFull\) markExit\(\); \}/);
+    expect(closing).toMatch(/if \(panelHere\) pullGesture\.reset\(\); else pullGesture\.settle\(\);/);
+    expect(bar).toMatch(/win\.sh\.value = Math\.max\(0, win\.sh\.value - off\);/);
   });
 });
 

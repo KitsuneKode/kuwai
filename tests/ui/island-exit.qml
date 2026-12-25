@@ -54,6 +54,68 @@ ShellRoot {
         if (menu.open || win.menus || Island.rehearseHiddenMarks.length) return "Show all failed";
         return "";
     }
+    function checkCatch(what, top) {
+        const c = win.contentItem, x = c.width / 2, tall = () => win.frame.height;
+        const show = () => { if (what === "menu") Island.openNotchMenu(win.screenName); else { Island.screen = win.screenName; Island.via = "key"; Island.panel = what; } };
+        const shut = () => { Island.close(); Island.closeNotchMenu(); driver.wait(900); };
+        const open = () => what === "menu" ? win.notchMenuOpen : win.panelHere;
+        const at = y => driver.mouseMove(c, x, y, -1, Qt.LeftButton);
+        show(); driver.wait(1200);
+        const full = tall();
+        shut();
+        for (let go = 0; go < 12; go++) {
+            show();
+            for (let i = 0; i < 40 && tall() < full * 0.4; i++) driver.wait(8);
+            const y = top ? 10 : Math.round(tall() / 2), was = tall();
+            driver.mousePress(c, x, y); at(y + 3); at(y + 6);
+            const h = tall();
+            if (was > full * 0.9 || !win.drag.held) { driver.mouseRelease(c, x, y); shut(); continue; }
+            if (h < was - 8) return what + " jumped when caught while opening (" + was + " to " + h + ")";
+            driver.wait(200);
+            if (Math.abs(tall() - h) > 1) return what + " kept opening under the hand (" + h + " to " + tall() + ")";
+            at(y + 26);
+            if (Math.abs(tall() - h - 20) > 1) return what + " caught while opening does not follow (" + h + " to " + tall() + ")";
+            driver.wait(180);
+            driver.mouseRelease(c, x, y + 26); driver.wait(1000);
+            if (!open() || Math.abs(tall() - full) > 1) return what + " let go while opening did not finish (" + tall() + " of " + full + ")";
+            shut();
+            show(); driver.wait(60);
+            driver.mousePress(c, x, y); at(y - 3); at(y - 6);
+            const caught = win.drag.held;
+            driver.wait(900);
+            if (caught && !win.drag.held) return what + " slipped out of the hand once it had opened";
+            for (let i = 1; i <= 6; i++) { at(y - 6 - i * 12); driver.wait(8); }
+            driver.mouseRelease(c, x, y - 78);
+            if (!top && caught && open()) return what + " caught while opening could not be flicked away";
+            shut();
+            return "";
+        }
+        return what + " was never caught while opening";
+    }
+    function checkView() {
+        const c = win.contentItem, x = c.width / 2, tall = () => win.frame.height;
+        const at = y => driver.mouseMove(c, x, y, -1, Qt.LeftButton);
+        for (let go = 0; go < 12; go++) {
+            at(60);
+            win.pushed = false; win.full = true; win.grown = true; driver.wait(1200);
+            const full = tall(), edge = full - 8;
+            driver.mousePress(c, x, edge);
+            for (let i = 1; i <= 5; i++) { at(edge - i * 12); driver.wait(8); }
+            driver.mouseRelease(c, x, edge - 60);
+            const out = !win.grown;
+            driver.mouseMove(c, x, 20); driver.wait(16);
+            driver.mousePress(c, x, 20); at(17); at(14);
+            const h = tall(), held = win.drag.held;
+            if (!out || !win.grown || !held) { driver.mouseRelease(c, x, 14); driver.wait(900); continue; }
+            driver.wait(200);
+            if (Math.abs(tall() - h) > 1) return "the hover view kept moving under the hand (" + h + " to " + tall() + ")";
+            driver.mouseRelease(c, x, 14); driver.wait(200);
+            if (win.drag.held) return "the hover view was never let go";
+            driver.wait(1000);
+            return win.grown && Math.abs(tall() - full) > 1 ? "the hover view stayed half open (" + tall() + " of " + full + ")" : "";
+        }
+        return "the hover view was never caught on its way out";
+    }
     property var win
     property int index: 0
     property string phase: "setup"
@@ -125,7 +187,7 @@ ShellRoot {
                 next("dismiss",c[3] === "fast" ? 45 : 720);
             } else if (root.phase === "dismiss") {
                 root.frames = [root.sample()];
-                if (c[3] === "swipe") { w.panelPull(130); w.panelLet(-3); }
+                if (c[3] === "swipe") { w.drag.take(0, -1); w.drag.follow(0, -130); w.drag.release(3); }
                 else Island.close();
                 if (c[3] === "late") late.restart();
                 if (c[3] === "hover" || c[3] === "late") leave.restart();
@@ -141,7 +203,7 @@ ShellRoot {
                 if (++root.index < root.cases.length) next("setup",50);
                 else {
                     root.phase = "menu";
-                    const reason = root.checkMenu();
+                    const reason = root.checkMenu() || (Theme.reduceMotion ? "" : root.checkCatch("controls", false) || root.checkView() || root.checkCatch("launcher", false) || root.checkCatch("controls", true) || root.checkCatch("menu", false) || root.checkCatch("menu", true));
                     console.log(root.failures || reason ? "UI_SMOKE_FAILED: " + (reason || root.failures + " landings changed direction or target") : "UI_SMOKE_CAPTURED");
                     Qt.quit();
                 }

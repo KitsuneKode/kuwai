@@ -49,15 +49,54 @@ describe("rarity", () => {
         expect(M.hangX(100, 200, 1)).toBeGreaterThan(200);
         expect(M.hangX(100, 200, -1)).toBeLessThan(200);
     });
-    test("the hello shows its face within 100 ms, swings, and comes to rest within a second and a half", () => {
-        const b = M.create();
+    test("the hello shows its face within 100 ms, swings away from the pointer and back in smaller and smaller swings, and rests within 1.25 s", () => {
+        for (const lean of [1, -1]) {
+            const b = M.create(), turns = [];
+            M.hello(b, lean);
+            run(b, 0.1);
+            expect(b.figure.hy.x).toBeGreaterThan(-12);
+            let was = b.air, way = lean;
+            for (let i = 0; i < 69; i++) {
+                M.step(b, 1 / 60);
+                if (Math.sign(b.air - was) !== way) { if (Math.abs(was * M.SWING_DEG) > 0.5) turns.push(was * M.SWING_DEG * lean); way = Math.sign(b.air - was); }
+                was = b.air;
+            }
+            const out = turns.filter(t => Math.abs(t) > 0.6);
+            expect(out[0]).toBeGreaterThan(6);
+            expect(out[0]).toBeLessThan(11);
+            expect(out.length).toBeGreaterThanOrEqual(3);
+            expect(out.length).toBeLessThanOrEqual(5);
+            for (let i = 1; i < out.length; i++) { expect(Math.sign(out[i])).toBe(-Math.sign(out[i - 1])); expect(Math.abs(out[i])).toBeLessThan(Math.abs(out[i - 1]) * 0.6); }
+            expect(b.still).toBe(true);
+        }
+    });
+    test("the body leads the swing, the head follows and the tail is last", () => {
+        const b = M.create(), first = {};
         M.hello(b, 1);
-        run(b, 0.1);
-        expect(b.figure.hy.x).toBeGreaterThan(-12);
-        let most = 0;
-        for (let i = 0; i < 84; i++) { M.step(b, 1 / 60); most = Math.max(most, Math.abs(b.air)); }
-        expect(most).toBeGreaterThan(0.15);
-        expect(b.still).toBe(true);
+        const of = { body: () => b.air, head: () => b.nod.x, tail: () => b.trail.x }, was = {};
+        for (let i = 0; i < 240; i++) {
+            M.step(b, 1 / 240);
+            for (const k of Object.keys(of)) { const v = of[k](); if (first[k] === undefined && was[k] !== undefined && v < was[k] && v > 0) first[k] = i; was[k] = v; }
+        }
+        expect(first.body).toBeLessThan(first.head);
+        expect(first.head).toBeLessThan(first.tail);
+    });
+    test("it hangs from the notch on every frame: body and tail cross its edge and the body reaches the head, however hard it is pushed", () => {
+        const inside = (p, all) => { let odd = false; for (let i = 0, j = all.length - 1; i < all.length; j = i++) { const [ax, ay] = all[i], [bx, by] = all[j]; if ((ay > p[1]) !== (by > p[1]) && p[0] < (bx - ax) * (p[1] - ay) / (by - ay) + ax) odd = !odd; } return odd; };
+        for (const lean of [1, -1]) for (const push of [0, 9, -9]) {
+            const b = M.create();
+            M.hello(b, lean);
+            for (let i = 0; i < 180; i++) {
+                if (push && i > 20 && i < 60) M.gust(b, push);
+                M.step(b, 1 / 120);
+                const parts = S.parts(M.figureOf(b), M.moodOf(b)), body = parts[2].points, tail = parts[3].points, crown = parts[9].points[0];
+                const low = q => Math.max(...q.map(p => p[1]));
+                if (low(tail) > 0) expect([i, tail.some(p => p[1] < 0)]).toEqual([i, true]);
+                if (crown[1] > 0) expect([lean, push, i, inside(crown, body), inside([crown[0], 0.01], body)]).toEqual([lean, push, i, true, true]);
+                const seen = parts.flatMap(p => p.points).filter(p => p[1] > 0);
+                expect(seen.every(p => Math.abs(p[0]) <= S.SPAN / 2 + S.SWING && p[1] <= S.TALL + S.SWING)).toBe(true);
+            }
+        }
     });
     test("three finishers a day at most, and never two within 45 minutes", () => {
         let memory = M.blank(), shown = 0, last = -Infinity;
@@ -259,19 +298,45 @@ describe("motion", () => {
             expect(Math.sign(tip(c))).toBe(side);
         }
     });
-    test("air moves the tail, within limits, and the face stays where it is", () => {
+    test("a pass of the pointer swings the whole figure, face included, within limits, and it comes back to where it was", () => {
         const b = M.create();
         M.come(b, "rest", "", 1);
         run(b, 2);
         const was = M.figureOf(b);
         M.gust(b, 999);
         run(b, 0.1, 1e9);
-        const f = M.figureOf(b);
-        expect(Math.abs(f.a5 - was.a5)).toBeGreaterThan(1);
-        expect(Math.abs(f.a5 - was.a5)).toBeLessThanOrEqual(16);
-        for (const k of ["hx", "hy", "tilt", "turn"]) expect(f[k]).toBe(was[k]);
+        let most = 0;
+        for (let i = 0; i < 30; i++) {
+            run(b, 1 / 60, 1e9);
+            const f = M.figureOf(b);
+            most = Math.max(most, Math.abs(f.tilt - was.tilt));
+            expect(Math.abs(f.sway)).toBeLessThanOrEqual(M.SWING_DEG);
+            expect(Math.abs(f.tilt - was.tilt)).toBeLessThanOrEqual(M.SWING_DEG * 1.2);
+            expect(Math.hypot(f.hx - was.hx, f.hy - was.hy)).toBeLessThanOrEqual(6);
+            expect(Math.abs(f.a5 - was.a5)).toBeLessThanOrEqual(45);
+            expect([f.turn, f.size]).toEqual([was.turn, was.size]);
+        }
+        expect(most).toBeGreaterThan(3);
         run(b, 3);
         expect(b.still).toBe(true);
+        expect(M.figureOf(b)).toEqual(was);
+    });
+    test("a quick pass is felt even when no look caught the pointer over the fox, a slow or far one hardly", () => {
+        const swing = force => {
+            const b = M.create();
+            M.come(b, "rest", "", 1);
+            run(b, 2);
+            M.gust(b, force);
+            let most = 0;
+            for (let i = 0; i < 40; i++) { run(b, 1 / 60); most = Math.max(most, Math.abs(M.figureOf(b).sway)); }
+            run(b, 0.6);
+            expect(b.still).toBe(true);
+            return most;
+        };
+        expect(swing(M.breeze(1500, -70, 60, 24, 63))).toBeGreaterThan(4);
+        expect(swing(M.breeze(1500, 90, 60, 24, 63))).toBeLessThan(0.5);
+        expect(swing(M.breeze(80, -4, 2, 24, 63))).toBeLessThan(0.5);
+        expect(M.breeze(1500, 10, 80, 0, 63)).toBe(0);
     });
     test("nothing idles: every pose comes to rest", () => {
         for (const pose of Object.keys(S.POSES)) {

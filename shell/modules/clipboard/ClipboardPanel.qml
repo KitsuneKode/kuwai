@@ -51,14 +51,10 @@ import "../../services/clipstate.mjs" as ClipState
 import "../../services/keynav.mjs" as Nav
 import "../../services/readline.mjs" as Readline
 import "../../services/surfaceState.mjs" as Surface
-import "../island/panelSwipe.mjs" as PanelSwipe
 import "../../services/keyProbe.mjs" as KeyProbe
 
 Scope {
     id: root
-    signal dragPulled(real up)
-    signal dragReleased(real vy)
-    signal dragCanceled()
 
     readonly property bool open: Clipboard.open
     property string query: ""
@@ -765,6 +761,7 @@ Scope {
     // minutes after it closes, then released: ~100 MB that sat unused while
     // only the pill (or nothing) showed. The surfaces stay mapped as before.
     property bool warm: false
+    property bool catching: false
     readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
     function warmUp() { warm = true; coolDown.stop(); }
     function clearWarmRefs() {
@@ -811,6 +808,7 @@ Scope {
             dispatchSurface({ type: "open" });
             toasting = false;
             toastEntry = null;
+            if (catching) { focusSearch(); return; }
             query = "";
             if (searchField) searchField.text = "";
             filter = Clipboard.startFilter;

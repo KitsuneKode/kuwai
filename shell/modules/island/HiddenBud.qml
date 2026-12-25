@@ -13,18 +13,25 @@ Item {
     signal restore()
     signal clicked()
 
-    readonly property bool open: hov.hovered || drag.active
-    readonly property bool hovered: hov.hovered || drag.active
+    readonly property bool open: hov.hovered || tug.held
+    readonly property bool hovered: hov.hovered || tug.held
     readonly property Item inputTarget: budHit
+    readonly property alias tug: tug
     readonly property real restW: Theme.s4
     readonly property real openW: row.implicitWidth + Theme.s3
     readonly property string tipText: bud.count === 1 ? "Show hidden capsule" : "Show " + bud.count + " hidden"
 
     Spring { id: wv; tier: Theme.springFast; epsilon: 0.3; target: bud.open ? bud.openW : bud.restW; Component.onCompleted: settle() }
     Spring { id: show; tier: Theme.springFast; epsilon: 0.01; target: bud.armed && bud.count > 0 ? 1 : 0; Component.onCompleted: settle() }
-    Spring { id: pullOut; tier: Theme.springFast; epsilon: 0.3; target: 0; Component.onCompleted: settle() }
+    Pull {
+        id: tug
+        along: "x"
+        outX: bud.side
+        line: Theme.swipeShort
+        onWent: bud.restore()
+    }
 
-    readonly property real off: pullOut.value - (Theme.reduceMotion ? 0 : (1 - show.value) * width)
+    readonly property real off: tug.at - (Theme.reduceMotion ? 0 : (1 - show.value) * width)
     width: wv.value
     height: Math.round(ph * 0.56)
     x: Math.max(Theme.s1, Math.min(maxW - width - Theme.s1, side > 0 ? edgeX - Theme.s1 + off : edgeX + Theme.s1 - width - off))
@@ -67,28 +74,9 @@ Item {
         }
     }
 
-    Fling { id: fl }
     HoverHandler { id: hov; margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
     TapHandler { margin: Theme.s2; onTapped: bud.clicked() }
-    DragHandler {
-        id: drag
-        target: null
-        yAxis.enabled: false
-        dragThreshold: 2
-        margin: Theme.s2
-        onActiveChanged: {
-            if (active) { fl.reset(); return; }
-            const out = bud.side * translation.x, v = bud.side * fl.vx() * 1000;
-            if (out >= Theme.swipeThreshold * 0.5 || v >= Theme.swipeFlick * 500) bud.restore();
-            pullOut.velocity = Theme.reduceMotion ? 0 : v;
-            pullOut.target = 0;
-        }
-        onTranslationChanged: if (active) {
-            fl.add(translation.x, 0);
-            const o = bud.side * translation.x;
-            pullOut.snap(o > 0 ? o : -Theme.swipeDamp(-o) * 0.25);
-        }
-    }
+    PullHandler { pull: tug; margin: Theme.s2 }
 
     Accessible.role: Accessible.Button
     Accessible.name: bud.tipText

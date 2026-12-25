@@ -7,7 +7,6 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/notes.mjs" as N
-import "../island/panelSwipe.mjs" as PanelSwipe
 
 Scope {
     id: root
@@ -338,54 +337,41 @@ Scope {
                 color: "transparent"
                 WlrLayershell.namespace: "kuwai-notes"
                 WlrLayershell.layer: WlrLayer.Overlay
-                WlrLayershell.keyboardFocus: root.open && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+                WlrLayershell.keyboardFocus: tug.keys && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
                 mask: Region {
                     item: frame
-                    Region { item: win.dragging ? dragMask : null }
+                    Region { item: tug.held ? dragMask : null }
                 }
 
                 HyprlandFocusGrab {
                     windows: [win]
-                    active: root.open && root.g > 0.5 && !Island.authShowing
+                    active: root.open && root.g > 0.5 && tug.claims && !Island.authShowing
                     onCleared: Notes.hide()
                 }
                 HoverHandler { id: winHover }
 
-                property real pull: 0
-                property bool dragging: false
-                property bool committing: false
-                Behavior on pull { enabled: !win.dragging && !win.committing; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                function pulled(up) {
-                    if (!root.open) return;
-                    dragging = true;
-                    pull = PanelSwipe.pullFor(up, Math.max(0, baseH - pillH));
-                }
-                function released(vy) {
-                    dragging = false;
-                    if (!root.open || !PanelSwipe.closes(pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { pull = 0; return; }
-                    const span = Math.max(1, panelH - pillH);
-                    const frac = Math.max(0, Math.min(1, (baseH - pull - pillH) / span));
-                    committing = true;
-                    grow.value = Math.pow(frac, 1 / 0.78);
-                    grow.velocity = Math.min(0, vy * 1000 / span);
-                    pull = 0;
-                    committing = false;
-                    Notes.hide();
+                MeltPull {
+                    id: tug
+                    melt: grow
+                    open: root.open
+                    rest: win.pillH
+                    full: win.panelH
+                    wants: open
+                    onClosed: Notes.hide()
+                    onReopened: Notes.show(Notes.screen ? Notes.screen.name : "")
                 }
 
                 function lerp(a, b, k) { return a + (b - a) * k; }
-                readonly property real mh: Math.pow(root.g, 0.78)
-                readonly property real baseH: Math.max(1, lerp(pillH, panelH, mh))
                 readonly property real ear: notch ? 9 + 5 * Math.max(0, Math.min(1, (frame.height - pillH) / 24)) : 0
                 readonly property real shapeRadius: lerp(notch ? 14 : pillH / 2, 30, root.g)
                 readonly property real reveal: Math.max(0, Math.min(1, (root.g - 0.5) / 0.4))
 
                 Item {
                     id: dragMask
-                    visible: win.dragging
+                    visible: tug.held
                     x: frame.x; y: frame.y
                     width: frame.width
-                    height: Math.max(frame.height, win.baseH)
+                    height: Math.max(frame.height, tug.whole)
                 }
 
                 Elevation { target: frame; radius: Math.min(frame.height / 2, win.shapeRadius); strength: root.g }
@@ -422,7 +408,7 @@ Scope {
                 Rectangle {
                     id: frame
                     width: Math.max(1, win.lerp(win.inIsland ? win.islandW : 44, win.panelW, root.g))
-                    height: Math.max(1, win.baseH - win.pull)
+                    height: Math.max(1, tug.tall)
                     x: Math.round((win.width - width) / 2)
                     y: win.notch ? 0 : 6
                     radius: win.shapeRadius
@@ -786,58 +772,16 @@ Scope {
                         }
                     }
 
-                    Item {
-                        id: grabber
+                    PullCatch { pull: tug }
+                    PullGrip {
                         z: 50
+                        pull: tug
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: frame.height - height
-                        width: Math.min(frame.width - 300, 180)
-                        height: Theme.s5
-                        visible: root.open && width >= 48 && frame.height >= win.pillH + height
-                        Accessible.role: Accessible.Button
+                        width: Math.min(frame.width - 300, implicitWidth)
+                        visible: tug.held || (root.open && width >= 48 && frame.height >= win.pillH + height)
                         Accessible.name: "Close notes"
                         Accessible.onPressAction: Notes.hide()
-                        MouseArea {
-                            id: grabArea
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            preventStealing: true
-                            cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                            readonly property Fling fling: Fling {}
-                            property real pressY: 0
-                            property bool dragging: false
-                            onPressed: mouse => {
-                                pressY = mapToItem(win.contentItem, mouse.x, mouse.y).y;
-                                dragging = false;
-                                fling.reset();
-                                fling.add(0, 0);
-                            }
-                            onPositionChanged: mouse => {
-                                if (!pressed) return;
-                                const dy = mapToItem(win.contentItem, mouse.x, mouse.y).y - pressY;
-                                if (!dragging && Math.abs(dy) < 4) return;
-                                dragging = true;
-                                fling.add(0, dy);
-                                win.pulled(-dy);
-                            }
-                            onReleased: {
-                                const was = dragging;
-                                dragging = false;
-                                if (was) win.released(fling.vy());
-                            }
-                            onCanceled: {
-                                const was = dragging;
-                                dragging = false;
-                                if (was) { win.dragging = false; win.pull = 0; }
-                            }
-                        }
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: parent.height - height - Theme.s1 - 1
-                            width: 32; height: 3; radius: height / 2
-                            color: grabArea.dragging || grabArea.containsMouse ? Theme.edge(4) : Theme.edge(1)
-                            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                        }
                     }
                 }
             }

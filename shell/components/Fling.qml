@@ -14,6 +14,10 @@ QtObject {
     readonly property int windowMs: 100
 
     function reset() { samples = []; }
+    function seed(x, y, vx, vy) {
+        const t = Date.now(), now = { t: t, x: x, y: y };
+        samples = vx || vy ? [{ t: t - 16, x: x - vx * 16, y: y - vy * 16 }, now] : [now];
+    }
     function add(x, y) {
         const t = Date.now();
         samples.push({ t: t, x: x, y: y });

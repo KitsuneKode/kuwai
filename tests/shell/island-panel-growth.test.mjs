@@ -59,7 +59,7 @@ describe('a panel growing in place never flashes empty glass', () => {
   test('IslandBar gates the panel on panelFit and forgets the fit on every panel change', () => {
     expect(bar).toMatch(/readonly property var fit: Morph\.panelFit\(win\.fitIn\(width, height\), win\.shownPanel, win\.fitPanel\)/);
     expect(bar).toMatch(/onShownPanelChanged: \{[^\n]*fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
-    expect(bar).toMatch(/onPanelHereChanged: \{\n\s+panelSeq\+\+;\n\s+resetPanelDrag\(\);\n\s+fitPanel = "";/);
+    expect(bar).toMatch(/onPanelHereChanged: \{\n\s+if \(panelHere\) pullGesture\.reset\(\); else pullGesture\.settle\(\);\n\s+fitPanel = "";/);
     expect(bar).toMatch(/onFitShownChanged: win\.settleFit\(\)/);
     const body = readFileSync(new URL('../../shell/modules/island/IslandBody.qml', import.meta.url), 'utf8');
     expect(body).toMatch(/^Item \{\n    id: body\n/m);

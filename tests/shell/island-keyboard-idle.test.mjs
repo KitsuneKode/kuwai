@@ -46,7 +46,7 @@ test('the idle timer re-checks its own conditions before it closes the panel', (
 test('keys a panel takes, keys that bubble to the scope, Escape and panel swaps all restart the wait', () => {
   expect(bar).toMatch(/function onKeySeqChanged\(\) \{ win\.touchIdle\(\); \}/);
   expect(bar).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(panelScope\.sheet\.key\(event\)\) \{ event\.accepted = true; return; \}\n\s*if \(event\.key === Qt\.Key_Escape\) \{ Island\.back\(\); return; \}\n\s*if \(panelScope\.keys\.handle/);
-  expect(bar).toMatch(/onShownPanelChanged: \{ panelSeq\+\+; resetPanelDrag\(\); touchIdle\(\); fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
+  expect(bar).toMatch(/onShownPanelChanged: \{ pullGesture\.reset\(\); touchIdle\(\); fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
 });
 
 test('a panel reporting no size yet never collapses the island (the held size stays)', () => {

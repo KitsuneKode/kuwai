@@ -39,6 +39,7 @@ LinkedBar 1.0 LinkedBar.qml
 LiquidRim 1.0 LiquidRim.qml
 ListKeys 1.0 ListKeys.qml
 ListRow 1.0 ListRow.qml
+MeltPull 1.0 MeltPull.qml
 NotchShape 1.0 NotchShape.qml
 OnceLoader 1.0 OnceLoader.qml
 OtpChip 1.0 OtpChip.qml
@@ -47,6 +48,10 @@ PanelSheet 1.0 PanelSheet.qml
 PressKeys 1.0 PressKeys.qml
 Pressable 1.0 Pressable.qml
 ProgressiveImage 1.0 ProgressiveImage.qml
+Pull 1.0 Pull.qml
+PullCatch 1.0 PullCatch.qml
+PullGrip 1.0 PullGrip.qml
+PullHandler 1.0 PullHandler.qml
 QuickIcon 1.0 QuickIcon.qml
 RaisedButton 1.0 RaisedButton.qml
 RestMark 1.0 RestMark.qml

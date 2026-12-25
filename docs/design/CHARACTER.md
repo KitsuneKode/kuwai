@@ -64,13 +64,17 @@ Before these came a paper moth. Hanging upside down from the notch, it looked li
 | Failed, interrupted, out of quota | nothing | nothing |
 
 The hello is one gesture with the notch. The face is out in about 70 ms and settled in 130,
-the tail follows and swings out, and it hangs from the notch's own edge, so it rides along
-when the notch opens. It is gone 150 ms after you leave, and it goes in when a panel opens.
+and it hangs from the notch's own edge, so it rides along when the notch opens. It comes
+out leaning toward the pointer and swings away from it as it lands: the whole figure turns
+about the point where it meets the notch, the body first, the head a moment behind and the
+tail last. The swing is 8.5°, then 4°, 1.8° and 0.8° (`SWING_DEG` 12, a half swing every
+0.2 s), and it is at rest 1.2 s after it set out, when drawing stops. 9° did not read at the
+fox's real size and 16° folded the tail into its chin. It is gone 150 ms after you leave, and it goes in when a panel opens.
 It may hang over the top of a window, because your pointer is at the notch and not there,
 and it never takes a click. It uses up none of the counts above.
 
 While it rests it turns once to a pointer that comes near and flicks an ear, and a fast
-pointer moves its tail. It stays away while the screen is shared (or that is unknown yet),
+pointer sets it swinging again. Asking and finished settle with a trace of the same swing. It stays away while the screen is shared (or that is unknown yet),
 recorded, showing a film or locked, in do not disturb, while Kuu listens or speaks,
 and while a panel, menu, card or dictated words have the island. A moment missed that
 way is not used up. It leans out under the notch when no window is there, otherwise
@@ -92,7 +96,7 @@ reduced motion or the power saver it is a still pose that fades.
 What the drawing has to keep:
 
 - The body is the notch's colour and laps one pixel over the notch's line, so neck and
-  notch are one shape. Around the rest runs the notch's own hairline, without which a
+  notch are one shape. It comes out with the head and reaches it on every frame of a swing. Around the rest runs the notch's own hairline, without which a
   black fox is lost over a black wallpaper.
 - The light one is not a negative: a white fox with ink in its eyes and tail tip, and grey ears.
 - In the light appearance a small flame has no white core; it would eat the colour.

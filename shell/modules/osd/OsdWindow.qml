@@ -48,7 +48,7 @@ PanelWindow {
         if (!cardHover.hovered) linger.restart();
     }
 
-    function dismiss() { linger.stop(); osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; leave.start(); }
+    function dismiss() { linger.stop(); tug.lose(); leave.start(); }
 
     function doStretch(direction) {
         trackScale.origin.x = direction > 0 ? 0 : track.width;
@@ -68,16 +68,24 @@ NumberAnimation {
     id: leave; target: card; property: "reveal"; to: 0; duration: Theme.hudOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
     onFinished: hudState.mapped = false
 }
-Timer { id: linger; interval: 1600; onTriggered: leave.start() }
+Timer { id: linger; interval: 1600; onTriggered: if (tug.held) restart(); else leave.start() }
 
 GlassCard {
     id: card
     property real reveal: 0
-    property real pullY: 0
-    Behavior on pullY { enabled: !cardArea.swiping && !osdWheelSnap.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-    onRevealChanged: if (reveal <= 0.01) pullY = 0
+    onRevealChanged: if (reveal <= 0.01) tug.drop()
+    Pull {
+        id: tug
+        along: "y"
+        whole: win.inIsland ? 34 + (win.cardH - 34) * card.reveal : win.cardH
+        room: Math.max(0, whole - 34)
+        line: Theme.swipeShort
+        onTaken: if (leave.running) { leave.stop(); enter.start(); }
+        onWent: (way, speed) => { fly(win.cardH, Math.max(0, speed)); hudState.dismiss(); }
+    }
+    PullHandler { pull: tug }
     width: win.inIsland ? win.islandW + (win.cardW - win.islandW) * reveal : win.cardW
-    height: Math.max(34, (win.inIsland ? 34 + (win.cardH - 34) * reveal : win.cardH) - Math.max(0, pullY))
+    height: Math.max(34, tug.whole - tug.at)
     radius: win.inIsland ? 14 + (30 - 14) * reveal : height / 2.9
     tint: win.notch ? "transparent" : win.inIsland ? Theme.floatFill : Theme.glassTint
     rimColor: win.notch ? "transparent" : spec.rim
@@ -119,31 +127,7 @@ GlassCard {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        property real pressY: 0
-        property bool flicked: false
-        property bool swiping: false
-        property real wheelSum: 0
-        onPressed: mouse => { pressY = mouse.y; flicked = false; swiping = false; }
-        onPositionChanged: mouse => {
-            if (!pressed || dragging) return;
-            const up = pressY - mouse.y;
-            if (up > 6) {
-                swiping = true;
-                flicked = true;
-                card.pullY = PanelSwipe.pullFor(up, win.cardH - 34);
-            } else if (swiping) {
-                card.pullY = 0;
-            }
-        }
-        onReleased: {
-            if (!swiping) return;
-            swiping = false;
-            if (card.pullY >= 24) hudState.dismiss();
-            else card.pullY = 0;
-        }
-        onCanceled: { swiping = false; card.pullY = 0; }
         onClicked: mouse => {
-            if (flicked) return;
             if (mouse.button === Qt.RightButton) hudState.dismiss();
             else osd.openPage();
         }
@@ -155,19 +139,8 @@ GlassCard {
             if (!osd.showTrack) {
                 const devType = wheel.device ? wheel.device.type : 0;
                 const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
-                if (!touch) return;
-                const phased = wheel.phase !== Qt.NoScrollPhase;
-                const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
-                if (up === 0) return;
-                wheelSum = Math.max(0, wheelSum + up);
-                if (wheelSum > 0) {
-                    card.pullY = PanelSwipe.pullFor(wheelSum, win.cardH - 34);
-                    if (wheelSum >= 28) { wheelSum = 0; osdWheelSnap.stop(); hudState.dismiss(); }
-                    else osdWheelSnap.restart();
-                } else {
-                    osdWheelSnap.stop();
-                    card.pullY = 0;
-                }
+                const up = touch ? PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, wheel.phase !== Qt.NoScrollPhase, true) : 0;
+                if (up !== 0) tug.wheel(up);
                 return;
             }
             const d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : -wheel.angleDelta.x;
@@ -177,7 +150,6 @@ GlassCard {
                 wheelAcc -= wheelAcc > 0 ? 120 : -120;
             }
         }
-        Timer { id: osdWheelSnap; interval: 80; onTriggered: { cardArea.wheelSum = 0; if (!cardArea.swiping) card.pullY = 0; } }
     }
 
     Rectangle {

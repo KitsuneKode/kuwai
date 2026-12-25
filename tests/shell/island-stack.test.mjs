@@ -206,24 +206,19 @@ describe("a shared turn for left, right and the narrow fallback", () => {
 });
 
 
-test("a pill resets live springs on reveal and skips partially destroyed springs", () => {
+test("a pill shown again starts at rest, and not while its parts are still being made", () => {
     const calls = [];
-    const spring = key => ({ alive: true, target: 7, snap(n) { calls.push([key, n]); } });
     const state = functions("shell/modules/island/SplitPill.qml", ["resetOnReveal"], {
-        out: false, wv: { alive: true }, pull: spring("y"), swipeX: spring("x")
+        out: false, wv: null, tug: { drop() { calls.push("pull"); } }
     });
     state.resetOnReveal();
     expect(calls).toEqual([]);
-    state.wv.settle = () => calls.push("width");
-    state.pull.alive = false;
+    state.wv = { alive: true, settle: () => calls.push("width") };
     state.resetOnReveal();
-    expect(calls).toEqual([]);
-    state.pull.alive = true;
-    state.resetOnReveal();
-    expect(calls).toEqual(["width", ["y", 0], ["x", 0]]);
+    expect(calls).toEqual(["width", "pull"]);
     state.out = true;
     state.resetOnReveal();
-    expect([state.pull.target, state.swipeX.target, calls.length]).toEqual([0, 0, 3]);
-    state.swipeX = null;
+    expect(calls).toEqual(["width", "pull", "pull"]);
+    state.tug = null;
     expect(() => state.resetOnReveal()).not.toThrow();
 });
