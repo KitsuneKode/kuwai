@@ -207,8 +207,7 @@ Item {
                 onTriggered: causticInk.time += frameTime
             }
         }
-        // Shade where the words sit: the clock at the top, you at the
-        // bottom; all of it, a touch, when asking.
+        // Shade where the words sit: the face's own dim, more at the bottom.
         Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, view.dimmed) }
         Rectangle {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -218,7 +217,6 @@ Item {
                 GradientStop { position: 1; color: Qt.rgba(0, 0, 0, view.bottomShade) }
             }
         }
-        Rectangle { anchors.fill: parent; color: Qt.rgba(0.03, 0.02, 0.03, 0.38 * view.f) }
         ClockGround {
             id: topGround
             anchors.fill: parent

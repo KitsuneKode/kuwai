@@ -368,7 +368,7 @@ Column {
                         textFormat: Text.PlainText
                         size: Theme.tBody
                         font.italic: stack.isCode(card.item)
-                        color: Qt.rgba(1, 1, 1, stack.isCode(card.item) ? 0.55 : 0.78)
+                        color: Qt.rgba(1, 1, 1, stack.isCode(card.item) ? 0.7 : 0.78)
                     }
                     Row {
                         id: statusRow
