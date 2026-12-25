@@ -11,6 +11,7 @@ Pull {
     property real cut: 1
     readonly property real tall: rest + (whole - rest) * cut - at
     readonly property bool leaving: !open && cut < 1 && melt.value > 0.01
+    readonly property bool loose: leaving || (open && melt.value > 0.01 && !melt.settled)
     signal closed()
     signal reopened()
 

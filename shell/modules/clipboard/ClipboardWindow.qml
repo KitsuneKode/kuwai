@@ -257,6 +257,7 @@ PanelWindow {
             sourceComponent: QuickLook { panel: win.panel }
             onLoaded: panel.quickLook = item
         }
+        PullCatch { pull: win.pull }
         PullGrip {
             id: clipGrabber
             z: 50

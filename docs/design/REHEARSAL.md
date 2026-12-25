@@ -279,9 +279,10 @@ Every swipe in the shell is `components/SwipeAway` (the notch's list, the
 centre, agents, T3, the lock screen's cards), so these checks cover them all.
 The checks were proven by breaking the swipe eight ways and watching each one
 fail; when you add a check, break the thing it guards and see it fail first.
-A new drag is built on `Spring` (interruptible, keeps its velocity), `Fling`
-(the pointer's speed over the last 100 ms) and `Theme.swipeDamp` (resistance
-past an edge), never on a fixed-length animation.
+Everything else that is pulled is `components/Pull` with a `PullHandler`
+(`MeltPull` for a sheet that grows out of the bar), checked in the same run:
+1:1, resistance, distance, flick, flick back, Escape, a lost pointer, and caught
+on the way in and out. A new drag uses it, never a fixed-length animation.
 
 ## The capsules beside the notch
 

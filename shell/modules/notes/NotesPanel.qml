@@ -772,6 +772,7 @@ Scope {
                         }
                     }
 
+                    PullCatch { pull: tug }
                     PullGrip {
                         z: 50
                         pull: tug

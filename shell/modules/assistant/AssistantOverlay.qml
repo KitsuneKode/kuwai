@@ -301,6 +301,7 @@ Scope {
                         wheel.accepted = touch && mine && (up === 0 ? tug.held : tug.wheel(up));
                     }
                 }
+                PullCatch { pull: tug }
                 PullGrip {
                     z: 60
                     pull: tug

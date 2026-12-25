@@ -146,10 +146,10 @@ or use a ≤ `colorMs` colour/opacity change. Motion is never the sole indicator
   - *Search results* snap instantaneously with zero per-keystroke choreography.
 - **Stagger** is reserved for rare ceremonies (What's new, first run): `handoffMs` steps, ≤ 4
   items, first entry only — never on routine lists, never on re-filtering.
-- **Gestures:** track 1:1 (`spring.snap` in `DragHandler.onTranslationChanged`), sample release
-  velocity with `Fling`, seed the release spring with that velocity, and derive linked fades from
-  position. Dismiss on `Theme.swipeThreshold` or `Theme.swipeFlick`; damp wrong-way drag with
-  `Theme.swipeDamp` (models: `NotifCard.qml`, `IslandBar.qml`).
+- **Gestures:** use `Pull` with a `PullHandler` or `PullGrip` (`MeltPull` and `PullCatch` for a sheet
+  that grows out of the bar): it tracks 1:1 from where the surface is, decides, and springs at the
+  release speed. Derive linked fades from its position. Never take the keyboard while held: Hyprland
+  lets go of the mouse button (models: `NotifCard.qml`, `IslandPull.qml`, `NotesPanel.qml`).
 
 ## 7. Cost: 0 % CPU at Rest
 

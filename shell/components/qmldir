@@ -50,6 +50,7 @@ PressKeys 1.0 PressKeys.qml
 Pressable 1.0 Pressable.qml
 ProgressiveImage 1.0 ProgressiveImage.qml
 Pull 1.0 Pull.qml
+PullCatch 1.0 PullCatch.qml
 PullGrip 1.0 PullGrip.qml
 PullHandler 1.0 PullHandler.qml
 QuickIcon 1.0 QuickIcon.qml
