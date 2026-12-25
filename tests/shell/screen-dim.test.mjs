@@ -31,7 +31,7 @@ describe("the dim level never reaches black", () => {
   });
   test("labels", () => {
     expect(D.label(false, 70)).toBe("Off");
-    expect(D.label(true, 70)).toBe("70 %");
+    expect(D.label(true, 70)).toBe("70%");
   });
 });
 
@@ -70,9 +70,9 @@ describe("a held preset keeps light neutral and the dim choice for later", () =>
     expect(D.planArgs({ temperature: 3000, on: true, level: 60, held: false })).toEqual(D.planArgs({ temperature: 3000, on: true, level: 60 }));
   });
   test("the label says it's held and what comes back", () => {
-    expect(D.heldLabel(true, true, 70)).toBe("Held · 70 %");
+    expect(D.heldLabel(true, true, 70)).toBe("Held · 70%");
     expect(D.heldLabel(true, false, 70)).toBe("Held");
-    expect(D.heldLabel(false, true, 70)).toBe("70 %");
+    expect(D.heldLabel(false, true, 70)).toBe("70%");
   });
 });
 

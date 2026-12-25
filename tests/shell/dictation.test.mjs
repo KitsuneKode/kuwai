@@ -94,7 +94,7 @@ describe("learning, speed and reliability", () => {
     expect(D.ms(-1)).toBe("");
     expect(D.speed({ n: 48, p50: 610, p90: 1180 })).toEqual({ value: "610 ms", detail: "Half of takes within 610 ms, nine in ten within 1.2 s, over the last 48 takes" });
     expect(D.speed(null).detail).toBe("Measured after a few dictations");
-    expect(D.delivered({ n: 100, rate: 0.97 })).toEqual({ value: "97 %", detail: "97 of the last 100 takes reached their field" });
+    expect(D.delivered({ n: 100, rate: 0.97 })).toEqual({ value: "97%", detail: "97 of the last 100 takes reached their field" });
     expect(D.delivered(null).value).toBe("");
   });
 });

@@ -732,7 +732,7 @@ export function policyLine(row) {
 
 /** @returns {{ id: string, label: string }[]} */
 export function limitChoices() {
-    return LIMITS.map(v => ({ id: String(v), label: v ? Math.round(v * 100) + " %" : "None" }));
+    return LIMITS.map(v => ({ id: String(v), label: v ? Math.round(v * 100) + "%" : "None" }));
 }
 
 /** @param {{ name: string, present: boolean, seen: number }} row @param {string} playing @param {number} now @returns {string} */

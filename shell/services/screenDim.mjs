@@ -65,11 +65,11 @@ export function argv(plan) {
 
 /** @param {boolean} on @param {unknown} level @returns {string} */
 export function label(on, level) {
-    return on ? clampLevel(level) + " %" : "Off";
+    return on ? clampLevel(level) + "%" : "Off";
 }
 
 /** @param {boolean} held @param {boolean} on @param {unknown} level @returns {string} */
 export function heldLabel(held, on, level) {
     if (!held) return label(on, level);
-    return on ? "Held · " + clampLevel(level) + " %" : "Held";
+    return on ? "Held · " + clampLevel(level) + "%" : "Held";
 }

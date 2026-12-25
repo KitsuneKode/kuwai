@@ -1505,9 +1505,9 @@
       "default": false,
       "section": "displays",
       "label": "Dim below the backlight",
-      "detail": "Lowers the screen below its dimmest backlight, never under 55 %, so a bright page at night doesn't flash",
+      "detail": "Lowers the screen below its dimmest backlight, never under 55%, so a bright page at night doesn't flash",
       "group": "Brightness",
-      "searchTerms": "dim the screen lowers the screen below its dimmest backlight, never under 55 %, so a bright page at night doesn't flash screen night gamma flashbang dark dimmer",
+      "searchTerms": "dim the screen lowers the screen below its dimmest backlight, never under 55%, so a bright page at night doesn't flash screen night gamma flashbang dark dimmer",
       "requires": [],
       "restartScope": "live"
     },

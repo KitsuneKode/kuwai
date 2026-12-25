@@ -542,7 +542,7 @@ FocusScope {
                     key: "textScale"
                     label: "Text size"; detail: "Every label in the shell"
                     Segmented {
-                        options: [{ id: "1", label: "100 %" }, { id: "1.1", label: "110 %" }, { id: "1.2", label: "120 %" }, { id: "1.5", label: "150 %" }, { id: "2", label: "200 %" }]
+                        options: [{ id: "1", label: "100%" }, { id: "1.1", label: "110%" }, { id: "1.2", label: "120%" }, { id: "1.5", label: "150%" }, { id: "2", label: "200%" }]
                         current: String(Settings.textScale)
                         onPicked: id => Settings.set("textScale", Number(id))
                     }

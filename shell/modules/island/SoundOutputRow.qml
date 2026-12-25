@@ -20,9 +20,9 @@ Column {
     readonly property bool isPlaying: item.present && item.name === playing
     readonly property string iconName: item.icon || O.deviceIcon(item.form)
     readonly property string line: O.rowLine(item, playing, now, route)
-    readonly property string volumeLine: item.limit > 0 && item.volume !== null ? "At " + Math.round(item.volume * 100) + " %, never above " + Math.round(item.limit * 100) + " %"
-                                       : item.volume !== null ? (item.present ? "At " : "Left at ") + Math.round(item.volume * 100) + " %" : "Not played yet"
-    readonly property string startedLine: item.started !== null ? "Started at " + Math.round(item.started * 100) + " % the first time it appeared" : ""
+    readonly property string volumeLine: item.limit > 0 && item.volume !== null ? "At " + Math.round(item.volume * 100) + "%, never above " + Math.round(item.limit * 100) + "%"
+                                       : item.volume !== null ? (item.present ? "At " : "Left at ") + Math.round(item.volume * 100) + "%" : "Not played yet"
+    readonly property string startedLine: item.started !== null ? "Started at " + Math.round(item.started * 100) + "% the first time it appeared" : ""
     readonly property var usbDiag: {
         if (item.present || item.kind !== "usb") return null;
         const key = Qt.md5(O.usbBase(item.name));
