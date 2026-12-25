@@ -50,8 +50,8 @@ What kuwai looks for, why, and what it leaves alone. The rules are one file, [kn
 | --- | --- |
 | Processor microcode, graphics drivers, fingerprint reader, power profiles, Wi-Fi country, monitor brightness | The full installer |
 | Video decoding on Intel from Broadwell on, AMD and NVIDIA | `kuwai doctor` |
-| Battery charge limit | Settings → Power & Idle, where the kernel offers one |
-| Scale, 120 Hz and faster, HDR | Settings → Display, read from the screen itself |
+| Battery charge limit | The battery view and Power, on Lenovo laptops with conservation mode only |
+| Scale, 120 Hz and faster, HDR | kuwai's display settings, not these rules |
 | Lid and docks | kuwai's own lid rules |
 
 ## Left out, and why
@@ -65,7 +65,8 @@ What kuwai looks for, why, and what it leaves alone. The rules are one file, [kn
 | Apple-style keyboards such as Keychron | The kernel knows them by name and gives F1 to F12 first |
 | Motorcomm YT6801 network, keyboards of 2015 to 2017 MacBooks | Drivers are in the kernel Arch ships (`dwmac_motorcomm`, `applespi`) |
 | Framework laptops | Firmware updates come through `kuwai firmware`. The remaining reports are about single modules |
-| ThinkPads | Charge limits and the TrackPoint work. The touchpad has a rule of its own |
+| ThinkPads | Only the touchpad has a rule. We found no other problem with a source |
+| Charge limits on other laptops, such as ThinkPad, ASUS and Framework | A missing feature, not a fault. kuwai's switch would have to learn the kernel's general limit. It is on [the open list](OPEN.md) |
 | Dell XPS touchpad that vibrates | The driver package is Omarchy's own, not Arch's |
 | AMD screens that freeze for a moment | The [option that helps](https://wiki.archlinux.org/title/AMDGPU) turns off a power saving of every AMD laptop, and nothing shows which ones need it |
 | Realtek Wi-Fi drops (`rtw89`) | The reports are from 2023 and about a driver outside the kernel |
