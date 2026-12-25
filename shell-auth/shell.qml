@@ -83,7 +83,7 @@ ShellRoot {
     }
     readonly property string ctlBin: Theme.pinnedRoot
         ? "/usr/local/share/kuwai/shell-auth/kuwai-auth-ctl"
-        : decodeURIComponent(String(Qt.resolvedUrl("../bin/kuwai-auth-ctl")).replace(/^file:\/\//, ""))
+        : Quickshell.shellDir + "/../bin/kuwai-auth-ctl"
     property string myPid: ""
     property int ctlBackoffMs: 1000
     Timer {
