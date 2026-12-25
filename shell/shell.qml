@@ -120,6 +120,30 @@ ShellRoot {
         _fontSyncSig = _wantFontSig;
         Apps.run([Paths.bin + "/kuwai-fonts", "apply"]);
     }
+    property bool launcherMet: false
+    Connections {
+        target: Island
+        function onPanelChanged() {
+            if (Island.panel === "") return;
+            launcherAhead.active = false;
+            if (Island.panel === "launcher") shellRoot.launcherMet = true;
+        }
+    }
+    Timer {
+        interval: Hygiene.LAUNCHER_READY_MS
+        repeat: true
+        running: !shellRoot.launcherMet
+        onTriggered: if (Hygiene.launcherDue({ panel: Island.panel, away: shellRoot.sessionAway, met: shellRoot.launcherMet })) launcherAhead.loading = true
+    }
+    LazyLoader {
+        id: launcherAhead
+        onItemChanged: {
+            if (!item) return;
+            shellRoot.launcherMet = true;
+            Qt.callLater(() => { launcherAhead.active = false; });
+        }
+        LauncherPanel {}
+    }
     Process {
         id: reaper
         command: [Paths.bin + "/kuwai-reap"]

@@ -82,6 +82,8 @@ is listed here.
   password. After you have used it, the prompt starts afresh the next time you lock.
 - Bluetooth pairing waits with 6 MB instead of 16. A request the device takes back at once
   no longer shows.
+- The first search after you log in opens as fast as the ones after it. kuwai gets it ready
+  in the background 40 seconds after the start.
 
 ### The fox says hello
 - Reach the notch with the pointer and the fox looks out on the other side, swings once and
