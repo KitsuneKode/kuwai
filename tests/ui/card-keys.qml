@@ -51,6 +51,17 @@ ShellRoot {
                 ["First", "Second"].map((title, index) => ({id:"p"+index, title, actionId:"reviewProject", holdId:"trashProject"}))})
             onIntent: scene.answered = "unexpected hold"
         }
+        Loader {
+            id: asks
+            active: false
+            sourceComponent: ActConfirmCard {
+                width: 480; height: implicitHeight
+                keyboard: true
+                prompt: ({ id: "short", principal: "agent:claude", targets: [scene.step(1)] })
+                onAnswer: (id, allow) => scene.answered = id + ":" + allow
+            }
+        }
+        function step(n) { return { target: "Private desktop k3p7", summary: "Press", ref: "button " + n, confirmText: "Once within 30 seconds. No automatic undo." }; }
         TestCase { id: t; name: "CardKeys"; when: false }
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
         Timer {
@@ -126,6 +137,30 @@ ShellRoot {
                 t.keyRelease(Qt.Key_Delete);
                 if (pressed.keyHolding || projects.activeHold || scene.answered === "unexpected hold")
                     return scene.fail("The original project hold survived selection change");
+                projects.visible = false;
+                asks.active = true;
+                const confirm = asks.item;
+                t.wait(Theme.settleMs + 100);
+                confirm.respond(true);
+                if (scene.answered !== "short:true") return scene.fail("Allow did not allow a request that is all on screen: " + scene.answered);
+                scene.answered = "";
+                confirm.prompt = { id: "long", principal: "agent:claude", targets: Array.from({ length: 12 }, (_, i) => scene.step(i + 1)) };
+                t.wait(Theme.settleMs + 100);
+                if (confirm.seen) return scene.fail("Twelve steps count as seen before anyone scrolled");
+                confirm.respond(true);
+                if (scene.answered) return scene.fail("Allow answered for steps nobody had seen");
+                for (let i = 0; i < 20 && !confirm.seen; i++) confirm.respond(true);
+                if (!confirm.seen || scene.answered) return scene.fail("Allow did not walk to the last step first: " + scene.answered);
+                confirm.respond(true);
+                if (scene.answered) return scene.fail("The press that showed the last step also allowed it");
+                t.wait(Theme.settleMs + 100);
+                confirm.respond(true);
+                if (scene.answered !== "long:true") return scene.fail("Allow did not allow a request that was read: " + scene.answered);
+                confirm.prompt = { id: "refuse", principal: "agent:claude", targets: Array.from({ length: 12 }, (_, i) => scene.step(i + 1)) };
+                t.wait(100);
+                if (confirm.seen) return scene.fail("A new request started as seen");
+                confirm.respond(false);
+                if (scene.answered !== "refuse:false") return scene.fail("Deny did not answer at once: " + scene.answered);
                 console.log("UI_SMOKE_CAPTURED");
                 Qt.quit();
             }

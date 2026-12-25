@@ -26,6 +26,8 @@ is listed here.
 - A button that worked no longer counts as a failure. Three of them used to pause the
   agent's permission, so it couldn't even add up on a calculator.
 - Codex can see the pictures of its desktop. It never could.
+- You can only allow a long request after its last step was on the screen. Until then the
+  button says **See the rest**. Denying works at once.
 - The answer says what was done, what wasn't and when kuwai can't tell. The same request
   sent twice does nothing the second time.
 

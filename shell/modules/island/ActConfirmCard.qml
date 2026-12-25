@@ -8,6 +8,8 @@ FocusScope {
     id: card
     required property var prompt
     property bool keyboard: false
+    property real furthest: 0
+    readonly property bool seen: furthest >= review.contentHeight - 1
     signal answer(string id, bool allow)
     implicitWidth: Theme.cardW
     implicitHeight: content.implicitHeight + Theme.s4 * 2
@@ -17,16 +19,20 @@ FocusScope {
 
     onPromptChanged: {
         review.contentY = 0;
+        furthest = review.height;
         ready.restart();
     }
     Timer { id: ready; interval: Theme.settleMs; running: true }
+    onSeenChanged: if (seen) ready.restart()
+    function scroll(by) { review.contentY = Math.max(0, Math.min(review.contentHeight - review.height, review.contentY + by)); }
     function respond(allow) {
+        if (allow && !seen) { scroll(review.height - Theme.sp(Theme.s5)); return; }
         if (prompt && (!allow || !ready.running)) card.answer(prompt.id, allow);
     }
     Shortcut { sequences: ["Y", "Return", "Enter"]; enabled: card.keyboard; autoRepeat: false; onActivated: card.respond(true) }
     Shortcut { sequences: ["N", "Esc"]; enabled: card.keyboard; autoRepeat: false; onActivated: card.respond(false) }
-    Shortcut { sequence: "Down"; enabled: card.keyboard; onActivated: review.contentY = Math.max(0, Math.min(review.contentHeight - review.height, review.contentY + Theme.sp(Theme.s5))) }
-    Shortcut { sequence: "Up"; enabled: card.keyboard; onActivated: review.contentY = Math.max(0, review.contentY - Theme.sp(Theme.s5)) }
+    Shortcut { sequence: "Down"; enabled: card.keyboard; onActivated: card.scroll(Theme.sp(Theme.s5)) }
+    Shortcut { sequence: "Up"; enabled: card.keyboard; onActivated: card.scroll(-Theme.sp(Theme.s5)) }
 
     GlassCard { anchors.fill: parent; level: "menu"; radius: Theme.r4 }
     Column {
@@ -47,6 +53,8 @@ FocusScope {
             contentHeight: details.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            onContentYChanged: card.furthest = Math.max(card.furthest, contentY + height)
+            onHeightChanged: card.furthest = Math.max(card.furthest, contentY + height)
             Column {
                 id: details
                 width: review.width - Theme.s3
@@ -93,7 +101,7 @@ FocusScope {
             wrapMode: Text.Wrap
             size: Theme.tCaption
             color: Theme.textSecondary
-            text: card.keyboard ? "Enter to allow · Esc to deny" : KeyBinds.chordFor("SUPER+CTRL+RETURN") + " to use the keyboard"
+            text: card.keyboard ? (card.seen ? "Enter to allow · Esc to deny" : "Enter to see the rest · Esc to deny") : KeyBinds.chordFor("SUPER+CTRL+RETURN") + " to use the keyboard"
         }
         Row {
             width: parent.width
@@ -107,10 +115,10 @@ FocusScope {
             }
             Ui.Button {
                 width: (parent.width - Theme.s2) / 2
-                text: "Allow · Y"
-                Accessible.name: "Allow request"
+                text: card.seen ? "Allow · Y" : "See the rest · Y"
+                Accessible.name: card.seen ? "Allow request" : "See the rest of the request"
                 agentHidden: true
-                kind: "primary"
+                kind: card.seen ? "primary" : "secondary"
                 onClicked: card.respond(true)
             }
         }
