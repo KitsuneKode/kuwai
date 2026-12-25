@@ -78,6 +78,10 @@ is listed here.
   no longer needs `python-gobject`.
 - The helper behind GitHub and Gmail notices starts at 11 MB instead of 20, and the
   password prompt on NVIDIA at 23 instead of 34.
+- The password prompt's two helpers, 6 MB each, run only while something asks for your
+  password. After you have used it, the prompt starts afresh the next time you lock.
+- Bluetooth pairing waits with 6 MB instead of 16. A request the device takes back at once
+  no longer shows.
 
 ### The fox says hello
 - Reach the notch with the pointer and the fox looks out on the other side, swings once and

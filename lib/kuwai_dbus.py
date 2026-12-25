@@ -13,7 +13,21 @@ BUS = "org.freedesktop.DBus"
 LARGEST = 128 * 1024 * 1024
 CALL, RETURN, ERROR, SIGNAL = 1, 2, 3, 4
 NO_REPLY = 1
-FIELDS = {1: "path", 2: "interface", 3: "member", 5: "reply_to", 7: "sender", 8: "signature"}
+FIELDS = {1: "path", 2: "interface", 3: "member", 4: "error", 5: "reply_to", 7: "sender", 8: "signature"}
+
+NUMBERS = {"y": ("B", 1), "b": ("I", 4), "n": ("h", 2), "q": ("H", 2), "i": ("i", 4), "u": ("I", 4), "h": ("I", 4), "x": ("q", 8), "t": ("Q", 8), "d": ("d", 8)}
+ALIGN = {**{kind: size for kind, (_, size) in NUMBERS.items()}, "(": 8, "{": 8, "v": 1, "g": 1}
+
+
+def whole(signature: str, at: int) -> int:
+    while signature[at] == "a":
+        at += 1
+    depth = 0
+    while True:
+        depth += (signature[at] in "({") - (signature[at] in ")}")
+        at += 1
+        if not depth:
+            return at
 
 
 class Out:
@@ -84,6 +98,41 @@ class In:
 
     def values(self, signature: str) -> list:
         return [self.s() if kind in "so" else self.u() for kind in signature]
+
+    def any(self, signature: str) -> list:
+        out, at = [], 0
+        while at < len(signature):
+            end = whole(signature, at)
+            out.append(self.one(signature[at:end]))
+            at = end
+        return out
+
+    def one(self, kind: str) -> object:
+        first = kind[0]
+        if first in "so":
+            return self.s()
+        if first == "g":
+            return self.g()
+        if first == "v":
+            (value,) = self.any(self.g())
+            return value
+        if first == "a":
+            size = self.u()
+            self.pad(ALIGN.get(kind[1], 4))
+            end, items = self.at + size, []
+            if end > len(self.data):
+                raise ValueError("a list longer than its message")
+            while self.at < end:
+                items.append(self.one(kind[1:]))
+            return dict(items) if kind[1] == "{" else items
+        if first in "({":
+            self.pad(8)
+            return self.any(kind[1:-1])
+        code, size = NUMBERS[first]
+        self.pad(size)
+        (value,) = struct.unpack_from(self.order + code, self.data, self.at)
+        self.at += size
+        return value
 
 
 def pack(kind: int, serial: int, fields: list[tuple[int, str, object]], body: bytes = b"", flags: int = 0) -> bytes:
@@ -159,8 +208,8 @@ def reach(address: str) -> socket.socket:
 
 
 class Bus:
-    def __init__(self) -> None:
-        address = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or f"unix:path={os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'}/bus"
+    def __init__(self, address: str = "") -> None:
+        address = address or os.environ.get("DBUS_SESSION_BUS_ADDRESS") or f"unix:path={os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'}/bus"
         self.sock = reach(address)
         self.serial = 0
         self.held = bytearray()
@@ -169,14 +218,14 @@ class Bus:
             self.more()
         line, _, rest = bytes(self.held).partition(b"\r\n")
         if not line.startswith(b"OK "):
-            raise ConnectionError("the session bus refused this user")
+            raise ConnectionError("the bus refused this user")
         self.held = bytearray(rest)
         self.sock.sendall(b"BEGIN\r\n")
 
     def more(self) -> None:
         got = self.sock.recv(65536)
         if not got:
-            raise ConnectionError("the session bus closed")
+            raise ConnectionError("the bus closed")
         self.held += got
 
     def send(self, kind: int, fields: list[tuple[int, str, object]], signature: str = "", body: bytes = b"", flags: int = 0) -> int:
@@ -210,5 +259,5 @@ class Bus:
                 self.more()
             elif msg.get("reply_to") == serial:
                 if msg["kind"] == ERROR:
-                    raise ConnectionError("the session bus said no")
+                    raise ConnectionError("the bus said no")
                 return msg
