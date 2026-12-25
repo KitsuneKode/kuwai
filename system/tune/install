@@ -3,7 +3,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT=""; DRY=0; TRUST=0; MODE=install; REBUILD=1; ONLY=""; SKIP=""
 ALL="sysctl thp mglru zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session zswap audio-rt wifi-latency shutdown journal"
-OPTIN="hibernate session-noswap agent-limits"
+OPTIN="hibernate session-noswap agent-limits battery-limit"
 
 usage() {
     echo "usage: sudo /usr/local/lib/kuwai/current/system/tune/install [--list] [--only a,b] [--skip a,b] [--undo] [--dry-run] [--no-initramfs] [--trust-clone] [--root DIR]
@@ -34,6 +34,7 @@ usage() {
     hibernate    suspend-then-hibernate on battery, plain sleep on the charger (needs swap >= RAM)
     session-noswap  the shell and session.slice never swap, capped so a leak is ended, not pinned
     agent-limits    cap agent and batch slices in memory and swap so swarms never starve the desktop
+    battery-limit   the battery stops charging at 80%, set again at every start and after sleep
   --list          says which parts apply here and which are installed
   --only, --skip  a comma-separated list of the parts above
   --undo          removes what this installed (a file changed since is left, and named)
@@ -122,6 +123,7 @@ files_of() {
         zswap) echo etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf etc/tmpfiles.d/kuwai-zswap.conf etc/sysctl.d/95-kuwai-zswap.conf usr/local/lib/kuwai/swappiness etc/systemd/system/kuwai-swappiness.service ;;
         session-noswap) echo etc/systemd/user/session.slice.d/20-kuwai-noswap.conf etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf ;;
         agent-limits) echo etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf etc/systemd/user/app-batch.slice.d/20-kuwai-limits.conf ;;
+        battery-limit) echo usr/local/lib/kuwai/battery-limit etc/systemd/system/kuwai-battery-limit.service ;;
         audio-rt) echo etc/pipewire/client.conf.d/50-kuwai-rtkit.conf etc/pipewire/jack.conf.d/50-kuwai-rtkit.conf ;;
         wifi-latency) echo etc/NetworkManager/conf.d/60-kuwai-wifi-powersave.conf ;;
         shutdown) echo etc/systemd/system.conf.d/10-kuwai-shutdown.conf etc/systemd/user.conf.d/10-kuwai-shutdown.conf ;;
@@ -136,6 +138,7 @@ units_of() {
         thermald) printf '%s\n' "enable thermald.service" ;;
         nvidia-rtd3) printf '%s\n' "enable kuwai-nvidia-rtd3.service" ;;
         zswap) printf '%s\n' "enable kuwai-swappiness.service" ;;
+        battery-limit) printf '%s\n' "enable kuwai-battery-limit.service" ;;
     esac
 }
 
@@ -163,6 +166,7 @@ applies() {
         zswap) [ -d "$ROOT/sys/module/zswap" ] && swap_holds_ram ;;
         audio-rt) [ -e "$ROOT/usr/bin/pipewire" ] ;;
         wifi-latency) [ -e "$ROOT/usr/bin/NetworkManager" ] ;;
+        battery-limit) compgen -G "$ROOT/sys/class/power_supply/*/charge_control_end_threshold" >/dev/null ;;
         hibernate) [ -e "$ROOT/sys/power/disk" ] && swap_holds_ram ;;
         *) return 0 ;;
     esac
@@ -398,6 +402,7 @@ if [ $MODE = undo ]; then
             thermald) unsvc "enable thermald.service" ;;
             nvidia-rtd3) unsvc "enable kuwai-nvidia-rtd3.service" ;;
             zswap) unsvc "enable kuwai-swappiness.service" ;;
+            battery-limit) unsvc "enable kuwai-battery-limit.service" ;;
         esac
         if [ "$p" = wait-online ]; then
             if recorded "mask NetworkManager-wait-online.service"; then
@@ -424,6 +429,7 @@ if [ $MODE = undo ]; then
             session|session-noswap|agent-limits|shutdown|zswap) live systemctl daemon-reload || true ;;
             resolved) live systemctl try-reload-or-restart systemd-resolved || true ;;
             wifi-latency) live systemctl reload NetworkManager || true ;;
+            battery-limit) live systemctl daemon-reload || true; say "battery-limit: the battery keeps its limit now; turn it off in the Power panel" ;;
             journal) live systemctl try-reload-or-restart systemd-journald || true ;;
         esac
     done
@@ -499,6 +505,10 @@ for p in $ALL $OPTIN; do
             later+=("session-noswap: run 'systemctl --user daemon-reload'; then 'systemctl --user show session.slice kuwai-shell.service -p MemorySwapMax -p MemoryHigh -p MemoryMax' shows the limits") ;;
         agent-limits)
             later+=("agent-limits: run 'systemctl --user daemon-reload'; agent and batch slices now cap memory and swap") ;;
+        battery-limit)
+            live systemctl daemon-reload
+            svc enable kuwai-battery-limit.service
+            later+=("battery-limit: set at every start and after sleep; turning it off in the Power panel lasts until then") ;;
         audio-rt)
             later+=("audio-rt: PipeWire and JACK clients read it when they next start") ;;
         wifi-latency)

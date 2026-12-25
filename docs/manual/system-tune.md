@@ -16,6 +16,7 @@ your account can change.
 | `zswap` | Compresses pages before writing to disk swap. Its later configuration disables zram when both parts are installed. Check for disk swap first. | next boot |
 | `mglru` | Protects the most recent second of memory use on supported kernels. Under severe pressure it can trigger the [out-of-memory killer](https://docs.kernel.org/admin-guide/mm/multigen_lru.html) earlier. | at once |
 | `agent-limits` | Optional limits on memory and swap for builds and agents. Busy jobs can slow down or be stopped. | opt-in |
+| `battery-limit` | The battery stops charging at 80%, set again at every start and after sleep, for [laptops that forget it](hardware.md#stop-charging-at-80). | opt-in, at once |
 | `wifi-latency` | Disables Wi-Fi power saving on NetworkManager links. Can cost battery life. | next connection |
 | `journal` | Limits the system journal to 200 MiB. Older logs expire earlier. | at once |
 | `oomd` | When memory thrashing stalls the desktop, systemd-oomd ends the app causing it; apps kuwai opens are the only candidates, never Hyprland or the shell | at once |

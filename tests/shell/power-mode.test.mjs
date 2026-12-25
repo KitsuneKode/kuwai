@@ -131,6 +131,19 @@ test('the 80% charge limit is read from the helper, and only shown when the hard
   expect(P.limitDetail({ supported: true, enabled: false, once: false })).toBe('Charges to 100%');
 });
 
+test('the charge limit says what the computer kept, and no number where it gives none', () => {
+  const read = o => P.limitStatus(JSON.stringify({ supported: true, enabled: true, once: false, ...o }));
+  expect(P.limitDetail(read({}), true)).toBe('Stops at 80%. Plug in to top up.');
+  expect(P.limitDetail(read({ at: 60 }))).toBe('Stops at 60% to keep the battery healthy');
+  expect([P.limitTitle(read({ at: 80 })), P.limitTitle(read({ at: 60 })), P.limitTitle(read({ at: 0 }))]).toEqual(['Limit charge to 80%', 'Limit charge', 'Limit charge']);
+  expect([P.limitMark(read({})), P.limitMark(read({ at: 60 })), P.limitMark(read({ at: 0 })), P.limitMark(read({ enabled: false }))]).toEqual([0.8, 0.6, -1, -1]);
+  expect(P.limitDetail(read({ at: 0 }))).toBe('Stops before it is full to keep the battery healthy');
+  expect(P.limitDetail(read({ at: 0, enabled: false, once: true }))).toBe('Charging to full this time, then back to the limit');
+  expect(P.limitDetail(read({ enabled: false, note: 'forgotten' }))).toMatch(/off again/);
+  expect(P.limitDetail(read({ enabled: false, note: 'partly' }))).toMatch(/Only one battery/);
+  expect(read({ at: 'x', note: '<b>' })).toEqual({ supported: true, enabled: true, once: false });
+});
+
 test('integrated graphics names come from the login record', () => {
   const g = P.gpuSession('primary=amd\nprofile=battery\nigpu=amd\nnvidia_pci=0000:01:00.0');
   expect(g.integrated).toBe('amd');

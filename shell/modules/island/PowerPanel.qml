@@ -450,7 +450,7 @@ FocusScope {
             id: limitText
             anchors { left: limitIcon.right; leftMargin: Theme.s3; right: limitSwitch.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
             spacing: 1
-            Label { width: parent.width; wrapMode: Text.Wrap; text: Tr.t("Limit charge to 80%"); size: Theme.tBody; weight: Theme.wMedium }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: Tr.t(Battery.limitTitle); size: Theme.tBody; weight: Theme.wMedium }
             Label { width: parent.width; wrapMode: Text.Wrap; text: Tr.t(Battery.limitDetail); size: Theme.tFootnote; color: Theme.textTertiary }
         }
         Toggle {
@@ -458,7 +458,7 @@ FocusScope {
             anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
             on: Battery.limit.enabled
             enabled: !Battery.limitBusy
-            label: Tr.t("Limit charge to 80%")
+            label: Tr.t(Battery.limitTitle)
             onToggled: { power.current = power.limitAt; Battery.setLimit(!Battery.limit.enabled); }
         }
         MouseArea {
@@ -472,7 +472,7 @@ FocusScope {
         FocusRing { focusOf: power; visible: shown && limitRow.on; cornerRadius: Theme.r3 }
         Accessible.role: Accessible.CheckBox
         Accessible.selected: limitRow.on
-        Accessible.name: Tr.t("Limit charge to 80%")
+        Accessible.name: Tr.t(Battery.limitTitle)
         Accessible.description: Tr.t(Battery.limitDetail)
         Accessible.checkable: true
         Accessible.checked: Battery.limit.enabled

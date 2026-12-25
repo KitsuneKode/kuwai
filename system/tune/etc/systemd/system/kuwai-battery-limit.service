@@ -1,0 +1,15 @@
+[Unit]
+Description=kuwai: batteries stop charging at 80%
+Documentation=https://wiki.archlinux.org/title/Laptop/ASUS#Battery_charge_threshold
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+StartLimitIntervalSec=120
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/kuwai/battery-limit
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

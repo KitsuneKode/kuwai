@@ -50,9 +50,32 @@ What kuwai looks for, why, and what it leaves alone. The rules are one file, [kn
 | --- | --- |
 | Processor microcode, graphics drivers, fingerprint reader, power profiles, Wi-Fi country, monitor brightness | The full installer |
 | Video decoding on Intel from Broadwell on, AMD and NVIDIA | `kuwai doctor` |
-| Battery charge limit | The battery view and Power, on Lenovo laptops with conservation mode only |
+| Battery charge limit | The Power panel and the battery view, where the kernel offers one: [see below](#battery-charge-limit) |
 | Scale, 120 Hz and faster, HDR | kuwai's display settings, not these rules |
 | Lid and docks | kuwai's own lid rules |
+
+## Battery charge limit
+
+kuwai shows the switch only when the kernel offers a limit it can change, and reads it back after every change. Only the first row was tried by us. The others follow the sources and are tested with a copy of the kernel's files.
+
+| Laptop | What the kernel offers | Worth knowing | Source |
+| --- | --- | --- | --- |
+| Lenovo with conservation mode | On or off | Stops at 60 or 80%, depending on the model. Linux can't read which | [TLP](https://linrunner.de/tlp/settings/bc-vendors.html) |
+| Lenovo when conservation mode is gone from the kernel | The `Long_Life` charge type | The same. kuwai then shows no number | [kernel](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/lenovo/ideapad-laptop.c) |
+| ThinkPad | Start and stop, for each of two batteries | Stop must not be below start | [kernel](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/lenovo/thinkpad_acpi.c) |
+| ASUS | Stop | Forgotten at power-on and after hibernation. The kernel can't ask the laptop, so it repeats what was set. Some models ignore all values but 40, 60 and 80 | [Arch wiki](https://wiki.archlinux.org/title/Laptop/ASUS#Battery_charge_threshold), [TLP](https://linrunner.de/tlp/settings/bc-vendors.html) |
+| LG gram | Stop, 80 or 100 only | Forgotten when Linux starts | [kernel](https://github.com/torvalds/linux/blob/master/Documentation/admin-guide/laptops/lg-laptop.rst) |
+| Dell | Start and stop, used only in the `Custom` charge type | Turning it off sets `Standard`. A BIOS admin password blocks it | [kernel](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/dell/dell-laptop.c), [TLP](https://linrunner.de/tlp/settings/bc-vendors.html) |
+| Huawei MateBook | Start and stop | 0 and 100 mean off | [kernel](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/huawei-wmi.c) |
+| System76 with open firmware | Start and stop | Forgotten when the charger is pulled while it is off | [TLP](https://linrunner.de/tlp/settings/bc-vendors.html) |
+| Samsung Galaxy Book | Stop | 80 also suits Samsung's own Windows app | [kernel](https://github.com/torvalds/linux/blob/master/Documentation/admin-guide/laptops/samsung-galaxybook.rst) |
+| Toshiba, Dynabook | Stop, 80 or 100 only | Kept, also without the battery | [TLP](https://linrunner.de/tlp/settings/bc-vendors.html) |
+| MSI | Stop. The firmware picks the start | Only some models | [TLP](https://linrunner.de/tlp/settings/bc-vendors.html) |
+| Framework | Stop, and start on some | Off in the kernel unless a start-up option asks for it, and newer firmware broke it. Then kuwai shows no switch | [TLP](https://linrunner.de/tlp/settings/bc-vendors.html) |
+
+kuwai sets stop 80 and start 70, the pair [UPower](https://gitlab.freedesktop.org/upower/upower) ships for every laptop. Off is 100 and 0. A start left at 70 would keep a battery at 80% from filling up.
+
+If UPower's own limit was turned on in another desktop, UPower sets it again when it starts.
 
 ## Left out, and why
 
@@ -66,7 +89,6 @@ What kuwai looks for, why, and what it leaves alone. The rules are one file, [kn
 | Motorcomm YT6801 network, keyboards of 2015 to 2017 MacBooks | Drivers are in the kernel Arch ships (`dwmac_motorcomm`, `applespi`) |
 | Framework laptops | Firmware updates come through `kuwai firmware`. The remaining reports are about single modules |
 | ThinkPads | Only the touchpad has a rule. We found no other problem with a source |
-| Charge limits on other laptops, such as ThinkPad, ASUS and Framework | A missing feature, not a fault. kuwai's switch would have to learn the kernel's general limit. It is on [the open list](OPEN.md) |
 | Dell XPS touchpad that vibrates | The driver package is Omarchy's own, not Arch's |
 | AMD screens that freeze for a moment | The [option that helps](https://wiki.archlinux.org/title/AMDGPU) turns off a power saving of every AMD laptop, and nothing shows which ones need it |
 | Realtek Wi-Fi drops (`rtw89`) | The reports are from 2023 and about a driver outside the kernel |

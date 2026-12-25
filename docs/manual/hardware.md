@@ -44,6 +44,26 @@ kuwai system tune --only zram --undo
 
 Only the last two ask for your password. See [System tuning](system-tune.md).
 
+## Stop charging at 80%
+
+A battery that isn't always full lasts more years. If your laptop can do it, the Power panel shows **Limit charge to 80%**. It asks for your password, because it is a setting of the whole computer.
+
+- **No switch?** Your laptop or its Linux driver offers no limit. Many ThinkPad, ASUS, Dell, LG, Huawei, Samsung, System76, Toshiba, MSI and Lenovo laptops do.
+- **Another number, or none?** kuwai shows what the laptop kept. Some Lenovo laptops don't tell where they stop. It can be 60%.
+- **Two batteries?** Both get the limit. If only one kept it, kuwai says so.
+- **Full for a trip?** **Top up once** in the battery detail fills it up this time, then the limit comes back. That can ask for your password again.
+- **The limit is off again?** Some laptops forget it, ASUS and LG at every start. This sets it at every start and after sleep:
+
+```sh
+kuwai system tune --only battery-limit --dry-run
+kuwai system tune --only battery-limit
+kuwai system tune --only battery-limit --undo
+```
+
+With this part, turning the limit off or topping up lasts until the next start or sleep. Undo leaves the limit as it is now. Turn it off in the Power panel.
+
+We tried this on one Lenovo laptop. The other makes follow the kernel's documentation and are **not tested by us**.
+
 ## Start-up options
 
 Some advice says to add something to the start-up options. These are words the kernel reads when the computer starts. kuwai never changes them for you.

@@ -336,20 +336,38 @@ export function plugCard(info, how) {
     };
 }
 
+/** @typedef {{ supported: boolean, enabled: boolean, once: boolean, at?: number, note?: string }} ChargeLimit at: the percent it stops at (80 when left out, 0 when the computer gives no number) */
 /**
  * @param {unknown} text
- * @returns {{ supported: boolean, enabled: boolean, once: boolean }}
+ * @returns {ChargeLimit}
  */
 export function limitStatus(text) {
     /** @type {any} */
     let o = null;
     try { o = JSON.parse(String(text || "").trim().split("\n").pop() || ""); } catch (e) { o = null; }
     if (!o || typeof o !== "object" || o.supported !== true) return { supported: false, enabled: false, once: false };
-    return { supported: true, enabled: o.enabled === true, once: o.once === true && o.enabled !== true };
+    /** @type {ChargeLimit} */
+    const s = { supported: true, enabled: o.enabled === true, once: o.once === true && o.enabled !== true };
+    if (Number.isInteger(o.at) && o.at >= 0 && o.at < 100) s.at = o.at;
+    if (o.note === "partly" || o.note === "forgotten") s.note = o.note;
+    return s;
 }
 
-/** @param {{ supported: boolean, enabled: boolean, once: boolean }} s */
-export function limitDetail(s) {
-    if (s.once) return "Charging to full this time, then back to 80%";
-    return s.enabled ? "Stops at 80% to keep the battery healthy" : "Charges to 100%";
+/** @param {ChargeLimit} s */
+export function limitAt(s) { return s.at === undefined ? 80 : s.at; }
+/** @param {ChargeLimit} s */
+export function limitTitle(s) { return limitAt(s) === 80 ? "Limit charge to 80%" : "Limit charge"; }
+/** @param {ChargeLimit} s */
+export function limitBack(s) { return limitAt(s) ? "back to 80%" : "back to the limit"; }
+/** @param {ChargeLimit} s */
+export function limitMark(s) { return s.enabled && limitAt(s) ? limitAt(s) / 100 : -1; }
+
+/** @param {ChargeLimit} s @param {boolean} [onBattery] */
+export function limitDetail(s, onBattery) {
+    if (s.once) return "Charging to full this time, then " + limitBack(s);
+    if (s.note === "partly") return "Only one battery has the limit. Turn it on again.";
+    if (s.note === "forgotten") return "The limit is off again. Some laptops forget it.";
+    if (!s.enabled) return "Charges to 100%";
+    const stops = limitAt(s) ? "Stops at " + limitAt(s) + "%" : "Stops before it is full";
+    return stops + (onBattery ? ". Plug in to top up." : " to keep the battery healthy");
 }

@@ -58,6 +58,7 @@ Singleton {
         const r = PowerLogic.plugNews(plugWatch, raw.kind, Date.now());
         plugWatch = r.watch;
         if (r.fire) root.plugNews(r.fire);
+        if (r.fire && !limit.once) readLimit();
         if (plugWatch.pending) {
             plugWait.interval = Math.max(1, PowerLogic.SETTLE_MS - (Date.now() - plugWatch.at));
             plugWait.restart();
@@ -96,7 +97,10 @@ Singleton {
     property bool limitFailed: false
     readonly property bool canTopUp: limit.enabled && present && !onBattery && pct < 100
     readonly property string limitDetail: limitFailed ? (limit.once ? "Restore failed. Turn the limit on to retry." : "Charge limit unchanged. Try again.")
-        : limitBusy ? "Checking charge limit…" : limit.enabled && onBattery ? "Stops at 80%. Plug in to top up." : PowerLogic.limitDetail(limit)
+        : limitBusy ? "Checking charge limit…" : PowerLogic.limitDetail(limit, onBattery)
+    readonly property string limitTitle: PowerLogic.limitTitle(limit)
+    readonly property string limitBack: PowerLogic.limitBack(limit)
+    readonly property real limitMark: PowerLogic.limitMark(limit)
     function readLimit() { if (!stage && !limitBusy && !limitRead.running) limitRead.running = true; }
     function changeLimit(action) {
         if (stage || limitBusy || limitRead.running || !limit.supported) return;

@@ -29,6 +29,15 @@ is listed here.
 - With NVIDIA's open driver, the full installer no longer turns on three old sleep
   services. The driver saves the card's memory without them.
 
+### Stop charging at 80% on many more laptops
+- **Limit charge to 80%** was only for Lenovo laptops with conservation mode. It now
+  shows wherever Linux offers a limit: many ThinkPad, ASUS, Dell, LG, Huawei, Samsung,
+  System76, Toshiba and MSI laptops. We could only try it on a Lenovo.
+- kuwai reads back what the laptop kept and shows that. It says when only one of two
+  batteries has the limit, and when the laptop forgot it.
+- For laptops that forget it at every start: `kuwai system tune --only battery-limit`
+  ([how](docs/manual/hardware.md#stop-charging-at-80)).
+
 ### Eleven more wallpapers, nothing to download
 - **Mountain**, **Curves** and **Kanazawa** come as a day and a night picture, so
   **Day/night** can change between the two.

@@ -1,0 +1,33 @@
+#!/bin/sh
+set -- on
+cd /sys/class/power_supply || exit 1
+put() { [ ! -f "$1" ] || printf '%s\n' "$2" >"$1"; } 2>/dev/null
+get() { [ -f "$1" ] && read -r got <"$1"; } 2>/dev/null
+found=1
+for b in *; do
+    get "$b/type" && [ "$got" = Battery ] || continue
+    ! get "$b/scope" || [ "$got" != Device ] || continue
+    types=
+    ! get "$b/charge_types" || types=$got
+    if get "$b/charge_control_end_threshold"; then
+        [ "$found" = 2 ] || found=0
+        if [ "$1" = on ]; then
+            put "$b/charge_control_start_threshold" 70
+            put "$b/charge_control_end_threshold" 80
+            put "$b/charge_control_start_threshold" 70
+            case $types in *Custom*) put "$b/charge_types" Custom ;; esac
+            get "$b/charge_control_end_threshold" && [ "$got" -gt 0 ] && [ "$got" -lt 100 ] || found=2
+        else
+            case $types in
+                *Custom*Standard*|*Standard*Custom*) put "$b/charge_types" Standard ;;
+                *) put "$b/charge_control_end_threshold" 100
+                   put "$b/charge_control_start_threshold" 0 ;;
+            esac
+        fi
+    else
+        case $types in *Long_Life*) ;; *) continue ;; esac
+        [ "$found" = 2 ] || found=0
+        if [ "$1" = on ]; then put "$b/charge_types" Long_Life; else put "$b/charge_types" Standard; fi
+    fi
+done
+exit "$found"
