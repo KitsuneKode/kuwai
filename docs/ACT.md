@@ -147,7 +147,7 @@ kuwai act journal
 kuwai act serve                     # JSON lines: {"op":"plan","request":{…}} → one line each
 kuwai mcp --agent claude            # desk_state, desk_ui, desk_ui_act, desk_actions, desk_plan, desk_apply, desk_undo
                                     # desktop_start, desktop_find, desktop_change, desktop_look, desktop_input, desktop_run, desktop_status, desktop_stop
-kuwai mcp install claude            # or codex: shows the command, asks, never replaces an entry unasked
+kuwai mcp install claude            # or codex, or opencode: shows the command, asks, never replaces an entry unasked
 ```
 
 Use [a private desktop](AGENT-DESKTOP.md) for apps. Approving `desktop_start` grants 20 minutes

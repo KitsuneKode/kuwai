@@ -254,6 +254,19 @@ def test_install_never_replaces_an_entry_unasked(tmp_path):
     assert [l.split()[1] for l in log()] == ["get", "get", "remove", "add"]
 
 
+def test_install_adds_to_opencode_and_finds_an_entry_in_its_settings(tmp_path):
+    env, log = fake_agent(tmp_path)
+    (tmp_path / "bin/claude").rename(tmp_path / "bin/opencode")
+    said = []
+    assert install.install("opencode", env, yes=True, say=said.append) == 0
+    assert len(log()) == 1 and log()[0].startswith("mcp add --global kuwai -- ") and "take kuwai out" in said[-1]
+    settings = tmp_path / ".config/opencode/opencode.jsonc"
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{\n  // mine\n  "mcp": {"servers": {"kuwai": {"type": "local"}}},\n}')
+    assert install.install("opencode", env, yes=True, say=said.append) == 0 and len(log()) == 1
+    assert install.install("opencode", env, yes=True, replace=True, say=said.append) == 0 and len(log()) == 2
+
+
 def test_install_only_prints_for_an_agent_it_doesnt_know(tmp_path):
     said = []
     assert install.install("zed", {"HOME": str(tmp_path), "PATH": ""}, yes=True, say=said.append) == 0
