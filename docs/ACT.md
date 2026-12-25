@@ -152,7 +152,9 @@ kuwai mcp install claude            # or codex: shows the command, asks, never r
 
 Use [a private desktop](AGENT-DESKTOP.md) for apps. Approving `desktop_start` grants 20 minutes
 of private access through this same lease store. It gives no navigation rights on the owner's desktop.
-`desktop_change` additionally needs a one-use approval bound to the observed control and requested value.
+`desktop_change` additionally needs a one-use approval bound to the observed controls and requested values,
+one card for all its steps. Each step counts towards the 30 a minute. Three unsure or stale results in a row pause the lease.
+`desk_actions` says each action and target once. It names apps only for a `query`.
 A locked screen allows an existing private grant to continue, and prevents new approvals.
 
 For any other agent, `kuwai mcp install NAME` prints an entry to paste.

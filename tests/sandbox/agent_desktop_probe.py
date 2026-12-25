@@ -45,7 +45,7 @@ def main():
     def step(what, picture=None, **args):
         r = agent.tool(**args)
         ok = not r["isError"]
-        seen["steps"].append({"step": what, "ok": ok, "said": r["structuredContent"]})
+        seen["steps"].append({"step": what, "ok": ok, "said": json.loads(r["content"][0]["text"])})
         shot = next((c["data"] for c in r["content"] if c["type"] == "image"), None)
         if picture and shot:
             (out / picture).write_bytes(base64.b64decode(shot))

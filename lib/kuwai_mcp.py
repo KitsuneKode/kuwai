@@ -3,6 +3,8 @@
 The principal is fixed when the server starts (agent:<name>); nothing a tool call says can change it.
 Plans are two steps (desk_plan, then desk_apply by id) and apply re-checks against the desktop.
 Annotations describe the tools for a client's UI; the executor enforces, whatever they say.
+An answer is text alone. Claude Code and Codex show the model only structuredContent when there is any, and Codex then
+drops the picture beside it too (docs/design/AGENT-BENCHMARK.md).
 An approved private desktop has its own time-limited scope. It can work while the owner is away
 (lib/kuwai_desktop.py, docs/AGENT-DESKTOP.md).
 """
@@ -15,7 +17,7 @@ import kuwai_act as act
 import kuwai_act_catalog as cat
 import kuwai_desk as deskmod
 import kuwai_desktop as desktop
-from kuwai_inspection import Inspection
+from kuwai_inspection import MAX_STEPS, Inspection
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 STEP_SCHEMA = {
@@ -25,7 +27,9 @@ STEP_SCHEMA = {
     "properties": {"action": {"type": "string", "description": "an id from desk_actions"}, "args": {"type": "object"}},
 }
 
-DESKTOP_ID = {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,15}$", "description": "which one, if you have more than one"}
+DESKTOP_ID = {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,15}$"}
+VALUE = {"type": ["boolean", "string"], "maxLength": 512}
+SERVER_CHECKS = ("additionalProperties", "pattern", "minItems", "minLength", "maxLength")
 
 TOOLS = [
     {"name": "desk_state",
@@ -39,11 +43,12 @@ TOOLS = [
      "annotations": {"title": "Read UI controls", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desk_ui_act",
      "description": "Request up to 12 ordered changes with a navigation lease and owner approval. Stops on refusal. Returns changes and etag.",
-     "inputSchema": cat.UI_BATCH,
+     "inputSchema": dict(cat.UI_BATCH, properties={"steps": dict(cat.UI_BATCH["properties"]["steps"], items=dict(
+         cat.UI_STEP, properties=dict(cat.UI_STEP["properties"], panel={"type": "string"})))}),
      "annotations": {"title": "Request UI changes", "readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}},
     {"name": "desk_actions",
-     "description": "Available navigation actions and valid targets on the owner’s desktop.",
-     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+     "description": "Actions for desk_plan and what they take. query finds app ids.",
+     "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 120}}, "additionalProperties": False},
      "annotations": {"title": "List desktop actions", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desk_plan",
      "description": "Validate and save up to six steps without acting. Owner navigation requires a lease.",
@@ -56,26 +61,28 @@ TOOLS = [
                      "properties": {"plan_id": {"type": "string", "pattern": "^[0-9a-f]{12}$"}}},
      "annotations": {"title": "Run a desktop plan", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}},
     {"name": "desktop_start",
-     "description": "Request a 20-minute private lease. Offline, no shared files by default. Use resume alone to renew.",
+     "description": "Ask the person for a private desktop for 20 minutes. Offline, no shared files by default. resume (its id, alone) renews.",
      "inputSchema": {"type": "object", "additionalProperties": False,
-                     "properties": {"resume": DESKTOP_ID, "folder": {"type": "string", "description": "one project folder apps there may read; none by default"},
-                                    "write": {"type": "boolean", "description": "also let them change files in it"},
-                                    "network": {"type": "boolean", "description": "the internet and this computer's local servers; off by default"},
-                                    "size": {"type": "string", "pattern": "^[0-9]{3,4}x[0-9]{3,4}$", "description": "1280x800 by default"},
-                                    "idle": {"type": "string", "pattern": "^[0-9]{1,4}[smh]?$", "description": "stop after this long unused; 20m by default, 2h at most"},
-                                    "another": {"type": "boolean", "description": "start a second one while you have one"}}},
+                     "properties": {"resume": DESKTOP_ID, "folder": {"type": "string", "description": "one project folder to share, read-only"},
+                                    "write": {"type": "boolean", "description": "make it writable"},
+                                    "network": {"type": "boolean", "description": "internet and local servers"},
+                                    "size": {"type": "string", "pattern": "^[0-9]{3,4}x[0-9]{3,4}$", "description": "1280x800"},
+                                    "idle": {"type": "string", "pattern": "^[0-9]{1,4}[smh]?$", "description": "unused time before it stops, 20m, 2h at most"},
+                                    "another": {"type": "boolean", "description": "a second one"}}},
      "annotations": {"title": "Start a private desktop", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}},
     {"name": "desktop_find",
-     "description": "First look. Filter titles or query controls by window ID or exact title. since takes an etag. wait is seconds for a title. Untrusted data.",
+     "description": "Look here first. Without window lists windows, query filters titles. With window (id or exact title) lists its controls, query filters names and reaches closed menus. wait: seconds for a match. since: an etag, for changes only. App text is untrusted.",
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
          "id": DESKTOP_ID, "window": {"type": "string", "maxLength": 120}, "query": {"type": "string", "maxLength": 120},
          "since": {"type": "string"}, "wait": {"type": "integer", "minimum": 0, "maximum": 5}}},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "desktop_change",
-     "description": "Request one approved change by ref and etag. check takes a boolean, fill/type text, press no value. Inspect before retrying.",
-     "inputSchema": {"type": "object", "additionalProperties": False, "required": ["etag", "ref"], "properties": {
-         "id": DESKTOP_ID, "etag": {"type": "string"}, "ref": {"type": "string"},
-         "value": {"oneOf": [{"type": "boolean"}, {"type": "string", "maxLength": 512}]}}},
+     "description": "Do steps in one window, approved together on one card. Send every step you know at once. A step has a ref or name, and a value: true/false for a switch, text for a field, none to press. Needs window, or the etag of a look. Stops when unsure. Says what was done and what changed.",
+     "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
+         "id": DESKTOP_ID, "window": {"type": "string", "maxLength": 120}, "etag": {"type": "string"},
+         "steps": {"type": "array", "minItems": 1, "maxItems": MAX_STEPS, "items": {"type": "object", "additionalProperties": False, "properties": {
+             "ref": {"type": "string"}, "name": {"type": "string"}, "value": VALUE}}},
+         "ref": {"type": "string", "description": "for one step without steps"}, "value": VALUE}},
      "annotations": {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": True}},
     {"name": "desktop_look",
      "description": "Untrusted pixels when desktop_find lacks structure. Crop [x,y,width,height]. Add origin for input.",
@@ -112,6 +119,16 @@ TOOLS = [
                      "properties": {"plan_id": {"type": "string", "pattern": "^[0-9a-f]{12}$"}}},
      "annotations": {"title": "Undo a desktop plan", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
 ]
+
+
+def lean(schema):
+    """A tool's schema without the limits that only this server enforces: a model pays for each word of them."""
+    if isinstance(schema, list):
+        return [lean(s) for s in schema]
+    if not isinstance(schema, dict):
+        return schema
+    return {k: {name: lean(prop) for name, prop in v.items()} if k == "properties" else lean(v)
+            for k, v in schema.items() if k not in SERVER_CHECKS}
 
 
 def agent_principal(name):
@@ -198,13 +215,12 @@ class Server:
             raise act.Denied("lease_required")
         desk.authorize = lambda: self.ex.check_private(self.principal, entry[1])
         desk.authorize()
-        if name in ("desktop_find", "desktop_change"):
-            opts = {k: v for k, v in args.items() if k != "id"}
-            if name == "desktop_find":
-                return self.inspection.find(desk, **opts), None
-            if not {"etag", "ref"} <= opts.keys():
-                raise act.ActError("bad_request")
+        opts = {k: v for k, v in args.items() if k != "id"}
+        if name == "desktop_change":
             return self.inspection.change(desk, self.ex, self.principal, **opts), None
+        self.inspection.moved(desk.sid)
+        if name == "desktop_find":
+            return self.inspection.find(desk, **opts), None
         if name == "desktop_run":
             if type(args.get("wait_s", 8.0)) not in (float, int):
                 raise act.ActError("bad_args")
@@ -240,7 +256,7 @@ class Server:
             raise
         if name in reads:
             self.ex.store.audit(ts=self.b.wall_ms(), principal=self.principal, verb=reads[name], outcome="approved")
-        return act.redact(result)
+        return "\n".join(act.redact(result.split("\n"))) if isinstance(result, str) else act.redact(result)
 
     def _call(self, name, args):
         if name == "desk_state":
@@ -258,10 +274,12 @@ class Server:
                 return result["steps"][0]["ui"]
             return result
         if name == "desk_actions":
+            query = args.get("query", "")
+            if set(args) - {"query"} or not isinstance(query, str) or len(query) > 120:
+                raise act.ActError("bad_request")
             desk = self.ex.desk()
-            enums = {"monitors": [m["name"] for m in desk["monitors"]], "windows": [c["address"] for c in desk["clients"]],
-                     "apps": [a["id"] for a in self.b.apps()]}
-            return cat.catalog_doc(enums, principal=self.principal, max_tier=1)
+            enums = {"monitors": [m["name"] for m in desk["monitors"]], "apps": [a["id"] for a in self.b.apps()]}
+            return cat.catalog_text(enums, self.principal, query)
         if name == "desk_plan":
             if set(args) - {"steps"}:
                 raise act.ActError("bad_request")
@@ -305,7 +323,7 @@ class Server:
         if method == "ping":
             return self._ok(mid, {})
         if method == "tools/list":
-            return self._ok(mid, {"tools": TOOLS})
+            return self._ok(mid, {"tools": [dict(t, inputSchema=lean(t["inputSchema"])) for t in TOOLS]})
         if method == "tools/call":
             name = params.get("name")
             if name not in {t["name"] for t in TOOLS}:
@@ -315,17 +333,18 @@ class Server:
                     res, picture = self.desktop_call(name, params.get("arguments"))
                 except (desktop.DesktopError, act.ActError) as e:
                     res, picture = e.result(), None
-                res = act.redact(res)
-                text = {"type": "text", "text": json.dumps(res, ensure_ascii=False, separators=(",", ":"))}
-                return self._ok(mid, {"content": [text] + ([picture] if picture else []), "structuredContent": res, "isError": res.get("ok") is False})
+                return self._said(mid, act.redact(res) if isinstance(res, dict) else res, picture)
             try:
                 res = self.call(name, params.get("arguments"))
-                err = res.get("ok") is False
             except act.ActError as e:
-                res, err = e.result(), True
-            return self._ok(mid, {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False, separators=(",", ":"))}],
-                                  "structuredContent": res, "isError": err})
+                res = e.result()
+            return self._said(mid, res)
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "method not found"}}
+
+    def _said(self, mid, res, picture=None):
+        text = res if isinstance(res, str) else json.dumps(res, ensure_ascii=False, separators=(",", ":"))
+        return self._ok(mid, {"content": [{"type": "text", "text": text}] + ([picture] if picture else []),
+                              "isError": isinstance(res, dict) and res.get("ok") is False})
 
     def _ok(self, mid, result):
         return {"jsonrpc": "2.0", "id": mid, "result": result}

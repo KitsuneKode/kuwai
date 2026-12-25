@@ -48,6 +48,13 @@ def owner_desk(tmp_path, **kw):
     return hy, ex, here
 
 
+def heard(result):
+    """What the model is shown of an MCP answer: its text, read when it is JSON. Nothing else may carry words."""
+    assert set(result) == {"content", "isError"}
+    text = result["content"][0]["text"]
+    return json.loads(text) if text.startswith("{") else text
+
+
 def schemas():
     from jsonschema import Draft202012Validator
     from referencing import Registry, Resource

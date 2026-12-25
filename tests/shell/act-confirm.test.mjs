@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createRequest, createBroker, pressTarget } from "../../shell/services/actConfirm.mjs";
+import { changeTargets, createRequest, createBroker, pressTarget } from "../../shell/services/actConfirm.mjs";
 import { createRegistry } from "../../shell/services/controlsRegistry.mjs";
 
 const request = { principal: "agent:demo", action: "ui.press", target: "Reset", summary: "press",
@@ -190,4 +190,14 @@ test("the card for a button in an app names the button and the app, and only Kuu
     expect(ask({ steps: [] })).toBeNull();
     expect(ask({ steps: [{ label: "a", app: "b" }, { label: "c", app: "d" }] })).toBeNull();
     for (const label of ["", "  ", "x".repeat(81), "Cancel\nAllow", "Run\u202Epukcab", "Al\u200Blow", "Run\u{E0041}", 7]) expect(ask({}, { label })).toBeNull();
+});
+
+test("a change on a private desktop shows every step or is refused whole", () => {
+    const step = { target: "Private desktop a1", summary: "Press", ref: "Save", confirmText: "Once." };
+    expect(changeTargets({ target: step })).toEqual([step]);
+    expect(changeTargets({ targets: [step, step] })).toHaveLength(2);
+    expect(changeTargets({ target: step, targets: [step, { ...step, summary: 4 }] })).toBeNull();
+    for (const targets of [[], Array(13).fill(step), [step, null], [{ ...step, ref: "x".repeat(4097) }]])
+        expect(changeTargets({ targets })).toBeNull();
+    expect(changeTargets({})).toBeNull();
 });

@@ -110,16 +110,12 @@ class Bench(desktop.Desktop):
         }
         if task not in targets:
             needle = {"error": "failed", "terminal": "Build", "wait": "finished"}[task]
-            matches = self.charge(self.view.find(self, query=needle, wait=5 if task == "wait" else 0))
-            return any(w["title"] == title for w in matches["windows_untrusted"])
+            matches = self.charge(self.view.find(self, query=needle, wait=5))
+            return json.dumps(title) in matches
         window, name, value = targets[task]
-        result = self.charge(self.view.find(self, window=window, query=name))
-        rows = result["controls_untrusted"]
-        if len(rows) != 1 or rows[0]["name"] != name:
-            return False
-        self.hy.advance(1)
-        reply = self.view.change(self, self.executor, self.principal, result["etag"], rows[0]["ref"], value)
-        return self.charge(reply)["ok"]
+        self.hy.advance(4)
+        step = {"name": name} if value is None else {"name": name, "value": value}
+        return self.charge(self.view.change(self, self.executor, self.principal, window=window, steps=[step])).startswith("done 1 of 1")
 
     def task(self, task, title, keys=()):
         self.size = self.tokens = self.steps = 0

@@ -18,6 +18,14 @@ export function pressTarget(req) {
     return { target: "Kuu", summary: `Press “${step.label}” in ${step.app}`, ref: "What the app does next can't be undone from here.", confirmText: "Is this the button you meant?" };
 }
 
+/** What a change on a private desktop puts on its card: every step, or nothing at all when one can't be shown.
+ * @param {any} req */
+export function changeTargets(req) {
+    const targets = Array.isArray(req.targets) ? req.targets : [req.target];
+    const shown = (/** @type {any} */ t) => !!t && ["target", "summary", "ref", "confirmText"].every(k => typeof t[k] === "string" && t[k].length <= 4096);
+    return targets.length >= 1 && targets.length <= 12 && targets.every(shown) ? targets : null;
+}
+
 /** @param {() => number} [clock] */
 export function createBroker(clock = Date.now) {
     /** @type {ReturnType<typeof createRequest>[]} */
