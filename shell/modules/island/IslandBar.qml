@@ -719,7 +719,7 @@ Scope {
             // edge stepped while the right glided, and centred content
             // re-rounded against both — the island shimmied ±1 px as it grew.
             function reveal(v, arriving) { return Morph.reveal(v, arriving); }
-            function fitIn(cw, ch) { return Morph.fitIn(shapeW, frame.height + lift, cw, ch); }
+            function fitIn(cw, ch) { return Morph.fitIn(shapeW, frame.height + lift, cw, ch, pullGesture.inHand); }
             property real exitW: 0
             property real exitH: 0
             function markExit() { exitW = shapeW; exitH = frame.height; if (Theme.reduceMotion) immediateExit.restart(); }

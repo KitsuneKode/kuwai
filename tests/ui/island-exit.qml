@@ -79,9 +79,42 @@ ShellRoot {
             driver.mouseRelease(c, x, y + 26); driver.wait(1000);
             if (!open() || Math.abs(tall() - full) > 1) return what + " let go while opening did not finish (" + tall() + " of " + full + ")";
             shut();
+            show(); driver.wait(60);
+            driver.mousePress(c, x, y); at(y - 3); at(y - 6);
+            const caught = win.drag.held;
+            driver.wait(900);
+            if (caught && !win.drag.held) return what + " slipped out of the hand once it had opened";
+            for (let i = 1; i <= 6; i++) { at(y - 6 - i * 12); driver.wait(8); }
+            driver.mouseRelease(c, x, y - 78);
+            if (!top && caught && open()) return what + " caught while opening could not be flicked away";
+            shut();
             return "";
         }
         return what + " was never caught while opening";
+    }
+    function checkView() {
+        const c = win.contentItem, x = c.width / 2, tall = () => win.frame.height;
+        const at = y => driver.mouseMove(c, x, y, -1, Qt.LeftButton);
+        for (let go = 0; go < 12; go++) {
+            at(60);
+            win.pushed = false; win.full = true; win.grown = true; driver.wait(1200);
+            const full = tall(), edge = full - 8;
+            driver.mousePress(c, x, edge);
+            for (let i = 1; i <= 5; i++) { at(edge - i * 12); driver.wait(8); }
+            driver.mouseRelease(c, x, edge - 60);
+            const out = !win.grown;
+            driver.mouseMove(c, x, 20); driver.wait(16);
+            driver.mousePress(c, x, 20); at(17); at(14);
+            const h = tall(), held = win.drag.held;
+            if (!out || !win.grown || !held) { driver.mouseRelease(c, x, 14); driver.wait(900); continue; }
+            driver.wait(200);
+            if (Math.abs(tall() - h) > 1) return "the hover view kept moving under the hand (" + h + " to " + tall() + ")";
+            driver.mouseRelease(c, x, 14); driver.wait(200);
+            if (win.drag.held) return "the hover view was never let go";
+            driver.wait(1000);
+            return win.grown && Math.abs(tall() - full) > 1 ? "the hover view stayed half open (" + tall() + " of " + full + ")" : "";
+        }
+        return "the hover view was never caught on its way out";
     }
     property var win
     property int index: 0
@@ -170,7 +203,7 @@ ShellRoot {
                 if (++root.index < root.cases.length) next("setup",50);
                 else {
                     root.phase = "menu";
-                    const reason = root.checkMenu() || (Theme.reduceMotion ? "" : root.checkCatch("controls", false) || root.checkCatch("launcher", false) || root.checkCatch("controls", true) || root.checkCatch("menu", false) || root.checkCatch("menu", true));
+                    const reason = root.checkMenu() || (Theme.reduceMotion ? "" : root.checkCatch("controls", false) || root.checkView() || root.checkCatch("launcher", false) || root.checkCatch("controls", true) || root.checkCatch("menu", false) || root.checkCatch("menu", true));
                     console.log(root.failures || reason ? "UI_SMOKE_FAILED: " + (reason || root.failures + " landings changed direction or target") : "UI_SMOKE_CAPTURED");
                     Qt.quit();
                 }

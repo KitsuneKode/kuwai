@@ -14,6 +14,8 @@ Item {
     readonly property string what: win.panelHere ? "panel" : win.notchMenuOpen ? "menu" : win.cardHere ? "card" : !win.grown ? "rest" : win.hoverFull ? "full" : "glance"
     readonly property bool sideways: kind === "rest" || kind === "glance" || kind === "full"
     readonly property bool opens: kind === "glance" || (kind === "card" && win.peekHere && !!Notifs.peek)
+    property real inHand: drag.moved && drag.axis !== "x" && kind !== "rest" ? 1 : 0
+    Behavior on inHand { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     property var behind: null
     property bool catching: false
     readonly property bool catchable: win.returning && behind !== null
@@ -62,6 +64,7 @@ Item {
         catching = false;
     }
     function settle(speed) {
+        if (catching) return;
         if (kind === "rest" || drag.axis === "x") { drag.lose(); return; }
         const lifted = lift, off = pull;
         drag.drop();

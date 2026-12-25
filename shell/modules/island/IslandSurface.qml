@@ -294,7 +294,7 @@ Item {
         }
         Accessible.role: Accessible.Grouping
         Accessible.name: "Island"
-        PullHandler { pull: win.drag; enabled: win.cardHere || active }
+        PullHandler { pull: win.drag; enabled: win.cardHere || holding }
         PullCatch { z: 900; pull: win.drag }
         MouseArea {
             anchors.fill: parent
