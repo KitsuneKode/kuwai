@@ -20,22 +20,18 @@ from __future__ import annotations
 import json
 import os
 import select
-import socket
-import struct
 import sys
 import time
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+from kuwai_dbus import BUS, CALL, ERROR, NO_REPLY, RETURN, SIGNAL, Bus, Out
+
 NAME = "org.freedesktop.ScreenSaver"
-BUS = "org.freedesktop.DBus"
 PATHS = ("/org/freedesktop/ScreenSaver", "/ScreenSaver")
 PER_SENDER = 32
 LONGEST = 4 * 3600
-LARGEST = 128 * 1024 * 1024
-CALL, RETURN, ERROR, SIGNAL = 1, 2, 3, 4
-NO_REPLY = 1
 DO_NOT_QUEUE = 4
 OWNER = 1
-FIELDS = {1: "path", 2: "interface", 3: "member", 5: "reply_to", 7: "sender", 8: "signature"}
 XML = """<node>
  <interface name="org.freedesktop.ScreenSaver">
   <method name="Inhibit"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="u" direction="out"/></method>
@@ -45,181 +41,6 @@ XML = """<node>
   <signal name="ActiveChanged"><arg type="b"/></signal>
  </interface>
 </node>"""
-
-
-class Out:
-    def __init__(self) -> None:
-        self.data = bytearray()
-
-    def pad(self, size: int) -> None:
-        self.data += bytes(-len(self.data) % size)
-
-    def u(self, value: int) -> None:
-        self.pad(4)
-        self.data += struct.pack("<I", value)
-
-    def s(self, text: str) -> None:
-        raw = text.encode()
-        self.u(len(raw))
-        self.data += raw + b"\0"
-
-    def g(self, text: str) -> None:
-        self.data += bytes([len(text)]) + text.encode() + b"\0"
-
-
-class In:
-    def __init__(self, data: bytes, order: str, at: int = 0) -> None:
-        self.data, self.order, self.at = data, order, at
-
-    def pad(self, size: int) -> None:
-        self.at += -self.at % size
-
-    def u(self) -> int:
-        self.pad(4)
-        (value,) = struct.unpack_from(self.order + "I", self.data, self.at)
-        self.at += 4
-        return value
-
-    def text(self, size: int) -> str:
-        raw = self.data[self.at:self.at + size]
-        self.at += size + 1
-        return raw.decode("utf-8", "replace")
-
-    def s(self) -> str:
-        return self.text(self.u())
-
-    def g(self) -> str:
-        size = self.data[self.at]
-        self.at += 1
-        return self.text(size)
-
-    def values(self, signature: str) -> list:
-        return [self.s() if kind in "so" else self.u() for kind in signature]
-
-
-def pack(kind: int, serial: int, fields: list[tuple[int, str, object]], body: bytes = b"", flags: int = 0) -> bytes:
-    listed = Out()
-    for code, sig, value in fields:
-        listed.pad(8)
-        listed.data.append(code)
-        listed.g(sig)
-        if sig == "u":
-            listed.u(value)
-        elif sig == "g":
-            listed.g(value)
-        else:
-            listed.s(value)
-    head = Out()
-    head.data += struct.pack("<cBBBIII", b"l", kind, flags, 1, len(body), serial, len(listed.data))
-    head.data += listed.data
-    head.pad(8)
-    return bytes(head.data) + body
-
-
-def size_of(data: bytes) -> int:
-    if len(data) < 16:
-        return 0
-    order = "<" if data[:1] == b"l" else ">"
-    body, _serial, fields = struct.unpack_from(order + "III", data, 4)
-    whole = 16 + fields + (-fields % 8) + body
-    if whole > LARGEST:
-        raise ConnectionError("a message larger than D-Bus allows")
-    return whole
-
-
-def unpack(data: bytes) -> dict:
-    order = "<" if data[:1] == b"l" else ">"
-    body, serial, fields = struct.unpack_from(order + "III", data, 4)
-    msg = {"kind": data[1], "flags": data[2], "serial": serial, "signature": "", "sender": "", "path": "", "interface": "", "member": ""}
-    r = In(data, order, 16)
-    while r.at < 16 + fields:
-        r.pad(8)
-        code = data[r.at]
-        r.at += 1
-        sig = r.g()
-        value = r.g() if sig == "g" else r.u() if sig == "u" else r.s()
-        if code in FIELDS:
-            msg[FIELDS[code]] = value
-    msg["body"] = In(data[len(data) - body:], order)
-    return msg
-
-
-def plain(text: str) -> bytes:
-    first, *rest = text.split("%")
-    return first.encode() + b"".join(bytes.fromhex(part[:2]) + part[2:].encode() for part in rest)
-
-
-def reach(address: str) -> socket.socket:
-    problem: Exception = ConnectionError("no session bus")
-    for one in address.split(";"):
-        transport, _, rest = one.partition(":")
-        if transport != "unix":
-            continue
-        keys = dict(pair.split("=", 1) for pair in rest.split(",") if "=" in pair)
-        where = plain(keys["path"]) if "path" in keys else b"\0" + plain(keys["abstract"]) if "abstract" in keys else None
-        if where is None:
-            continue
-        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        try:
-            s.connect(where)
-            return s
-        except OSError as e:
-            s.close()
-            problem = e
-    raise problem
-
-
-class Bus:
-    def __init__(self) -> None:
-        address = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or f"unix:path={os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'}/bus"
-        self.sock = reach(address)
-        self.serial = 0
-        self.held = bytearray()
-        self.sock.sendall(b"\0AUTH EXTERNAL " + str(os.getuid()).encode().hex().encode() + b"\r\n")
-        while b"\r\n" not in self.held:
-            self.more()
-        line, _, rest = bytes(self.held).partition(b"\r\n")
-        if not line.startswith(b"OK "):
-            raise ConnectionError("the session bus refused this user")
-        self.held = bytearray(rest)
-        self.sock.sendall(b"BEGIN\r\n")
-
-    def more(self) -> None:
-        got = self.sock.recv(65536)
-        if not got:
-            raise ConnectionError("the session bus closed")
-        self.held += got
-
-    def send(self, kind: int, fields: list[tuple[int, str, object]], signature: str = "", body: bytes = b"", flags: int = 0) -> int:
-        self.serial += 1
-        if signature:
-            fields = [*fields, (8, "g", signature)]
-        self.sock.sendall(pack(kind, self.serial, fields, body, flags))
-        return self.serial
-
-    def ask(self, member: str, signature: str = "", *values, flags: int = 0) -> int:
-        body = Out()
-        for kind, value in zip(signature, values):
-            body.s(value) if kind == "s" else body.u(value)
-        return self.send(CALL, [(1, "o", "/org/freedesktop/DBus"), (2, "s", BUS), (3, "s", member), (6, "s", BUS)], signature, bytes(body.data), flags)
-
-    def ready(self) -> dict | None:
-        size = size_of(self.held)
-        if not size or len(self.held) < size:
-            return None
-        data = bytes(self.held[:size])
-        del self.held[:size]
-        return unpack(data)
-
-    def answer(self, serial: int) -> dict:
-        while True:
-            msg = self.ready()
-            if msg is None:
-                self.more()
-            elif msg.get("reply_to") == serial:
-                if msg["kind"] == ERROR:
-                    raise ConnectionError("the session bus said no")
-                return msg
 
 
 def clean(text: str) -> str:
