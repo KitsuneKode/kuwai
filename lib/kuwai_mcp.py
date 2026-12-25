@@ -17,6 +17,7 @@ import kuwai_act as act
 import kuwai_act_catalog as cat
 import kuwai_desk as deskmod
 import kuwai_desktop as desktop
+from kuwai_desk_shell import Link
 from kuwai_inspection import MAX_STEPS, Inspection
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -66,6 +67,7 @@ TOOLS = [
                      "properties": {"resume": DESKTOP_ID, "folder": {"type": "string", "description": "one project folder to share, read-only"},
                                     "write": {"type": "boolean", "description": "make it writable"},
                                     "network": {"type": "boolean", "description": "internet and local servers"},
+                                    "tools": {"type": "boolean", "description": "the person’s own Node, Bun, Rust, Python, read-only"},
                                     "size": {"type": "string", "pattern": "^[0-9]{3,4}x[0-9]{3,4}$", "description": "1280x800"},
                                     "idle": {"type": "string", "pattern": "^[0-9]{1,4}[smh]?$", "description": "unused time before it stops, 20m, 2h at most"},
                                     "another": {"type": "boolean", "description": "a second one"}}},
@@ -154,6 +156,7 @@ class Server:
         self.desktops = desktops
         self.inspection = Inspection()
         self.grants = {}
+        self.links = {}
 
     def private_start(self, args):
         renewing = "resume" in args
@@ -161,9 +164,9 @@ class Server:
             if len(args) != 1 or not isinstance(args["resume"], str):
                 raise act.ActError("bad_args")
             desk = self.desktops.open(args["resume"])
-            folder, write, net = desk.state["folder"], desk.state["write"], desk.state["net"]
+            folder, write, net, kits = desk.state["folder"], desk.state["write"], desk.state["net"], desk.state.get("tools", [])
         else:
-            if any(type(args.get(k, False)) is not bool for k in ("write", "network", "another")):
+            if any(type(args.get(k, False)) is not bool for k in ("write", "network", "another", "tools")):
                 raise act.ActError("bad_args")
             args = dict(args)
             folder, write, net = args.get("folder"), args.get("write", False), args.get("network", False)
@@ -173,9 +176,12 @@ class Server:
                 folder = args["folder"] = str(desktop.check_folder(folder, self.desktops.env))
             if write and not folder:
                 raise act.ActError("bad_args")
+            kits = [kit["name"] for kit in desktop.toolchains(self.desktops.env)] if args.get("tools") else []
             desktop.parse_size(args.get("size"))
             desktop.parse_idle(args.get("idle"))
         files = (("Read and write " if write else "Read ") + json.dumps(folder)) if folder else "No shared folders"
+        if kits:
+            files += ". Use your own " + ", ".join(kits)
         target = dict(target="Renew private desktop " + desk.sid if renewing else "New private desktop",
                       summary="Run programs, view the screen, type and click for 20 minutes, even while you’re away.",
                       ref=files, confirmText="Internet and local servers allowed." if net else "No network.")
@@ -196,7 +202,31 @@ class Server:
         self.grants[desk.sid] = (desk.state["created_at"], grant)
         if prior:
             act.revoke_leases(self.ex.store, self.b.wall_ms(), prior[1]["id"])
-        return dict(result, expires_ms=grant["expires_ms"])
+        self.reach(desk)
+        return dict(result, expires_ms=grant["expires_ms"], shell="kuwai desktop exec -- COMMAND")
+
+    def allowed(self, sid):
+        """This agent's desktop with its permission checked, which every request checks again."""
+        desk = self.desktops.open(sid)
+        entry = self.grants.get(desk.sid)
+        if not entry or entry[0] != desk.state["created_at"]:
+            raise act.Denied("lease_required")
+        desk.authorize = lambda: self.ex.check_private(self.principal, entry[1])
+        desk.authorize()
+        return desk
+
+    def reach(self, desk):
+        """Lets the agent's own shells run commands there, with the same permission."""
+        self.unreach(desk.sid)
+        try:
+            self.links[desk.sid] = Link(desk.meta, lambda: self.allowed(desk.sid))
+        except OSError:
+            pass
+
+    def unreach(self, sid):
+        link = self.links.pop(sid, None)
+        if link:
+            link.close()
 
     def desktop_call(self, name, args):
         """The answer, and a picture when one was asked for."""
@@ -212,17 +242,14 @@ class Server:
             return self.desktops.status(), None
         desk = self.desktops.open(args.get("id"))
         if name == "desktop_stop":
+            self.unreach(desk.sid)
             desk.stop()
             self.inspection.forget(desk.sid)
             entry = self.grants.pop(desk.sid, None)
             if entry:
                 act.revoke_leases(self.ex.store, self.b.wall_ms(), entry[1]["id"])
             return {"ok": True, "id": desk.sid, "stopped": True}, None
-        entry = self.grants.get(desk.sid)
-        if not entry or entry[0] != desk.state["created_at"]:
-            raise act.Denied("lease_required")
-        desk.authorize = lambda: self.ex.check_private(self.principal, entry[1])
-        desk.authorize()
+        desk = self.allowed(desk.sid)
         opts = {k: v for k, v in args.items() if k != "id"}
         if name == "desktop_change":
             return self.inspection.change(desk, self.ex, self.principal, **opts), None

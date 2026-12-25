@@ -3,6 +3,7 @@
 A program keeps a short name (j1) for as long as the desktop runs. Only the end of what it printed is kept, in memory.
 Each one is offered to the kernel first when the desktop runs out of memory, so the screen itself survives.
 """
+import codecs
 import os
 import shutil
 import signal
@@ -39,32 +40,48 @@ def speak_up(env, home):
 
 
 class Job:
-    def __init__(self, name, argv, env, cwd=None):
+    def __init__(self, name, argv, env, cwd=None, whole=False):
         self.name = name
+        self.whole = whole
         self.told = self.size = 0
         self.kept = bytearray()
-        self.lock = threading.Lock()
+        self.decode = codecs.getincrementaldecoder("utf-8")("replace").decode
+        self.room = threading.Condition()
         self.proc = subprocess.Popen(["/usr/bin/choom", "-n", FIRST_TO_GO, "--", *argv], env=env, cwd=cwd, stdin=subprocess.DEVNULL,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
         self.reader = threading.Thread(target=self._read, daemon=True)
         self.reader.start()
 
     def _read(self):
+        """Keeps the end of the output, or all of it for somebody who follows it: then the program waits for them."""
         while chunk := os.read(self.proc.stdout.fileno(), 65536):
-            with self.lock:
+            with self.room:
+                if self.whole:
+                    self.room.wait_for(lambda: len(self.kept) < KEEP or not self.whole)
                 self.kept += chunk
                 self.size += len(chunk)
-                del self.kept[:-KEEP]
+                if not self.whole:
+                    del self.kept[:-KEEP]
+
+    @property
+    def unread(self):
+        return self.size - self.told
 
     def news(self, limit=TOLD):
-        """What it printed since the last time anybody asked, or the end of that."""
+        """What it printed since the last time anybody asked: the end of that, or the next part for a follower."""
         if self.proc.poll() is not None:
             self.reader.join(.2)
-        with self.lock:
-            fresh = min(self.size - self.told, len(self.kept))
-            text = bytes(self.kept[len(self.kept) - fresh:])
-            self.told, missed = self.size, self.size - self.told > limit
-        return text[-limit:].decode(errors="replace"), missed
+        with self.room:
+            fresh = min(self.unread, len(self.kept))
+            part = bytes(self.kept[len(self.kept) - fresh:])
+            if self.whole:
+                part = part[:limit]
+                del self.kept[:len(part)]
+                self.told += len(part)
+                self.room.notify_all()
+                return self.decode(part, final=self.proc.poll() is not None and not self.unread), False
+            missed, self.told = self.unread > limit, self.size
+        return part[-limit:].decode(errors="replace"), missed
 
     def stop(self):
         for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -109,8 +126,11 @@ class Jobs:
             if job is None:
                 return {"ok": False, "code": "no_such_job", "message": "no program has that name"}
             if req.get("stop"):
+                with job.room:
+                    job.whole = False
+                    job.room.notify_all()
                 job.stop()
-            return self._tell(job, None, self._wait(job, seconds, interrupted, stopping, said=True), limit)
+            return self._tell(job, self._wait(job, seconds, interrupted, stopping, said=True), limit)
         argv = [str(a) for a in req.get("argv") or []]
         cwd = folder(req.get("cwd"), os.getcwd())
         found = shutil.which(argv[0] if not argv[0].startswith("./") else os.path.join(cwd, argv[0]), path=self.env.get("PATH")) if argv else None
@@ -124,11 +144,13 @@ class Jobs:
                 return {"ok": False, "code": "person_has_it", "message": "the person took over"}
             self.count += 1
             try:
-                job = Job(f"j{self.count}", argv, {**self.env, "PWD": cwd}, cwd)
+                job = Job(f"j{self.count}", argv, {**self.env, "PWD": cwd}, cwd, bool(req.get("whole")))
             except OSError as exc:
                 return {"ok": False, "code": "launch_failed", "message": str(exc)}
             self.all[job.name] = job
-        return self._tell(job, before, self._wait(job, seconds, interrupted, stopping, before), limit)
+        if job.whole:
+            return self._tell(job, self._wait(job, seconds, interrupted, stopping, said=True), limit)
+        return self._tell(job, self._wait(job, seconds, interrupted, stopping, before), limit)
 
     def _wait(self, job, seconds, interrupted, stopping, before=None, said=False):
         end, ended = time.monotonic() + seconds, None
@@ -142,13 +164,13 @@ class Jobs:
                 ended = ended or time.monotonic()
                 if code or before is None or time.monotonic() - ended > LAUNCHER_S:
                     return None
-            if said and job.size > job.told or time.monotonic() >= end or stopping() or interrupted():
+            if said and job.unread or time.monotonic() >= end or stopping() or interrupted():
                 return None
             time.sleep(.05)
 
-    def _tell(self, job, before, window, limit):
+    def _tell(self, job, window, limit):
         text, missed = job.news(min(limit, BESIDE_WINDOW) if window else limit)
-        reply = {"ok": True, "job": job.name, "exit": job.proc.poll(), "said_untrusted": text, "cut": missed}
+        reply = {"ok": True, "job": job.name, "exit": None if job.whole and job.unread else job.proc.poll(), "said_untrusted": text, "cut": missed}
         if window:
             reply["window"] = {k: window.get(k) for k in ("class", "title", "at", "size")}
         return reply

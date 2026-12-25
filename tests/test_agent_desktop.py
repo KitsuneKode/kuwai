@@ -441,3 +441,49 @@ def test_running_a_program_says_how_it_ended_and_checks_what_is_asked(env, runni
 def test_memory_is_only_read_from_the_desktops_own_group():
     assert desk.memory({"pid": os.getpid(), "unit": "kuwai-desk-none.service"}) == {"mb": None, "ended": 0}
     assert desk.memory({}) == {"mb": None, "ended": 0}
+
+
+def test_a_desktop_goes_with_its_agent_unless_somebody_has_it(env, running, monkeypatch):
+    stopped = []
+    agent = subprocess.Popen(["sleep", "60"])
+    meta = running(tied=True, grace_s=.4, owner={"pid": agent.pid, "start": leftovers.start_ticks(agent.pid)})
+    watch = desk.threading.Thread(target=desk.end_with_agent, args=(meta, lambda: stopped.append(time.monotonic()), .05), daemon=True)
+    watch.start()
+    time.sleep(.5)
+    assert not stopped
+    hold = subprocess.Popen(["sleep", "60"])
+    desk._write_json(meta / "hold.json", desk.identity(hold.pid))
+    agent.kill()
+    agent.wait()
+    time.sleep(.8)
+    assert not stopped
+    hold.kill()
+    hold.wait()
+    watch.join(5)
+    assert len(stopped) == 1
+
+
+def test_the_agents_next_session_keeps_the_desktop(env, running):
+    stopped = []
+    meta = running(tied=True, grace_s=.6, owner=GONE)
+    watch = desk.threading.Thread(target=desk.end_with_agent, args=(meta, lambda: stopped.append(1), .05), daemon=True)
+    watch.start()
+    desk.Desktop(env, "k7q2", key="new", agent="agent:claude")
+    watch.join(1.2)
+    assert watch.is_alive() and not stopped
+    (meta / "state.json").write_text("{}")
+
+
+def test_a_desktop_the_person_started_does_not_end_with_a_process(running):
+    desk.end_with_agent(running(owner=GONE), lambda: pytest.fail("stopped"), .05)
+
+
+def test_own_tools_are_programs_only_and_named(env):
+    home = Path(env["HOME"])
+    for path in (".local/share/fnm/node-versions/v9.1.0/installation/bin/node", ".local/share/fnm/node-versions/v22.1.0/installation/bin/node",
+                 ".local/share/fnm/node-versions/v22.1.0/installation/lib/x", ".local/share/fnm/node-versions/v22.1.0/installation/etc/npmrc", ".bun/bin/bun", ".cargo/credentials.toml", ".npmrc"):
+        (home / path).parent.mkdir(parents=True, exist_ok=True)
+        (home / path).write_text("x")
+    kits = {k["name"]: k for k in desk.toolchains(env)}
+    assert set(kits) == {"Node", "Bun"}
+    assert [Path(f).relative_to(home.resolve()).as_posix() for f in kits["Node"]["folders"]] == [f".local/share/fnm/node-versions/v22.1.0/installation/{d}" for d in ("bin", "lib")]
