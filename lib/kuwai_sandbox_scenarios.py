@@ -59,6 +59,7 @@ class Sandbox:
         self.out_dir = Path(out_dir)
         self.steps = []
         self.whole = False
+        self.fresh = False
 
     def call(self, *args, timeout=60.0):
         r = subprocess.run([sys.executable, str(CLI), *[str(a) for a in args]], capture_output=True, text=True, timeout=timeout)
@@ -406,6 +407,9 @@ MEMORY_PANELS = ("calendar", "power", "launcher", "settings", "system", "theme",
                  "cleanup", "agents", "usage", "notifications", "controls", "welcome", "read", "meeting", "dictation", "commands")
 MEMORY_WARM_ROUNDS = 2
 MEMORY_ROUNDS = 3
+MEMORY_START_MB = 128.0
+MEMORY_WARM_MB = 225.0
+MEMORY_SCREEN_MB = 25.0
 MEMORY_PANEL_GROWTH_MB = 8.0
 MEMORY_NOTES = 120
 MEMORY_NOTE_SIDE = 256
@@ -442,6 +446,13 @@ def _settled_memory(sb, pid):
         sb.ipc("test", "collect")
         time.sleep(1.0)
     return shell_memory_mb(pid)
+
+
+def memory_over(what, mb, one_screen, screens):
+    want = one_screen + MEMORY_SCREEN_MB * (screens - 1)
+    if mb > want:
+        raise ScenarioFailed(f"{what} the shell holds {mb} MB with {screens} screen{'s' if screens > 1 else ''}; want ≤ {want}")
+    return want
 
 
 def _send_notes(sid, count, side, tag):
@@ -487,11 +498,18 @@ def scenario_memory(sb):
         sb.ipc("test", "clear")
         sb.ipc("test", "quiet", "on")
 
+    screens = len(_hypr(sb, "monitors") or [1])
+
+    def start():
+        time.sleep(4.0)
+        mb = _settled_memory(sb, pid)
+        return {"mb": mb, "most_mb": memory_over("just started,", mb, MEMORY_START_MB, screens)}
+
     def warm():
         for _ in range(MEMORY_WARM_ROUNDS):
             cycle()
         seen["warm"] = _settled_memory(sb, pid)
-        return {"mb": seen["warm"]}
+        return {"mb": seen["warm"], "most_mb": memory_over("after every panel was open,", seen["warm"], MEMORY_WARM_MB, screens)}
 
     def panels():
         for _ in range(MEMORY_ROUNDS):
@@ -516,6 +534,8 @@ def scenario_memory(sb):
         return {"mb": mb, "grew_mb": grew, "images_mb": raw}
 
     try:
+        if sb.fresh:
+            sb.step("start", start)
         sb.step("warm", warm)
         sb.step("panels", panels)
         sb.step("notifications", notes)
@@ -2359,6 +2379,7 @@ def run(name, sid=None, monitors=None, worktree=".", output=None, out_dir=None, 
         out = Path(out_dir)
         out.mkdir(parents=True, exist_ok=True)
         sb = Sandbox(sid, output, out)
+        sb.fresh = started is not None
         sb.call("ipc", sid, "test", "quiet", "on")
         selftest = sb.call("selftest", sid, "--output", output)
         result = {"scenario": name, "id": sid, "output": output, "scale": scale, "out": str(out),

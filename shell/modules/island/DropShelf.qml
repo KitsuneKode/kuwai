@@ -292,6 +292,8 @@ Item {
     OnceLoader {
         id: wordsLoader
         wanted: shelf.open && shelf.phase !== "targets" && !shelf.talking
+        active: wanted || met || shelf.phase === "targets" || shelf.files.length > 0
+        asynchronous: !wanted
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
         sourceComponent: Component { DropShelfWords { shelf: wordsLoader.parent } }
     }
