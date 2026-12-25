@@ -343,7 +343,7 @@ FocusScope {
                     radius: Theme.r2
                     color: on ? Theme.tint(Theme.accent, 0.22) : resArea.containsMouse ? Theme.rowHover : "transparent"
                     border.width: 1
-                    border.color: on ? Qt.alpha(Theme.accent, 0.38) : "transparent"
+                    border.color: on ? (Theme.contrast ? Theme.chosenEdge : Qt.alpha(Theme.accent, 0.38)) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
                     Rectangle {

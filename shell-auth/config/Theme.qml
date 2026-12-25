@@ -8,28 +8,28 @@ Singleton {
     id: root
 
     readonly property bool contrast: prefsContrast
-    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.74)
-    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
+    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 1 : 0.74)
+    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 1 : 0.86)
     readonly property color notchFill: Qt.rgba(0, 0, 0, contrast ? 1 : 0.94)
     readonly property color pill: Qt.rgba(1, 1, 1, 0.12)
     readonly property color pillHover: Qt.rgba(1, 1, 1, 0.22)
     readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
-    readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
-    readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.56)
-    readonly property color red: "#ff453a"
-    readonly property color orange: "#ff9f0a"
-    readonly property color green: "#30d158"
+    readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.94 : 0.72)
+    readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.56)
+    readonly property color red: contrast ? "#ff9e91" : "#ff453a"
+    readonly property color orange: contrast ? "#ffa42a" : "#ff9f0a"
+    readonly property color green: contrast ? "#32d359" : "#30d158"
     readonly property color blue: "#0a84ff"
-    readonly property color blueFill: "#0071e3"
-    readonly property color redFill: "#d72621"
+    readonly property color blueFill: contrast ? "#0055ab" : "#0071e3"
+    readonly property color redFill: contrast ? "#a8100c" : "#d72621"
     readonly property color surfaceDark: "#0b0b0d"
     readonly property color glassRim0: Qt.rgba(1, 1, 1, 0.20)
     readonly property color glassRim1: Qt.rgba(1, 1, 1, 0.10)
     readonly property color glassRim2: Qt.rgba(1, 1, 1, 0.03)
     readonly property color glassRim3: Qt.rgba(1, 1, 1, 0.0)
     readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.07)
-    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.80)
-    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.79)
+    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 1 : 0.80)
+    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 1 : 0.79)
 
     readonly property int s1: 4
     readonly property int s2: 8
@@ -42,7 +42,7 @@ Singleton {
     readonly property int r3: 18
     readonly property int r4: 26
     readonly property color focusRing: Qt.rgba(1, 1, 1, contrast ? 0.92 : 0.6)
-    readonly property int focusRingW: 2
+    readonly property int focusRingW: contrast ? 3 : 2
     readonly property int focusRingGap: 3
 
     readonly property int tCaption: 11
@@ -59,7 +59,7 @@ Singleton {
         return Qt.rgba(1, 1, 1, table[i]);
     }
     function edge(step) {
-        const table = [0.06, 0.10, 0.15, 0.22, 0.32, 0.45];
+        const table = contrast ? [0.46, 0.5, 0.54, 0.6, 0.7, 0.8] : [0.06, 0.10, 0.15, 0.22, 0.32, 0.45];
         const i = Math.max(0, Math.min(table.length - 1, Math.round(step)));
         return Qt.rgba(1, 1, 1, table[i]);
     }
@@ -73,14 +73,15 @@ Singleton {
         const la = luminance(Qt.color(a)), lb = luminance(Qt.color(b));
         return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
     }
+    readonly property real textWant: contrast ? 7 : 4.5
     function fillFor(c) {
         c = Qt.color(c);
-        if (contrastRatio("#ffffff", c) >= 4.5) return c;
+        if (contrastRatio("#ffffff", c) >= textWant) return c;
         let lo = 0.08, hi = c.hslLightness;
         const h = c.hslHue < 0 ? 0 : c.hslHue;
         for (let i = 0; i < 8; i++) {
             const mid = (lo + hi) * 0.5;
-            if (contrastRatio("#ffffff", Qt.hsla(h, c.hslSaturation, mid, 1)) >= 4.5) lo = mid;
+            if (contrastRatio("#ffffff", Qt.hsla(h, c.hslSaturation, mid, 1)) >= textWant) lo = mid;
             else hi = mid;
         }
         return Qt.hsla(h, c.hslSaturation, lo, 1);

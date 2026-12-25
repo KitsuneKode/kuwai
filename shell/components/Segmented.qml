@@ -195,7 +195,7 @@ Rectangle {
         radius: seg.radius - seg.pad
         color: Theme.thumb
         border.width: 1
-        border.color: Theme.edge(1)
+        border.color: Theme.contrast ? Theme.chosenEdge : Theme.edge(1)
     }
 
     Row {
