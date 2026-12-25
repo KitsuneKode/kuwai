@@ -2,7 +2,7 @@
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 from day import OWN
-from lens import FPS, Sprite, Take, settle, words
+from lens import FPS, Sprite, Take, settle, type_of, words
 from props import rounded
 
 LATE = 99
@@ -137,7 +137,8 @@ def say(shape, lines, when):
     page, made = PAGE[shape], []
     for n, (line, start, end) in enumerate(lines):
         row = sum(when(begin) < when(end) and when(start) < when(stop) for _, begin, stop in lines[:n])
-        made += words(line, page["across"] / 2, page["at"][row], page["size"], when(start), when(end), "SemiBold", anchor="m", pinned=page["across"])
+        size = min(page["size"], page["size"] * 0.9 * page["across"] / type_of("SemiBold", page["size"]).getlength(line))
+        made += words(line, page["across"] / 2, page["at"][row], size, when(start), when(end), "SemiBold", anchor="m", pinned=page["across"])
     return made
 
 
@@ -241,7 +242,19 @@ CLIPS = {
                    ([(0, 360, 0, 720, 1.2), ("ask", 360, 0, 660, 1.3)], ("Ask why", "ask+0.3", "look+0.9"), ("it’s slow.", "ask+0.4", "look+0.9"), ("It tells you.", "look+1.5", LATE)))],
 }
 
+SIGNED = {"answer": 1.9, "colours": 2.2, "call": 3.5, "undo": 2.2, "slow": 2.2}
+
+
+def signed(entry, rest):
+    """A short clip ends at rest with the address under it, for people who only see the clip."""
+    name, _, after = entry["end"].partition("+")
+    said = tuple((line, start, entry["end"] if end == LATE else end) for line, start, end in entry["words"])
+    return dict(entry, end=f"{name}+{float(after) + rest:g}", words=(*said, ("kuwai.kitsunekode.in", entry["end"], LATE)))
+
 
 def entries(name, shape):
     """The film, or one of the short clips."""
-    return {"wide": WIDE, "tall": TALL}[shape] if name == "film" else [part[shape] for part in CLIPS[name]]
+    if name == "film":
+        return {"wide": WIDE, "tall": TALL}[shape]
+    *first, last = [part[shape] for part in CLIPS[name]]
+    return [*first, signed(last, SIGNED[name]) if name in SIGNED else last]
