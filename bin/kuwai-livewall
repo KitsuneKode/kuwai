@@ -449,6 +449,21 @@ save_selection() (
     printf '%s\n' "$current" > "$_kuwai_staged" && mv -f -- "$_kuwai_staged" "$OUTPUTS"
 )
 
+draw_on() (
+    local name=$1 screen; shift
+    [[ "$name" == rain || "$name" == tide ]] && [ "$#" -gt 0 ] || return 2
+    for screen in "$@"; do [[ "$screen" =~ ^[[:alnum:]_.-]+$ ]] || return 2; done
+    mkdir -p "$STATE_DIR" || return 1
+    exec 8>"$STATE_DIR/.selection.lock"; flock -x 8 || return 1
+    prepare_selection || return 1
+    _kuwai_staged=$(mktemp "$STATE_DIR/.outputs.XXXXXX") || return 1
+    trap 'rm -f -- "$_kuwai_staged"' EXIT
+    jq -cn --arg name "$name" '[$ARGS.positional[] | {key: ., value: {mode: "shader", path: $name}}] | from_entries' --args "$@" > "$_kuwai_staged" || return 1
+    mv -f -- "$_kuwai_staged" "$OUTPUTS" || return 1
+    : > "$LAST"
+    rm -f "$ENABLED"
+)
+
 selection() {
     local last; last=$(cat "$LAST" 2>/dev/null || true)
     if [ -s "$OUTPUTS" ]; then
@@ -478,6 +493,7 @@ case "${1:-toggle}" in
     next)    next ;;
     play)    start "${2:?usage: $0 play <file>}" ;;
     target)  save_selection "${2:?screen}" "${3:?mode}" "${4:-}" ;;
+    draw)    draw_on "${@:2}" ;;
     clear)   save_selection "" video "" ;;
     selection) selection "${2:-}" ;;
     resume)  resume ;;

@@ -39,6 +39,7 @@ import qs.config
 import "wallOutcome.mjs" as Outcome
 import "wallDayNight.mjs" as DayNight
 import "wallTransition.mjs" as WallMode
+import "drawnWalls.mjs" as Drawn
 
 Singleton {
     id: root
@@ -360,8 +361,9 @@ Singleton {
             if (root.swapGuard && !root.swapGuard()) { root.cancelTransition(); root.drain(); return; }
             root.swapGuard = null;
             if (root.toLive) root.liveHeld = true;
-            else if (root.targetOutputs.length > 0) {
-                for (const out of root.targetOutputs) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "target", out, "video", ""]);
+            else if (root.targetOutputs.length > 0 || root.anyDrawn()) {
+                const outs = root.targetOutputs.length ? root.targetOutputs : root.currentScreens();
+                for (const out of Drawn.toClear(outs, LiveWallState.forOutput)) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "target", out, "video", ""]);
             } else if (root.liveThumb) Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "stop"]);
             else Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "clear"]);
             if (swap.running) swap.running = false;
@@ -414,6 +416,7 @@ Singleton {
         play(path, () => Quickshell.execDetached(command), false, output ? [output] : [],
             output ? () => currentScreens().includes(output) : null);
     }
+    function anyDrawn() { return currentScreens().some(name => LiveWallState.forOutput(name).mode === "shader"); }
     function liveOff() {
         Quickshell.execDetached([Paths.bin + "/kuwai-wall", "off"]);
     }

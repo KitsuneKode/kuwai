@@ -34,13 +34,25 @@ kuwai look app kitty off      # one app stops following
 kuwai look undo-apps          # take back every line and file
 ```
 
-## kuwai's own pictures
+## Pictures that come with kuwai
 
-**Water eaves**, **Moon reeds** and **Paper fold** come with kuwai, each for night and for day. They are in *Themes › Wallpapers*, in every theme. To change between the two at sunrise and sunset, turn on **Day/night** and choose one with **Set day** and the other with **Set night**.
+Seventeen pictures are there from the start, with nothing to download. They are in *Themes › Wallpapers*, in every theme.
+
+| Picture | For | By | Licence |
+| --- | --- | --- | --- |
+| **Water eaves**, **Moon reeds**, **Paper fold** | day and night | kuwai | GPL-3.0-or-later |
+| **Mountain** | day and night | Andy Betts, for KDE | CC BY-SA 4.0 |
+| **Curves** | day and night | Jakub Steiner, for GNOME | CC BY-SA 3.0 |
+| **Kanazawa** | day and night | Utagawa Hiroshige, 1857 | CC0 |
+| **Mount Fuji**, **Susuki grass**, **Small waves** | day | Kamisaka Sekka, 1909–10 | CC0 |
+| **Chikugo evening** | night | Yoshida Hiroshi, 1927 | CC0 |
+| **Steppe night** | night | Arkhip Kuindzhi, 1905–08 | public domain |
+
+To change between the two halves of a pair at sunrise and sunset, turn on **Day/night**, choose one with **Set day** and the other with **Set night**. The prints and the painting were cropped, and some were retouched or made darker for a desktop; [the credits](../../shell/assets/wallpapers/CREDITS.txt) say what was changed and link to each original.
 
 ## Shipped themes
 
-kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. **No third-party wallpaper images are shipped in the repository.** Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and **Get more** in Themes → Wallpapers downloads the full set.
+kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. Their pictures are downloaded, not shipped. Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and **Get more** in Themes → Wallpapers downloads the full set.
 
 | Slug | Accent | Mood | Licence |
 | --- | --- | --- | --- |
@@ -67,14 +79,48 @@ Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/
 
 ```sh
 kuwai wall add ~/Videos/rain.mp4 rain   # re-encode to ≤1440p 30 fps seamless loop
-kuwai wall import <steam-workshop-dir>  # import your own Wallpaper Engine video items
+kuwai wall import                       # add your Wallpaper Engine videos from Steam
 kuwai wall list                         # list live wallpapers in play order
 kuwai wall play NAME|FILE               # play one now
 ```
 
 Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallpapers/live/`). Step through them with **`Super+Ctrl+]`** and **`Super+Ctrl+[`**. They pause automatically when windows cover them and stay off on battery unless enabled in Settings.
 
-Two live wallpapers, Rain and Tide, need no video: a shader draws them over the theme's still picture, at half resolution and about 30 frames a second. No panel offers them yet. Like video, they draw only when uncovered and pause while an island panel is open on that screen; they stay still under Reduce Motion and unload when the screen locks or blanks.
+### Videos from Wallpaper Engine
+
+Run `kuwai wall import`. It finds Steam by itself, also as a Flatpak or a Snap, looks in every Steam library it knows (another disk too), and adds the video wallpapers you subscribed to. Run it again after you subscribe to more: it adds only the new ones.
+
+If it can't find them, name a folder. All of these work:
+
+```sh
+kuwai wall import ~/.local/share/Steam                                       # the Steam folder
+kuwai wall import /mnt/games/SteamLibrary                                    # a Steam library on another disk
+kuwai wall import /mnt/games/SteamLibrary/steamapps/workshop/content/431960  # the Workshop folder
+```
+
+It works with videos only. Scenes, web pages and programs are left out: they need another program to run. The videos are copied for your own use, so don't share a wallpaper that isn't yours.
+
+### Rain and Tide
+
+Two live wallpapers need no video. **Rain** runs down a window over your own picture, and **Tide** puts a dark, quiet sea under it. Choose one in **Themes → Live**; **Play on** picks one display or all of them. Your picture stays: choose another one and the rain falls over that.
+
+```sh
+kuwai wall draw rain                    # on every screen
+kuwai wall draw tide --output DP-3      # on one
+kuwai wall off                          # back to the still picture
+```
+
+They keep the graphics chip working for as long as you can see them, so they stop by themselves:
+
+| Where | Intel graphics chip | Shell processor use |
+| --- | --- | --- |
+| Rain or Tide on an empty desktop | 60 to 90 % busy | 8 to 14 % of a core |
+| Behind windows, from about 85 % covered | 3 % | 1 % |
+| On battery (unless you allow it in Settings) | 0 % | 1 % |
+| Locked: taken away completely | 6 %, for the lock itself | 4 % |
+| Off | 0 % | 1 % |
+
+Measured on 25 December 2026 in a test desktop at 60 Hz (1080p and 1440p) on an i5-13450HX that was busy with other work, so the first line is on the high side; most of it is the desktop being put together again for each of the 30 frames a second. "On battery" was simulated. They also pause while an island panel is open on that screen, and stay still under Reduce Motion.
 
 Loops are encoded on the integrated GPU (HEVC, then H.264 over VA-API) before NVENC or the CPU. `kuwai wall add` does this for your own videos.
 

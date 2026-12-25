@@ -32,6 +32,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 - AMD, Intel only, a desktop, a dock, three screens, 4K: [the 15-minute checklist](HARDWARE-TESTING.md).
 - Known hardware problems: 22 of the 25 rules are only advice, because nobody here has those machines. Somebody with a Mac, a Surface, an ASUS, an older NVIDIA card or 8 GB of memory has to try them ([the table](HARDWARE.md)).
 - Battery charge limit: kuwai's switch only works on Lenovo laptops with conservation mode. ThinkPad, ASUS, Framework and others have a different one in the kernel.
+- Wallpaper Engine videos from a real Steam library, and Rain or Tide on a laptop that is unplugged: both were tried with stand-ins only.
 - Orca, by somebody who uses a screen reader.
 - An outside look at the updater, the login screen and the password prompt.
 - A name for Reaper that isn't the audio program's.

@@ -1,8 +1,66 @@
-kuwai's own wallpapers, each for night (dark) and day (light), 3840 x 2160.
+The wallpapers that come with kuwai. "dark" is for night, "light" is for day.
+
+
+Made for kuwai, 3840 x 2160
 
   paper-fold    handmade paper, one torn edge in the light
   water-eaves   a drop falls from a roof into still water
   moon-reeds    a lake, reeds and a low moon
 
-Made for kuwai with an image model (Nano Banana 3), then graded by hand.
+Made with an image model (Nano Banana 3), then graded by hand.
 They are part of kuwai and under its licence, GPL-3.0-or-later.
+
+
+By other people, 2560 x 1440
+
+These are not part of kuwai's code and keep their own licences. Every one was
+cropped to 16:9, resized and saved as WebP. Other changes are listed with each.
+
+  mountain      "Mountain" by Andy Betts, for KDE Plasma
+                Licence  CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+                Source   https://invent.kde.org/plasma/plasma-workspace-wallpapers/-/tree/master/Mountain
+                Changed  cropped to leave out a rock in the corner; the day picture is brighter
+                The changed pictures are under CC BY-SA 4.0 as well.
+
+  curves        "Curvy" by Jakub Steiner, for GNOME
+                Licence  CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+                Source   https://gitlab.gnome.org/GNOME/gnome-backgrounds
+                Changed  only the middle of the square original is shown
+                The changed pictures are under CC BY-SA 3.0 as well.
+
+  kanazawa      "Eight Views of Kanazawa at Night" by Utagawa Hiroshige, 1857
+                Licence  CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+                Source   The Cleveland Museum of Art
+                         day    https://clevelandart.org/art/1924.967
+                         night  https://clevelandart.org/art/1921.410
+                Changed  the joins between the three sheets are retouched, the top of the day
+                         sky is lighter, and the night picture was a grey evening that is
+                         now much darker and bluer, with the moon left bright
+
+  mount-fuji    "Mount Fuji" by Kamisaka Sekka, from "Flowers of a Hundred Worlds", 1909-10
+                Licence  CC0 1.0
+                Source   The Cleveland Museum of Art, https://clevelandart.org/art/1988.23.1.13
+                Changed  the fold in the middle and its brown spots are retouched
+
+  susuki-grass  "Susuki Grass in Moonlight" by Kamisaka Sekka, from "Flowers of a Hundred Worlds", 1909-10
+                Licence  CC0 1.0
+                Source   The Cleveland Museum of Art, https://clevelandart.org/art/1988.23.2.9
+                Changed  the fold in the middle is retouched
+
+  small-waves   "Small Waves" by Kamisaka Sekka, from "Flowers of a Hundred Worlds", 1909-10
+                Licence  CC0 1.0
+                Source   The Cleveland Museum of Art, https://clevelandart.org/art/1988.23.2.20
+                Changed  the fold in the middle and a few spots are retouched
+
+  chikugo-evening
+                "Evening on the Chikugo River" by Yoshida Hiroshi, 1927
+                Licence  CC0 1.0
+                Source   The Cleveland Museum of Art, https://clevelandart.org/art/1930.95
+                Changed  a little darker and cooler toward the top
+
+  steppe-night  "Night" by Arkhip Kuindzhi, 1905-08
+                Licence  public domain
+                Source   https://commons.wikimedia.org/wiki/File:0854Ha._Kuindzhi_A._Night.jpg
+
+The preview of Rain is drawn over chikugo-evening and the preview of Tide over
+steppe-night (shell/assets/livewall/).

@@ -14,11 +14,15 @@ Live wallpapers: add your own, and play them in the shell.
                     [--profile quality|balanced|laptop-165]
                     [--seconds N] [--res WIDTHxHEIGHT] [--fps 30|33|60]
                                           render a koi pond video loop
-  kuwai-wall import [STEAM_DIR]            Wallpaper Engine's *video* wallpapers
-                                          from the Steam Workshop (431960)
+  kuwai-wall import [FOLDER]               your Wallpaper Engine videos. Steam is
+                                          found by itself, on every disk it
+                                          knows; or name a Steam folder, a Steam
+                                          library or the Workshop folder
   kuwai-wall list                          the library, in play order
   kuwai-wall play NAME|FILE                play one now
   kuwai-wall play NAME|FILE --output NAME   play on one display
+  kuwai-wall draw rain|tide [--output NAME] a live wallpaper with no video: rain or
+                                          a sea, drawn over your own picture
   kuwai-wall off [--output NAME]            return to the still wallpaper
   kuwai-wall pond OUTPUT [FALLBACK.mp4]    run the interactive koi pond
   kuwai-wall set IMAGE                     the still wallpaper, set with awww and
@@ -100,30 +104,41 @@ add() (
 )
 
 import() {
-    local steam=${1:-}
-    if [ -z "$steam" ]; then
-        for d in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
-            [ -d "$d/steamapps/workshop/content/431960" ] && { steam=$d; break; }
-        done
-    fi
-    local ws="$steam/steamapps/workshop/content/431960"
-    [ -d "$ws" ] || { echo "kuwai-wall: no Wallpaper Engine Workshop folder (install Steam, own Wallpaper Engine, subscribe to some wallpapers)" >&2; return 1; }
-    local seen="$LIB/.imported"; touch "$seen"
-    local n=0 skipped=0
-    for dir in "$ws"/*/; do
-        local id; id=$(basename "$dir")
-        grep -qx "$id" "$seen" && continue
-        local pj="$dir/project.json"
-        [ -r "$pj" ] || continue
-        local type file title
-        type=$(jq -r '.type // "" | ascii_downcase' "$pj"); file=$(jq -r '.file // ""' "$pj"); title=$(jq -r '.title // ""' "$pj")
-        if [ "$type" = video ] && [ -r "$dir/$file" ]; then
-            add "$dir/$file" "${title:-we-$id}" && echo "$id" >> "$seen" && n=$((n + 1))
+    [ "$#" -le 1 ] || { echo "usage: kuwai wall import [FOLDER]" >&2; return 2; }
+    local records seen="$LIB/.imported" i id kind file title added=0 had=0 other=0 failed=0
+    records=$(mktemp) || return 1
+    if ! python3 "$(dirname "$SCRIPT")/../lib/look/workshop.py" "$@" > "$records"; then rm -f -- "$records"; return 1; fi
+    mapfile -d '' -t found < "$records"
+    rm -f -- "$records"
+    touch "$seen"
+    for ((i = 0; i < ${#found[@]}; i += 4)); do
+        id=${found[i]} kind=${found[i+1]} file=${found[i+2]} title=${found[i+3]}
+        if [ "$kind" != video ]; then other=$((other + 1))
+        elif grep -qxF -- "$id" "$seen"; then had=$((had + 1))
         else
-            echo "  skipped $id \"$title\" (${type:-unknown}: needs linux-wallpaperengine)"; skipped=$((skipped + 1))
+            title=$(slug "$title")
+            if add "$file" "${title:-wallpaper-$id}"; then printf '%s\n' "$id" >> "$seen"; added=$((added + 1))
+            else failed=$((failed + 1)); fi
         fi
     done
-    echo "imported $n video wallpapers; $skipped scene/web ones skipped"
+    if [ "$added" -gt 0 ]; then echo "Added $added. Choose one in Themes > Live."
+    elif [ "$had" -gt 0 ] && [ "$failed" = 0 ]; then echo "Nothing new: the $had you have were added before."
+    elif [ "$failed" = 0 ]; then echo "None of your Wallpaper Engine items is a video."; fi
+    [ "$failed" = 0 ] || echo "$failed could not be read as a video."
+    [ "$other" = 0 ] || echo "$other left out: scenes, web pages and programs need another program. kuwai plays videos only."
+    [ "$failed" = 0 ] || [ "$added" -gt 0 ]
+}
+
+draw() {
+    local name=${1:-} only="" screens
+    case "$name" in rain|tide) ;; *) echo "usage: kuwai-wall draw rain|tide [--output NAME]" >&2; return 2 ;; esac
+    if [ "${2:-}" = --output ]; then only=${3:?display name required}
+    elif [ "$#" -ne 1 ]; then echo "usage: kuwai-wall draw rain|tide [--output NAME]" >&2; return 2; fi
+    if [ -n "$only" ]; then "$SCRIPT" target "$only" shader "$name"; return; fi
+    screens=$(hyprctl monitors -j 2>/dev/null | jq -r '.[].name' 2>/dev/null)
+    [ -n "$screens" ] || { echo "No screen was found to draw on." >&2; return 1; }
+    mapfile -t screens <<<"$screens"
+    "$SCRIPT" draw "$name" "${screens[@]}"
 }
 
 THUMBS="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/live-thumbs"
@@ -267,6 +282,7 @@ case "${1:-list}" in
     pond-surface)
             page=$(python3 "$POND/interactive.py" 2>/dev/null || python3 "$POND/interactive.py" --path) || exit 1
             exec env GDK_BACKEND=wayland GSK_RENDERER="${GSK_RENDERER:-gl}" python3 "$POND/pond_surface.py" "${2:?display name required}" "$page" ;;
+    draw)   shift; draw "$@" ;;
     import) shift; import "$@" ;;
     list)   while IFS= read -r -d '' p; do printf '%s\n' "${p##*/}"; done < <(live_files) ;;
     poster) f=${2:?usage: kuwai-wall poster NAME|FILE}; [ -f "$f" ] || f=$(find -L "$LIB" -maxdepth 1 -iname "*$f*" | sort -V | head -1)

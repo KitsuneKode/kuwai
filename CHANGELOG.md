@@ -29,6 +29,33 @@ is listed here.
 - With NVIDIA's open driver, the full installer no longer turns on three old sleep
   services. The driver saves the card's memory without them.
 
+### Eleven more wallpapers, nothing to download
+- **Mountain**, **Curves** and **Kanazawa** come as a day and a night picture, so
+  **Day/night** can change between the two.
+- **Mount Fuji**, **Susuki grass**, **Small waves**, **Steppe night** and **Chikugo
+  evening** are single pictures: Japanese prints and a Russian painting that are free for
+  everyone to use.
+- They are in **Themes → Wallpapers**, in every theme. Who made each one, its licence and
+  what we changed is listed in the credits beside the pictures.
+
+### Rain and Tide, live wallpapers without a video
+- **Themes → Live** now has **Rain**, which runs down a window over your own picture, and
+  **Tide**, a dark sea under it. Nothing to download or render.
+- They keep the graphics chip working while you see them, and stop behind windows, on
+  battery and on the lock screen. `kuwai wall draw rain` does the same from a terminal.
+- Choosing another picture keeps the rain, and each screen's rain falls over that screen's
+  own picture.
+- Turning one of them off could restart the shell. It no longer does.
+
+### Wallpaper Engine videos, found by themselves
+- `kuwai wall import` finds the video wallpapers you have in Steam, also in a library on
+  another disk. You can still name a folder: the Steam folder, a library or the Workshop
+  folder all work now.
+- When Steam or the wallpapers aren't there, it says which of the two is missing and what
+  to do. It works with videos only; scenes need another program.
+- **How to add** in Themes can be read at every text size: it scrolls, and nothing shows
+  through under it.
+
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing

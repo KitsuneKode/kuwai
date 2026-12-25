@@ -100,14 +100,37 @@ def test_invalid_asset_cannot_be_listed_or_downloaded(pack_environment, field, v
     assert not packs.data_dir().exists()
 
 
-def test_our_own_pictures_come_with_kuwai_in_day_and_night():
+PAIRS = ("Curves", "Kanazawa", "Moon reeds", "Mountain", "Paper fold", "Water eaves")
+SINGLES = {"Chikugo evening": "night", "Mount Fuji": "day", "Small waves": "day", "Steppe night": "night", "Susuki grass": "day"}
+
+
+def test_the_pictures_that_come_with_kuwai():
     walls = packs.own_walls(ROOT)
-    assert len(walls) == 6
-    pairs = {}
-    for wall in walls:
-        path = Path(wall["path"])
-        assert path.read_bytes()[8:12] == b"WEBP" and path.stat().st_size < 500_000
-        pairs.setdefault(wall["name"].split(",")[0], set()).add(wall["variant"])
-        assert path.stem.rpartition("-")[0] in (path.parent / "CREDITS.txt").read_text()
-    assert pairs == {name: {"day", "night"} for name in ("Moon reeds", "Paper fold", "Water eaves")}
-    assert packs.installed_walls(ROOT)[:6] == walls
+    assert {w["name"]: w["variant"] for w in walls} == {
+        **{f"{name}, {phase}": phase for name in PAIRS for phase in ("day", "night")}, **SINGLES}
+    paths = [Path(w["path"]) for w in walls]
+    assert all(p.read_bytes()[8:12] == b"WEBP" and p.stat().st_size < 500_000 for p in paths)
+    assert sum(p.stat().st_size for p in paths) < 7_000_000
+    assert packs.installed_walls(ROOT)[:len(walls)] == walls
+
+
+def test_every_picture_that_comes_with_kuwai_is_credited():
+    folder = ROOT / packs.OWN
+    ours, others = (folder / "CREDITS.txt").read_text().split("By other people")
+    entries = {block.split()[0]: block for block in others.split("\n\n") if block.strip("\n").startswith("  ")}
+    stems = {p.stem.rpartition("-")[0] for p in folder.glob("*.webp")}
+    assert {"paper-fold", "water-eaves", "moon-reeds"} | set(entries) == stems
+    assert all(name in ours for name in stems - set(entries))
+    for name, block in entries.items():
+        assert " by " in block and "Licence" in block and "https://" in block.split("Source", 1)[1], name
+    for name, licence in (("mountain", "by-sa/4.0"), ("curves", "by-sa/3.0")):
+        assert licence in entries[name] and "Changed" in entries[name] and "The changed pictures are under CC BY-SA" in entries[name]
+
+
+def test_a_picture_without_its_other_half_has_no_day_or_night_in_its_name(tmp_path):
+    folder = tmp_path / packs.OWN
+    folder.mkdir(parents=True)
+    for name in ("mount-fuji-light", "old-pond-dark", "tide-dark", "tide-light", "notes"):
+        (folder / f"{name}.webp").touch()
+    assert [(w["name"], w["variant"]) for w in packs.own_walls(tmp_path)] == [
+        ("Mount Fuji", "day"), ("Old pond", "night"), ("Tide, night", "night"), ("Tide, day", "day")]

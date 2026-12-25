@@ -59,14 +59,21 @@ def data_dir():
 
 OWN = "shell/assets/wallpapers"
 PHASES = {"dark": "night", "light": "day"}
+NAMES = {"mount-fuji": "Mount Fuji"}
 
 
 def own_walls(root):
-    out = []
+    tones = {}
     for path in sorted((Path(root) / OWN).glob("*.webp")):
         name, _, tone = path.stem.rpartition("-")
         if name and tone in PHASES:
-            out.append({"path": str(path), "name": f"{name.replace('-', ' ').capitalize()}, {PHASES[tone]}", "pack": "kuwai", "variant": PHASES[tone]})
+            tones.setdefault(name, {})[tone] = path
+    out = []
+    for name, paths in tones.items():
+        shown = NAMES.get(name) or name.replace("-", " ").capitalize()
+        for tone, path in paths.items():
+            out.append({"path": str(path), "name": f"{shown}, {PHASES[tone]}" if len(paths) == 2 else shown,
+                        "pack": "kuwai", "variant": PHASES[tone]})
     return out
 
 

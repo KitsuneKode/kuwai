@@ -7,6 +7,7 @@ import qs.services
 import qs.components.ui as Ui
 import "../../services/keynav.mjs" as Nav
 import "../../services/readline.mjs" as Readline
+import "../../services/drawnWalls.mjs" as Drawn
 
 FocusScope {
     id: picker
@@ -133,6 +134,7 @@ FocusScope {
         if (mode === "live") {
             if (it.interactive) return !!pondOutput && LiveWallState.forOutput(pondOutput).mode === "pond";
             const active = liveOutput ? [liveOutput] : liveDisplays;
+            if (it.drawn) return active.length > 0 && active.every(output => Drawn.isDrawnOn(LiveWallState.forOutput(output), it.drawn));
             return active.length > 0 && active.every(output => {
                 const choice = LiveWallState.forOutput(output);
                 return choice.mode === "video" && choice.path === (it.path || "") && (!!choice.path || !!it.off);
@@ -210,7 +212,10 @@ FocusScope {
     readonly property bool pondSelected: mode === "live" && !!onIt && !!onIt.pond
     readonly property bool needsRender: pondSelected && !onIt.path
     readonly property var interactiveCard: ({ name: "Interactive pond", interactive: true, thumb: Quickshell.shellDir + "/assets/screensaver/koipond.jpg" })
-    readonly property var liveItems: [{ name: "Off", path: "", thumb: "", off: true }, pondCard, interactiveCard].concat(live.filter(c => c !== pondClip && !internalRender(c.name)))
+    readonly property var drawnCards: Drawn.cards(Quickshell.shellDir + "/assets/livewall")
+    property bool drawnStill: Theme.reduceMotion
+    readonly property bool drawnSelected: mode === "live" && !!onIt && !!onIt.drawn
+    readonly property var liveItems: [{ name: "Off", path: "", thumb: "", off: true }].concat(drawnCards, [pondCard, interactiveCard]).concat(live.filter(c => c !== pondClip && !internalRender(c.name)))
     Connections {
         target: KoiRender
         function onFinished() {
@@ -313,7 +318,7 @@ FocusScope {
             folder: home + "/Pictures/wallpapers",
             worth: "A dark, calm upper center keeps the clock crisp without shading." },
         live: { title: "Add a live wallpaper",
-            steps: ["Any video works (MP4/WebM); slow and dark looks best.", "kuwai makes it loop without a seam and sizes it for your screens.", "Wallpaper Engine videos: kuwai-wall import <workshop folder>."],
+            steps: ["Any video works (MP4/WebM); slow and dark looks best.", "kuwai makes it loop without a seam and sizes it for your screens.", "Wallpaper Engine videos: run kuwai wall import. It finds them in Steam."],
             cmd: "kuwai wall add ~/Videos/clip.mp4 \"name\"",
             folder: home + "/Pictures/live-wallpapers",
             worth: "Slow motion, dark tones; it pauses when windows cover it." },
@@ -444,12 +449,13 @@ FocusScope {
                 KoiRender.start();
                 return;
             }
-            if (it.interactive || liveOutput) {
+            if (it.interactive || it.drawn || liveOutput) {
                 if (it.interactive && !pondOutput) return;
                 applyingName = it.name;
                 applyingLive = true;
                 const command = [Paths.bin + "/kuwai-wall"];
                 if (it.interactive) command.push("pond", pondOutput, pondClip ? pondClip.path : "");
+                else if (it.drawn) command.push("draw", it.drawn, ...(liveOutput ? ["--output", liveOutput] : []));
                 else if (it.off) command.push("off", "--output", liveOutput);
                 else command.push("play", it.path, "--output", liveOutput);
                 applicator.command = command;
