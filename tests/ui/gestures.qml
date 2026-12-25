@@ -159,6 +159,10 @@ ShellRoot {
         function at(y) { driver.mouseMove(scene.contentItem, 240, y, 16, Qt.LeftButton); }
         function press(y) { driver.mousePress(scene.contentItem, 240, y, Qt.LeftButton); }
         function letGo(y) { driver.mouseRelease(scene.contentItem, 240, y, Qt.LeftButton); }
+        function flick(from, to, ms) {
+            const t0 = Date.now();
+            for (let k = 0; k < 1;) { k = Math.min(1, (Date.now() - t0 + 8) / ms); driver.mouseMove(scene.contentItem, 240, from + (to - from) * k, 8, Qt.LeftButton); }
+        }
         function up(from, px, steps) { press(from); for (let i = 1; i <= steps; i++) at(from - px * i / steps); }
         function onePull(still) {
             scene.requestActivate();
@@ -183,10 +187,18 @@ ShellRoot {
             driver.wait(400);
             up(y, 30, 6); driver.wait(180); letGo(y - 30); driver.wait(400);
             if (p.went1 !== 1 || !near(p.at, 0, 0.5)) return "a short, stopped pull did not come home";
-            up(y, 36, 3); letGo(y - 36);
+            for (let go = 0; go < 12 && p.went1 === 1; go++) {
+                press(y);
+                const t0 = Date.now();
+                flick(y, y - 36, 32);
+                const quick = Date.now() - t0 < 60;
+                letGo(y - 36);
+                if (quick) break;
+                driver.wait(400);
+            }
             if (p.went1 !== 2 || p.lastV < Theme.swipeFlick) return "a flick short of the line did not go (" + p.lastV + " px/ms)";
             driver.wait(400);
-            up(y, 135, 12); for (let i = 1; i <= 7; i++) at(y - 135 + 12 * i); letGo(y - 51);
+            up(y, 135, 12); flick(y - 135, y - 51, 100); letGo(y - 51);
             if (p.went1 !== 2) return "a flick back past the line still went";
             driver.wait(400);
             up(y, 100, 10);
