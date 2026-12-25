@@ -1646,6 +1646,12 @@ def _inner_main(sid, worktree_str):
                 return 1
             time.sleep(0.02)
         base_env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/run/k/bus"
+        if base_env.get("KUWAI_AGENT_DESKTOP") == "1":
+            from kuwai_desk_jobs import speak_up
+            speaking = threading.Thread(target=speak_up, args=(base_env, "/home/sbx"), daemon=True)
+            speaking.start()
+        else:
+            speaking = None
 
         host_proc = spawn(
             ["/usr/bin/python3", "/run/sbx-lib/kuwai_wl_host.py", "/run/k/host-wl", "/dev/dri/renderD128"],
@@ -1823,6 +1829,8 @@ def _inner_main(sid, worktree_str):
         srv.listen(8)
 
         last_act = touch_activity()
+        if speaking:
+            speaking.join(5)
         write_ready({
             "ok": True,
             "hypr_instance": sig,
@@ -1848,6 +1856,8 @@ def _inner_main(sid, worktree_str):
                 except (ValueError, subprocess.TimeoutExpired):
                     return []
             jobs = Jobs(c_env, open_windows, _match_launched_client)
+            from kuwai_web import Browser
+            browser = Browser(c_env, "/home/sbx", input_interrupted)
 
         def handle_req(req):
             op = req.get("op")
@@ -2142,6 +2152,9 @@ def _inner_main(sid, worktree_str):
                                 pass
                     res["elements"] = elements
                 return res
+
+            if op == "web" and jobs:
+                return browser.answer(req)
 
             if op == "run" and jobs:
                 return jobs.answer(req, lambda: input_interrupted(req), lambda: stop_flag[0])

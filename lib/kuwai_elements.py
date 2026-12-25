@@ -169,7 +169,7 @@ def describe(w, root, node, role, path):
         elif does == "fill" and has("EDITABLE"):
             if node.is_editable_text():
                 row["action"] = "fill"
-            elif has("FOCUSED") and not old:
+            elif (has("FOCUSED") or has("FOCUSABLE")) and not old:
                 row["action"] = "type"
             else:
                 row["keys"] = True
@@ -253,6 +253,9 @@ def settle(req, sid, pid, before, met):
 def act_on(req, w, step, row, node):
     op, value = row.get("action"), step.get("value")
     if op == "type" and isinstance(value, str) and value.isprintable() and len(value) <= 128:
+        if not node.get_state_set().contains(Atspi.StateType.FOCUSED):
+            node.grab_focus()
+            pump(.3)
         focused = hypr(b"activewindow")
         if (interrupted(req) or focused.get("address") != w["address"] or not node.get_state_set().contains(Atspi.StateType.FOCUSED)
                 or Atspi.Text.get_text(node, 0, 1)):

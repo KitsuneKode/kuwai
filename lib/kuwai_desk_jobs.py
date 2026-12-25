@@ -12,10 +12,30 @@ import time
 
 KEEP = 256 * 1024
 TOLD = 4000
+BESIDE_WINDOW = 400
 MAX_JOBS = 64
 LAUNCHER_S = .4
 STOP_S = 2.0
 FIRST_TO_GO = "500"
+
+
+CHROMIUM = ("--no-first-run", "--no-default-browser-check", "--password-store=basic", "--force-renderer-accessibility")
+FLAG_FILES = {"chrome-flags.conf": CHROMIUM, "chromium-flags.conf": CHROMIUM, "electron-flags.conf": CHROMIUM[2:]}
+TALK = ["/usr/bin/dbus-send", "--session", "--print-reply", "--reply-timeout=3000", "--dest=org.a11y.Bus", "/org/a11y/bus"]
+
+
+def speak_up(env, home):
+    """Browsers and Electron describe what they show only when asked by a flag, with the accessibility bus already up as they start."""
+    config = os.path.join(home, ".config")
+    os.makedirs(config, exist_ok=True)
+    for name, flags in FLAG_FILES.items():
+        with open(os.path.join(config, name), "w", encoding="utf-8") as f:
+            f.write("\n".join(flags) + "\n")
+    for ask in (["org.a11y.Bus.GetAddress"], ["org.freedesktop.DBus.Properties.Set", "string:org.a11y.Status", "string:IsEnabled", "variant:boolean:true"]):
+        try:
+            subprocess.run([*TALK, *ask], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=4)
+        except (OSError, subprocess.TimeoutExpired):
+            return
 
 
 class Job:
@@ -127,7 +147,7 @@ class Jobs:
             time.sleep(.05)
 
     def _tell(self, job, before, window, limit):
-        text, missed = job.news(limit)
+        text, missed = job.news(min(limit, BESIDE_WINDOW) if window else limit)
         reply = {"ok": True, "job": job.name, "exit": job.proc.poll(), "said_untrusted": text, "cut": missed}
         if window:
             reply["window"] = {k: window.get(k) for k in ("class", "title", "at", "size")}

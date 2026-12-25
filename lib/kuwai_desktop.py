@@ -80,6 +80,11 @@ SAY = {
     "unqualified": "This computer can't run a private desktop.",
     "start_failed": "The desktop didn't start.",
     "no_such_program": "This desktop doesn't have that program. It has the system's programs and the shared folder.",
+    "no_browser": "This desktop has no browser. One installed for the whole system would show up here.",
+    "no_page": "No page is open. Give a url.",
+    "bad_url": "Give a whole address that starts with http, https or file.",
+    "page_failed": "The page didn't open.",
+    "no_such_file": "That file isn't on this desktop.",
     "no_such_job": "No program with that name was started here.",
     "too_many_jobs": "Too many programs are running here. Stop one first.",
 }
