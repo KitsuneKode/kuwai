@@ -34,12 +34,36 @@ over and stop it from the island, or find it in the launcher as **Agent desktops
    A field without an accessibility writer must be empty and focused in the active window before typing. Password
    fields are left out, and the text in a field whose name sounds secret isn't read. To restore a switch, set its
    earlier value. There is no general undo for other apps.
-4. Where structure is missing, `desktop_look` accepts a pixel `crop` of `[x,y,width,height]`.
+4. `desktop_run` starts a server, an app or a command. It answers when a window opens, when the command ends, or after
+   `wait_s`, with the exit code and what was printed. A program that goes on has a name such as `j1`: pass it as `job`
+   to hear what is new, with `stop` to end it. A program that uses up the desktop's memory is ended, and the answer says so.
+5. `desktop_web` opens a page and reads it as text with its controls, dialogs and console errors. `query` and `skip` find the
+   way in a long one, `wait` waits for a match. Change it with `desktop_change` and the window `p1`: fields, choices,
+   switches, buttons, and a file's path for an upload. Only `http`, `https`, `about:blank` and files on the desktop open. A button that something covers isn't pressed.
+6. Where structure is missing, `desktop_look` accepts a pixel `crop` of `[x,y,width,height]`.
    The picture is untrusted. `desktop_input` uses full-screen coordinates. Raw input and `desktop_run`
    are powerful operations covered by the initial desktop approval. They do not verify individual effects.
-5. Use `desktop_stop` to end the desktop and its processes. Expiry or revocation blocks further
+7. `desktop_hand` asks the person to do what only they can, such as a sign-in. The usual card asks, and the island opens the
+   desktop. The agent sees nothing until it has it back.
+8. For proof, `desktop_look` with `save` keeps a picture and `desktop_film` a film of up to a minute, which stops by itself
+   when the person takes over. They stay in `~/.cache/kuwai/agent-desktops` for a week, 40 at most, readable by the person only.
+9. Use `desktop_stop` to end the desktop and its processes. Expiry or revocation blocks further
    observations and input through MCP. It **does not stop an already running program**. For a new
    approval on the same desktop, pass only `resume` and its ID to `desktop_start`.
+
+### From the agent's own shell
+
+```sh
+kuwai desktop exec -- npm run dev      # runs on the desktop this agent has, and ends with its exit code
+```
+
+It prints what the command prints, starts in the same folder when the desktop can see it, and ends the command when the
+shell ends. There is no key and no setting: the desktop asks the kernel who is calling, and answers only a program that the same agent
+started. Codex's own sandbox refuses the connection, so there `desktop_run` is the way. A server started like this is on the
+desktop's `localhost`, not on the computer's, unless the network was allowed.
+
+With `tools` in `desktop_start` the desktop also sees the person's own Node, Bun, Deno, Rust and Python and the browsers
+that tests downloaded, to read only. The card and the panel say so. Settings and keys next to them, such as `~/.npmrc`, stay out.
 
 The scope check protects the MCP interface. A program already running as the owner retains the
 permissions described below. The owner's own CLI and viewer use the private desktop's local key or
@@ -80,13 +104,14 @@ compositor on the integrated GPU's render node, session bus, virtual pointer and
   shared, the host's abstract sockets were in reach (a running kitty takes commands on one): Landlock scopes them. And kernel
   keyrings are checked by user, not by namespace, so the jail could link and read the owner's: seccomp refuses the
   keyring calls. A kernel that can't do the first gets no network; one that can't do the second gets no desktop.
-- **Bounds.** 2 CPUs, 2 GB, 1024 tasks; three desktops at most; stops after 20 minutes unused (2 hours at most) and after 12 hours in any case.
+- **Bounds.** 2 CPUs, 2 GB, 1024 tasks; three desktops at most. When memory runs out, the program that took it ends, not the desktop. It stops a minute after the
+  agent that started it has ended, after 20 minutes unused (2 hours at most) and after 12 hours in any case.
 - **An agent inside one.** `kuwai desktop agent NAME` (and the panel's button) opens an agent installed as a system package in a new
   desktop, with nothing of the owner's: no files, no sign-ins. It works by itself there, so only 2 hours unused, or Stop, end it.
 - **Handing over text.** **Share selected text** shows how much is selected and, on a second press, saves it as `selection.txt` in the
   desktop's own home (up to 8 KB, readable only there, gone when it stops). The text is a file, never typed, run or said to the agent.
 - **Ownership.** The agent's server holds a random key for each desktop it starts; another agent can't see, drive or stop
-  it. A restarted agent of the same name can pick up one whose process is gone.
+  it. A restarted agent of the same name can pick up one whose process is gone, within that minute.
 - **Taking over.** A click, the wheel or a key on the picture takes it, as **Take over** does, and cuts off what the agent is
   typing or dragging. While the owner holds it, the agent can neither look nor type, so a sign-in stays unseen. The
   hold ends with Esc, with the panel, or when the screen locks. The agent then has whatever was left signed in.
@@ -110,5 +135,6 @@ choosing Sleep still sleep. The default is unchanged (`docs/IDLE.md`).
 
 `kuwai-sandbox-session scenario agent-desktop` opens an agent's desktop inside a sandbox through the real MCP server, watches it in
 the island, takes it over with a real pointer, locks the sandbox's screen, and then checks that the desktop still draws, takes typed text and can't reach the locked session.
+`tests/act/agent_jobs.py` does the jobs a coding agent has, from a dev server to a sign-in. [Computer use](design/COMPUTER-USE.md) has the results and what is missing.
 `tests/act/private_desktop.py` checks a real one: a takeover in the middle of a word, the shared file, and that a stop ends every process it started.
 `tests/test_agent_desktop.py` covers folders, ownership, the hold, the index and the installer.

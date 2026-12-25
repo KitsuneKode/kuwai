@@ -19,6 +19,18 @@ is listed here.
 - When something goes wrong, the assistant says what happened and what to do: signed
   out, plan used up and until when, no connection, or an agent that needs an update.
 
+### Agents can do more on their private desktop
+- An agent reads a web page as text and fills in its form by name, with choices and files.
+  Electron apps and Chrome work by name too.
+- It hears how a command ended and what it printed. `kuwai desktop exec -- npm run dev`
+  runs a command from the agent's own shell on its desktop.
+- A desktop ends a minute after its agent, with everything on it. It used to stay for 20.
+- A program that uses up the desktop's memory ends, and the desktop goes on.
+- An agent can ask you to sign in somewhere, and sees nothing while you do. It can leave
+  you a picture or a short film of what it made.
+- You can let a desktop use your own Node, Bun, Rust and Python. The card asks first.
+- `kuwai mcp install opencode` adds kuwai to OpenCode.
+
 ### Agents work faster on their private desktop, and ask you less often
 - An agent can ask for several steps at once, such as filling in a form and saving it.
   You see all of them on one card. Six test tasks need 8 approvals where they needed 15,

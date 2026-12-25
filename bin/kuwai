@@ -54,7 +54,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai binds [WORD]              every bind, grouped as in the Shortcuts panel
   kuwai keys [set ACTION KEYS NAME|reset ACTION|reset-all]   your own chords for kuwai's shortcuts
   kuwai sandbox [start|list|status|input|selftest|scenario|capture|ipc|hypr|logs|stop|doctor]  ephemeral headless Hyprland + shell sandbox
-  kuwai desktop [list|view|stop|start|screenshot|run|input]   private desktops for agents; they run on while your screen is locked
+  kuwai desktop [list|view|stop|start|screenshot|run|input|exec]   private desktops for agents; they run on while your screen is locked
   kuwai agents [connect|disconnect NAME]   which coding agents tell the island what they do, in any terminal
   kuwai agents install [NAME]     get a coding agent you don't have, with its maker's own command
   kuwai agents run NAME [ARGS]    start an agent that has no hooks; the island says when it ends
