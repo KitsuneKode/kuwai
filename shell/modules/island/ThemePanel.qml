@@ -16,7 +16,8 @@ FocusScope {
     implicitWidth: Theme.panelXL
     readonly property real galleryH: Math.min(Theme.panelMaxH, 66 + 3 * (Math.round(Math.floor((Theme.panelXL - 32 - 330) / 4) * 0.5625) + 40)
         + 40 + (Theme.textScale > 1.5 ? 80 : Theme.textScale > 1.1 ? 30 : 0) + (mode === "wallpapers" ? Theme.sp(Theme.s5 * 2) : 0))
-    implicitHeight: showPacks && packLoader.item ? Math.max(galleryH, packLoader.y + packLoader.item.implicitHeight + Theme.s4) : Math.max(galleryH, Math.min(Theme.panelMaxH, galleryTop + sideNeeds + side.anchors.bottomMargin))
+    implicitHeight: showPacks && packLoader.item ? Math.max(wholeH, packLoader.y + packLoader.item.implicitHeight + Theme.s4) : wholeH
+    readonly property real wholeH: Math.max(galleryH, Math.min(Theme.panelMaxH, galleryTop + sideNeeds + side.anchors.bottomMargin))
     property real sideNeeds: 0
 
     property bool previewPlaying: false
@@ -651,15 +652,6 @@ FocusScope {
         const it = picker.Window.activeFocusItem;
         return it === picker || it === grid || (!!it && it === grid.currentItem);
     }
-    property KeyPath sidePath: KeyPath { scope: side }
-    function sideKey(event) {
-        const dir = Nav.chorded(event.modifiers) || event.modifiers & Qt.ShiftModifier ? "" : Nav.direction(event.key);
-        const at = picker.Window.activeFocusItem;
-        if (!dir || !side.visible || !sidePath.owns(at)) return false;
-        if (sidePath.go(at, dir)) return true;
-        if (dir === "left") { toGrid(); return true; }
-        return dir === "right" || dir === "down";
-    }
     readonly property var keyMap: ({ home: grid, more: themeHints.keys.map(h => ({ k: h[0] === "← → ↑ ↓" ? ["↑", "↓", "←", "→"] : h[0].split("+"), t: h[1] })).concat([{ k: ["/"], t: "Filter" }]) })
     function gridKey(event) {
         const k = event.key, m = event.modifiers;
@@ -667,14 +659,14 @@ FocusScope {
         if (step) { goTab(modes[Nav.cycleIndex(modes.indexOf(mode), modes.length, step)]); return true; }
         if (chord(k, m)) return true;
         if (showPacks || event.text === "?") return false;
-        if (!guide && sideKey(event)) return true;
+        if (!guide && side.key(event)) return true;
         const navKey = Nav.navigates(k, gridKeys.options()) || Nav.activates(k);
         if (navKey && (guide || !onGrid())) return false;
         if (((k === Qt.Key_Slash && Nav.bare(m)) || (k === Qt.Key_F && (m & Qt.ControlModifier) && !(m & (Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier)))) && listed) { openFilter(""); return true; }
         if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!event.isAutoRepeat && !Nav.chorded(m)) apply(current); return true; }
         if (k === Qt.Key_Space && mode === "lock") { if (onIt && !event.isAutoRepeat && !Nav.chorded(m)) previewLockOrLogin(); return true; }
         if (k === Qt.Key_Space) { if (canPreview && !event.isAutoRepeat) previewPlaying = !previewPlaying; return true; }
-        if (Nav.direction(k) === "right" && Nav.bare(m) && ((current + 1) % cols === 0 || current >= items.length - 1) && side.visible && sidePath.enter(true)) return true;
+        if (Nav.direction(k) === "right" && Nav.bare(m) && ((current + 1) % cols === 0 || current >= items.length - 1) && side.enter()) return true;
         if (navKey) return gridKeys.handle(event);
         if (listed && Nav.printable(event.text, m)) { openFilter(event.text); return true; }
         return false;

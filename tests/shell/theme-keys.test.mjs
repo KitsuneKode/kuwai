@@ -20,7 +20,9 @@ function panel(over = {}) {
         Qt, Nav, log,
         mode: "themes", modes: ["themes", "wallpapers", "lock", "live", "saver"],
         showPacks: false, guide: false, listed: true, canPreview: false, onGrid: () => true, previewPlaying: false, searchOpen: false,
-        wallTargets: [{ name: "DP-3" }, { name: "eDP-1" }], wallTarget: "", current: 2,
+        wallTargets: [{ name: "DP-3" }, { name: "eDP-1" }], wallTarget: "", current: 2, cols: 4, items: [{}, {}, {}, {}, {}, {}],
+        side: { key: () => false, enter() { log.push(["side"]); return true; } },
+        searchInput: { activeFocus: false }, toGrid() {},
         gridKeys: {
             options: () => ({ axis: "grid", columns: 4 }),
             handle: e => { log.push(["grid", e.key]); return false; },
@@ -33,7 +35,7 @@ function panel(over = {}) {
         apply(i) { log.push(["apply", i]); },
         ...over,
     };
-    return functions("shell/modules/island/ThemePanel.qml", ["chord", "gridKey"], scope);
+    return functions("shell/modules/island/ThemePanel.qml", ["goTab", "chord", "gridKey"], scope);
 }
 
 describe("Themes keys: one meaning per key, a grid that owns its arrows, a guide that blocks", () => {
@@ -104,6 +106,36 @@ describe("Themes keys: one meaning per key, a grid that owns its arrows, a guide
         const p = panel({ mode: "wallpapers", showPacks: true });
         expect(p.gridKey(ev(Qt.Key_X, 0, "x"))).toBe(false);
         expect(p.log).toEqual([]);
+    });
+
+    test("right from the last picture of a row, or the last of all, goes to the options beside them", () => {
+        for (const [current, goes] of [[0, false], [2, false], [3, true], [4, false], [5, true]]) {
+            const p = panel({ current });
+            p.gridKey(ev(Nav.KEY.Right));
+            expect(p.log).toEqual(goes ? [["side"]] : [["grid", Nav.KEY.Right]]);
+        }
+        const p = panel({ current: 3 });
+        p.gridKey(ev(Nav.KEY.Right, Qt.ShiftModifier));
+        expect(p.log.some(x => x[0] === "side")).toBe(false);
+    });
+
+    test("in the options an arrow moves there, and left past the first goes back to the pictures", () => {
+        const side = (owns, goes) => {
+            const log = [];
+            const s = functions("shell/modules/island/ThemeSide.qml", ["enter", "key"], {
+                Nav, visible: true, picker: { Window: { activeFocusItem: {} }, toGrid() { log.push("grid"); } },
+                path: { owns: () => owns, go(at, dir) { log.push(dir); return goes; }, enter: () => true },
+            });
+            return { s, log };
+        };
+        const at = side(true, true);
+        expect(at.s.key(ev(Nav.KEY.Down))).toBe(true);
+        expect(at.log).toEqual(["down"]);
+        const edge = side(true, false);
+        expect(edge.s.key(ev(Nav.KEY.Left))).toBe(true);
+        expect(edge.s.key(ev(Nav.KEY.Up))).toBe(false);
+        expect(edge.log).toEqual(["left", "grid", "up"]);
+        expect(side(false, true).s.key(ev(Nav.KEY.Down))).toBe(false);
     });
 
     test("Space is always taken, and previews only where it can (K2)", () => {

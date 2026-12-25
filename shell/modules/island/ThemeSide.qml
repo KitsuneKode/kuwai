@@ -8,11 +8,22 @@ import qs.services
 import qs.modules.screensaver
 import qs.components.ui as Ui
 import "../../services/drawnWalls.mjs" as Drawn
+import "../../services/keynav.mjs" as Nav
 
 Flickable {
     id: side
     required property var picker
     readonly property alias menu: targetMenu
+    property KeyPath path: KeyPath { scope: side }
+    function enter() { return visible && path.enter(true); }
+    function key(event) {
+        const dir = Nav.bare(event.modifiers) ? Nav.direction(event.key) : "";
+        const at = picker.Window.activeFocusItem;
+        if (!dir || !visible || !path.owns(at)) return false;
+        if (path.go(at, dir)) return true;
+        if (dir === "left") picker.toGrid();
+        return dir !== "up";
+    }
     visible: !picker.showPacks && opacity > 0
     opacity: picker.guide ? 0 : 1
     Behavior on opacity { NumberAnimation { duration: picker.guide ? Theme.exitMs : Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

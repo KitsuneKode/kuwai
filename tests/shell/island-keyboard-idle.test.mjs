@@ -231,5 +231,5 @@ test('Themes: a fresh listing keeps a hand-picked card in view without recentrin
 });
 
 test('Themes: opening the packs never shrinks the panel below the gallery while the catalogue loads', () => {
-  expect(theme).toMatch(/implicitHeight: showPacks && packLoader\.item \? Math\.max\(galleryH, packLoader\.y \+ packLoader\.item\.implicitHeight \+ Theme\.s4\) : galleryH/);
+  expect(theme).toMatch(/implicitHeight: showPacks && packLoader\.item \? Math\.max\(wholeH, packLoader\.y \+ packLoader\.item\.implicitHeight \+ Theme\.s4\) : wholeH\n\s*readonly property real wholeH: Math\.max\(galleryH, /);
 });
