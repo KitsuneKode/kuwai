@@ -206,7 +206,7 @@ describe('wiring', () => {
     expect(read('services/Island.qml')).toContain('readonly property bool keyless: previewing || panel === "dictation"');
     const bar = surface("shell/modules/island/IslandBar.qml");
     expect(bar).toContain('(g.win.panelHere && !Island.keyless)');
-    expect(bar).toContain('active: win.panelHere && win.armed && !Island.keyless');
+    expect(bar).toContain('active: win.panelHere && win.armed && drag.claims && !Island.keyless');
     expect(bar).not.toContain('!Island.previewing');
     expect(read('services/KeyOwner.qml')).toContain('!Island.keyless');
   });
