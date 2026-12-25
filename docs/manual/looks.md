@@ -79,12 +79,26 @@ Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/
 
 ```sh
 kuwai wall add ~/Videos/rain.mp4 rain   # re-encode to ≤1440p 30 fps seamless loop
-kuwai wall import <steam-workshop-dir>  # import your own Wallpaper Engine video items
+kuwai wall import                       # add your Wallpaper Engine videos from Steam
 kuwai wall list                         # list live wallpapers in play order
 kuwai wall play NAME|FILE               # play one now
 ```
 
 Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallpapers/live/`). Step through them with **`Super+Ctrl+]`** and **`Super+Ctrl+[`**. They pause automatically when windows cover them and stay off on battery unless enabled in Settings.
+
+### Videos from Wallpaper Engine
+
+Run `kuwai wall import`. It finds Steam by itself, also as a Flatpak or a Snap, looks in every Steam library it knows (another disk too), and adds the video wallpapers you subscribed to. Run it again after you subscribe to more: it adds only the new ones.
+
+If it can't find them, name a folder. All of these work:
+
+```sh
+kuwai wall import ~/.local/share/Steam                                       # the Steam folder
+kuwai wall import /mnt/games/SteamLibrary                                    # a Steam library on another disk
+kuwai wall import /mnt/games/SteamLibrary/steamapps/workshop/content/431960  # the Workshop folder
+```
+
+It works with videos only. Scenes, web pages and programs are left out: they need another program to run. The videos are copied for your own use, so don't share a wallpaper that isn't yours.
 
 ### Rain and Tide
 

@@ -318,7 +318,7 @@ FocusScope {
             folder: home + "/Pictures/wallpapers",
             worth: "A dark, calm upper center keeps the clock crisp without shading." },
         live: { title: "Add a live wallpaper",
-            steps: ["Any video works (MP4/WebM); slow and dark looks best.", "kuwai makes it loop without a seam and sizes it for your screens.", "Wallpaper Engine videos: kuwai-wall import <workshop folder>."],
+            steps: ["Any video works (MP4/WebM); slow and dark looks best.", "kuwai makes it loop without a seam and sizes it for your screens.", "Wallpaper Engine videos: run kuwai wall import. It finds them in Steam."],
             cmd: "kuwai wall add ~/Videos/clip.mp4 \"name\"",
             folder: home + "/Pictures/live-wallpapers",
             worth: "Slow motion, dark tones; it pauses when windows cover it." },

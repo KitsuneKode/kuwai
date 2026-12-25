@@ -25,6 +25,13 @@ is listed here.
   own picture.
 - Turning one of them off could restart the shell. It no longer does.
 
+### Wallpaper Engine videos, found by themselves
+- `kuwai wall import` finds the video wallpapers you have in Steam, also in a library on
+  another disk. You can still name a folder: the Steam folder, a library or the Workshop
+  folder all work now.
+- When Steam or the wallpapers aren't there, it says which of the two is missing and what
+  to do. It works with videos only; scenes need another program.
+
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing

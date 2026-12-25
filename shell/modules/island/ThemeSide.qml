@@ -13,7 +13,9 @@ Flickable {
     id: side
     required property var picker
     readonly property alias menu: targetMenu
-    visible: !picker.showPacks
+    visible: !picker.showPacks && opacity > 0
+    opacity: picker.guide ? 0 : 1
+    Behavior on opacity { NumberAnimation { duration: picker.guide ? Theme.exitMs : Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     anchors { right: parent.right; rightMargin: 22 - Theme.s1; top: parent.top; topMargin: picker.galleryTop; bottom: parent.bottom; bottomMargin: 14 }
     width: 310 + 2 * Theme.s1
     contentHeight: sideCol.height

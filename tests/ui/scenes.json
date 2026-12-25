@@ -5367,6 +5367,7 @@
   {"id": "theme/live-tide-in-use", "name": "theme", "panel": "ThemePanel", "kind": "typical", "props": {"mode": "live", "loading": false, "liveListed": true, "touched": true, "liveDisplays": ["eDP-1", "DP-3"], "current": 2}, "set": [["LiveWallState", "outputs", {"eDP-1": {"mode": "shader", "path": "tide"}, "DP-3": {"mode": "shader", "path": "tide"}}]]},
   {"id": "theme/live-rain-one-screen", "name": "theme", "panel": "ThemePanel", "kind": "typical", "props": {"mode": "live", "loading": false, "liveListed": true, "touched": true, "drawnStill": false, "liveDisplays": ["eDP-1", "DP-3"], "current": 1, "liveOutput": "DP-3"}, "set": [["LiveWallState", "outputs", {"DP-3": {"mode": "shader", "path": "rain"}}]]},
   {"id": "theme/live-rain-on-battery", "name": "theme", "panel": "ThemePanel", "kind": "typical", "props": {"mode": "live", "loading": false, "liveListed": true, "touched": true, "drawnStill": false, "liveDisplays": ["eDP-1", "DP-3"], "current": 1}, "set": [["LiveWallState", "outputs", {}], ["@setting", "liveOnBattery", true]]},
+  {"id": "theme/live-guide", "name": "theme", "panel": "ThemePanel", "kind": "typical", "props": {"mode": "live", "loading": false, "liveListed": true, "touched": true, "liveDisplays": ["eDP-1", "DP-3"], "current": 1, "guide": true}, "set": [["LiveWallState", "outputs", {}]]},
   {
    "id": "theme/koipond-idle",
    "name": "theme",
