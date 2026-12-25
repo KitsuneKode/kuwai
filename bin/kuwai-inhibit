@@ -10,25 +10,32 @@ changes; the shell (services/Idle) holds the dim, the lock, the screens-off
 and the screensaver while anything does, for four hours at most (a hold
 left behind by a background process can't keep the screen unlocked).
 
+It speaks D-Bus itself: this waits from login to logout, and PyGObject alone
+kept 10 MB for these four methods.
+
 Exit 3: another program already answers the name (it is left to it).
-Exit 4: PyGObject isn't installed (python-gobject); nothing to retry.
 """
 from __future__ import annotations
 
 import json
-import re
+import os
+import select
+import socket
+import struct
 import sys
 import time
 
-try:
-    from gi.repository import Gio, GLib
-except ImportError:
-    sys.exit(4)
-
 NAME = "org.freedesktop.ScreenSaver"
+BUS = "org.freedesktop.DBus"
 PATHS = ("/org/freedesktop/ScreenSaver", "/ScreenSaver")
 PER_SENDER = 32
 LONGEST = 4 * 3600
+LARGEST = 128 * 1024 * 1024
+CALL, RETURN, ERROR, SIGNAL = 1, 2, 3, 4
+NO_REPLY = 1
+DO_NOT_QUEUE = 4
+OWNER = 1
+FIELDS = {1: "path", 2: "interface", 3: "member", 5: "reply_to", 7: "sender", 8: "signature"}
 XML = """<node>
  <interface name="org.freedesktop.ScreenSaver">
   <method name="Inhibit"><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="u" direction="out"/></method>
@@ -39,92 +46,321 @@ XML = """<node>
  </interface>
 </node>"""
 
-holds: dict[int, dict[str, str]] = {}
-watches: dict[str, int] = {}
-next_cookie = 1
-loop = GLib.MainLoop()
+
+class Out:
+    def __init__(self) -> None:
+        self.data = bytearray()
+
+    def pad(self, size: int) -> None:
+        self.data += bytes(-len(self.data) % size)
+
+    def u(self, value: int) -> None:
+        self.pad(4)
+        self.data += struct.pack("<I", value)
+
+    def s(self, text: str) -> None:
+        raw = text.encode()
+        self.u(len(raw))
+        self.data += raw + b"\0"
+
+    def g(self, text: str) -> None:
+        self.data += bytes([len(text)]) + text.encode() + b"\0"
+
+
+class In:
+    def __init__(self, data: bytes, order: str, at: int = 0) -> None:
+        self.data, self.order, self.at = data, order, at
+
+    def pad(self, size: int) -> None:
+        self.at += -self.at % size
+
+    def u(self) -> int:
+        self.pad(4)
+        (value,) = struct.unpack_from(self.order + "I", self.data, self.at)
+        self.at += 4
+        return value
+
+    def text(self, size: int) -> str:
+        raw = self.data[self.at:self.at + size]
+        self.at += size + 1
+        return raw.decode("utf-8", "replace")
+
+    def s(self) -> str:
+        return self.text(self.u())
+
+    def g(self) -> str:
+        size = self.data[self.at]
+        self.at += 1
+        return self.text(size)
+
+    def values(self, signature: str) -> list:
+        return [self.s() if kind in "so" else self.u() for kind in signature]
+
+
+def pack(kind: int, serial: int, fields: list[tuple[int, str, object]], body: bytes = b"", flags: int = 0) -> bytes:
+    listed = Out()
+    for code, sig, value in fields:
+        listed.pad(8)
+        listed.data.append(code)
+        listed.g(sig)
+        if sig == "u":
+            listed.u(value)
+        elif sig == "g":
+            listed.g(value)
+        else:
+            listed.s(value)
+    head = Out()
+    head.data += struct.pack("<cBBBIII", b"l", kind, flags, 1, len(body), serial, len(listed.data))
+    head.data += listed.data
+    head.pad(8)
+    return bytes(head.data) + body
+
+
+def size_of(data: bytes) -> int:
+    if len(data) < 16:
+        return 0
+    order = "<" if data[:1] == b"l" else ">"
+    body, _serial, fields = struct.unpack_from(order + "III", data, 4)
+    whole = 16 + fields + (-fields % 8) + body
+    if whole > LARGEST:
+        raise ConnectionError("a message larger than D-Bus allows")
+    return whole
+
+
+def unpack(data: bytes) -> dict:
+    order = "<" if data[:1] == b"l" else ">"
+    body, serial, fields = struct.unpack_from(order + "III", data, 4)
+    msg = {"kind": data[1], "flags": data[2], "serial": serial, "signature": "", "sender": "", "path": "", "interface": "", "member": ""}
+    r = In(data, order, 16)
+    while r.at < 16 + fields:
+        r.pad(8)
+        code = data[r.at]
+        r.at += 1
+        sig = r.g()
+        value = r.g() if sig == "g" else r.u() if sig == "u" else r.s()
+        if code in FIELDS:
+            msg[FIELDS[code]] = value
+    msg["body"] = In(data[len(data) - body:], order)
+    return msg
+
+
+def plain(text: str) -> bytes:
+    first, *rest = text.split("%")
+    return first.encode() + b"".join(bytes.fromhex(part[:2]) + part[2:].encode() for part in rest)
+
+
+def reach(address: str) -> socket.socket:
+    problem: Exception = ConnectionError("no session bus")
+    for one in address.split(";"):
+        transport, _, rest = one.partition(":")
+        if transport != "unix":
+            continue
+        keys = dict(pair.split("=", 1) for pair in rest.split(",") if "=" in pair)
+        where = plain(keys["path"]) if "path" in keys else b"\0" + plain(keys["abstract"]) if "abstract" in keys else None
+        if where is None:
+            continue
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            s.connect(where)
+            return s
+        except OSError as e:
+            s.close()
+            problem = e
+    raise problem
+
+
+class Bus:
+    def __init__(self) -> None:
+        address = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or f"unix:path={os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'}/bus"
+        self.sock = reach(address)
+        self.serial = 0
+        self.held = bytearray()
+        self.sock.sendall(b"\0AUTH EXTERNAL " + str(os.getuid()).encode().hex().encode() + b"\r\n")
+        while b"\r\n" not in self.held:
+            self.more()
+        line, _, rest = bytes(self.held).partition(b"\r\n")
+        if not line.startswith(b"OK "):
+            raise ConnectionError("the session bus refused this user")
+        self.held = bytearray(rest)
+        self.sock.sendall(b"BEGIN\r\n")
+
+    def more(self) -> None:
+        got = self.sock.recv(65536)
+        if not got:
+            raise ConnectionError("the session bus closed")
+        self.held += got
+
+    def send(self, kind: int, fields: list[tuple[int, str, object]], signature: str = "", body: bytes = b"", flags: int = 0) -> int:
+        self.serial += 1
+        if signature:
+            fields = [*fields, (8, "g", signature)]
+        self.sock.sendall(pack(kind, self.serial, fields, body, flags))
+        return self.serial
+
+    def ask(self, member: str, signature: str = "", *values, flags: int = 0) -> int:
+        body = Out()
+        for kind, value in zip(signature, values):
+            body.s(value) if kind == "s" else body.u(value)
+        return self.send(CALL, [(1, "o", "/org/freedesktop/DBus"), (2, "s", BUS), (3, "s", member), (6, "s", BUS)], signature, bytes(body.data), flags)
+
+    def ready(self) -> dict | None:
+        size = size_of(self.held)
+        if not size or len(self.held) < size:
+            return None
+        data = bytes(self.held[:size])
+        del self.held[:size]
+        return unpack(data)
+
+    def answer(self, serial: int) -> dict:
+        while True:
+            msg = self.ready()
+            if msg is None:
+                self.more()
+            elif msg.get("reply_to") == serial:
+                if msg["kind"] == ERROR:
+                    raise ConnectionError("the session bus said no")
+                return msg
 
 
 def clean(text: str) -> str:
-    return re.sub(r"[\x00-\x1f\x7f]+", " ", str(text or "")).strip()[:80]
+    words = "".join(c if c >= " " and c != "\x7f" else "\n" for c in text)
+    return " ".join(w for w in words.split("\n") if w).strip()[:80]
 
 
-def publish() -> None:
-    out = sorted(({"app": h["app"], "reason": h["reason"]} for h in holds.values()), key=lambda h: (h["app"], h["reason"]))
-    print(json.dumps(out, ensure_ascii=False), flush=True)
+class Holds:
+    def __init__(self, bus: Bus) -> None:
+        self.bus = bus
+        self.holds: dict[int, dict] = {}
+        self.watched: set[str] = set()
+        self.checks: dict[int, str] = {}
+        self.next_cookie = 1
 
+    def publish(self) -> None:
+        out = sorted(({"app": h["app"], "reason": h["reason"]} for h in self.holds.values()), key=lambda h: (h["app"], h["reason"]))
+        print(json.dumps(out, ensure_ascii=False), flush=True)
 
-def vanished(_conn, sender: str) -> None:
-    gone = [c for c, h in holds.items() if h["sender"] == sender]
-    for c in gone:
-        del holds[c]
-    unwatch(sender)
-    if gone:
-        publish()
+    def rule(self, sender: str) -> str:
+        return f"type='signal',sender='{BUS}',interface='{BUS}',member='NameOwnerChanged',arg0='{sender}'"
 
-
-def unwatch(sender: str) -> None:
-    w = watches.pop(sender, None)
-    if w is not None:
-        Gio.bus_unwatch_name(w)
-
-
-def call(conn, sender, _path, _iface, method, params, invocation) -> None:
-    global next_cookie
-    if method == "Inhibit":
-        app, reason = params.unpack()
-        if sum(1 for h in holds.values() if h["sender"] == sender) >= PER_SENDER:
-            invocation.return_dbus_error("org.freedesktop.DBus.Error.LimitsExceeded", "too many holds")
+    def watch(self, sender: str) -> None:
+        if sender in self.watched:
             return
-        cookie = next_cookie
-        next_cookie += 1
-        holds[cookie] = {"sender": sender, "app": clean(app) or "An app", "reason": clean(reason), "since": time.monotonic()}
-        if sender not in watches:
-            watches[sender] = Gio.bus_watch_name_on_connection(conn, sender, Gio.BusNameWatcherFlags.NONE, None, vanished)
-        invocation.return_value(GLib.Variant("(u)", (cookie,)))
-        publish()
-    elif method == "UnInhibit":
-        (cookie,) = params.unpack()
-        h = holds.get(cookie)
-        if h and h["sender"] == sender:
-            del holds[cookie]
-            if not any(x["sender"] == sender for x in holds.values()):
-                unwatch(sender)
-            publish()
-        invocation.return_value(None)
-    elif method == "GetActive":
-        invocation.return_value(GLib.Variant("(b)", (False,)))
-    else:
-        invocation.return_value(None)
+        self.watched.add(sender)
+        self.bus.ask("AddMatch", "s", self.rule(sender), flags=NO_REPLY)
+        self.checks[self.bus.ask("NameHasOwner", "s", sender)] = sender
 
+    def settle(self, sender: str) -> None:
+        if sender in self.watched and not any(h["sender"] == sender for h in self.holds.values()):
+            self.watched.discard(sender)
+            self.bus.ask("RemoveMatch", "s", self.rule(sender), flags=NO_REPLY)
 
-def expire() -> bool:
-    old = [c for c, h in holds.items() if time.monotonic() - h["since"] > LONGEST]
-    for c in old:
-        sender = holds.pop(c)["sender"]
-        if not any(x["sender"] == sender for x in holds.values()):
-            unwatch(sender)
-    if old:
-        publish()
-    return True
+    def drop(self, cookies: list[int]) -> None:
+        for sender in {self.holds.pop(c)["sender"] for c in cookies}:
+            self.settle(sender)
+        if cookies:
+            self.publish()
+
+    def vanished(self, sender: str) -> None:
+        self.drop([c for c, h in self.holds.items() if h["sender"] == sender])
+
+    def expire(self) -> None:
+        now = time.monotonic()
+        self.drop([c for c, h in self.holds.items() if now - h["since"] >= LONGEST])
+
+    def wait(self) -> float | None:
+        if not self.holds:
+            return None
+        return max(0.0, min(h["since"] for h in self.holds.values()) + LONGEST - time.monotonic()) * 1000 + 1
+
+    def reply(self, msg: dict, signature: str = "", value: object = None) -> None:
+        if msg["flags"] & NO_REPLY:
+            return
+        body = Out()
+        if signature == "s":
+            body.s(value)
+        elif signature:
+            body.u(value)
+        self.bus.send(RETURN, [(5, "u", msg["serial"]), (6, "s", msg["sender"])], signature, bytes(body.data))
+
+    def refuse(self, msg: dict, name: str, text: str) -> None:
+        if msg["flags"] & NO_REPLY:
+            return
+        body = Out()
+        body.s(text)
+        self.bus.send(ERROR, [(4, "s", name), (5, "u", msg["serial"]), (6, "s", msg["sender"])], "s", bytes(body.data))
+
+    def called(self, msg: dict) -> None:
+        face, member, path, sender = msg["interface"], msg["member"], msg["path"], msg["sender"]
+        if face == BUS + ".Peer" and member == "Ping":
+            self.reply(msg)
+            return
+        if face == BUS + ".Introspectable" and member == "Introspect":
+            below = path.rstrip("/") + "/"
+            nodes = sorted({p[len(below):].split("/")[0] for p in PATHS if p.startswith(below)})
+            self.reply(msg, "s", XML if path in PATHS else "<node>" + "".join(f'<node name="{n}"/>' for n in nodes) + "</node>")
+            return
+        wants = {"Inhibit": "ss", "UnInhibit": "u", "GetActive": "", "SimulateUserActivity": ""}
+        if path not in PATHS or face not in ("", NAME) or member not in wants:
+            self.refuse(msg, BUS + ".Error.UnknownMethod", "no such method here")
+            return
+        if msg["signature"] != wants[member]:
+            self.refuse(msg, BUS + ".Error.InvalidArgs", f"{member} takes ({wants[member]})")
+            return
+        values = msg["body"].values(msg["signature"])
+        if member == "Inhibit":
+            if sum(1 for h in self.holds.values() if h["sender"] == sender) >= PER_SENDER:
+                self.refuse(msg, BUS + ".Error.LimitsExceeded", "too many holds")
+                return
+            cookie = self.next_cookie
+            self.next_cookie += 1
+            self.holds[cookie] = {"sender": sender, "app": clean(values[0]) or "An app", "reason": clean(values[1]), "since": time.monotonic()}
+            self.reply(msg, "u", cookie)
+            self.watch(sender)
+            self.publish()
+        elif member == "UnInhibit":
+            self.reply(msg)
+            held = self.holds.get(values[0])
+            if held and held["sender"] == sender:
+                self.drop([values[0]])
+        elif member == "GetActive":
+            self.reply(msg, "b", 0)
+        else:
+            self.reply(msg)
+
+    def heard(self, msg: dict) -> None:
+        if msg["kind"] == CALL:
+            self.called(msg)
+        elif msg["kind"] == SIGNAL and msg["sender"] == BUS and msg["member"] == "NameOwnerChanged" and msg["signature"] == "sss":
+            name, _old, new = msg["body"].values("sss")
+            if not new:
+                self.vanished(name)
+        elif msg["kind"] in (RETURN, ERROR):
+            sender = self.checks.pop(msg.get("reply_to", 0), "")
+            if sender and msg["kind"] == RETURN and msg["signature"] == "b" and not msg["body"].u():
+                self.vanished(sender)
 
 
 def main() -> int:
-    conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
-    iface = Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0]
-    for path in PATHS:
-        conn.register_object(path, iface, call, None, None)
-    result = {"code": 0}
-
-    def lost(_c, _n):
-        result["code"] = 3
-        loop.quit()
-
-    Gio.bus_own_name_on_connection(conn, NAME, Gio.BusNameOwnerFlags.DO_NOT_QUEUE, lambda *_: publish(), lost)
-    GLib.timeout_add_seconds(300, expire)
-    loop.run()
-    return result["code"]
+    bus = Bus()
+    bus.answer(bus.ask("Hello"))
+    got = bus.answer(bus.ask("RequestName", "su", NAME, DO_NOT_QUEUE))
+    if got["body"].u() != OWNER:
+        return 3
+    holds = Holds(bus)
+    holds.publish()
+    poller = select.poll()
+    poller.register(bus.sock, select.POLLIN)
+    while True:
+        msg = bus.ready()
+        if msg is not None:
+            holds.heard(msg)
+        elif poller.poll(holds.wait()):
+            bus.more()
+        holds.expire()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (OSError, KeyboardInterrupt):
+        sys.exit(1)

@@ -91,7 +91,7 @@ describe("what the shelf says and does", () => {
 describe("the shelf uses it", () => {
   const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
   test("DropShelf reads drops with parseDrop, words not tools", () => {
-    const src = read("shell/modules/island/DropShelf.qml");
+    const src = read("shell/modules/island/DropShelf.qml") + read("shell/modules/island/DropShelfWords.qml");
     const island = read("shell/services/Island.qml");
     expect(src).toContain("services/dropShelf.mjs");
     expect(src).toContain("kuwai-ocr");

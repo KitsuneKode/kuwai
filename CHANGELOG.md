@@ -69,9 +69,16 @@ is listed here.
 - **How to add** in Themes can be read at every text size: it scrolls, and nothing shows
   through under it.
 
+### kuwai needs less memory
+- The shell keeps its compiled shaders in a folder of its own. On NVIDIA, a browser could
+  wipe the shared one. The shell then compiled them all again and held on to the driver's
+  compiler, about 50 MB. You should see the difference from the second start on.
+- The drop shelf is built when you first use it, not at every start.
+- The helper that lets a video or a call keep the screen on uses 6 MB instead of 15, and
+  no longer needs `python-gobject`.
+
 ### Fixed
 - Changing the theme or the font no longer closes a kitty window that is just opening.
-
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing

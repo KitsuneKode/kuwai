@@ -179,9 +179,11 @@ scenario must reach.
   card arriving (it gives way, then comes back on the next hover). A capsule
   that moves from under the pointer, or a card that closes under it, fails.
   The chart it checks is `shell/modules/island/hoverCard.mjs`.
-- `memory`: the shell's memory (resident + swapped anonymous, after `gc()`)
-  while every panel opens and closes, two rounds to warm its caches, then three
-  more that may grow it at most 8 MB; then 120 notifications with 256 × 256
+- `memory`: the shell's memory (resident + swapped anonymous, after `gc()`):
+  at most 128 MB when just started with one screen (skipped with `--id`), then
+  every panel opens and closes, two rounds to warm its caches (at most 225 MB),
+  then three more that may grow it at most 8 MB. Each further screen may add
+  25 MB. Then 120 notifications with 256 × 256
   image data (30 MB of pixels), which may grow it at most 16 MB. Only the 24
   newest notifications keep their sender (and its image) alive; older rows let
   it go, as rows restored after a restart already are. On main it grew 32.7 MB
