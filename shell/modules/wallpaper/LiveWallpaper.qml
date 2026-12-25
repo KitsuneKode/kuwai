@@ -24,6 +24,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import qs.config
 import qs.services
+import "../../services/drawnWalls.mjs" as Drawn
 
 Scope {
     id: root
@@ -414,23 +415,27 @@ Scope {
                 exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: WlrLayer.Bottom
                 WlrLayershell.namespace: "kuwai.wallpaper-shader"
+                surfaceFormat { opaque: true }
+                visible: hasStill
+                property bool hasStill: false
+                property int reloads: 0
                 WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                 mask: Region {}
                 color: "transparent"
-                readonly property size half: Qt.size(Math.max(1, Math.round(width / 2)), Math.max(1, Math.round(height / 2)))
+                readonly property size half: Qt.size(Math.max(1, Math.round(Theme.screenSize(slot.modelData, "width", 2) / 2)), Math.max(1, Math.round(Theme.screenSize(slot.modelData, "height", 2) / 2)))
                 readonly property string wall: Hyde.wallpaperFor(slot.modelData ? slot.modelData.name : "")
                 readonly property string wallUrl: wall !== "" ? "file://" + wall : ""
                 property string drawn: ""
                 function keepName() { if (slot.shaderName !== "") drawn = slot.shaderName; }
                 Component.onCompleted: keepName()
                 Connections { target: slot; function onShaderNameChanged() { shaderWin.keepName(); } }
-                function reloadStill() { shaderStill.source = ""; shaderStill.source = wallUrl; }
-                onWallUrlChanged: reloadStill()
-                Connections { target: WallFx; function onPhaseChanged() { if (WallFx.phase === "") shaderWin.reloadStill(); } }
+                Connections { target: WallFx; function onPhaseChanged() { if (WallFx.phase === "") shaderWin.reloads++; } }
                 Image {
                     id: shaderStill
                     visible: false
-                    source: shaderWin.wallUrl
+                    source: shaderWin.wallUrl === "" ? "" : shaderWin.wallUrl + "#" + shaderWin.reloads
+                    retainWhileLoading: true
+                    onStatusChanged: if (status === Image.Ready) shaderWin.hasStill = true
                     sourceSize: shaderWin.half
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
@@ -438,27 +443,19 @@ Scope {
                 }
                 ShaderEffect {
                     id: shaderFx
-                    width: shaderWin.half.width
-                    height: shaderWin.half.height
-                    visible: shaderStill.status === Image.Ready && shaderWin.drawn !== ""
+                    anchors.fill: parent
+                    visible: shaderWin.hasStill && shaderWin.drawn !== ""
                     property var wall: shaderStill
-                    property vector2d size: Qt.vector2d(width, height)
+                    property vector2d size: Qt.vector2d(shaderWin.half.width, shaderWin.half.height)
                     property vector2d wallSize: Qt.vector2d(Math.max(1, shaderStill.implicitWidth), Math.max(1, shaderStill.implicitHeight))
                     property real time: 0
                     fragmentShader: shaderWin.drawn === "" ? "" : Qt.resolvedUrl("../../shaders/wall_" + shaderWin.drawn + ".frag.qsb")
                     Timer {
-                        interval: 33
+                        interval: Drawn.stepOf(shaderWin.drawn)
                         repeat: true
                         running: slot.shaderRunning && shaderFx.visible
                         onTriggered: shaderFx.time = (shaderFx.time + interval / 1000) % 3600
                     }
-                }
-                ShaderEffectSource {
-                    anchors.fill: parent
-                    visible: shaderFx.visible
-                    sourceItem: shaderFx
-                    hideSource: true
-                    smooth: true
                 }
             }
         }

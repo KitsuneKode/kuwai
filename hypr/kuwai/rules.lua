@@ -139,7 +139,7 @@ rule({ name = "warp-tile", match = { class = "^dev\\.warp\\.Warp$" }, tile = tru
 rule({ name = "xwaylandvideobridge", match = { class = "^(xwaylandvideobridge)$" }, no_initial_focus = true, no_focus = true, no_anim = true, no_blur = true, opacity = "0.0 override", float = true, max_size = "1 1" })
 rule({ name = "pypr-noanim", match = { tag = "pypr_noanim" }, no_anim = true })
 
-layer({ name = "xray-default", match = { namespace = "negative:^(glass-osd|kuwai[-.].*|voxtype-osd|reaper-.*)$" }, xray = true })
+layer({ name = "xray-default", match = { namespace = "negative:^(awww-daemon|mpvpaper|glass-osd|kuwai[-.].*|voxtype-osd|reaper-.*)$" }, xray = true })
 
 layer({ name = "kuwai-glass", match = { namespace = "^kuwai-.*$" }, blur = true, ignore_alpha = 0.3, xray = false, no_anim = true })
 layer({ name = "kuwai-island-shape", match = { namespace = "^kuwai-(island|islandbar|center|osd|auth)$" }, ignore_alpha = 0.75 })
