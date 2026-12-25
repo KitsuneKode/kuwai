@@ -76,6 +76,8 @@ is listed here.
 - The drop shelf is built when you first use it, not at every start.
 - The helper that lets a video or a call keep the screen on uses 6 MB instead of 15, and
   no longer needs `python-gobject`.
+- The helper behind GitHub and Gmail notices starts at 11 MB instead of 20, and the
+  password prompt on NVIDIA at 23 instead of 34.
 
 ### The fox says hello
 - Reach the notch with the pointer and the fox looks out on the other side, swings once and

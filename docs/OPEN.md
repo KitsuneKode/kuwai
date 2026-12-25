@@ -13,7 +13,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 | What | What exists | What is missing | Size |
 | --- | --- | --- | --- |
-| Less memory | Two screens in the sandbox: the shell holds 142 MB just started (was 148) and about 210 MB after every panel was open; `kuwai-inhibit` 6 MB (was 15). On NVIDIA a private shader folder should save about 50 MB more, not yet seen on the real desktop. The `memory` check fails above 128 MB at the start and 225 MB after all panels, for one screen | The real desktop measured again after its second start. All 540 files of the shell load at the start, whatever you open. A second screen costs 25 MB. `kuwai-feeds` and `kuwai-screentime` keep 30 and 18 MB, mostly swapped out. Goal: under 300 MB in all | L |
+| Less memory | On the real desktop everything held 443 MB on 25 December: the shell 286, its helpers and the password prompt the rest. 54 MB of the shell is NVIDIA's shader compiler. It loads when the shader folder is empty and stays until the next start; with a filled folder the sandbox starts at 141 MB instead of 197. Just started, `kuwai-feeds` holds 11 MB (was 20) and the password prompt 23 (was 34). Opening every panel once adds about 57 MB that stays: fonts, shaders, scripts. The `memory` check fails above 128 MB at the start and 225 MB after all panels, for one screen | Measured again on the real desktop after a restart; about 350 MB is expected. Goal: under 300 MB in all. What is left has a price: starting the password prompt only when it is needed (23 MB; a cold one draws in 125 to 180 ms), Geist instead of SF Pro (16 MB, another look). A second screen costs 25 MB | L |
 | Calls that never reach the desktop | A call shows when its app sends a notification for it | Telegram and Teams for Linux ring in a window of their own | M |
 | Try kuwai without installing | The website and `kuwai demo` | An image for a USB stick or a virtual machine | L |
 | Gamescope and a better Game Bar | `kuwai game`, Game Bar, 30-second clip | Scaling and HDR through gamescope, a controller, sound in clips, the moment that just passed | M |
@@ -39,7 +39,10 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 ## Cause not known
 
-- Hyprland's own memory grows over days. It keeps frames in bursts; why isn't proven.
+- Hyprland's own memory grows over days: 987 MB after 13, of which 760 are 54 blocks of exactly one
+  2560×1440 frame. That is the size of the copy it makes for the laptop panel ([Power](POWER-GPU.md)).
+  Overviews with live previews, panels and screen captures don't add any in the sandbox, which has no
+  such copy. Why the blocks stay isn't proven.
 - One day in November the shell used a whole processor core. `kuwai-hotwatch` would catch the next one.
 
 ## Decided against
