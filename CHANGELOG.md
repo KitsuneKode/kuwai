@@ -128,7 +128,7 @@ is listed here.
 - Panels, cards, the clipboard, notes and the assistant follow the pointer or two fingers
   one to one. Past the end they give a little and come back with the speed you left them.
 - You can catch a panel while it is still closing, and pull it open again.
-- `Esc` puts back what you are holding.
+- `Esc` lets go of a panel you are holding, and it goes back.
 
 ### Fixed
 - Firmware updates show up by themselves. kuwai read a list that nothing on
