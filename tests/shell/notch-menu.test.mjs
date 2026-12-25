@@ -19,12 +19,12 @@ describe("in-notch context menu lifecycle and disappearing-bug fixes", () => {
         expect(bar).toMatch(/property bool menuArmed: false/);
         expect(bar).toMatch(/property int menuArmSeq: 0/);
         expect(bar).toMatch(/Timer \{ id: menuArm; property int seq: 0; interval: 160; onTriggered: if \(win\.notchMenuOpen && seq === win\.menuArmSeq\) win\.menuArmed = true \}/);
-        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && !win\.panelHere && !Island\.authShowing\s*onCleared: if \(win\.notchMenuOpen\) Island\.closeNotchMenu\(\)/);
+        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && drag\.claims && !win\.panelHere && !Island\.authShowing\s*onCleared: if \(win\.notchMenuOpen\) Island\.closeNotchMenu\(\)/);
     });
 
     test("opening notchMenuOpen stops hover timers, clears grown, and closing lands at rest cleanly", () => {
         const block = bar.slice(bar.indexOf("onNotchMenuOpenChanged: {"), bar.indexOf("readonly property real screenW:"));
-        expect(block).toContain("resetMenuDrag();");
+        expect(block).toContain("pullGesture.reset();");
         expect(block).toContain("intent.stop();");
         expect(block).toContain("leave.stop();");
         expect(block).toContain("grown = false;");
@@ -62,9 +62,9 @@ describe("in-notch context menu lifecycle and disappearing-bug fixes", () => {
         expect(bar).toMatch(/id: notchMenuBand[\s\S]*onClicked: Island\.closeNotchMenu\(\)/);
         expect(bar).toMatch(/Region \{ item: surface\.notchMenuBand\.visible \? surface\.notchMenuBand : null \}/);
         expect(bar).toMatch(/else if \(win\.notchMenuOpen\) Island\.closeNotchMenu\(\);/);
-        expect(bar).toMatch(/visible: \(win\.panelHere \|\| win\.notchMenuOpen\) && body\.height >= win\.restH \+ height/);
-        expect(bar).toMatch(/function menuPull\(up\)/);
-        expect(bar).toMatch(/function menuLet\(vy\)/);
+        expect(bar).toMatch(/visible: \(win\.panelHere \|\| win\.notchMenuOpen\) && \(pull\.held \|\| body\.height >= win\.restH \+ height\)/);
+        expect(bar).toMatch(/win\.notchMenuOpen \? "menu"/);
+        expect(bar).toMatch(/kind === "menu"\) \{ behind = \{ kind: kind \}; Island\.closeNotchMenu\(\); \}/);
     });
 });
 

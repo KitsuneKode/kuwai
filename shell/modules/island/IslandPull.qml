@@ -1,132 +1,100 @@
 import QtQuick
-import Quickshell
 import qs.config
 import qs.components
-import qs.components.ui as Ui
 import qs.services
-import "panelSwipe.mjs" as PanelSwipe
 
-Scope {
-    id: pullGesture
+Item {
+    id: g
     required property var win
-    function rubber(d, dim) { return d * dim * 0.55 / (dim + 0.55 * d); }
-    function pushBack(v) {
-        win.committing = true;
-        win.sh.value = win.sh.value - win.pull;
-        win.sh.velocity = Math.min(0, v || 0);
-        win.pull = 0;
-        win.committing = false;
+    readonly property alias drag: drag
+    property string kind: "rest"
+    readonly property real give: kind === "rest" ? drag.shiftY : 0
+    readonly property real pull: drag.axis === "x" ? 0 : kind === "rest" ? Math.min(0, drag.at) : drag.at
+    readonly property real lift: Math.max(0, pull - drag.seated)
+    readonly property string what: win.panelHere ? "panel" : win.notchMenuOpen ? "menu" : win.cardHere ? "card" : !win.grown ? "rest" : win.hoverFull ? "full" : "glance"
+    readonly property bool sideways: kind === "rest" || kind === "glance" || kind === "full"
+    readonly property bool opens: kind === "glance" || (kind === "card" && win.peekHere && !!Notifs.peek)
+    property var behind: null
+    property bool catching: false
+    readonly property bool catchable: win.returning && behind !== null
+
+    Pull {
+        id: drag
+        along: ["panel", "menu", "card"].includes(g.what) ? "y" : ""
+        outY: -1
+        wants: g.win.notchMenuOpen || (g.win.panelHere && !Island.keyless)
+        room: axis === "x" || g.kind === "rest" ? 0 : Math.max(0, g.win.sh.value - (g.win.showBar ? g.win.restH : 0))
+        back: axis !== "x" && g.opens ? Theme.swipeThreshold * 2 : 0
+        line: g.sideways ? Theme.swipeShort : Theme.swipeThreshold
+        backLine: axis === "x" || g.kind === "rest" || g.opens ? line : Infinity
+        onTaken: g.takeOver()
+        onWent: (way, speed) => g.commit(way, speed)
+    }
+    Connections {
+        target: g.win
+        function onReturningChanged() { if (!g.win.returning) { g.behind = null; if (!drag.moved) drag.seated = 0; } }
+    }
+    Connections {
+        target: drag
+        function onMovedChanged() { if (!drag.moved && !g.win.returning) drag.seated = 0; }
+    }
+
+    function takeOver() {
+        const seen = win.sh.value - pull, lifted = lift, caught = catchable;
+        if (caught) comeBack();
+        kind = what;
+        if (kind === "rest" || drag.axis === "x") return;
+        drag.carried -= win.sh.velocity;
+        win.sh.settle();
+        drag.seat(win.sh.target - seen);
+        if (caught) drag.origin = 0;
+        drag.seated = drag.at - lifted;
+    }
+    function comeBack() {
+        const was = behind;
+        behind = null;
+        catching = true;
+        if (was.kind === "panel") Island.reopen(was.island);
+        else if (was.kind === "menu") Island.openNotchMenu(win.screenName);
+        else { win.full = was.full; win.pushed = false; win.grown = true; }
+        catching = false;
+    }
+    function settle(speed) {
+        if (kind === "rest" || drag.axis === "x") { drag.lose(); return; }
+        const lifted = lift, off = pull;
+        drag.drop();
+        if (off === 0) return;
+        win.sh.value = Math.max(0, win.sh.value - off);
+        if (speed !== undefined) win.sh.velocity = Theme.reduceMotion ? 0 : -speed * 1000;
+        drag.seated = -lifted;
+    }
+    function reset() {
+        if (catching) return;
+        settle();
+        drag.seated = 0;
+    }
+    function commit(way, speed) {
+        if (drag.axis === "x") { win.sideSwipe(drag.travel * drag.outX, speed * drag.outX * 1000); return; }
+        if (kind === "rest") { win.restRow.pulled(way, drag.press); return; }
+        const wheeled = drag.wheeled;
+        settle(speed);
+        if (way < 0) {
+            if (kind === "glance") win.full = true;
+            else if (Notifs.peekExpanded || speed < -Theme.swipeFlick * 2) Notifs.readInIsland(Notifs.peek);
+            else Notifs.expandPeek();
+            return;
+        }
+        if (kind === "panel") { behind = { kind: kind, island: Island.kept() }; Island.close(); }
+        else if (kind === "menu") { behind = { kind: kind }; Island.closeNotchMenu(); }
+        else if (kind === "card") putAway();
+        else { behind = { kind: kind, full: win.full }; win.pushed = true; win.grown = false; }
+        if (wheeled && kind !== "panel" && kind !== "menu") win.foldedByWheel();
+    }
+    function putAway() {
         win.pushed = true;
         Alerts.held = false; Notifs.peekHeld = false; Moments.cardHeld = false;
         if (win.bannerHere) Alerts.dismiss();
         else if (win.peekHere) Notifs.putAway(Notifs.peek);
         else if (win.deviceHere) Moments.dropCard();
-    }
-    property bool panelTracking: false
-    function panelPull(up) {
-        panelTracking = true;
-        win.pull = PanelSwipe.pullFor(up, win.sh.value);
-    }
-    function panelLet(vy) {
-        panelTracking = false;
-        if (!win.panelHere || !PanelSwipe.closes(win.pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { win.pull = 0; return false; }
-        win.committing = true;
-        win.sh.value = win.sh.value - win.pull;
-        win.sh.velocity = Math.min(0, vy * 1000);
-        win.pull = 0;
-        win.committing = false;
-        Island.close();
-        return true;
-    }
-    function resetPanelDrag() {
-        const had = panelTracking;
-        panelTracking = false;
-        if (had) win.pull = 0;
-    }
-    property bool menuTracking: false
-    function menuPull(up) {
-        menuTracking = true;
-        win.pull = PanelSwipe.pullFor(up, win.sh.value);
-    }
-    function menuLet(vy) {
-        menuTracking = false;
-        if (!win.notchMenuOpen || !PanelSwipe.closes(win.pull, vy, Theme.swipeThreshold, Theme.swipeFlick)) { win.pull = 0; return false; }
-        win.committing = true;
-        win.sh.value = win.sh.value - win.pull;
-        win.sh.velocity = Math.min(0, vy * 1000);
-        win.pull = 0;
-        win.committing = false;
-        Island.closeNotchMenu();
-        return true;
-    }
-    function resetMenuDrag() {
-        const had = menuTracking;
-        menuTracking = false;
-        if (had) win.pull = 0;
-    }
-    property bool glanceDragging: false
-    function glancePull(dy) {
-        glanceDragging = true;
-        if (win.hoverFull) win.pull = PanelSwipe.pullFor(-dy, Math.max(0, win.sh.value - win.restH));
-        else win.pull = dy > 0 ? -rubber(dy, 90) : rubber(-dy, 40);
-    }
-    function glanceRelease(dy, v) {
-        glanceDragging = false;
-        const folds = !(dy > 28 || v > Theme.swipeFlick) && (dy < -18 || v < -Theme.swipeFlick);
-        if (dy > 28 || v > Theme.swipeFlick) {
-            win.committing = true;
-            win.sh.value = win.sh.value - win.pull;
-            win.sh.velocity = Math.max(0, v * 1000);
-            win.pull = 0;
-            win.committing = false;
-            win.full = true;
-        } else if (dy < -18 || v < -Theme.swipeFlick) {
-            win.committing = true;
-            win.sh.value = Math.max(win.restH, win.sh.value - win.pull);
-            win.sh.velocity = Math.min(0, v * 1000);
-            win.pull = 0;
-            win.committing = false;
-            win.pushed = true;
-            win.grown = false;
-        } else win.pull = 0;
-        return folds;
-    }
-    property real glanceWheelUp: 0
-    property real glanceWheelV: 0
-    property int glanceWheelSeq: 0
-    readonly property Fling glanceWheelFling: Fling {}
-    function resetGlanceWheel() {
-        glanceWheelLet.stop();
-        const had = glanceDragging || glanceWheelUp !== 0;
-        glanceWheelUp = 0;
-        glanceWheelV = 0;
-        glanceWheelFling.reset();
-        glanceDragging = false;
-        if (had) win.pull = 0;
-    }
-    Timer {
-        id: glanceWheelLet
-        interval: 80
-        onTriggered: {
-            if (!win.grown || win.panelHere || pullGesture.glanceWheelSeq !== win.glanceSeq) { pullGesture.resetGlanceWheel(); return; }
-            const d = -pullGesture.glanceWheelUp, v = pullGesture.glanceWheelV;
-            pullGesture.glanceWheelUp = 0;
-            pullGesture.glanceWheelV = 0;
-            if (pullGesture.glanceRelease(d, v)) win.foldedByWheel();
-        }
-    }
-    function glanceWheel(up) {
-        if (!win.grown || win.panelHere) return;
-        if (!glanceDragging) {
-            if (up === 0 || (win.hoverFull && up < 0)) return;
-            glanceWheelUp = 0;
-            glanceWheelFling.reset();
-        }
-        glanceWheelSeq = win.glanceSeq;
-        glanceWheelUp = win.hoverFull ? Math.max(0, glanceWheelUp + up) : glanceWheelUp + up;
-        glanceWheelFling.add(0, -glanceWheelUp);
-        glanceWheelV = glanceWheelFling.vy();
-        glancePull(-glanceWheelUp);
-        glanceWheelLet.restart();
     }
 }

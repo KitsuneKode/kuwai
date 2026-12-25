@@ -14,7 +14,7 @@ describe("unified pullable, hoverable, non-destructive split capsules", () => {
   test("SplitPill makes every capsule uniformly pullable down via pullOpen()", () => {
     expect(pillSrc).toContain("property bool pullable: true");
     expect(pillSrc).toContain("function pullOpen(");
-    expect(pillSrc).toContain("pill.pullOpen()");
+    expect(pillSrc).toContain('else if (what === "open") pullOpen();');
     expect(pillSrc).toContain('if (name === "caffeine") { Notifs.openControls(');
     expect(pillSrc).toContain('if (name === "shelf") { Island.shelfShow(');
     expect(pillSrc).toContain('if (name === "min") { split.pinHoverCard("min"); return; }');

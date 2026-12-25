@@ -86,7 +86,7 @@ describe("source: what the island and controls promise", () => {
         for (const f of ["shell/modules/island/IslandRest.qml", "shell/modules/island/IslandSplit.qml", "shell/modules/island/IslandBar.qml"])
             expect(code(f)).not.toMatch(/pauseStale/i);
         const rest = code("shell/modules/island/IslandRest.qml");
-        expect(rest).toMatch(/down && rest\.musicSides && rest\.overMusic\([^)]*\)\) Island\.open\("media"/);
+        expect(rest).toMatch(/else if \(way < 0\) rest\.pullDown\(p\.x, p\.y\);/);
         expect(rest).toContain("if (musicSides) { Island.open(\"media\"");
         expect(code("shell/modules/island/IslandBar.qml")).toContain("restRow.musicSides && restRow.musicHovered");
     });

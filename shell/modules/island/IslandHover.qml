@@ -6,7 +6,6 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
-import "islandGestures.mjs" as IslandGestures
 
 FocusScope {
     id: hover
@@ -798,100 +797,18 @@ FocusScope {
         }
     }
     Item {
-        id: foldSwipe
         anchors.fill: parent
         z: -1
-        Fling { id: foldFling }
-        DragHandler {
-            target: null
-            dragThreshold: 4
-            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
-            property string axis: ""
-            property bool canceled: false
-            onCanceled: canceled = true
-            onActiveChanged: {
-                if (active) {
-                    canceled = false;
-                    axis = "";
-                    foldFling.reset();
-                    foldFling.add(0, 0);
-                    const dx0 = centroid.scenePosition.x - centroid.scenePressPosition.x;
-                    const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                    if (dx0 !== 0 || dy0 !== 0) {
-                        foldFling.add(dx0, dy0);
-                        axis = IslandGestures.lockAxis(dx0, dy0, axis, 4);
-                        if (axis === "y") hover.bar.glancePull(dy0);
-                    }
-                    return;
-                }
-                if (canceled) { hover.bar.glancePull(0); hover.bar.glanceDragging = false; return; }
-                const dx = centroid.scenePosition.x - centroid.scenePressPosition.x;
-                const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                const usedAxis = axis || IslandGestures.lockAxis(dx, dy, "", 4);
-                if (usedAxis === "x") hover.bar.sideSwipe(dx, foldFling.vx() * 1000);
-                else hover.bar.glanceRelease(dy, foldFling.vy());
-            }
-            onCentroidChanged: {
-                if (!active) return;
-                const dx = centroid.scenePosition.x - centroid.scenePressPosition.x;
-                const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                foldFling.add(dx, dy);
-                axis = IslandGestures.lockAxis(dx, dy, axis, 4);
-                if (axis === "y") hover.bar.glancePull(dy);
-            }
-        }
+        PullHandler { pull: hover.bar.drag }
     }
-    Item {
+    PullGrip {
         id: foldGrabber
         z: 50
+        pull: hover.bar.drag
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - height
-        width: 180; height: Theme.s5
-        Fling { id: grabFling }
-        DragHandler {
-            id: grabDrag
-            target: null
-            xAxis.enabled: false
-            dragThreshold: 4
-            grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen
-            property bool canceled: false
-            onCanceled: canceled = true
-            onActiveChanged: {
-                if (active) {
-                    canceled = false;
-                    grabFling.reset();
-                    grabFling.add(0, 0);
-                    const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                    if (dy0 !== 0) {
-                        grabFling.add(0, dy0);
-                        hover.bar.glancePull(dy0);
-                    }
-                    return;
-                }
-                if (canceled) { hover.bar.glancePull(0); hover.bar.glanceDragging = false; return; }
-                const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                hover.bar.glanceRelease(dy, grabFling.vy());
-            }
-            onCentroidChanged: {
-                if (!active) return;
-                const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                grabFling.add(0, dy);
-                hover.bar.glancePull(dy);
-            }
-        }
-        Accessible.role: Accessible.Button
         Accessible.name: "Close hover view"
         Accessible.onPressAction: { hover.bar.full = false; hover.bar.hovered = false; hover.bar.syncHover(); }
-        HoverHandler { id: grabHover; cursorShape: grabDrag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor }
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height - height - Theme.s1
-            width: 32; height: 3; radius: height / 2
-            color: grabDrag.active || grabHover.hovered ? Theme.edge(4) : Theme.edge(1)
-            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-        }
-        Tip { shown: grabHover.hovered && !grabDrag.active; below: true; text: "Drag up to close" }
+        Tip { shown: foldGrabber.lit && !foldGrabber.pull.held; below: true; text: "Drag up to close" }
     }
 }

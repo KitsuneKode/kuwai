@@ -515,6 +515,9 @@ Singleton {
         focusNew.addr = addr;
         focusNew.restart();
     }
+    readonly property var keeps: ["screen", "via", "powerChoice", "history", "layers", "innerBack", "innerBackLabel", "previewing", "panel"]
+    function kept() { const o = {}; for (const k of keeps) o[k] = root[k]; return o; }
+    function reopen(o) { if (!Saver.locked && !panel) for (const k of keeps) root[k] = o[k]; }
     function close() { panel = ""; powerChoice = ""; history = []; layers = []; innerBack = null; innerBackLabel = ""; previewing = false; }
     Connections {
         target: Quickshell

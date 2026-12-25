@@ -10,42 +10,16 @@ export function lockAxis(dx, dy, currentAxis, threshold) {
 }
 
 /**
- * @param {{
- *   axis: string,
- *   rawX: number,
- *   rawY: number,
- *   pullY: number,
- *   vx: number,
- *   vy: number,
- *   pullLine: number,
- *   dismissible: boolean,
- *   carousel?: boolean,
- *   mergeable?: boolean,
- *   swipeThreshold: number,
- *   swipeFlick: number
- * }} p
- * @returns {"next" | "prev" | "merge" | "dismiss" | "dismissUp" | "open" | "none"}
+ * @param {{ axis: string, way: number, dismissible?: boolean, carousel?: boolean, mergeable?: boolean }} p
+ * @returns {"next" | "prev" | "merge" | "dismiss" | "open" | "none"}
  */
-export function pillSwipeOutcome(p) {
+export function pillAct(p) {
     if (p.axis === "x") {
-        const dismissDist = p.swipeThreshold * 0.65;
-        const dismissVel = -p.swipeFlick * 1000 * 0.6;
-        const stepDist = p.swipeThreshold * 0.55;
-        const stepVel = p.swipeFlick * 1000 * 0.5;
-        const left = p.rawX <= -stepDist || p.vx <= -stepVel;
-        if (p.mergeable && left) return "merge";
-        if (p.carousel && (p.rawX >= stepDist || p.vx >= stepVel)) return "next";
-        if (p.carousel && left) return "prev";
-        if (p.dismissible && (p.rawX <= -dismissDist || p.vx <= dismissVel)) return "dismiss";
-        return "none";
+        if (p.way > 0 && p.mergeable) return "merge";
+        if (p.carousel) return p.way > 0 ? "prev" : "next";
+        return p.way > 0 && p.dismissible ? "dismiss" : "none";
     }
-    if (p.axis === "y" || p.axis === "") {
-        const upDist = p.swipeThreshold * 0.45;
-        const upVel = -p.swipeFlick * 1000 * 0.6;
-        if (p.dismissible && (p.rawY <= -upDist || p.vy <= upVel)) return "dismissUp";
-        if (p.pullY >= p.pullLine || p.vy / 1000 > p.swipeFlick) return "open";
-    }
-    return "none";
+    return p.way > 0 ? "open" : p.dismissible ? "dismiss" : "none";
 }
 
 /**

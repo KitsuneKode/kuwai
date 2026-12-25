@@ -112,7 +112,7 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
   });
 
   test('every surface that grows out of the island takes no input once it is leaving', () => {
-    for (const [id, on] of [['glanceLoader', 'win.grown || win.glanceDragging'], ['hoverLoader', '(win.grown && win.hoverFull) || win.glanceDragging'],
+    for (const [id, on] of [['glanceLoader', 'win.grown'], ['hoverLoader', 'win.grown && win.hoverFull'],
                             ['alertLoader', 'win.bannerHere'], ['peekLoader', 'win.peekHere'], ['deviceLoader', 'win.deviceHere']])
       expect(body).toContain(`id: ${id}\n        enabled: ${on}\n`);
   });

@@ -20,16 +20,13 @@ Item {
     readonly property Spring pv: win.pv
     readonly property Spring sh: win.sh
     readonly property alias aim: aim
-    readonly property alias cardWheelLet: cardWheelLet
     readonly property alias frame: frame
     readonly property alias frameHover: frameHover
-    readonly property alias menuWheelMask: menuWheelMask
     readonly property alias notchBand: notchBand
     readonly property alias notchBandArea: notchBandArea
     readonly property alias notchMenuBand: notchMenuBand
     readonly property alias notchMenuBandArea: notchMenuBandArea
-    readonly property alias panelWheelMask: panelWheelMask
-    readonly property alias pushDrag: pushDrag
+    readonly property alias pullMask: pullMask
     readonly property alias recSat: recSat
     readonly property alias slop: slop
     readonly property alias liveReach: liveReach
@@ -143,16 +140,8 @@ Item {
         moving: !Saver.showing && !Saver.locked && !Saver.screensOff
     }
     Item {
-        id: panelWheelMask
-        visible: ((win.panelHere && win.panelTracking) || (win.grown && win.glanceDragging)) && frame.visible
-        x: frame.x + win.ear
-        y: 0
-        width: win.shapeW
-        height: win.top + Math.max(frame.height, sh.value)
-    }
-    Item {
-        id: menuWheelMask
-        visible: win.notchMenuOpen && win.menuTracking && frame.visible
+        id: pullMask
+        visible: win.drag.moved && win.drag.axis === "y" && frame.visible
         x: frame.x + win.ear
         y: 0
         width: win.shapeW
@@ -305,86 +294,20 @@ Item {
         }
         Accessible.role: Accessible.Grouping
         Accessible.name: "Island"
-        DragHandler {
-            id: pushDrag
-            enabled: win.cardHere
-            target: null
-            xAxis.enabled: false
-            property real from: 0
-            readonly property Fling fling: Fling {}
-            onCentroidChanged: {
-                if (!active) return;
-                const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                fling.add(0, dy);
-                const up = pushDrag.from - dy;
-                win.pull = up > 0 ? Math.min(up, sh.value) : -win.rubber(-up, 30);
-            }
-            onActiveChanged: {
-                if (active) { from = Math.max(0, win.pull); fling.reset(); return; }
-                if (!win.cardHere) { win.pull = 0; return; }
-                const v = fling.vy();
-                if (v < Theme.swipeFlick && (win.pull >= Theme.swipeThreshold || v < -Theme.swipeFlick)) { win.pushBack(v * 1000); return; }
-                if (win.pull < -10 && win.peekHere && Notifs.peek) {
-                    if (Notifs.peekExpanded || centroid.velocity.y > 900) Notifs.readInIsland(Notifs.peek);
-                    else Notifs.expandPeek();
-                }
-                win.pull = 0;
-            }
-        }
-        DragHandler {
-            enabled: !win.cardHere && win.assistHere && Island.panel === ""
-            target: null
-            xAxis.enabled: false
-            onActiveChanged: {
-                if (active) return;
-                const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                if (dy < 24 && centroid.velocity.y < 600) return;
-                const d = OllamaService.bgDone;
-                OllamaService.openSession(d ? d.sessionId : (OllamaService.streaming ? OllamaService.draftSessionId : ""));
-            }
-        }
-        Timer {
-            id: cardWheelLet
-            interval: 80
-            onTriggered: {
-                if (!win.cardHere) { cardWheel.sum = 0; return; }
-                if (win.pull >= Theme.swipeThreshold * 0.65) { win.pushBack(-600); win.foldedByWheel(); }
-                else win.pull = 0;
-                cardWheel.sum = 0;
-            }
-        }
+        PullHandler { pull: win.drag; enabled: win.cardHere || win.pullGesture.catchable || active }
         MouseArea {
-            id: cardWheel
             anchors.fill: parent
             enabled: win.cardHere
             acceptedButtons: Qt.NoButton
             hoverEnabled: false
-            property real sum: 0
-            onEnabledChanged: if (!enabled) {
-                cardWheelLet.stop();
-                sum = 0;
-                if (!win.panelTracking && !win.menuTracking && !win.glanceDragging && !pushDrag.active) win.pull = 0;
-            }
             onWheel: wheel => {
                 const devType = wheel.device ? wheel.device.type : 0;
                 const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
-                if (!touch) { wheel.accepted = false; return; }
-                const phased = wheel.phase !== Qt.NoScrollPhase;
-                const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
-                if (up === 0) { wheel.accepted = sum > 0; return; }
-                sum = Math.max(0, sum + up);
-                if (sum > 0) {
-                    wheel.accepted = true;
-                    win.pull = PanelSwipe.pullFor(sum, sh.value);
-                    cardWheelLet.restart();
-                } else {
-                    wheel.accepted = false;
-                    cardWheelLet.stop();
-                    win.pull = 0;
-                }
+                const up = touch ? PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, wheel.phase !== Qt.NoScrollPhase, true) : 0;
+                wheel.accepted = touch && (up === 0 ? win.drag.held : win.drag.wheel(up));
             }
         }
-        TapHandler { enabled: win.cardHere; acceptedButtons: Qt.RightButton; onTapped: win.pushBack(0) }
+        TapHandler { enabled: win.cardHere; acceptedButtons: Qt.RightButton; onTapped: win.putAway() }
 
         NotchShape {
             visible: win.notch

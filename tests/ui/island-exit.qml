@@ -125,7 +125,7 @@ ShellRoot {
                 next("dismiss",c[3] === "fast" ? 45 : 720);
             } else if (root.phase === "dismiss") {
                 root.frames = [root.sample()];
-                if (c[3] === "swipe") { w.panelPull(130); w.panelLet(-3); }
+                if (c[3] === "swipe") { w.drag.take(0, -1); w.drag.follow(0, -130); w.drag.release(3); }
                 else Island.close();
                 if (c[3] === "late") late.restart();
                 if (c[3] === "hover" || c[3] === "late") leave.restart();

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { lockAxis, notchSwipeOutcome, pillSwipeOutcome, mediaAside, canAttachMedia, mediaFolds, MEDIA_FOLD_MS } from "../../shell/modules/island/islandGestures.mjs";
+import { lockAxis, notchSwipeOutcome, pillAct, mediaAside, canAttachMedia, mediaFolds, MEDIA_FOLD_MS } from "../../shell/modules/island/islandGestures.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
 const root = resolve(import.meta.dir, "../..");
@@ -15,19 +15,16 @@ describe("islandGestures", () => {
         expect(lockAxis(-40, 2, "y")).toBe("y");
     });
 
-    test("pillSwipeOutcome dismisses on swipe up/left, steps carousel on horizontal swipe, and opens on pull down", () => {
-        const base = { axis: "x", rawX: 0, rawY: 0, pullY: 0, vx: 0, vy: 0, pullLine: 32, dismissible: true, swipeThreshold: 40, swipeFlick: 0.45 };
-        expect(pillSwipeOutcome({ ...base, rawX: -30 })).toBe("dismiss");
-        expect(pillSwipeOutcome({ ...base, vx: -300 })).toBe("dismiss");
-        expect(pillSwipeOutcome({ ...base, rawX: -30, dismissible: false })).toBe("none");
-        expect(pillSwipeOutcome({ ...base, rawX: 30 })).toBe("none");
-        expect(pillSwipeOutcome({ ...base, carousel: true, rawX: 28 })).toBe("next");
-        expect(pillSwipeOutcome({ ...base, carousel: true, rawX: -28 })).toBe("prev");
-        expect(pillSwipeOutcome({ ...base, axis: "y", rawY: -24 })).toBe("dismissUp");
-        expect(pillSwipeOutcome({ ...base, axis: "y", vy: -320 })).toBe("dismissUp");
-        expect(pillSwipeOutcome({ ...base, axis: "y", rawY: -24, dismissible: false })).toBe("none");
-        expect(pillSwipeOutcome({ ...base, axis: "y", pullY: 36 })).toBe("open");
-        expect(pillSwipeOutcome({ ...base, axis: "y", vy: 600 })).toBe("open");
+    test("a capsule: left or up dismisses, sideways steps a carousel, down opens", () => {
+        const left = { axis: "x", way: 1, dismissible: true }, up = { axis: "y", way: -1, dismissible: true };
+        expect(pillAct(left)).toBe("dismiss");
+        expect(pillAct({ ...left, dismissible: false })).toBe("none");
+        expect(pillAct({ ...left, way: -1 })).toBe("none");
+        expect(pillAct({ ...left, carousel: true, way: -1 })).toBe("next");
+        expect(pillAct({ ...left, carousel: true })).toBe("prev");
+        expect(pillAct(up)).toBe("dismiss");
+        expect(pillAct({ ...up, dismissible: false })).toBe("none");
+        expect(pillAct({ ...up, way: 1 })).toBe("open");
     });
 
     test("notchSwipeOutcome hands the music over, restoring only toward a side with hidden capsules", () => {
@@ -50,28 +47,27 @@ describe("islandGestures", () => {
         expect(split).toContain("function restoreHidden()");
         expect(split).toContain("function restoreSide(side)");
         expect(split).toContain("HiddenBud");
-        expect(split).toContain("IslandGestures.pillSwipeOutcome");
+        expect(split).toContain("IslandGestures.pillAct");
         expect(split).toContain("id: musicPillBars");
     });
 
     test("IslandRest wires horizontal swipe through IslandBar.sideSwipe", () => {
         const rest = surface("shell/modules/island/IslandRest.qml");
         const bar = surface("shell/modules/island/IslandBar.qml");
-        expect(rest).toContain("bar.sideSwipe");
+        expect(bar).toContain("win.sideSwipe(drag.travel * drag.outX");
         expect(bar).toContain("IslandGestures.notchSwipeOutcome");
         expect(bar).toContain("function sideSwipe(");
         expect(bar).toContain("split.restoreSide(");
     });
 
     test("the music capsule: swipe left merges it into the notch, up hides it, down opens Now Playing", () => {
-        const base = { axis: "x", rawX: 0, rawY: 0, pullY: 0, vx: 0, vy: 0, pullLine: 32, dismissible: true, mergeable: true, swipeThreshold: 40, swipeFlick: 0.45 };
-        expect(pillSwipeOutcome({ ...base, rawX: -30 })).toBe("merge");
-        expect(pillSwipeOutcome({ ...base, vx: -300 })).toBe("merge");
-        expect(pillSwipeOutcome({ ...base, carousel: true, rawX: -30 })).toBe("merge");
-        expect(pillSwipeOutcome({ ...base, carousel: true, rawX: 30 })).toBe("next");
-        expect(pillSwipeOutcome({ ...base, mergeable: false, rawX: -30 })).toBe("dismiss");
-        expect(pillSwipeOutcome({ ...base, axis: "y", rawY: -24 })).toBe("dismissUp");
-        expect(pillSwipeOutcome({ ...base, axis: "y", pullY: 36 })).toBe("open");
+        const music = { axis: "x", way: 1, dismissible: true, mergeable: true };
+        expect(pillAct(music)).toBe("merge");
+        expect(pillAct({ ...music, carousel: true })).toBe("merge");
+        expect(pillAct({ ...music, carousel: true, way: -1 })).toBe("next");
+        expect(pillAct({ ...music, mergeable: false })).toBe("dismiss");
+        expect(pillAct({ ...music, axis: "y", way: -1 })).toBe("dismiss");
+        expect(pillAct({ ...music, axis: "y" })).toBe("open");
     });
 
     test("the notch only takes the music back where it can stay (the screen you're on)", () => {
@@ -115,22 +111,15 @@ describe("islandGestures", () => {
         expect(musicBlock).not.toContain("mediaDetached = false");
     });
 
-    test("the hover view folds via deterministic click-and-push drag without scroll hijack or grabber click-close, while glance keeps swipe and wheel", () => {
+    test("the hover view and the glance fold on the island's own pull; only the glance also takes the wheel", () => {
         const hover = readFileSync(resolve(root, "shell/modules/island/IslandHover.qml"), "utf8");
-        const fold = hover.slice(hover.indexOf("id: foldSwipe"));
-        expect(fold).toMatch(/z: -1/);
-        expect(fold).toMatch(/id: foldGrabber/);
-        expect(fold).toMatch(/hover\.bar\.glanceRelease\(dy, foldFling\.vy\(\)\)/);
-        expect(fold).toMatch(/hover\.bar\.glancePull\(dy\)/);
-        expect(fold).toMatch(/width: 32; height: 3; radius: height \/ 2/);
-        expect(fold).not.toMatch(/TapHandler/);
+        expect(hover).toMatch(/z: -1\n\s+PullHandler \{ pull: hover\.bar\.drag \}/);
+        expect(hover).toMatch(/PullGrip \{\n\s+id: foldGrabber/);
         expect(hover).not.toMatch(/id: hoverWheel/);
         const glance = readFileSync(resolve(root, "shell/modules/island/IslandGlance.qml"), "utf8");
         expect(glance).toMatch(/acceptedButtons: Qt\.NoButton/);
-        expect(glance).toMatch(/glance\.bar\.glanceWheel\(up\)/);
-        const bar = surface("shell/modules/island/IslandBar.qml");
-        expect(bar).toMatch(/function glanceWheel\(up\)/);
-        expect(bar).toMatch(/visible: opacity > 0\.01 \|\| \(win\.glanceDragging && win\.grown && win\.hoverFull\)/);
+        expect(glance).toMatch(/PullHandler \{ pull: glance\.bar\.drag;/);
+        expect(glance).toMatch(/glance\.bar\.drag\.wheel\(up\)/);
     });
 
     test("specific restore exposes restoreOne, hiddenItemsFor, and minimized-only Switcher shortcut", () => {
