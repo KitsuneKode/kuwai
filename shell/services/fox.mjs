@@ -126,8 +126,18 @@ export function turn(b, side) {
 /** @param {Body} b @param {number} force */
 export function gust(b, force) {
     if (!b.out || !Number.isFinite(force) || Math.abs(force) < 0.2) return;
-    b.gale += clamp(force, -9, 9);
+    b.gale += clamp(force, -14, 14);
     b.still = false;
+}
+
+/**
+ * What a passing pointer pushes with: its speed, less the further from the
+ * figure it went. Two looks on either side of it mean it went right by.
+ * @param {number} vx @param {number} was @param {number} dx @param {number} dy @param {number} reach
+ */
+export function breeze(vx, was, dx, dy, reach) {
+    const near = Math.hypot(was * dx < 0 ? 0 : dx, dy);
+    return near < reach ? vx / 80 * (1 - near / reach) : 0;
 }
 
 /** @param {Sprung} s @param {number} h */

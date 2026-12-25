@@ -321,6 +321,23 @@ describe("motion", () => {
         expect(b.still).toBe(true);
         expect(M.figureOf(b)).toEqual(was);
     });
+    test("a quick pass is felt even when no look caught the pointer over the fox, a slow or far one hardly", () => {
+        const swing = force => {
+            const b = M.create();
+            M.come(b, "rest", "", 1);
+            run(b, 2);
+            M.gust(b, force);
+            let most = 0;
+            for (let i = 0; i < 40; i++) { run(b, 1 / 60); most = Math.max(most, Math.abs(M.figureOf(b).sway)); }
+            run(b, 0.6);
+            expect(b.still).toBe(true);
+            return most;
+        };
+        expect(swing(M.breeze(1500, -70, 60, 24, 63))).toBeGreaterThan(4);
+        expect(swing(M.breeze(1500, 90, 60, 24, 63))).toBeLessThan(0.5);
+        expect(swing(M.breeze(80, -4, 2, 24, 63))).toBeLessThan(0.5);
+        expect(M.breeze(1500, 10, 80, 0, 63)).toBe(0);
+    });
     test("nothing idles: every pose comes to rest", () => {
         for (const pose of Object.keys(S.POSES)) {
             const b = M.create();

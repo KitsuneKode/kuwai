@@ -18,6 +18,7 @@ Item {
     property bool moving: false
     property real wasX: 0
     property real wasV: 0
+    property real passed: 0
 
     width: (Shapes.SPAN + 2 * Shapes.SWING) * unit
     height: (Shapes.TALL + Shapes.SWING) * unit + overlap
@@ -88,10 +89,11 @@ Item {
         target: stage.still ? null : Pointer
         function onTChanged() {
             const w = stage.host.win, dx = Pointer.x - w.modelData.x - (w.screenW - w.width) / 2 - stage.host.anchorX;
-            const near = Math.hypot(dx, Pointer.y - w.modelData.y - stage.host.lip - Shapes.TALL / 2 * stage.unit);
-            if (near > 90 * stage.unit || !stage.body.out) return;
+            const force = M.breeze(Pointer.vx, stage.passed, dx, Pointer.y - w.modelData.y - stage.host.lip - Shapes.TALL / 2 * stage.unit, 90 * stage.unit);
+            stage.passed = dx;
+            if (!force || !stage.body.out) return;
             M.turn(stage.body, dx);
-            M.gust(stage.body, Pointer.vx / 260 * (1 - near / (90 * stage.unit)));
+            M.gust(stage.body, force);
             if (!stage.body.still) stage.go();
         }
     }
