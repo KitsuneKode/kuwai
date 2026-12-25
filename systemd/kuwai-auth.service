@@ -15,7 +15,7 @@ StartLimitIntervalSec=0
 
 [Service]
 # Don't inherit loader or Qt search overrides from the user manager.
-UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QS_CONFIG_PATH QML_DISK_CACHE QML_DISK_CACHE_PATH QML_FORCE_DISK_CACHE
+UnsetEnvironment=LD_PRELOAD LD_LIBRARY_PATH QML_IMPORT_PATH QML2_IMPORT_PATH QT_PLUGIN_PATH QT_QPA_PLATFORM_PLUGIN_PATH QS_CONFIG_PATH QML_DISK_CACHE QML_DISK_CACHE_PATH QML_FORCE_DISK_CACHE __GLX_VENDOR_LIBRARY_NAME
 Environment=QML_DISABLE_DISK_CACHE=1
 # No crash handler: it writes a memory dump (which could hold what you typed)
 # and relaunches on its own. systemd restarts it instead.
@@ -28,7 +28,7 @@ Environment=QT_QUICK_BACKEND=software
 Environment=MALLOC_CONF=narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never
 # Root's copy first (kuwai auth pin), so the code that reads your password
 # isn't code your account can change; your checkout's until it's pinned.
-ExecStart=/bin/sh -c 'p=/usr/local/share/kuwai/shell-auth; [ -f "$p/shell.qml" ] || p="${KUWAI_ROOT:-%h/.local/share/kuwai}/shell-auth"; exec /usr/bin/qs -p "$p"'
+ExecStart=/bin/sh -c 'p=/usr/local/share/kuwai/shell-auth; [ -f "$p/shell.qml" ] || p="${KUWAI_ROOT:-%h/.local/share/kuwai}/shell-auth"; c=9; while [ $c = 9 ]; do /usr/bin/qs -p "$p"; c=$?; done; exit $c'
 # Always: a plain SIGTERM (a stray `pkill qs`, 2026-11-13 00:03) is a clean
 # exit, and on-failure left the session with no password prompt for 17 h:
 # every update "cancelled at the password prompt" at once. `systemctl stop`
@@ -37,7 +37,7 @@ Restart=always
 RestartSec=1
 RestartSteps=5
 RestartMaxDelaySec=30
-# 3 = another agent already owns the session: not a crash, don't retry.
+# 3 = another agent already owns the session: don't retry. 9 = start afresh at once.
 RestartPreventExitStatus=3
 Slice=session.slice
 # Hardening. The password check runs in polkit's own helper (a system

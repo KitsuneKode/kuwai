@@ -9,6 +9,7 @@ that what the shell opens for you lives outside the shell's cgroup.
 import json
 import os
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -354,10 +355,33 @@ def test_the_shell_keeps_its_compiled_shaders_apart_from_the_browsers(tmp_path):
     body = re.search(r"^run\(\) \{.*?^\}", text, re.M | re.S)[0]
     quiet = "private_dirs() { :; }; stop_dunst() { :; }; qml_cache() { :; }"
     subprocess.run(["bash", "-c", f'{store}\n{quiet}\n{body}\nKUWAI=/ SHELL_DIR=/ QML_LINKS=/ QML_STORE=/ RT="$1"\nmkdir -p "$RT/kuwai"\nrun',
-                    "bash", tmp_path], env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path)}, check=True)
+                    "bash", tmp_path], env={"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "__GLX_VENDOR_LIBRARY_NAME": "nvidia"}, check=True)
     own = tmp_path / ".cache/kuwai/gl"
     assert f"__GL_SHADER_DISK_CACHE_PATH={own}" in seen.read_text().splitlines()
+    assert "__GLX_VENDOR_LIBRARY_NAME" not in seen.read_text(), "it draws with EGL; X11's half of the driver is 4 MB for nothing"
     assert own.stat().st_mode & 0o777 == 0o700
     assert text.count('__GL_SHADER_DISK_CACHE_PATH=') == 2, "the unit and the legacy start"
     apps = (REPO / "shell/services/Apps.qml").read_text()
     assert apps.count("__GL_SHADER_DISK_CACHE_PATH: null") == apps.count("MALLOC_CONF: null") == 2
+
+
+@pytest.mark.parametrize("source", ["unit", "kuwai", "kuwai-system", "kuwai-verify"])
+def test_the_prompt_starts_afresh_at_once_and_only_when_it_asks(tmp_path, source):
+    if source == "unit":
+        line = unit("kuwai-auth.service")["ExecStart"][0]
+    elif source == "kuwai":
+        src = (REPO / "bin/kuwai").read_text()
+        wanted = "\n".join(re.findall(r"^AUTH_(?:PINNED|RUN)=.*$", src, re.M))
+        line = subprocess.check_output(["bash", "-c", wanted + '\nprintf %s "$AUTH_RUN"'], text=True)
+    else:
+        line = re.search(r'"ExecStart=(/bin/sh -c [^"]*)"', (REPO / "bin" / source).read_text())[1]
+    assert "/usr/local/share/kuwai/shell-auth" in line
+    fake = tmp_path / "qs"
+    fake.write_text(f'#!/bin/sh\necho "$@" >> {tmp_path}/runs\n[ "$(wc -l < {tmp_path}/runs)" = 3 ] && exit 3\nexit 9\n')
+    fake.chmod(0o755)
+    argv = shlex.split(line.replace("/usr/bin/qs", str(fake)).replace("%h", str(tmp_path)))
+    assert argv[:2] == ["/bin/sh", "-c"] and len(argv) == 3
+    assert subprocess.run(argv, env={"PATH": "/usr/bin:/bin"}, timeout=10).returncode == 3
+    assert len((tmp_path / "runs").read_text().splitlines()) == 3
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    assert subprocess.run(argv, env={"PATH": "/usr/bin:/bin"}, timeout=10).returncode == 0, "a stray stop is systemd's to restart"

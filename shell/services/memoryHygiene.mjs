@@ -6,6 +6,7 @@ export const FILE_INFO_CAP = 60;
 export const SNOOZED_CAP = 50;
 export const ACTIVE_GC_IDLE_S = 45;
 export const ACTIVE_GC_GAP_MS = 15 * 60 * 1000;
+export const LAUNCHER_READY_MS = 40 * 1000;
 
 /**
  * @param {{ away: boolean, awaySince: number, lastGcAt: number, now: number, busy?: boolean }} s
@@ -25,6 +26,12 @@ export function activeGcDue(s) {
     if (!s.idle || s.busy) return false;
     return !(s.lastGcAt > 0) || s.now - s.lastGcAt >= ACTIVE_GC_GAP_MS;
 }
+
+/**
+ * @param {{ panel: string, away: boolean, met: boolean }} s
+ * @returns {boolean}
+ */
+export function launcherDue(s) { return !s.met && !s.away && s.panel === ""; }
 
 /** @param {number} waiting @returns {boolean} */
 export function snoozeFits(waiting) { return Math.max(0, Number(waiting) || 0) < SNOOZED_CAP; }

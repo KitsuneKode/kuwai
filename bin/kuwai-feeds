@@ -33,25 +33,27 @@ Settings: ~/.config/kuwai/feeds.json (see conf(); read each time, no
 restart): repos to mute or keep quiet, what bots do, the Gmail search.
 State: ~/.local/state/kuwai/feeds.json. KUWAI_FEEDS_DRYRUN=1 prints instead.
 """
+import collections
 import email
 import email.message
 import email.policy
 import email.utils
 import fnmatch
-import getpass
 import html
 import imaplib
 import json
 import os
 import re
 import secrets
-import smtplib
+import select
 import ssl
 import subprocess
 import sys
 import threading
 import time
-import urllib.request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+import kuwai_dbus
 
 STATE = os.path.expanduser("~/.local/state/kuwai/feeds.json")
 CONFIG = os.path.expanduser("~/.config/kuwai/feeds.json")
@@ -121,36 +123,44 @@ def full_text(s, n=6000):
 
 
 class Notifier:
+    NAME, PATH = "org.freedesktop.Notifications", "/org/freedesktop/Notifications"
+    HEARD = {"ActionInvoked": "us", "NotificationReplied": "us", "NotificationClosed": "uu"}
+
     def __init__(self):
-        from gi.repository import Gio, GLib
-        self.GLib = GLib
-        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.jobs = collections.deque()
+        self.woken = os.eventfd(0, os.EFD_NONBLOCK | os.EFD_CLOEXEC)
+        self.waiting = {}
+        self.holder = ""
         self.by_id = {}
         self.by_key = {}
-        for sig in ("ActionInvoked", "NotificationReplied", "NotificationClosed"):
-            self.bus.signal_subscribe(None, "org.freedesktop.Notifications", sig, "/org/freedesktop/Notifications",
-                                      None, 0, self._signal)
+        self.bus = kuwai_dbus.Bus()
+        self.bus.answer(self.bus.ask("Hello"))
+        for sig in self.HEARD:
+            self.bus.ask("AddMatch", "s", f"type='signal',sender='{self.NAME}',path='{self.PATH}',interface='{self.NAME}',member='{sig}'",
+                         flags=kuwai_dbus.NO_REPLY)
+        self.bus.ask("AddMatch", "s", f"type='signal',sender='{kuwai_dbus.BUS}',interface='{kuwai_dbus.BUS}',member='NameOwnerChanged',arg0='{self.NAME}'",
+                     flags=kuwai_dbus.NO_REPLY)
+        self.waiting[self.bus.ask("GetNameOwner", "s", self.NAME)] = self._held
 
-    def _call(self, method, args, reply=None, sent=None):
-        self.bus.call(
-            "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
-            method, args, reply and self.GLib.VariantType(reply), 0, -1, None,
-            (lambda b, r, _: self._done(b, r, method, sent)), None)
+    def _held(self, msg):
+        if msg["kind"] == kuwai_dbus.RETURN and msg["signature"] == "s":
+            self.holder = msg["body"].s()
 
-    def _done(self, bus, res, method, sent=None):
-        try:
-            out = bus.call_finish(res)
-        except Exception as e:
-            log("notify:", method, e)
+    def later(self, job):
+        self.jobs.append(job)
+        os.eventfd_write(self.woken, 1)
+
+    def _notified(self, msg, sent):
+        if msg["kind"] == kuwai_dbus.ERROR:
+            log("notify:", "Notify", msg["body"].s() if msg["signature"].startswith("s") else "refused")
             return
-        if method == "Notify" and sent:
-            nid = out.unpack()[0]
-            key, on = sent
-            old = self.by_key.get(key)
-            if old and old != nid:
-                self.close_id(old)
-            self.by_key[key] = nid
-            self.by_id[nid] = {"key": key, "on": on}
+        nid = msg["body"].u()
+        key, on = sent
+        old = self.by_key.get(key)
+        if old and old != nid:
+            self.close_id(old)
+        self.by_key[key] = nid
+        self.by_id[nid] = {"key": key, "on": on}
 
     LABELS = {"default": "Open", "read": "Mark as Read", "archive": "Archive", "inline-reply": "Reply"}
 
@@ -163,14 +173,19 @@ class Notifier:
                 clip(body, 80) if shown else f"<body, {len(body)} chars>", "|", list(on),
                 sorted(k for k, v in hints.items() if k != "x-kuwai-feed" and v))
             return
-        GLib = self.GLib
 
         def go():
-            actions = [x for a in on for x in (a, self.LABELS.get(a, a))]
-            h = {k: GLib.Variant("s", str(v)) for k, v in hints.items() if v}
-            self._call("Notify", GLib.Variant("(susssasa{sv}i)", (app, 0, icon, title, body, actions, h, expire)), "(u)", sent=(key, on))
-            return False
-        GLib.idle_add(go)
+            out = kuwai_dbus.Out()
+            out.s(app)
+            out.u(0)
+            for text in (icon, title, body):
+                out.s(text)
+            out.strings([x for a in on for x in (a, self.LABELS.get(a, a))])
+            out.hints({k: str(v) for k, v in hints.items() if v})
+            out.u(expire)
+            serial = self.bus.call(self.NAME, self.PATH, self.NAME, "Notify", "susssasa{sv}i", bytes(out.data))
+            self.waiting[serial] = lambda msg: self._notified(msg, (key, on))
+        self.later(go)
 
     def flash(self, app, icon, title, body=""):
         """A short word back ("Reply sent"): a quiet toast that clears itself."""
@@ -181,24 +196,20 @@ class Notifier:
     def close_key(self, key):
         if DRY:
             return
-        self.GLib.idle_add(lambda: (self.close_id(self.by_key.pop(key, 0)), False)[1])
+        self.later(lambda: self.close_id(self.by_key.pop(key, 0)))
 
     def close_id(self, nid):
         if nid:
             self.by_id.pop(nid, None)
-            self._call("CloseNotification", self.GLib.Variant("(u)", (nid,)))
+            out = kuwai_dbus.Out()
+            out.u(nid)
+            self.bus.call(self.NAME, self.PATH, self.NAME, "CloseNotification", "u", bytes(out.data), kuwai_dbus.NO_REPLY)
 
     def owner(self):
         """The unique bus name of whoever serves notifications now (the shell)."""
-        try:
-            r = self.bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner",
-                                   self.GLib.Variant("(s)", ("org.freedesktop.Notifications",)), None, 0, 2000, None)
-            return r.unpack()[0]
-        except Exception:
-            return ""
+        return self.holder
 
-    def _signal(self, bus, sender, path, iface, sig, params):
-        args = params.unpack()
+    def _signal(self, sender, sig, args):
         nid = args[0]
         entry = self.by_id.get(nid)
         if not entry:
@@ -218,8 +229,34 @@ class Notifier:
             if self.by_key.get(entry["key"]) == nid:
                 self.by_key.pop(entry["key"], None)
 
+    def heard(self, msg):
+        if msg["kind"] in (kuwai_dbus.RETURN, kuwai_dbus.ERROR):
+            done = self.waiting.pop(msg.get("reply_to", 0), None)
+            if done:
+                done(msg)
+        elif msg["kind"] == kuwai_dbus.SIGNAL:
+            if msg["sender"] == kuwai_dbus.BUS:
+                if msg["member"] == "NameOwnerChanged" and msg["signature"] == "sss":
+                    name, _, new = msg["body"].values("sss")
+                    if name == self.NAME:
+                        self.holder = new
+            elif msg["interface"] == self.NAME and self.HEARD.get(msg["member"]) == msg["signature"]:
+                self._signal(msg["sender"], msg["member"], msg["body"].values(msg["signature"]))
+
     def run(self):
-        self.GLib.MainLoop().run()
+        poller = select.poll()
+        poller.register(self.bus.sock, select.POLLIN)
+        poller.register(self.woken, select.POLLIN)
+        while True:
+            while (msg := self.bus.ready()) is not None:
+                self.heard(msg)
+            while self.jobs:
+                self.jobs.popleft()()
+            for fd, _ in poller.poll():
+                if fd == self.woken:
+                    os.eventfd_read(self.woken)
+                else:
+                    self.bus.more()
 
 
 def open_url(url):
@@ -315,6 +352,7 @@ def avatar(login, url):
     path = os.path.join(AVATARS, re.sub(r"[^\w.-]", "_", login) + ".png")
     if not os.path.exists(path) or time.time() - os.path.getmtime(path) > 7 * 86400:
         try:
+            import urllib.request
             os.makedirs(AVATARS, exist_ok=True)
             with urllib.request.urlopen(url + ("&" if "?" in url else "?") + "s=96", timeout=10) as r, open(path + ".tmp", "wb") as f:
                 data = r.read(1024 * 1024 + 1)
@@ -834,6 +872,7 @@ def gmail_reply(notify, address, uid, c, text, mark=""):
     if everyone:
         text = text[len(mark) + 1:]
     try:
+        import smtplib
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30, context=tls()) as smtp:
             smtp.login(address, gmail_secret(address))
             refused = smtp.send_message(reply_message(address, c, text, everyone))
@@ -958,6 +997,7 @@ def gmail_check(m, notify, address, g, shown):
 
 
 def gmail_setup():
+    import getpass
     cfg = load(CONFIG, {})
     address = input(f"Gmail address [{cfg.get('gmail', '')}]: ").strip() or cfg.get("gmail", "")
     if not address:
@@ -1024,7 +1064,11 @@ def main():
         threading.Thread(target=gmail, args=(notify, address), name="gmail", daemon=True).start()
     else:
         log("gmail: not set up (kuwai-feeds gmail-setup)")
-    notify.run()
+    try:
+        notify.run()
+    except ConnectionError as e:
+        log("notify:", e)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

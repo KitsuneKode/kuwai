@@ -754,7 +754,7 @@ def place(what):
         unit_text = read_small(unit_src, 1 << 16).decode("utf-8")
         unit_text = re.sub(
             r"^ExecStart=.*$",
-            "ExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth",
+            lambda _: "ExecStart=/bin/sh -c 'c=9; while [ $c = 9 ]; do /usr/bin/qs -p /usr/local/share/kuwai/shell-auth; c=$?; done; exit $c'",
             unit_text,
             flags=re.M,
         )
