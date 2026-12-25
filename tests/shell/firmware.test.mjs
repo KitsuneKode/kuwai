@@ -71,7 +71,10 @@ describe("parse", () => {
 
 describe("commands", () => {
   test("the check needs no root and never prompts", () => {
-    expect(Firmware.checkArgs()).toEqual(["fwupdmgr", "get-updates", "--json", "--no-unreported-check", "--no-metadata-check"]);
+    const args = Firmware.checkArgs();
+    expect(args.slice(4)).toEqual(["fwupdmgr", "get-updates", "--json", "--no-unreported-check", "--no-metadata-check"]);
+    expect(args.slice(0, 2)).toEqual(["sh", "-c"]);
+    expect(args[2]).toMatch(/^timeout 90 fwupdmgr refresh [^;]*; exec "\$@"$/);
   });
 
   test("an update runs as its own job, the device id as one argument, never rebooting by itself", () => {

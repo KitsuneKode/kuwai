@@ -55,7 +55,8 @@ export function parse(text) {
 
 /** @returns {string[]} */
 export function checkArgs() {
-    return ["fwupdmgr", "get-updates", "--json", "--no-unreported-check", "--no-metadata-check"];
+    return ["sh", "-c", 'timeout 90 fwupdmgr refresh >/dev/null 2>&1 </dev/null; exec "$@"', "sh",
+        "fwupdmgr", "get-updates", "--json", "--no-unreported-check", "--no-metadata-check"];
 }
 
 /** @param {string} job @param {unknown} id @returns {string[]} */

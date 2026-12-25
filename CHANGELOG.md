@@ -105,6 +105,8 @@ is listed here.
 - **Settings → Island → Fox** still turns it off.
 
 ### Fixed
+- Firmware updates show up by themselves. kuwai read a list that nothing on
+  Arch ever downloads, so the row stayed empty for most people.
 - A window you drag or resize stays under the pointer. It used to trail behind it.
 - The warning that the processor is too hot names the app that is working the hardest.
 - `kuwai system sync` works when your cache folder is a link to another disk. It used to
