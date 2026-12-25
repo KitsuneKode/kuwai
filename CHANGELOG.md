@@ -96,7 +96,7 @@ is listed here.
 
 ### Fixed
 - A window you drag or resize stays under the pointer. It used to trail behind it.
-- The warning that the processor is too hot has a button: **Use Balanced**.
+- The warning that the processor is too hot names the app that is working the hardest.
 - `kuwai system sync` works when your cache folder is a link to another disk. It used to
   refuse, so the login screen could stay old for weeks.
 - Undoing the installation says so when part of it couldn't be undone, and can be run again.

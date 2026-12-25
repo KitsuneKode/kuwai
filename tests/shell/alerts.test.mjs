@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { functions } from '../helpers/qml.mjs';
+import { busiest } from '../../shell/services/systemstats.mjs';
 import * as Sizes from '../../shell/services/sizes.mjs';
 import * as DiskHealth from '../../shell/services/diskHealth.mjs';
 import * as Defer from '../../shell/services/cardDeferral.mjs';
@@ -30,7 +31,7 @@ function run(v, extra = {}) {
     Moments: { settled: true, now: null, card: null, shown: [], show(m) { this.shown.push(m); } },
     Island: { settingsPage: '', opened: [], open(p, sc, how) { this.opened.push([p, sc, how]); } },
     Theme: { textPrimary: '#fff' },
-    unitStarter: { running: false, command: [] },
+    unitStarter: { running: false, command: [] }, whoWorks: { running: false }, busiest: '', tempLimit: 95, Slow: { note() {} },
     bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Defer, Pressure, SessionHealth, parked: false, ...extra,
   });
   s.keepDisks = () => { s.kept++; };
@@ -170,4 +171,27 @@ test('health alerts announce a stopped backup, failed service, and half-full swa
   s.runBannerAction(unitAlert, 'DP-3', 'pointer');
   expect(s.Island.settingsPage).toBe('about');
   expect(s.Island.opened).toEqual([['settings', 'DP-3', 'pointer']]);
+});
+
+test('a hot processor names the app that works the hardest, looked up once', () => {
+  const s = run({ ...calm, cpuTemp: 97 });
+  expect(s.whoWorks.running).toBe(false);
+  s.commit({ ...calm, cpuTemp: 97 });
+  expect(s.whoWorks.running).toBe(true);
+  s.whoWorks.running = false;
+  s.busiest = 'Blender';
+  s.commit({ ...calm, cpuTemp: 97, busiest: s.busiest });
+  expect([s.banner.title, s.banner.detail]).toEqual(['CPU at 97°', 'Mostly Blender · hot for 30 seconds']);
+  s.commit({ ...calm, cpuTemp: 97, busiest: s.busiest });
+  expect(s.whoWorks.running).toBe(false);
+  s.commit({ ...calm, cpuTemp: 60 });
+  expect([s.active, s.busiest]).toEqual([[], '']);
+});
+
+test('the busiest app needs a core of its own and a third of all the work', () => {
+  const units = list => JSON.stringify({ units: list.map(([label, cpu]) => ({ label, cpu })) });
+  expect(busiest(units([['T3 Code', 420], ['Zen', 90]]))).toBe('T3 Code');
+  expect(busiest(units([['Zen', 60], ['Hyprland', 10]]))).toBe('');
+  expect(busiest(units([['a', 150], ['b', 149], ['c', 148], ['d', 147]]))).toBe('');
+  expect(busiest('')).toBe('');
 });
