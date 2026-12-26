@@ -42,6 +42,7 @@ receipt_add() {
     receipt_has "$1" "$2" && return 0
     local IFS=$'\t'
     printf '%s\n' "$*" >>"$RECEIPT"
+    sync -- "$RECEIPT" "$RECEIPT_DIR"
 }
 
 receipt_set() {
@@ -53,6 +54,7 @@ receipt_set() {
     local IFS=$'\t'
     printf '%s\n' "$*" >>"$tmp"
     chmod 0644 "$tmp"
+    sync -- "$tmp"
     mv -fT -- "$tmp" "$RECEIPT"
 }
 
@@ -84,6 +86,7 @@ put_text() {
     printf '%s\n' "$text" >"$tmp"
     chmod "$mode" "$tmp"
     [ ${#RECEIPT_OWN[@]} = 0 ] || chown root:root "$tmp"
+    sync -- "$tmp"
     mv -fT -- "$tmp" "$dest"
     sum=$(sum_of "$dest")
     receipt_set wrote "/$rel" "$sum"

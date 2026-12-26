@@ -85,9 +85,10 @@ def run(fake, *args):
     return subprocess.run([str(INSTALL), "--root", str(fake), *args], env=env, capture_output=True, text=True, timeout=60)
 
 
-def manifest(fake):
+def manifest(fake, folders=False):
     path = fake / "var/lib/kuwai/tune/installed"
-    return path.read_text().splitlines() if path.exists() else []
+    rows = path.read_text().splitlines() if path.exists() else []
+    return [row for row in rows if row.startswith("dir ") == folders]
 
 
 def test_installs_every_part_into_the_fake_root_and_runs_nothing_there(tmp_path):
@@ -184,6 +185,31 @@ def test_undo_removes_what_it_installed_and_leaves_a_file_changed_since(tmp_path
         assert "not run under --root: " + line in done.stdout, line
     assert manifest(fake) == [m for m in manifest(fake) if m.startswith(f"file {FILES['logind'][0]} ")]
     assert len(manifest(fake)) == 1
+
+
+def test_undo_takes_the_folders_it_made_and_no_others(tmp_path):
+    fake = machine(tmp_path)
+    (fake / "etc/systemd/oomd.conf.d").mkdir(parents=True)
+    before = {p.relative_to(fake) for p in fake.rglob("*")}
+    assert run(fake).returncode == 0
+    made = manifest(fake, folders=True)
+    assert "dir etc/systemd/logind.conf.d" in made and "dir etc/systemd/oomd.conf.d" not in made
+    theirs = fake / "etc/systemd/logind.conf.d/theirs.conf"
+    theirs.write_text("[Login]\n")
+    assert run(fake, "--undo").returncode == 0
+    left = {p.relative_to(fake) for p in fake.rglob("*")} - before
+    assert left - {Path("var"), Path("var/lib"), Path("var/lib/kuwai")} == {
+        theirs.relative_to(fake), theirs.parent.relative_to(fake)}
+
+
+def test_undoing_one_part_leaves_the_other_parts_their_folders(tmp_path):
+    fake = machine(tmp_path)
+    assert run(fake).returncode == 0
+    assert run(fake, "--only", "logind", "--undo").returncode == 0
+    assert "dir etc/systemd/logind.conf.d" not in manifest(fake, folders=True)
+    assert "dir etc/systemd/user.conf.d" in manifest(fake, folders=True)
+    assert run(fake, "--undo").returncode == 0
+    assert not (fake / "etc/systemd/user.conf.d").exists()
 
 
 def test_without_root_or_dry_run_it_asks_for_sudo():

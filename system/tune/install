@@ -186,6 +186,7 @@ rewrite_manifest() {
     "$@" >"$receipt"
     chmod 0644 "$receipt"
     if ! cmp -s -- "$receipt" "$MANIFEST"; then
+        sync -- "$receipt"
         mv -fT -- "$receipt" "$MANIFEST"
     else
         rm -f -- "$receipt"
@@ -227,6 +228,25 @@ finish_file() {
     ' "$(manifest_input)"
 }
 
+make_folder() {
+    local dir=$1 missing=()
+    while [ ! -d "$dir" ]; do missing=("$dir" "${missing[@]}"); dir=${dir%/*}; done
+    for dir in "${missing[@]}"; do
+        record "dir ${dir#"$ROOT"/}"
+        mkdir -- "$dir"
+    done
+}
+
+drop_folders() {
+    local rel
+    for rel in $(awk '$1 == "dir" { print $2 }' "$(manifest_input)" | LC_ALL=C sort -r); do
+        case $rel in *..*|/*) continue ;; esac
+        [ ! -d "$ROOT/$rel" ] || act rmdir --ignore-fail-on-non-empty -- "$ROOT/$rel" || true
+        grep -q "^file $rel/" "$(manifest_input)" || forget "dir $rel"
+    done
+    [ $DRY = 1 ] || [ -s "$MANIFEST" ] || { rm -f -- "$MANIFEST"; rmdir --ignore-fail-on-non-empty -- "$KEEP"; }
+}
+
 file_sum() {
     [ ! -L "$1" ] && [ -f "$1" ] || return 0
     sha256sum <"$1" | cut -d' ' -f1
@@ -262,10 +282,11 @@ put() {
     fi
     if [ "$current" = "$sum" ] && [ "$old" = "$sum" ] &&
         [ "0$(stat -c %a -- "$dest")" = "$mode" ]; then return; fi
-    mkdir -p -- "${dest%/*}"
+    make_folder "${dest%/*}"
     staged=$(mktemp "${dest%/*}/.kuwai-tune.XXXXXX")
     install -m "$mode" "${OWN[@]}" "$HERE/$rel" "$staged"
     sum=$(file_sum "$staged")
+    sync -- "$staged"
     record "pending $rel $sum"
     mv -fT -- "$staged" "$dest"
     staged=
@@ -433,6 +454,7 @@ if [ $MODE = undo ]; then
             journal) live systemctl try-reload-or-restart systemd-journald || true ;;
         esac
     done
+    drop_folders
     say "kuwai's system settings removed where they were kuwai's. sysctl, THP and zram return to the defaults at the next boot."
     exit 0
 fi

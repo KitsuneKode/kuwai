@@ -118,6 +118,7 @@ if [ $MODE = undo ]; then
     fi
     act rm -rf -- "$DEST"
     act rm -f -- "$KEEP/previous-theme"
+    [ ! -d "$KEEP" ] || act rmdir --ignore-fail-on-non-empty -- "$KEEP"
     say "kuwai boot splash removed."
     exit 0
 fi

@@ -108,6 +108,14 @@ fi
 export KUWAI_PKG_QUEUE_FILE=$QUEUE/packages KUWAI_SERVICE_QUEUE_FILE=$QUEUE/services
 PROGRESS=$KUWAI_KEEP/progress
 
+rm_cut_stage() {
+    local d
+    for d in "$ROOT"/var/lib/.kuwai-stage.????????; do
+        [ -d "$d" ] && [ ! -L "$d" ] || continue
+        act rm -rf -- "$d"
+    done
+}
+
 undo() {
     step "Putting back what kuwai's installer changed${ROOT:+ in $ROOT}"
     if [ ! -f "$RECEIPT" ]; then ok "nothing to put back: no receipt in $RECEIPT_DIR"; return 0; fi
@@ -132,11 +140,13 @@ undo() {
         live systemctl disable "$name" || rc=1
     done <"$RECEIPT"
     restore_files || rc=1
+    rm_cut_stage
     local pkgs
     pkgs=$(awk -F'\t' 'NR == FNR { here[$1] = 1; next } $1 == "pkg" && $2 in here { printf "%s ", $2 }' <(pkg_installed) "$RECEIPT")
     [ -z "$pkgs" ] || say "  packages the installer added stay installed; to remove them: sudo pacman -Rns $pkgs"
     if [ $rc = 0 ] && [ $DRY = 0 ]; then
         rm -rf -- "$RECEIPT_DIR" "$PROGRESS" "$QUEUE" "$KUWAI_KEEP/summary"
+        rmdir --ignore-fail-on-non-empty -- "$KUWAI_KEEP" "${KUWAI_KEEP%/*}" 2>/dev/null || true
         ok "done: the receipt is gone with what it recorded"
     elif [ $rc != 0 ]; then
         warn "some of it was left (above); the receipt stays in $RECEIPT_DIR"

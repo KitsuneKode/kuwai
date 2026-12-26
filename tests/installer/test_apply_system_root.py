@@ -191,6 +191,17 @@ def test_undo_tells_every_part_that_the_clone_is_trusted(tmp_path, fakes):
     assert all("--undo" in l and "--trust-clone" in l for l in lines)
 
 
+def test_undo_removes_what_a_cut_login_screen_install_left(sysroot, fakes, tmp_path):
+    assert apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-greeter", "--no-tune").returncode == 0
+    cut, theirs = sysroot / "var/lib/.kuwai-stage.dK5TFFd4", sysroot / "var/lib/.kuwai-stage"
+    (cut / "shell").mkdir(parents=True)
+    theirs.mkdir()
+    u = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert u.returncode == 0, u.stdout + u.stderr
+    assert not cut.exists() and theirs.is_dir()
+    assert not (sysroot / "var/lib/kuwai").exists(), "nothing of kuwai's own bookkeeping stays"
+
+
 def test_an_undo_before_the_login_screen_was_reached_still_finishes(sysroot, fakes, tmp_path):
     assert apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-greeter").returncode == 0
     with (sysroot / "var/lib/kuwai/installer/original/receipt").open("a") as f:

@@ -26,6 +26,7 @@ if [ $UNDO = 1 ]; then
     from_release "$(dirname "$HERE")" "$TRUST" "system/install --undo"
     systemctl disable --now kuwai-wake.path 2>/dev/null || true
     rm -f /etc/systemd/system/kuwai-wake.path /etc/systemd/system/kuwai-wake.service /usr/local/libexec/kuwai-wake-root
+    rmdir --ignore-fail-on-non-empty /usr/local/libexec 2>/dev/null || true
     rm -rf /var/lib/kuwai-wake
     echo 0 > /sys/class/rtc/rtc0/wakealarm 2>/dev/null || true
     systemctl daemon-reload
