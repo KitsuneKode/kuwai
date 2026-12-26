@@ -673,6 +673,81 @@ def stage_pieces(target: dict, drifted: list, stage: Path) -> dict:
 
 
 ROOT_APPLY_SCRIPT = r"""
+JOURNAL = "var/lib/kuwai/pieces.json"
+
+
+def beside(path):
+    return path.with_name(".kuwai-next." + path.name)
+
+
+def content(path):
+    if not os.path.lexists(path):
+        return ""
+    rows = [[str(p.relative_to(path)), p.lstat().st_mode, "" if p.is_dir() else hashlib.sha256(p.read_bytes()).hexdigest()]
+            for p in (path, *sorted(path.rglob("*")))]
+    return hashlib.sha256(encode(rows)).hexdigest()
+
+
+def drop(path):
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def finish_pieces(wanted, paths, top):
+    for name, want in wanted.items():
+        path = paths[name]
+        if content(path) != want and content(beside(path)) == want:
+            swap(beside(path), path)
+    on_disk(top)
+    for path in paths.values():
+        drop(beside(path))
+    (top / JOURNAL).unlink()
+
+
+def finish_cut_run(paths, top, uid):
+    journal = top / JOURNAL
+    if not os.path.lexists(journal):
+        return
+    secure(journal, top, uid)
+    wanted = json.loads(journal.read_text())
+    if not wanted.keys() <= paths.keys():
+        raise RuntimeError(f"{journal} names pieces kuwai doesn't have")
+    for name in wanted:
+        for path in (paths[name], beside(paths[name])):
+            secure(path, top, uid)
+            if path.is_dir():
+                inventory(path, ["."], uid, verify_paths_only=True)
+    finish_pieces(wanted, paths, top)
+    print("kuwai system: finished what an interrupted run had begun", file=sys.stderr)
+
+
+def replace_pieces(payload, paths, top, uid):
+    wanted = {}
+    for src in sorted(payload.iterdir()):
+        path = paths[src.name]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fresh = beside(path)
+        secure(fresh, top, uid)
+        drop(fresh)
+        if src.is_dir():
+            shutil.copytree(src, fresh)
+        else:
+            shutil.copy2(src, fresh)
+        wanted[src.name] = content(fresh)
+    journal = top / JOURNAL
+    secure(journal, top, uid)
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    pending = beside(journal)
+    drop(pending)
+    pending.write_text(json.dumps(wanted))
+    on_disk(top)
+    pending.replace(journal)
+    on_disk(top)
+    finish_pieces(wanted, paths, top)
+
+
 def apply():
     stage, prefix, dest, manifest, *release = sys.argv[1:]
     top = Path(prefix or "/")
@@ -693,6 +768,7 @@ def apply():
         "kuwai-wake.service": top / "etc/systemd/system/kuwai-wake.service",
         "kuwai-update-root": top / "usr/local/lib/kuwai/kuwai-update-root",
     }
+    finish_cut_run(paths, top, uid)
     if "greeter" in hashes:
         check_dest(dest, top, uid)
     if "system" in hashes:
@@ -721,18 +797,9 @@ def apply():
             payload = Path(tmp) / "payload"
             copy_checked(stage / "_system", payload, hashes["system"],
                          ("kuwai-update-root", "kuwai-wake-root", "shell-auth/kuwai-auth-ctl"))
-            for src in payload.iterdir():
-                path = paths[src.name]
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with tempfile.TemporaryDirectory(dir=path.parent) as work:
-                    fresh = Path(work) / src.name
-                    if src.is_dir():
-                        shutil.copytree(src, fresh)
-                    else:
-                        shutil.copy2(src, fresh)
-                    swap(fresh, path)
-            if uid == 0 and (payload / "kuwai-wake.path").exists():
-                subprocess.run(["systemctl", "daemon-reload"], check=True)
+            replace_pieces(payload, paths, top, uid)
+    if uid == 0:
+        subprocess.run(["systemctl", "daemon-reload"], check=True)
     if "greeter" in hashes:
         publish(stage / "_greeter", dest, top, hashes["greeter"])
 
@@ -899,6 +966,10 @@ def prepare_sync(args, target, work) -> int:
         return sync_target(args, target, work, [BOOTSTRAP_VERIFIER.read_text(), *release["args"]])
 
 
+def cut_short() -> bool:
+    return sysroot_path("/var/lib/kuwai/pieces.json").exists()
+
+
 def install_pieces(target, drifted, work, install_release) -> int:
     if target.get("git_repo"):
         print(f"kuwai system sync: {target['source']} is not a signed release. Root takes its pieces from that copy as it is, "
@@ -926,7 +997,7 @@ def install_pieces(target, drifted, work, install_release) -> int:
 def sync_target(args, target, work, install_release) -> int:
     report = compute_status(target)
     drifted = report["drifted"]
-    if not drifted and report["service_ok"]:
+    if not drifted and report["service_ok"] and not cut_short():
         if args.json:
             print(json.dumps(dict(report, synced=[])))
         else:
@@ -943,7 +1014,7 @@ def sync_target(args, target, work, install_release) -> int:
             print(f"system: would sync {', '.join(post_sync)} to {report['target']['channel']} ({report['target']['short']})")
         return 0
 
-    if drifted:
+    if drifted or cut_short():
         result = install_pieces(target, drifted, work, install_release)
         if result:
             return result

@@ -4,6 +4,8 @@ import shutil
 from pathlib import Path
 import subprocess
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 GIT_ENV = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C"}
 
@@ -176,6 +178,74 @@ def test_system_sync_stable_updates_all_drifted_pieces_in_one_pkexec_call(tmp_pa
     (sysroot / "usr/local/share/kuwai/shell-auth/assets/fonts/test.ttf").write_text("old font")
     changed = run_kuwai(["system", "status", "--stable", "--json"], env=env)
     assert json.loads(changed.stdout)["drifted"] == ["auth"]
+
+
+@pytest.mark.parametrize("cut", ["before the journal", "0 swapped", "1 swapped", "2 swapped", "all swapped", "journal gone"])
+def test_a_cut_between_two_root_pieces_is_finished_by_the_next_run(tmp_path, cut):
+    repo, rev1, rev2 = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    stand_ins(tools)
+    env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "KUWAI_STABLE_DIR": str(repo),
+           "KUWAI_SYSROOT": str(sysroot), "WAYLAND_DISPLAY": "wayland-1"}
+    broken = tmp_path / "broken"
+    shutil.copytree(ROOT / "bin", broken / "bin", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "greeter", broken / "greeter")
+    script = broken / "bin/kuwai-system"
+    text = script.read_text()
+    place, die = {
+        "before the journal": ("    pending.replace(journal)\n", "    os._exit(9)\n"),
+        "all swapped": ("    (top / JOURNAL).unlink()\n", "    os._exit(9)\n"),
+        "journal gone": ("    (top / JOURNAL).unlink()\n", "    (top / JOURNAL).unlink()\n    os._exit(9)\n"),
+    }.get(cut, ("            swap(beside(path), path)\n",
+                f"            if len(done) == {cut[0]}: os._exit(9)\n            done.append(1)\n            swap(beside(path), path)\n"))
+    assert text.count(place) == 1
+    script.write_text(text.replace(place, die).replace('JOURNAL = "', 'done = []\nJOURNAL = "', 1))
+    first = subprocess.run([str(script), "sync", "--stable"], env=env, capture_output=True, text=True, timeout=60)
+    assert first.returncode == 9, first.stderr
+    ages = pieces_of(sysroot)
+    expected = {"before the journal": 0, "all swapped": 3, "journal gone": 3}.get(cut, int(cut[0]) if cut[0].isdigit() else 0)
+    assert ages.count(2) == expected, ages
+
+    second = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert second.returncode == 0, second.stderr
+    assert ("interrupted run" in second.stderr) == (cut not in ("before the journal", "journal gone"))
+    assert pieces_of(sysroot) == [2] * 3
+    assert not [p for p in sysroot.rglob(".kuwai-next.*")] and not (sysroot / "var/lib/kuwai/pieces.json").exists()
+    assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().strip() == rev2
+
+
+def stand_ins(tools):
+    make_stub(tools / "pkexec", 'exec "$@"')
+    make_stub(tools / "systemctl", "exit 0")
+    make_stub(tools / "sudo", "exit 99")
+
+
+def pieces_of(sysroot):
+    marks = {"usr/local/share/kuwai/shell-auth/shell.qml": "v: 2", "usr/local/libexec/kuwai-wake-root": "v2",
+             "usr/local/lib/kuwai/kuwai-update-root": "v2"}
+    return [2 if mark in (sysroot / rel).read_text() else 1 for rel, mark in marks.items()]
+
+
+def test_a_journal_others_wrote_is_refused(tmp_path):
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    stand_ins(tools)
+    env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "KUWAI_STABLE_DIR": str(repo),
+           "KUWAI_SYSROOT": str(sysroot), "WAYLAND_DISPLAY": "wayland-1"}
+    journal = sysroot / "var/lib/kuwai/pieces.json"
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    for text, mode in (('{"kuwai-wake-root": "00"}', 0o666), ('{"passwd": "00"}', 0o644)):
+        journal.write_text(text)
+        journal.chmod(mode)
+        done = run_kuwai(["system", "sync", "--stable"], env=env)
+        assert done.returncode == 1 and "journal" not in done.stdout and journal.exists(), done.stderr
+    assert pieces_of(sysroot) == [1] * 3
 
 
 def test_system_sync_tag_syncs_specific_git_ref_and_says_nobody_checked_it(tmp_path):

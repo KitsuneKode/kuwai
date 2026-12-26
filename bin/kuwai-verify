@@ -425,6 +425,11 @@ def write_atomic(path, data, mode):
     os.replace(tmp, path)
 
 
+def on_disk():
+    if not sysroot():
+        os.sync()
+
+
 def copy_file(src, dst):
     fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     with os.fdopen(fd, "rb") as r:
@@ -645,6 +650,7 @@ def install(src, tag_file, name, digest, asked, allow_older):
         releases = os.path.join(base, "releases")
         root_folder(releases, top)
         dest = os.path.join(releases, name)
+        on_disk()
         if os.path.lexists(dest):
             os.rename(dest, os.path.join(work, "old"))
         os.rename(tree, dest)
@@ -740,6 +746,7 @@ def place(what):
         ctl_src = os.path.join(tree, "bin/kuwai-auth-ctl")
         if os.path.isfile(ctl_src) and not os.path.islink(ctl_src):
             write_atomic(os.path.join(new, "kuwai-auth-ctl"), read_small(ctl_src, 1 << 20), 0o755)
+        on_disk()
         if os.path.lexists(dest):
             old = f"{dest}.{secrets.token_hex(6)}.old"
             os.rename(dest, old)
