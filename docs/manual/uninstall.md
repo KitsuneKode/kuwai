@@ -18,7 +18,7 @@ Run only the lines for the parts you installed. The last two delete things for g
 
 ```sh
 sudo /usr/local/lib/kuwai/current/system/session --undo    # the entry on the login screen
-kuwai auth unpin                                           # the password prompt
+~/.local/share/kuwai/bin/kuwai auth unpin                  # the password prompt
 sudo /usr/local/lib/kuwai/current/greeter/install --undo   # kuwai's login screen, if you installed it
 sudo /usr/local/lib/kuwai/current/system/tune/install --undo       # the system tuning, if you installed it
 sudo /usr/local/lib/kuwai/current/system/install --undo    # alarms that wake the machine, if you installed them

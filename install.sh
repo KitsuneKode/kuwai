@@ -586,7 +586,7 @@ uninstall_all() {
     if [ -f "$STABLE/.git" ]; then say "  Remove the checkout too:  git -C $REPO worktree remove $STABLE"
     else say "  Remove the checkout too:  rm -rf $STABLE"; fi
     say "  The kuwai login entry: sudo $LIB/current/system/session --undo"
-    say "  The pinned password prompt: kuwai auth unpin"
+    say "  The pinned password prompt: $STABLE/bin/kuwai auth unpin"
     say "  The login screen / alarms: sudo $LIB/current/greeter/install --undo · sudo $LIB/current/system/install --undo"
     say "  Root's copy of kuwai, after those: sudo rm -rf $LIB"
     if (( rc )); then
