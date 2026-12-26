@@ -368,12 +368,12 @@ def signed(lab, facts):
     publish(lab, "signed", "released")
 
 
-ANSWER = rb"""touch ~/.lab/said
-while sleep 0.5; do
-    case $(tail -c 60 ~/.lab/said | tr -d '\r\0' | sed 's/\x1b\[[?0-9;]*[a-zA-Z]//g') in
-        *"checked release? [y/N]"*|*"[Y/n]"*) echo y ;;
-        *"[y/N]"*) echo n ;;
-        *"(default=1):"*) echo ;;
+ANSWER = rb"""sleep 2
+while sleep 0.5 && pgrep -x script >/dev/null; do
+    case $(tail -c 80 ~/.lab/said | sed 's/\x1b\[[?0-9;]*[a-zA-Z]//g' | tr -d ' \r\n\0') in
+        *"checkedrelease?[y/N]"|*"[Y/n]") echo y ;;
+        *"[y/N]") echo n ;;
+        *"(default=1):") echo ;;
     esac
 done
 """
