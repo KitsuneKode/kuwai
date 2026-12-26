@@ -4,7 +4,7 @@ The film makes people want kuwai. These show a newcomer how to use it. Each one 
 
 `python3 site/clips/launch.py --make start try agents` makes them.
 
-Rules for every shot: one idea, one short caption, movement within the first second. Keys are drawn over the picture and go down at the moment kuwai gets the same keys. Every key and command comes from the 0.4.0 manual.
+Rules for every shot: one idea, one short caption, movement within the first second. Keys are drawn over the picture and go down at the moment kuwai gets the same keys. Every key and command comes from the 0.4.0 manual, and is the same in 0.5.0.
 
 ## 1. Your first five minutes
 
@@ -53,6 +53,7 @@ For somebody who uses Claude Code or Codex. Wide and tall, 30 to 40 seconds. On 
 
 Every picture is kuwai drawing itself in a test desktop with a home folder of its own. These parts stand in for something:
 
+- **All three.** The fox is off, except on the end card. From 0.5.0 it says hello when you reach the notch, unless you turn it off.
 - **The first film.** The key caps are drawn by the film. The song is a sample, and the load and temperature in the opened notch are those of a calm computer, because this one was busy rendering. The stuck notch is a real one: its process is stopped, so it can't react, and the key ends it and starts a new one. The wait is cut out, and warnings about the memory of the computer it was filmed on are off. On an installed desktop systemd does the restart; in the test desktop kuwai's own start script does.
 - **The second film.** The installer is the released 0.4.0, run for real into an empty home. The test desktop has no network, so `git` fetches from a copy on disk made beforehand, and the package tool answers that everything is there. System files go to a test folder; `through.py` prints that folder under its real name, so a viewer doesn't copy a path that exists nowhere else. Two questions about clipboard history and notifications are answered with no between the cuts.
 - **The third film.** The agent is a script. kuwai keeps a question for 45 seconds of real time, so that shot is recorded at an eighth of the speed instead of a twenty-fourth. It runs the hook command that `kuwai agents connect` wrote, gives it what Claude Code would, and obeys what comes back. Nothing is deleted or pushed.
