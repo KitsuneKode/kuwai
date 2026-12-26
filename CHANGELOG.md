@@ -131,6 +131,12 @@ is listed here.
 - `Esc` lets go of a panel you are holding, and it goes back.
 
 ### Fixed
+- A default install on a fresh Arch stopped at a package Arch doesn't have. It now leaves
+  out what your repositories don't offer and says so. Bluetooth works right after an install,
+  and the installer asks its questions again.
+- With the desktop starting behind your lock screen: when kuwai can't load, the login screen
+  comes up directly. Before, a spare lock screen took your password first, and the session it
+  opened ended a few seconds later.
 - Firmware updates show up by themselves. kuwai read a list that nothing on
   Arch ever downloads, so the row stayed empty for most people.
 - A window you drag or resize stays under the pointer. It used to trail behind it.
