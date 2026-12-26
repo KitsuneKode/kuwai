@@ -80,7 +80,7 @@ function index(sections, rows) {
         for (const w of [...pages[s.id].name, ...pages[s.id].keys]) vocabulary.add(w);
     }
     const list = rows.filter(r => pages[r.page]).map(r => {
-        const it = { r: r, page: pages[r.page], label: stems(r.label), more: stems(r.words + " " + (r.group || "")), size: split(r.label).length, asks: (r.asks || []).map(a => [...new Set(split(a).filter(w => !FILLER.has(w)).map(stem))]) };
+        const it = { r: r, page: pages[r.page], label: stems(r.label), more: stems(r.words + " " + (r.group || "")), size: split(r.label).length, whole: split(r.label).join(" "), asks: (r.asks || []).map(a => [...new Set(split(a).filter(w => !FILLER.has(w)).map(stem))]) };
         for (const w of [...it.label, ...it.more]) vocabulary.add(w);
         return it;
     });
@@ -89,7 +89,7 @@ function index(sections, rows) {
 }
 function meanings(w, vocabulary) {
     const out = [{ w: w, k: 1 }].concat((KIN[w] || []).map(x => ({ w: x, k: 0.55 })));
-    if (vocabulary.has(w) || w.length < 4 || [...vocabulary].some(x => x.startsWith(w))) return out;
+    if (vocabulary.has(w) || w.length < 5 || [...vocabulary].some(x => x.startsWith(w))) return out;
     const most = w.length > 7 ? 2 : 1;
     for (const x of vocabulary) if (x.length > 3 && near(w, x, most)) {
         out.push({ w: x, k: 0.7 });
@@ -125,7 +125,7 @@ function search(sections, rows, q, limit) {
         score -= missed * 4;
         score += 4 * named / Math.max(1, it.size);
         if (asked) score += 12 + 4 * asked;
-        if (split(it.r.label).join(" ") === phrase) score += 12;
+        if (it.whole === phrase) score += 12;
         out.push({ section: it.page.section, row: { key: it.r.key || "", label: it.r.label, detail: it.r.detail, group: it.r.group, go: it.r.go }, score: score });
     }
     for (const p of ix.pages) {

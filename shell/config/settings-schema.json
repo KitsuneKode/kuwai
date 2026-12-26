@@ -206,7 +206,8 @@
       "restartScope": "live",
       "asks": [
         "how many workspaces",
-        "number of workspaces"
+        "number of workspaces",
+        "virtual desktops"
       ]
     },
     {
@@ -1382,7 +1383,8 @@
       "restartScope": "live",
       "asks": [
         "rounded corners",
-        "square corners"
+        "square corners",
+        "window borders"
       ]
     },
     {
@@ -1767,7 +1769,9 @@
       "restartScope": "live",
       "asks": [
         "remind me to take a break",
-        "take breaks"
+        "take breaks",
+        "screen time",
+        "tired"
       ]
     },
     {
@@ -1894,7 +1898,10 @@
       "group": "Screen recording",
       "requires": [],
       "restartScope": "live",
-      "searchTerms": "recording controls where the time, pause and stop show while you record  screen recording reaper video clean"
+      "searchTerms": "recording controls where the time, pause and stop show while you record  screen recording reaper video clean",
+      "asks": [
+        "screen recording"
+      ]
     },
     {
       "key": "sweepMark",
@@ -2252,7 +2259,12 @@
       "label": "Top bar",
       "detail": "The island replaces Waybar; switch back any time",
       "group": "At rest",
-      "words": "top bar the island replaces waybar; switch back any time waybar island"
+      "words": "top bar the island replaces waybar; switch back any time waybar island",
+      "asks": [
+        "taskbar",
+        "menu bar",
+        "status bar"
+      ]
     },
     {
       "page": "motion",
@@ -2664,7 +2676,10 @@
       "label": "Wake from sleep",
       "detail": "On: the laptop wakes a minute before an alarm",
       "group": "Alarms",
-      "words": "wake from sleep on: the laptop wakes a minute before an alarm alarms"
+      "words": "wake from sleep on: the laptop wakes a minute before an alarm alarms",
+      "asks": [
+        "wake up"
+      ]
     },
     {
       "page": "updates",
@@ -2816,7 +2831,12 @@
       "label": "EQ",
       "detail": "Which EQ plays on each output",
       "group": "Outputs, best first",
-      "words": "eq which eq plays on each output outputs, best first eq equalizer preset easyeffects per device autoload none"
+      "words": "eq which eq plays on each output outputs, best first eq equalizer preset easyeffects per device autoload none",
+      "asks": [
+        "bass",
+        "treble",
+        "equalizer"
+      ]
     },
     {
       "page": "sound",
@@ -2826,7 +2846,8 @@
       "words": "volume limit a volume each output never goes above outputs, best first never louder than cap maximum loud iem hearing",
       "asks": [
         "limit the volume",
-        "maximum volume"
+        "maximum volume",
+        "too loud"
       ]
     },
     {
@@ -2951,7 +2972,10 @@
       "label": "Gaming background services",
       "detail": "Gaming mode pauses dictation and switches to Performance",
       "group": "Gaming",
-      "words": "gaming background services gaming mode pauses dictation and switches to performance game voxtype pause"
+      "words": "gaming background services gaming mode pauses dictation and switches to performance game voxtype pause",
+      "asks": [
+        "game mode"
+      ]
     },
     {
       "page": "about",
@@ -3010,7 +3034,12 @@
       "label": "Health check",
       "detail": "Hyprland, the shell, notifications and services",
       "group": "Health check",
-      "words": "health check doctor diagnostics diagnose run check problems issues session hyprland shell notifications services"
+      "words": "health check doctor diagnostics diagnose run check problems issues session hyprland shell notifications services",
+      "asks": [
+        "help",
+        "support",
+        "something is broken"
+      ]
     },
     {
       "page": "lock",

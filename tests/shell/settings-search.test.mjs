@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { foundRow, visibleTarget } from "../../shell/modules/island/settingsTarget.mjs";
-import { functions } from "../helpers/qml.mjs";
 import * as Places from "../../shell/services/settingsPlaces.mjs";
 
 const lib = readFileSync(new URL("../../shell/services/settingsSearch.js", import.meta.url), "utf8").replace(/^\.pragma library\s*$/m, "");
@@ -111,24 +110,22 @@ describe("the found row is the setting, not a label that matches", () => {
 });
 
 test("hardware rows follow the same devices in search as in Settings", () => {
-  const Battery = { present: false, limit: { supported: true } };
-  const PowerMode = { available: false, gpu: { integrated: "amd", nvidiaPci: "" } };
-  const index = functions("shell/services/SettingsIndex.qml", ["find"], {
-    Battery, PowerMode, hasTrackpad: false, searched: sections, rows, Find: { search }, Places, NetExtras: { vpns: [], printers: [] }
-  });
-  const matches = q => index.find(q, 40).filter(r => r.row).map(r => r.row.label);
-  expect(matches("tap to click")).not.toContain("Tap to click");
-  expect(matches("drawn by")).not.toContain("Drawn by");
-  expect(matches("on battery")).not.toContain("On battery");
-  expect(matches("switch by itself")).not.toContain("Switch by itself");
-  Battery.present = true;
-  PowerMode.available = true;
-  PowerMode.gpu.nvidiaPci = "0000:01:00.0";
-  index.hasTrackpad = true;
-  expect(matches("tap to click")).toContain("Tap to click");
-  expect(matches("drawn by")).toContain("Drawn by");
-  expect(matches("on battery")).toContain("On battery");
-  expect(matches("switch by itself")).toContain("Switch by itself");
+  const scope = { hasTrackpad: false, hasBattery: false, hasModes: false, hasNvidia: false, hasBothGpus: false, hasChargeLimit: false, hasVpns: false, hasPrinters: false };
+  const here = new Function("scope", "with (scope) { " + /function isHere\(r\) \{[\s\S]*?\n    \}/.exec(indexSrc)[0] + " return isHere; }")(scope);
+  const matches = q => search(sections.concat(Places.sections), rows.concat(Places.rows).filter(r => here(r)), q, 40).filter(r => r.row).map(r => r.row.label);
+  const devices = { "tap to click": "Tap to click", "drawn by": "Drawn by", "on battery": "On battery", "switch by itself": "Switch by itself", "vpn": "VPN", "printers": "Printers", "charge limit": "Stop charging at 80%" };
+  for (const [q, label] of Object.entries(devices)) expect(matches(q)).not.toContain(label);
+  for (const name of Object.keys(scope)) scope[name] = true;
+  for (const [q, label] of Object.entries(devices)) expect(matches(q)).toContain(label);
+});
+test("typing asks the same list again instead of making a new one", () => {
+  const find = /function find\(q, limit\) \{([\s\S]*?)\n    \}/.exec(indexSrc)[1];
+  expect(find).toContain("Find.search(searched, everything, q, limit)");
+  for (const name of ["offered", "everything", "searched"]) expect(indexSrc).toMatch(new RegExp("readonly property var " + name + ":"));
+  let read = 0;
+  const watched = rows.map(r => new Proxy(r, { get(target, key) { if (key === "words") read++; return target[key]; } }));
+  for (const q of ["d", "da", "dar", "dark"]) search(sections, watched, q);
+  expect(read).toBeLessThanOrEqual(rows.length);
 });
 
 describe("in ordinary words", () => {
@@ -142,6 +139,9 @@ describe("in ordinary words", () => {
     "say a command": "What you can say", "clear clipboard": "Clipboard history", "high contrast": "Increase contrast", "screen timeout": "Screen off",
     "automatic updates": "Check every", "username": "Full name", "log in automatically": "Automatic login", "keep screen on": "Caffeine turns on",
     "location": "Weather for", "chatgpt": "Agents & Assistant", "voice typing": "Dictation & Meetings", "text too small": "Text size", "dark mode": "Appearance",
+    "network": "Wi-Fi", "ethernet": "Wi-Fi", "taskbar": "Top bar", "menu bar": "Top bar", "virtual desktops": "Workspaces shown", "bass": "EQ",
+    "too loud": "Volume limit", "game mode": "Gaming background services", "screen time": "Break reminders", "wake up": "Wake from sleep",
+    "trash": "Free up space", "clean up": "Free up space", "help": "Health check", "emoji": "Emoji and symbols", "window borders": "Window corners",
   };
   for (const [q, label] of Object.entries(expected)) test(q, () => expect(top(q)).toBe(label));
   test("what kuwai cannot set is not found somewhere else", () => { for (const q of ["default browser", "time zone", "cursor size"]) expect(top(q)).toBe(""); });
