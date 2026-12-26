@@ -358,7 +358,7 @@ FocusScope {
             }
             const hit = x => (!x.need || launcher.have[x.need]) && Modes.commandMatch(n, x.name, x.sub, x.also);
             section("Resume", tasks.filter(t => n ? hit(t) : t.priority));
-            section("Modes", modes.filter(hit).map(m => ({ kind: "mode", name: m.name, sub: m.sub + "  ·  " + m.prefix.trim(), glyph: m.glyph, prefix: m.prefix })));
+            section("Modes", modes.filter(hit).map(m => ({ kind: "mode", name: m.name, sub: m.sub, glyph: m.glyph, prefix: m.prefix })));
             section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
             const catModes = catalog.sectionsFor(n);
             for (const g of ["Install", "Remove", "Set up", "Update"]) section(g, catModes[g]);

@@ -245,7 +245,7 @@ export function hints(ctx) {
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);
     if (ctx.tips) return [["Tab", "Try one"], ["↵", "Fill in"], esc];
     if (mode === "emoji" || mode === "glyph") return [["↑↓", "Choose"], ["↵", "Type"], ["Tab", "Next tab"]].concat(big ? [] : [esc]);
-    const more = big ? [] : (ctx.last ? [["Ctrl+R", "Repeat"]] : []).concat(ctx.numbers ? [["Alt", "Numbers"]] : [], ctx.numbers && kind === "app" ? [["Ctrl+1–9", "Workspace"]] : []);
+    const more = big ? [] : (ctx.last ? [["Ctrl+R", "Repeat"]] : []).concat(ctx.numbers ? [["Alt+1–9", verbOf(row) || "Open"]] : [], ctx.numbers && kind === "app" ? [["Ctrl+1–9", "Workspace"]] : []);
     if (commitOf(row) === "hold") return [["↑↓", "Choose"], ["Hold ↵", verbOf(row)], esc];
     return [["↑↓", "Choose"], ["↵", verbOf(row) || "Open"], esc].concat(more);
 }
@@ -269,6 +269,7 @@ export function spokenOf(ctx) {
         const verb = verbOf(row).toLowerCase();
         const how = row.kind === "vault" ? "Enter for password, Alt Enter for username, Control Enter for code"
             : removable(row) ? "Enter to open, hold Control Enter to remove"
+            : row.kind === "mode" && row.prefix ? "or type " + row.prefix.trim()
             : commitOf(row) === "hold" && verb ? "hold Enter to " + verb
             : row.kind?.startsWith("todo") && verb ? "Enter to " + verb : "";
         return [row.name, row.sub, how, (choices.indexOf(row) + 1) + " of " + choices.length].filter(Boolean).join(", ");

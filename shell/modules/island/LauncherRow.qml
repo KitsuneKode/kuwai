@@ -34,6 +34,7 @@ Item {
         const own = target ? KeyBinds.ownFor(target) : null;
         if (own) return KC.caps(own.keys);
         if (modelData.kind === "bind") return KC.caps(modelData.keys);
+        if (modelData.kind === "mode") return [modelData.prefix.trim()];
         const aid = modelData.kind === "action" ? Marks.actionAid(modelData.action) : "";
         return aid && KeyBinds.byAid[aid] ? KeyBinds.capsFor(aid) : [];
     }
