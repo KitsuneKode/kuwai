@@ -113,6 +113,7 @@ K.bind("SUPER + SHIFT + F", "Browser", "firefox")
 K.bind("SUPER + G", "Group", "group")
 K.bind("SUPER + SPACE", "Search", "launcher")
 K.bind("SUPER + W", "Close", "close")
+K.bind("SUPER + CTRL + L", "Turn off the screens", "screens-off", { release = true, locked = true })
 K.bind("mouse:274", "Middle", "middle")
 local raw_bind = hl.bind
 
@@ -131,7 +132,7 @@ assert(#bound("mouse:274") == 2, "a bind for one device sits beside kuwai's")
 assert(K.palette_index[K.bind_id("SUPER + T")].text == "Notes", "the user's key is on the shortcuts sheet")
 assert(#K.conflicts == 0, table.concat(K.conflicts, "\n"))
 
-assert(press("SUPER + CTRL + L") == "omarchy-system-lock", "a stock key kuwai leaves free keeps working")
+assert(press("SUPER + CTRL + L") == "omarchy-system-lock", "the stock lock replaces screen-off, including the key release")
 assert(press("SUPER + SHIFT + Q") == "omacalc")
 assert(#bound("SUPER + SHIFT + D") == 0, "app keys the user had switched off stay off")
 assert(#bound("SUPER + SHIFT + SPACE") == 0 and #bound("switch:on:Lid Switch") == 0 and #bound("RETURN") == 0, "a key with nothing to act on stays unbound")

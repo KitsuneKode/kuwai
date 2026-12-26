@@ -39,11 +39,11 @@ Kept:
   in a notification, and the others still load. kuwai's own `user.lua` loads last and wins.
 - **Your keys.** A key you bind or unbind in `bindings.lua` replaces kuwai's and is on the
   shortcuts sheet under Launch.
-- **56 of Omarchy's stock keys**, the ones kuwai leaves free: `Super+Space` (Search in place of
+- **Omarchy’s stock shortcuts**, including `Super+Space` (Search in place of
   the menu), `Super+K` (shortcuts), `Super+Ctrl+L` (lock), `Super+Ctrl+V` (clipboard),
   `Super+Ctrl+B`/`D`/`X` (Bluetooth, displays, agents), the power key, the app keys and
   the fine volume and brightness steps. They are on the sheet under Omarchy. If your
-  `hyprland.lua` turned default or app keys off, they stay off.
+  `hyprland.lua` turned default or app keys off, they stay off. With the stock lock shortcut enabled, it replaces kuwai’s screen-off action on that chord.
 - **Display choices** made in Omarchy's display panel, and a touchpad or touchscreen you switched off.
   A scale or rate chosen in kuwai wins.
 - **Themes.** `omarchy theme set` recolours kuwai.
