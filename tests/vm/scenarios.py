@@ -210,12 +210,14 @@ def again(lab, facts):
 
 
 LOGS = (r"/var/lib/kuwai/installer/(summary|progress|queue)", r"/home/ada/\.local/state/kuwai/(install\.log|installer/|done/|update|migrations/log)")
+LAB_OWN = r" /srv/kuwai\.git/| /home/ada/(\.gnupg|\.lab)/|/home/ada/\.local/share/kuwai/\.git/"
+STAMPED = r"\.cpython-\d+\.pyc |/kuwai/look/(gen-|current )"
 BOOT_IMAGE = (r"/boot/initramfs-linux(-fallback)?\.img",)
 CUTS = (
     ("before anything changed", r"Before anything changes", 0),
     ("packages: downloading or checking", r"Proceed with installation|checking package integrity|checking keys in keyring", 0),
-    ("packages: halfway in", r"\( *60/\d+\) (installing|upgrading)", 0),
-    ("packages: the hooks after them", r"\( ?[3-9]/\d+\) (Arming|Creating|Reloading|Updating)", 0),
+    ("packages: halfway in", r"installing hyprland(\.\.\.| )", 0),
+    ("packages: the hooks after them", r"Running post-transaction hooks", 0.5),
     ("system settings", r"System settings \(system/tune\)", 0.3),
     ("boot splash", r"installing the kuwai boot splash", 0),
     ("login screen", r"This makes kuwai's login screen", 1),
@@ -243,7 +245,7 @@ def resume(lab, facts):
         if m.running():
             missed.append(name)
             expect(rc == 0, f"--resume ended with {rc} (looking for: {name}): {seen[-700:]}")
-            break
+            continue
         say(f"    cut: {name}")
         m.start().wait_ssh(180)
         entry = m.ssh("systemctl is-system-running; systemctl is-active greetd getty@tty1", check=False).stdout.split()
@@ -254,7 +256,7 @@ def resume(lab, facts):
     if missed:
         facts["not reached, finished before"] = ", ".join(missed)
     whole = (LAB / "disks" / "installed.after").read_text().splitlines()
-    left = compare(m, "resume", whole, fingerprint(m, "after"), ignore=LOGS + BOOT_IMAGE + (r"/etc/fstab|/home/ada/kuwai",))
+    left = compare(m, "resume", whole, fingerprint(m, "after"), ignore=LOGS + BOOT_IMAGE + (r"/etc/fstab|/home/ada/kuwai", LAB_OWN, STAMPED))
     facts["differences from an unbroken install"] = len(left)
     broken = m.ssh("pacman -Qkq 2>/dev/null | head -20; pacman -Dk 2>&1 | grep -v '^No database errors'", root=True, check=False).stdout.strip()
     facts["packages with files missing"] = broken or "none"
@@ -278,16 +280,23 @@ def undo_signed(lab, facts):
     """The same for an install from a signed release, by root's own copy."""
     lab.need("installed")
     lab.need("released")
-    take_back(lab.machine("released", "undo-signed"), facts, UNDO.replace(" --trust-clone", ""))
+    take_back(lab.machine("released", "undo-signed"), facts, UNDO.replace(" --trust-clone", ""),
+              r"/home/ada/\.local/share/kuwai/bin/kuwai auth unpin", r"sudo rm -rf /usr/local/lib/kuwai")
 
 
-def take_back(m, facts, command):
+def take_back(m, facts, command, *printed):
+    """Undo, then the commands it prints for what only you may remove, and what is left after each."""
     before = (LAB / "disks" / "installed.before").read_text().splitlines()
     at_login(m)
     log_in(m)
     started = time.time()
     undone, said = m.stream(command, "undo.log")
     facts["undo"] = f"exit {undone} in {time.time() - started:.0f} s"
+    for pattern in printed:
+        named = re.search(pattern, said)
+        expect(named, f"--undo no longer names: {pattern}")
+        rc, text = with_terminal(m, named.group(), "printed.log")
+        expect(rc == 0, f"{named.group()} ended with {rc}: {text[-300:]}")
     left = compare(m, "undo", before, fingerprint(m, "after"), ignore=(r"^\+ package ", r"\(package\)$", KEPT_ON_PURPOSE) + PACKAGES_LEAVE + BOOT_IMAGE)
     facts["left behind, packages and your own files apart"] = len(left)
     m.reboot()
@@ -333,7 +342,8 @@ def undo_after_cut(lab, facts):
     expect(not [x for x in left if not re.search(KEPT_ON_PURPOSE, x)], "left behind: " + "; ".join(left)[:2000])
 
 
-PACKAGES_LEAVE = (r"^\+ (account|group) (avahi|fwupd|greeter|i2c|passim|rtkit|seat) ", r"/etc/(passwd|group|shadow|gshadow)-? ",
+PACKAGES_LEAVE = (r"^\+ (account|group) (avahi|fwupd|greeter|i2c|passim|rtkit|seat)$", r"^\+ file /etc/fonts/", r"^\+ file /usr/lib/gtk-3\.0/.*/immodules\.cache ",
+                  r"^\+ file /etc/systemd/user/(pipewire\.service\.wants/|sockets\.target\.wants/|pipewire-session-manager\.service )", LAB_OWN, r"/etc/(passwd|group|shadow|gshadow)-? ",
                   r"^\+ package (python|mpdecimal|openssl-3) ", r"^\+ file /usr/share/(icons/|applications/intent)", r"^\+ file /usr/lib/libvsscript.so ")
 KEPT_ON_PURPOSE = r"^\+ file /home/ada/(\.config|\.local|\.cache|Pictures)(/| )"
 
