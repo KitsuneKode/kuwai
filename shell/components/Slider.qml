@@ -171,6 +171,7 @@ FocusScope {
 
     MouseArea {
         id: area
+        Accessible.ignored: true
         anchors.fill: parent
         anchors.margins: -8                      // hit area 8px past each edge
         hoverEnabled: true

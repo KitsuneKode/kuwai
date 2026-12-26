@@ -78,8 +78,17 @@ Item {
     property bool keyboard: false
     readonly property alias list: list                   // the last move came from keys
     readonly property int selectedIndex: visibleItems.indexOf(selected)
-    readonly property string spoken: !selected ? (visibleItems.length ? Said.results(resultCount, "notification") : emptyTitle.text + ". " + emptyBody.text)
-        : [selected.app || "Notification", Notifs.titleForDisplay(selected), Notifs.readable(Notifs.bodyForDisplay(selected, false)), Notifs.isRead(selected) ? "" : "new", (selectedIndex + 1) + " of " + visibleItems.length].filter(Boolean).join(", ")
+    property var leaving: null
+    readonly property string spoken: !selected ? (leaving && visibleItems.indexOf(leaving) >= 0 ? "" : visibleItems.length ? Said.results(resultCount, "notification") : emptyTitle.text + ". " + emptyBody.text)
+        : [selected.app || "Notification", Notifs.titleForDisplay(selected), Notifs.readable(Notifs.bodyForDisplay(selected, false)), Notifs.isRead(selected) ? "" : "new", (selectedIndex + 1) + " of " + visibleItems.length, buttonsOf(selected)].filter(Boolean).join(", ")
+    function buttonsOf(item) {
+        const key = groupKeyOf(item), g = groups.find(x => x.key === key);
+        if (g && g.items.length > 1 && !isExpanded(key)) return g.items.length + " in this group, Right to open it";
+        const own = item.notification ? (item.actions || []).slice(0, 3).filter(a => a.id !== "inline-reply").map(a => a.text) : [];
+        if (Notifs.canReply(item)) own.push("Reply");
+        if (!own.length) return "";
+        return "Right for " + [Notifs.jumpable(item) ? "Open" : "", item.full || item.body ? "Read" : "", ...own].filter(Boolean).join(", ");
+    }
     property var shownBefore: []
     onVisibleItemsChanged: {
         if (selected && visibleItems.indexOf(selected) < 0)
@@ -190,6 +199,7 @@ Item {
         if (!selected) return;
         const gone = selected, r = selectedRow;
         selected = visibleItems[selectedIndex + 1] || visibleItems[selectedIndex - 1] || null;
+        leaving = gone;
         // Its row slides out and closes up, like a swipe; without one, at once.
         if (r && r.item === gone) r.remove();
         else Notifs.discard(gone, "center");
@@ -267,7 +277,7 @@ Item {
         spacing: Theme.s1
         activeFocusOnTab: true
         Accessible.role: Accessible.PageTabList
-        Accessible.name: "Filter"
+        Accessible.name: "Filter: " + ((view.filters.find(f => f.id === view.filter) || {}).label || "All")
         property ListKeys keys: ListKeys {
             axis: "horizontal"
             activate: false

@@ -55,6 +55,7 @@ PullGrip 1.0 PullGrip.qml
 PullHandler 1.0 PullHandler.qml
 QuickIcon 1.0 QuickIcon.qml
 RaisedButton 1.0 RaisedButton.qml
+ReadStop 1.0 ReadStop.qml
 RestMark 1.0 RestMark.qml
 RollingNumber 1.0 RollingNumber.qml
 RowWindow 1.0 RowWindow.qml

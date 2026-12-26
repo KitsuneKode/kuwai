@@ -355,7 +355,7 @@ Item {
                 }
                 MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.backByPointer() }
                 Accessible.role: Accessible.Button
-                Accessible.name: "Back to " + win.shownBackLabel
+                Accessible.name: win.shownBackLabel === "Back" ? "Back" : "Back to " + win.shownBackLabel
                 Accessible.onPressAction: Island.back()
             }
             PowerModePill {

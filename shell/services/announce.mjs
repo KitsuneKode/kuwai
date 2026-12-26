@@ -9,7 +9,7 @@ function plainLong(text) {
 
 export function plain(text) {
     const s = plainLong(text);
-    return s.length > LONGEST ? s.slice(0, LONGEST - 1).trimEnd() + "…" : s;
+    return s.length > LONGEST ? s.slice(0, LONGEST - 1).replace(/\s+$/, "") + "…" : s;
 }
 
 export function fresh() { return { waiting: [], said: {}, lastAt: -Infinity }; }
@@ -20,10 +20,10 @@ export function push(state, now, ask) {
     const text = plain(ask.text), key = String(ask.key || "");
     const others = state.waiting.filter(w => !key || w.key !== key);
     if (!text) return keep(state, others);
-    const last = state.said[key];
-    if (!ask.again && last && last.text === text && now - last.at < REPEAT_MS) return keep(state, others);
+    const last = state.said[key], again = !!ask.again || state.waiting.some(w => !!key && w.key === key && w.again);
+    if (!again && last && last.text === text && now - last.at < REPEAT_MS) return keep(state, others);
     if (!key && others.some(w => w.text === text)) return state;
-    return keep(state, [...others, { key, text, at: now + Math.max(0, ask.wait || 0) }].slice(-MOST));
+    return keep(state, [...others, { key, text, again, at: now + Math.max(0, ask.wait || 0) }].slice(-MOST));
 }
 
 export function take(state, now) {
@@ -70,4 +70,13 @@ export function split(text, most = MOST - 1) {
     }
     if (left) out.push(plain(left));
     return out;
+}
+
+export const NAG_MS = 300000;
+
+/** @param {Record<string, number>} told @param {string} key @param {number} now @param {number} [gap] @returns {boolean} */
+export function firstIn(told, key, now, gap = NAG_MS) {
+    const fresh = !(key in told) || now - told[key] >= gap;
+    if (fresh) told[key] = now;
+    return fresh;
 }

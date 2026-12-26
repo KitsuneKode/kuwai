@@ -195,8 +195,7 @@ FocusScope {
                             activeFocusOnTab: mcard.index !== rp.convo.length - 1
                             FocusRing { cornerRadius: mcard.radius }
                             Accessible.role: Accessible.ListItem
-                            Accessible.name: mcard.who
-                            Accessible.description: mcard.text
+                            Accessible.name: mcard.who + ": " + mcard.text
                             Accessible.expandable: mcard.index !== rp.convo.length - 1
                             Accessible.expanded: mcard.open
                             Accessible.onPressAction: if (mcard.index !== rp.convo.length - 1) rp.toggle(mcard.index)
@@ -275,6 +274,15 @@ FocusScope {
                     GradientStop { position: 0; color: Qt.alpha(Theme.cutout, 0) }
                     GradientStop { position: 1; color: Qt.alpha(Theme.cutout, 0.92) }
                 }
+            }
+            ReadStop {
+                anchors.fill: msgFlick
+                z: -1
+                focus: !rp.canReply
+                scroll: msgFlick
+                newestOnly: rp.convo.length > 0
+                parts: rp.convo.length ? rp.convo.map(m => (m.me ? "You" : m.who || "Someone") + ": " + Notifs.readable(String(m.text || "")))
+                    : rp.body.split(/\n+/).filter(t => t.trim())
             }
             ScrollFade { flickable: msgFlick }
             ScrollHint { flickable: msgFlick; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -10 } }

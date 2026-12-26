@@ -19,7 +19,8 @@ QtObject {
             Announce.say(Logic.sentence([i.app || "Notification", Notifs.titleForDisplay(i), Notifs.readable(Notifs.bodyForDisplay(i, false))]), { wait: Theme.settleMs });
     }
     readonly property var alert: Alerts.banner
-    onAlertChanged: if (alert) Announce.say(Logic.sentence([alert.title, alert.detail]), { key: "alert" })
+    property var told: ({})
+    onAlertChanged: if (alert && Logic.firstIn(told, alert.id + ":" + alert.level, Date.now())) Announce.say(Logic.sentence([alert.title, alert.detail]), { key: "alert" })
     readonly property var moment: Moments.now
     onMomentChanged: if (moment && moment.kind !== "hint") Announce.say(moment.spoken || [moment.label, moment.value].filter(Boolean).join(", "), { key: "moment-" + moment.kind, wait: Theme.settleMs })
     readonly property var card: Moments.cardObscured ? null : Moments.card

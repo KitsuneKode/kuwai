@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { GAP_MS, LONGEST, REPEAT_MS, allowed, due, drop, fresh, plain, push, readable, results, sentence, split, take } from "../../shell/services/announce.mjs";
+import { GAP_MS, LONGEST, NAG_MS, REPEAT_MS, allowed, due, drop, firstIn, fresh, plain, push, readable, results, sentence, split, take } from "../../shell/services/announce.mjs";
 
 const said = (state, now) => {
     const out = [];
@@ -88,4 +88,20 @@ test("only the named kind is dropped", () => {
     let s = push(push(fresh(), 0, { text: "a", key: "answer-1", wait: 50 }), 0, { text: "b", key: "toast", wait: 50 });
     expect(drop(s, "answer-").waiting.map(w => w.key)).toEqual(["toast"]);
     expect(drop(s).waiting).toEqual([]);
+});
+
+test("an alert that hovers around its limit is said once in five minutes, a worse one at once", () => {
+    const told = {};
+    expect(firstIn(told, "mem:warn", 1000)).toBe(true);
+    expect(firstIn(told, "mem:warn", 9000)).toBe(false);
+    expect(firstIn(told, "mem:crit", 9000)).toBe(true);
+    expect(firstIn(told, "mem:warn", 1000 + NAG_MS)).toBe(true);
+});
+
+test("what waits to be said again is still said when the text settles on the same words", () => {
+    let s = push(fresh(), 0, { key: "list", text: "1 notification" });
+    s = take(s, 0).state;
+    s = push(s, 500, { key: "list", text: "No notifications", wait: 200, again: true });
+    s = push(s, 600, { key: "list", text: "1 notification", wait: 200 });
+    expect(take(s, 900).text).toBe("1 notification");
 });
