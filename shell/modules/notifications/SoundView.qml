@@ -615,7 +615,7 @@ Item {
         readonly property Item muteControl: muteBtn
         readonly property var audio: node && node.audio ? node.audio : null
         // Where an app plays: the sink its links lead to.
-        PwNodeLinkTracker { id: links; node: view.shown && strip.routable && !Outputs.pinned ? strip.node : null }
+        PwNodeLinkTracker { id: links; node: view.shown && strip.routable && strip.node?.ready !== undefined ? strip.node : null }
         readonly property var target: {
             const g = (links.linkGroups || []).find(l => l.target && !l.target.isStream);
             return g ? g.target : null;
@@ -715,7 +715,7 @@ Item {
             Rectangle {
                 id: routeChip
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: strip.width - 6; height: Math.max(Theme.sp(18), routeLabel.implicitHeight + 2); radius: height / 2
+                width: strip.width - 6; height: Math.max(Theme.sp(24), routeLabel.implicitHeight + 2); radius: height / 2
                 color: strip.canRoute && routeArea.containsMouse ? Theme.pillHover : strip.canRoute ? Theme.pill : "transparent"
                 scale: strip.canRoute && routeArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -727,8 +727,8 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     // No link seen yet (it follows the default output): name that, not "—".
-                    text: strip.routable ? strip.outputName + (strip.canRoute ? " \u25BE" : "")
-                        : strip.caption === "Built-in Speakers" ? "Speakers" : OutputModel.short(strip.caption)
+                    readonly property string device: strip.routable ? strip.outputName : strip.caption
+                    text: (device === "Built-in Speakers" ? "Speakers" : OutputModel.short(device)) + (strip.canRoute ? " \u25BE" : "")
                     size: Theme.tFootnote
                     color: Theme.textTertiary
                 }
