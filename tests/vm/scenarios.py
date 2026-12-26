@@ -461,9 +461,13 @@ def update_cut(lab, facts):
     log_in(m)
     release(m, "v90.1.0", "good")
     m.ssh("sync")
-    m.ssh("cat > ~/.lab/cut.sh && chmod +x ~/.lab/cut.sh", stdin=b"#!/bin/sh\nuntil [ -e ~/.local/share/kuwai/.git/kuwai-update-pending ]; do :; done\necho PENDING\nsleep 20\n")
-    m.ssh("systemd-run --user --quiet --collect bash -lc 'set -a; eval \"$(systemctl --user show-environment | grep -E \"^(WAYLAND|HYPR|KUWAI|PATH)\")\"; set +a; ~/.local/bin/kuwai update-self'")
-    m.stream("~/.lab/cut.sh", "cut.log", cut_at="PENDING")
+    m.ssh("cat > ~/.lab/cut.sh", stdin=b"""kuwai update-self >~/.lab/update.log 2>&1 &
+until [ -e ~/.local/share/kuwai/.git/kuwai-update-pending ]; do kill -0 $! 2>/dev/null || { cat ~/.lab/update.log; exit 1; }; done
+echo PENDING
+sleep 20
+""")
+    m.stream(m.in_session("bash ~/.lab/cut.sh"), "cut.log", cut_at="PENDING")
+    expect(not m.running(), "the update ended before its files were written: " + (m.evidence / "cut.log").read_text()[-600:])
     m.start().wait_ssh()
     at_login(m, facts)
     log_in(m, facts)

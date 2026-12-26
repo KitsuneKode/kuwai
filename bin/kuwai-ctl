@@ -297,6 +297,14 @@ switch_to() {
     exec "$1/bin/kuwai-shell"
 }
 
+shell_stays() {
+    local pid
+    pid=$(systemctl --user show -p MainPID --value kuwai-shell.service 2>/dev/null)
+    [ -n "$pid" ] || return 0
+    sleep "${KUWAI_SHELL_SETTLE:-5}"
+    [ "$pid" != 0 ] && [ "$(systemctl --user show -p MainPID --value kuwai-shell.service 2>/dev/null)" = "$pid" ]
+}
+
 pin_release() {
     local tmp
     mkdir -p "$STATE_DIR" || return 1
@@ -335,7 +343,7 @@ finish_update() {
             "$STABLE/bin/kuwai-preview" off >/dev/null 2>&1 || rm -f -- "${XDG_RUNTIME_DIR}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}"
         fi
         KUWAI_ERRS_BEFORE=$(hyprctl configerrors 2>/dev/null)
-        if ! ( switch_to "$STABLE" ); then
+        if ! ( switch_to "$STABLE" ) || ! shell_stays; then
             unset KUWAI_ERRS_BEFORE
             rc=0
             restore_update "$prev" "$old_prev" "$target" || rc=$?
@@ -504,7 +512,7 @@ case ${1:-} in
                 "$STABLE/bin/kuwai-preview" off >/dev/null 2>&1 || rm -f -- "${XDG_RUNTIME_DIR}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}"
             fi
             KUWAI_ERRS_BEFORE=$(hyprctl configerrors 2>/dev/null)
-            if ! ( switch_to "$STABLE" ); then
+            if ! ( switch_to "$STABLE" ) || ! shell_stays; then
                 unset KUWAI_ERRS_BEFORE
                 echo "kuwai: the new shell didn't load; stable back to $(git -C "$STABLE" log --oneline -1 "$prev")" >&2
                 for w in $(pgrep -x bash); do

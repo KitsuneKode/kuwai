@@ -533,6 +533,22 @@ def test_signed_update_restarts_old_shell_when_new_shell_fails(tmp_path, release
     assert not git(stable, "status", "--porcelain")
 
 
+@pytest.mark.parametrize("dies", [True, False])
+def test_a_shell_that_starts_and_dies_again_is_rolled_back(tmp_path, dies):
+    env, dev, stable, a, b = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    state = Path(env["XDG_STATE_HOME"]) / "kuwai"
+    state.mkdir()
+    (state / "channel").write_text("stable\n")
+    env["KUWAI_SHELL_SETTLE"] = "0.1"
+    pid = f'$(git -C "{stable}" rev-parse HEAD | grep -q {b} && date +%N || echo 41)' if dies else "41"
+    (tmp_path / "stubs/systemctl").write_text(f'#!/bin/sh\ncase "$*" in *MainPID*) echo "{pid}" ;; esac\n')
+    r = ctl(env, "update-self", "--ref", "origin/main")
+    assert (r.returncode != 0) == dies, r.stdout + r.stderr
+    assert git(stable, "rev-parse", "HEAD") == (a if dies else b)
+    assert ("rolled back" in r.stderr) == dies
+
+
 def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_keys):
     env, dev, stable, a, _ = make_world(tmp_path)
     trust(env, release_keys)

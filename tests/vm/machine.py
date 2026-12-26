@@ -174,10 +174,13 @@ class Machine:
             raise LabError(f"exit {r.returncode}: {command[:200]}\n{(r.stdout + r.stderr)[-1500:]}")
         return r
 
+    def in_session(self, command):
+        return ("set -a; eval \"$(systemctl --user show-environment | grep -E '^(WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|KUWAI_ROOT|XDG_CURRENT_DESKTOP|PATH)=')\"; "
+                "set +a; export LANG=C.UTF-8; " + command)
+
     def session(self, command, **kw):
         """A command inside the graphical session: the environment the session's own services have."""
-        env = "set -a; eval \"$(systemctl --user show-environment | grep -E '^(WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|KUWAI_ROOT|XDG_CURRENT_DESKTOP|PATH)=')\"; set +a; export LANG=C.UTF-8; "
-        return self.ssh(env + command, **kw)
+        return self.ssh(self.in_session(command), **kw)
 
     def wait_ssh(self, patience=120, other_than=None):
         end = time.time() + patience
