@@ -14,6 +14,7 @@ import qs.config
 import qs.components
 import qs.services
 import "../../services/powerActions.mjs" as Actions
+import "../../services/lockPlate.mjs" as Plate
 import "greeterLook.mjs" as Look
 import "clockPalette.mjs" as ClockPalette
 import "lockFaces.mjs" as Faces
@@ -303,7 +304,15 @@ Item {
         onRejected: view.pendingPower = ""
     }
 
-    LockCorner { shown: view.shown(view.tCorner) }
+    LockCorner { id: corner; wallTone: cornerTone.tones[0] || 0; scrim: 1 - (1 - view.dimmed) * (1 - topGround.shade); shown: view.shown(view.tCorner) }
+    WallTone {
+        id: cornerTone
+        externalPixels: true
+        grid: topGround.sampledGrid
+        pixels: topGround.sampledPixels
+        source: wall.source
+        zones: [Plate.zoneOf(corner, view.width, view.height)]
+    }
 
     // A click anywhere asks (and puts the keyboard back in the field).
     TapHandler { onTapped: p => { if (!powerConfirm.visible && !power.contains(power.mapFromItem(view, p.position))) view.ask(); } }
