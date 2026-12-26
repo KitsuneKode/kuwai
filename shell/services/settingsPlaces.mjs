@@ -16,6 +16,7 @@ const panels = [
         { label: "Microphone", words: "microphone mic input volume mute gain level", asks: ["mic volume", "microphone"], go: ["controls", "sound"] },
     ] },
     { id: "@power", label: "Power menu", glyph: "power", places: [
+        { label: "Lock, sleep, restart, shut down", words: "power off turn shutdown shut down restart reboot sleep suspend log out sign lock", asks: ["shut down", "shutdown", "power off", "turn off", "restart", "reboot", "log out", "sign out"], go: ["power"] },
         { label: "Stop charging at 80%", words: "battery charge charging limit health care 80", asks: ["charge limit", "battery health", "stop charging"], go: ["power"] },
     ] },
     { id: "@theme", label: "Themes", glyph: "palette", places: [

@@ -157,6 +157,15 @@ press 0.985, the HUD: 180ms, 6px).
 critically damped (tabs, things that must land exactly), `springSlow` 0.24s
 bounce 0.12 (large surfaces, morphs). Exits are tweens one tier quicker.
 
+**A key never waits.** A panel opened or closed by a key uses `surfaceKeyIn`
+and `surfaceKeyOut`, without overshoot. Its content is there from the first
+frame, scaled to the island's width while the shape grows, so it can be read
+before the shape has settled. An empty box that fills later is a fault.
+
+**Press is the answer.** A slider moves and applies on the press, then follows
+the pointer. A drag that loses its pointer (a grab taken, the screen locked, Esc)
+goes back to where it began; only a release does something.
+
 **Curves** (`Theme.easeOut` 0.23,1,0.32,1 · `easeInOut` 0.77,0,0.175,1 ·
 `easeDrawer` 0.32,0.72,0,1). Never ease-in on UI. UI stays under 300ms:
 press 140, enter 200, exit 140, glide 150, reflow 200, HUD 180/150.
@@ -529,6 +538,7 @@ gallery on` (no keyboard taken), `off` to close.
 | `Button` | `primary` (the one thing to do; at most one per view), `secondary`, `danger` (destroys something; still asks), `quiet` (the third action: "Details", "Later"). Quiet with only a `glyph` is an icon button (`label` names it, shown as its tip; `busy` turns the glyph); a quiet `tone` colours its mark (a flag's orange) | Two primaries side by side; danger for "Cancel"; a hand-drawn round glyph button |
 | `Chip` | A state, a kind or a count next to a title ("Security", "AUR") | Making it clickable (use a Button) |
 | `ContextMenu` (+ `ContextMenuItem`, `ContextMenuCheckboxItem`, `ContextMenuLabel`, `ContextMenuSeparator`) | What a row offers, by right-click or Menu / Shift+F10 on the focused row (shadcn's anatomy). Show the key a row already answers to as `shortcut`; `variant: "destructive"` for what can't be taken back | The only way to reach an action (a menu repeats what the row or panel already offers); a menu on empty panel ground (right-click there goes back) |
+| `MenuCard` (+ `MenuHighlight`, `MenuRow`) | The one card, light, row and motion of every menu: `ContextMenu`, `ActionMenu` (a panel's actions, with search) and `TrayMenu` (an app's own menu) are drawn from these. `chosen` puts a check at the end of the choice in force | A menu with its own card, hover colour or timing |
 | `Notice` | Something to know inside a panel, in its tone: orange needs you, red broke, green done; one action at most | Stacking three; using it for a toast (that's Notifs) |
 | `AskAnswer` (+ `AskChip`, `HoldPill`) | Something asking for a yes: the command or file as a chip, Deny · Allow, the outcome in the same place (`services/approvals.mjs` decides the state and what is risky) | A sentence of plumbing for the question; Allow on a risky command as one click |
 | `HoldPill`, `CommitPill` | A commit by hold (the fill and its brighter leading edge; `settledText` says what happened in place) or by tap, arm and undo (`services/commit.mjs`) | A second press to confirm what a hold should; an undo without its draining line |
