@@ -207,7 +207,7 @@ def again(lab, facts):
     m.shutdown()
 
 
-LOGS = (r"/var/lib/kuwai/installer/(summary|progress|queue)", r"/home/ada/\.local/state/kuwai/(install\.log|installer/|update|migrations/log)")
+LOGS = (r"/var/lib/kuwai/installer/(summary|progress|queue)", r"/home/ada/\.local/state/kuwai/(install\.log|installer/|done/|update|migrations/log)")
 BOOT_IMAGE = (r"/boot/initramfs-linux(-fallback)?\.img",)
 CUTS = (
     ("before anything changed", r"Before anything changes", 0),

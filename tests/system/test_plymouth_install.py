@@ -133,6 +133,17 @@ def test_a_second_install_keeps_the_first_earlier_theme(tmp_path):
     assert (fake / "var/lib/kuwai/plymouth/previous-theme").read_text().strip() == "bgrt"
 
 
+def test_the_copy_plymouths_tool_leaves_goes_but_one_that_was_there_stays(tmp_path):
+    fake, stub, _ = fake_root(tmp_path)
+    left = fake / "etc/plymouth/plymouthd.confe"
+    stub.write_text(f"#!/bin/sh\necho old >{left}\n")
+    assert run(fake, stub=stub).returncode == 0
+    assert not left.exists()
+    left.write_text("mine\n")
+    assert run(fake, stub=stub).returncode == 0
+    assert left.exists()
+
+
 def test_links_in_the_theme_are_refused(tmp_path):
     copy = tmp_path / "repo"
     shutil.copytree(ROOT / "system/plymouth", copy / "system/plymouth")

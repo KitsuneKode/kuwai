@@ -46,6 +46,7 @@ receipt_add() {
 
 receipt_set() {
     [ "$KUWAI_DRY" = 1 ] && return 0
+    [ "$(receipt_field "$1" "$2" 3)" != "$3" ] || return 0
     local tmp
     tmp=$(mktemp "$RECEIPT_DIR/.receipt.XXXXXX")
     awk -F'\t' -v k="$1" -v v="$2" '!($1 == k && $2 == v)' "$RECEIPT" >"$tmp"

@@ -165,6 +165,15 @@ def test_bluetooth_starts_with_the_computer_unless_it_was_set_up_before(machine,
     assert "systemctl enable bluetooth.service" not in apply(fakes, tmp_path, *args).stdout
 
 
+def test_a_second_run_leaves_the_receipt_as_it_is(sysroot, fakes, tmp_path):
+    args = ("--root", sysroot, "--trust-clone", "--yes", "--no-greeter")
+    assert apply(fakes, tmp_path, *args).returncode == 0
+    first = receipt(sysroot)
+    assert sum(line[0] == "wrote" for line in first) > 1
+    assert apply(fakes, tmp_path, *args).returncode == 0
+    assert receipt(sysroot) == first
+
+
 def test_an_undo_before_the_login_screen_was_reached_still_finishes(sysroot, fakes, tmp_path):
     assert apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-greeter").returncode == 0
     with (sysroot / "var/lib/kuwai/installer/original/receipt").open("a") as f:

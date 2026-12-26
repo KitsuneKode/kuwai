@@ -61,7 +61,11 @@ set_theme() {
     local args=()
     [ "${2:-}" = rebuild ] && [ $REBUILD = 1 ] && args+=(-R)
     if [ -n "$SETTER" ]; then
-        act "$SETTER" "${args[@]}" "$1"
+        local left=1 rc=0
+        [ -e "${CONF}e" ] && left=0
+        act "$SETTER" "${args[@]}" "$1" || rc=$?
+        [ $left = 0 ] || act rm -f -- "${CONF}e"
+        return $rc
     else
         say "would run: plymouth-set-default-theme ${args[*]} $1   (not run: no plymouth-set-default-theme under ${ROOT:-/})"
     fi
