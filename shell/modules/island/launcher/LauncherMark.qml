@@ -31,7 +31,7 @@ Item {
     Loader {
         anchors.fill: parent
         active: lead.live
-        sourceComponent: lead.pictured ? picture : lead.art ? brand : lead.mark?.plain ? plate : tile
+        sourceComponent: lead.pictured ? picture : lead.art && lead.failed !== lead.art ? brand : lead.mark?.plain ? plate : tile
     }
     Component {
         id: picture
@@ -47,6 +47,7 @@ Item {
         Image {
             source: lead.art
             sourceSize: Qt.size(Math.round(lead.size * Theme.pixelRatio(this)), Math.round(lead.size * Theme.pixelRatio(this)))
+            onStatusChanged: if (status === Image.Error) lead.failed = lead.art
         }
     }
     Component {

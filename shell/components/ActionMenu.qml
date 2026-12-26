@@ -52,7 +52,9 @@ Item {
     readonly property bool lead: rows.some(r => !!r.glyph)
     property int sel: 0
     property bool byKeys: false
-    onRowsChanged: { sel = Menu.first(rows); list.positionViewAtBeginning(); }
+    property string at: ""
+    function put(i) { sel = i; at = (rows[Math.max(0, i)] || {}).text || ""; }
+    onRowsChanged: { put(Menu.first(rows)); list.positionViewAtBeginning(); }
 
     // Keys from whoever owns the keyboard. Returns true if handled.
     function key(event) {
@@ -78,7 +80,7 @@ Item {
     function go(i) {
         byKeys = true;
         mouse.from = null;
-        sel = i;
+        put(i);
         if (i === Menu.first(rows)) list.positionViewAtBeginning();
         else list.positionViewAtIndex(i, ListView.Contain);
     }
@@ -128,7 +130,7 @@ Item {
                 const i = list.indexAt(p.x - list.x, p.y - list.y + list.contentY);
                 if (p.y < list.y || !Menu.actionable(menu.rows[i])) return;
                 menu.byKeys = false;
-                menu.sel = i;
+                menu.put(i);
             }
         }
 
@@ -178,6 +180,6 @@ Item {
             }
         }
         ScrollFade { flickable: list }
-        Spoken { live: menu.open && menu.byKeys; text: menu.sel >= 0 && menu.rows[menu.sel] ? menu.rows[menu.sel].text : "" }
+        Spoken { live: menu.open && menu.byKeys; text: menu.at }
     }
 }
