@@ -176,7 +176,13 @@ def step_start(tree, env):
     tool = tree / "bin/kuwai-sandbox-session"
     if not tool.exists():
         return say(None, "start", "skipped, this commit has no test desktop", time.monotonic() - t)
+    memory = os.environ.get("XDG_RUNTIME_DIR") or ""
+    with tempfile.TemporaryDirectory(prefix="kg.", dir=memory if os.access(memory, os.W_OK) else None) as cache:
+        first_start(tree, dict(env, XDG_CACHE_HOME=cache), tool, t)
 
+
+def first_start(tree, env, tool, t):
+    """A first start saves some 750 compiled files and waits for each: in memory, not on a busy disk."""
     def ask(*args, wait=90):
         out = run([sys.executable, str(tool), *args], tree, wait, env)[1]
         try:
