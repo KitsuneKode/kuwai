@@ -27,8 +27,7 @@ is listed here.
 ### Quicker and calmer
 - A panel opened with a key can be read about a third sooner. Its content grows with the
   island. It used to come after it.
-- Confirming **Sleep**, **Restart** or **Shut Down** while an agent or an update is working
-  does it. The button did nothing before, and the question didn't say why it asked.
+- The question before **Sleep** says when an agent is working and would be interrupted.
 - Sliders answer the press. They used to wait for the release.
 - A row or card you are swiping goes back if the drag is interrupted, and Escape lets go of it.
 - Every menu looks and moves the same. A check marks the choice in force.
