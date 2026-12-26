@@ -115,9 +115,14 @@ Singleton {
         const from = Date.now() - 86400000, to = Date.now() + 60 * 86400000;
         const out = [];
         let ev = null;
-        const series = [], replacements = new Map();
+        const series = new Map(), replacements = new Map();
         function collect(e) {
-            if (!e.uid || !e.original) { series.push(e); return; }
+            if (!e.uid || !e.original) {
+                const id = e.uid || e;
+                const master = series.get(id);
+                if (!master || e.sequence >= master.sequence) series.set(id, e);
+                return;
+            }
             if (!e.cancelled && !e.start) return;
             if (!replacements.has(e.uid)) replacements.set(e.uid, new Map());
             const byTime = replacements.get(e.uid);
@@ -125,11 +130,13 @@ Singleton {
             if (!old || e.sequence >= old.sequence) byTime.set(e.original.ms, e);
         }
         function finishFeed() {
-            for (const e of series) {
+            for (const e of series.values()) {
                 const changes = replacements.get(e.uid);
                 if (changes) {
                     for (const change of changes.values()) {
                         if (e.private) change.private = true;
+                        if (e.cancelled && e.sequence >= change.sequence) change.cancelled = true;
+                        if (change.future && change.cancelled) e.stop = Math.min(e.stop || Infinity, change.original.ms);
                     }
                 }
                 expand(e, from, to, out, changes);
@@ -137,11 +144,11 @@ Singleton {
             for (const changes of replacements.values()) {
                 for (const e of changes.values()) expand(e, from, to, out, null);
             }
-            series.length = 0;
+            series.clear();
             replacements.clear();
         }
         for (const raw of lines) {
-            if (raw === "X-RICE-END-OF-FILE") { finishFeed(); ev = null; continue; }
+            if (raw === "X-RICE-END-OF-FILE" || raw === "END:VCALENDAR") { finishFeed(); ev = null; continue; }
             if (raw === "BEGIN:VEVENT") { ev = { exdates: [], sequence: 0 }; continue; }
             if (raw === "END:VEVENT") { if (ev) collect(ev); ev = null; continue; }
             if (!ev) continue;
@@ -150,7 +157,10 @@ Singleton {
             const head = raw.slice(0, c), value = raw.slice(c + 1);
             const name = head.split(";")[0].toUpperCase();
             if (name === "UID") ev.uid = value.trim();
-            else if (name === "RECURRENCE-ID") ev.original = parseTime(value);
+            else if (name === "RECURRENCE-ID") {
+                ev.original = parseTime(value);
+                ev.future = /;RANGE=THISANDFUTURE(?:;|$)/i.test(head);
+            }
             else if (name === "SEQUENCE" && Number.isInteger(+value) && +value >= 0) ev.sequence = +value;
             else if (name === "SUMMARY") ev.title = icsText(value);
             else if (name === "LOCATION") ev.location = icsText(value);
@@ -171,7 +181,7 @@ Singleton {
             const dur = e.end ? Math.max(0, e.end.ms - e.start.ms) : (e.start.allDay ? 86400000 : 3600000);
             const call = MeetingLogic.callLink([e.location, e.links, e.title].join(" "));
             const push = s => {
-                if (s + dur < lo || s > hi || e.exdates.indexOf(s) >= 0 || (changes && changes.has(s))) return;
+                if (s + dur < lo || s > hi || s >= e.stop || e.exdates.indexOf(s) >= 0 || (changes && changes.has(s))) return;
                 into.push({ start: s, end: s + dur, title: e.title || "(No title)", location: e.location || "", allDay: e.start.allDay, private: !!e.private, call: call });
             };
             if (!e.rrule) { push(e.start.ms); return; }

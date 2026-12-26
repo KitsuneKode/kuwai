@@ -35,3 +35,10 @@ test("a moved private event stays private even if its replacement omits CLASS", 
     const events = parse(moved + series.replace("SUMMARY", "CLASS:PRIVATE\nSUMMARY"));
     expect(events.every(event => event.private)).toBe(true);
 });
+test("a later cancellation of the series retires earlier moved instances", () => {
+    const cancelled = event("STATUS:CANCELLED\nSEQUENCE:3");
+    expect(titles(series + moved + cancelled)).toEqual([]);
+    expect(titles(cancelled + series + moved)).toEqual([]);
+    expect(titles(series + removed + "END:VCALENDAR\nBEGIN:VCALENDAR\n" + series)).toHaveLength(3);
+    expect(titles(series + removed.replace("RECURRENCE-ID:", "RECURRENCE-ID;RANGE=THISANDFUTURE:"))).toEqual([]);
+});
