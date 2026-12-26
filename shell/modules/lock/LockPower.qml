@@ -92,7 +92,7 @@ Item {
     }
     Connections {
         target: PowerActions
-        function onNoticeChanged() { if (power.open && PowerActions.notice !== "") power.Accessible.announce(PowerActions.notice); }
+        function onNoticeChanged() { if (power.open && PowerActions.notice !== "") Announce.say(PowerActions.notice, { key: "power", lock: true }); }
     }
     Accessible.role: Accessible.Grouping
     Accessible.name: "Power"

@@ -141,6 +141,7 @@ Item {
     Connections { target: view.lock; ignoreUnknownSignals: true; function onSecureChanged() { if (view.lock.secure) view.enter(); } }
     Timer { id: enterWait; interval: Theme.lockClaimMs / 4; running: !view.preview; onTriggered: view.enter() }
     Component.onCompleted: {
+        if (!preview) Announce.attach(view);
         if (view.lock.password !== "") { asking = true; settle.restart(); }
         if (!preview && view.lock.secure === true) Qt.callLater(view.enter);
     }
@@ -306,6 +307,7 @@ Item {
     Keys.onPressed: e => { Idle.restTouched(); if (view.key(e)) e.accepted = true; }
     Accessible.role: Accessible.Pane
     Accessible.name: "Locked"
+    Component.onDestruction: Announce.detach(view)
     Accessible.onPressAction: view.ask()
     // The pointer moving counts as someone there (it doesn't open the pill).
     HoverHandler { onPointChanged: view.stir() }

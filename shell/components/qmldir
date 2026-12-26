@@ -1,5 +1,6 @@
 module qs.components
 ActionMenu 1.0 ActionMenu.qml
+singleton Announce 1.0 Announce.qml
 ArtImage 1.0 ArtImage.qml
 Avatar 1.0 Avatar.qml
 BatteryBolt 1.0 BatteryBolt.qml
@@ -70,6 +71,7 @@ Skeleton 1.0 Skeleton.qml
 SkeletonRows 1.0 SkeletonRows.qml
 Slider 1.0 Slider.qml
 SliderKeys 1.0 SliderKeys.qml
+Spoken 1.0 Spoken.qml
 Spring 1.0 Spring.qml
 SpringCaret 1.0 SpringCaret.qml
 SquirclePill 1.0 SquirclePill.qml

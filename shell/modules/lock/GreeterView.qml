@@ -12,6 +12,7 @@ import QtQuick
 import Quickshell
 import qs.config
 import qs.components
+import qs.services
 import "../../services/powerActions.mjs" as Actions
 import "greeterLook.mjs" as Look
 import "clockPalette.mjs" as ClockPalette
@@ -121,6 +122,7 @@ Item {
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
     }
         Component.onCompleted: {
+        Announce.attach(view);
         if (preview) { tWall = tClock = tHint = tPower = tCorner = 1; }
         else intro.start();
         if (view.lock.password !== "" || view.lock.error !== "" || view.lock.checking) {
@@ -307,6 +309,7 @@ Item {
     // Keys a control Tab reached doesn't use: Esc or typing goes back to the field.
     Keys.onPressed: e => { view.wake(); if (entry.routeKey(e)) e.accepted = true; }
     Accessible.role: Accessible.Pane
+    Component.onDestruction: Announce.detach(view)
     Accessible.name: "Log in as " + view.lock.name
     Accessible.onPressAction: view.ask()
 

@@ -1,4 +1,5 @@
 module qs.modules
+Announcer 1.0 Announcer.qml
 Blank 1.0 Blank.qml
 Gallery 1.0 Gallery.qml
 SettingsPreview 1.0 SettingsPreview.qml

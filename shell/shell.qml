@@ -151,6 +151,7 @@ ShellRoot {
     }
     Osd {}
     Popups {}
+    Announcer {}
     Center {}
     ClipboardPanel {}
     NotesPanel {}
