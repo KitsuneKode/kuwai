@@ -19,8 +19,8 @@ Item {
 
     PwNodePeakMonitor {
         id: monitor
-        node: m.node
-        enabled: m.active && m.node !== null
+        node: m.node && m.node.ready !== undefined ? m.node : null
+        enabled: m.active && node !== null
     }
 
     // Peaks are linear amplitude; show them on a dB scale (-60..0 dB).
