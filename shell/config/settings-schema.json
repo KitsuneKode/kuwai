@@ -2858,6 +2858,14 @@
       "words": "nvidia gpu sleep d3 power down dgpu battery"
     },
     {
+      "page": "power",
+      "label": "What starts by itself",
+      "detail": "Services you added, what each uses, and a switch",
+      "group": "Starts when you log in",
+      "words": "startup autostart start login log in boot services background memory ram ollama voxtype easyeffects",
+      "asks": ["what starts when I log in", "use less memory after login"]
+    },
+    {
       "page": "account",
       "label": "Your picture",
       "detail": "On the login screen, the lock screen and in apps that ask",

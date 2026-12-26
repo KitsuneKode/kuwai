@@ -31,6 +31,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai gpu [auto|nvidia|igpu|intel]   renderer for the next login (Docked · Balanced · Battery)
   kuwai gpu sync [stock|workaround|report|cancel|reset]  compare hybrid GPU sync for one login
   kuwai ssh-agent [gcr|bitwarden|1password|none]  which agent ssh and git use (SSH_AUTH_SOCK)
+  kuwai startup [off|on NAME]     what starts when you log in, what it uses, and a switch for each
   kuwai slow                      why this computer is slow: the likeliest cause, and the last slow moments
   kuwai reader [on|off|toggle]    the screen reader (Orca), now and at every login
   kuwai skills                    the skills of your coding agents, as JSON (in the launcher: skill review)
@@ -989,6 +990,7 @@ case ${1:-info} in
         if [ "$#" -eq 1 ]; then exec "$HERE/kuwai-ctl" center sound; fi
         exec "$HERE/kuwai-ctl" "$@" ;;
     perf) shift; exec "$HERE/kuwai-perf" "$@" ;;
+    startup) shift; exec "$HERE/kuwai-startup" "$@" ;;
     slow) shift; exec "$HERE/kuwai-slow" "$@" ;;
     reader|orca) shift; exec "$HERE/kuwai-reader" "$@" ;;
     skills) shift; exec "$HERE/kuwai-skills" "$@" ;;

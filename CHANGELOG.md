@@ -37,6 +37,12 @@ is listed here.
 - The sound button in Controls opens the list of outputs. It used to switch to the next one.
 - The assistant's buttons grow with **Text size**.
 
+### See what starts when you log in
+- **Settings → Power → Starts when you log in** and `kuwai startup` list the services you
+  added, what each uses, and a switch for each. A change counts from your next login.
+- The System panel shows the memory Linux only keeps ready as its own part. Before, it was
+  counted under "the kernel, drivers and the system's services".
+
 ## 0.5.0 — 2026-12-26
 
 ### One lock screen, one login, one screensaver

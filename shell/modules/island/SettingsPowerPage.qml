@@ -295,4 +295,5 @@ Column {
             }
         }
     }
+    SettingsStartupGroup {}
 }

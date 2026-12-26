@@ -31,7 +31,7 @@ Singleton {
         { id: "dictation", keys: "dictation voice typing speech dictate microphone mic warm listen queue takes live words preedit cleanup tidy offline studio learning corrections vocabulary restart voxtype shuush meetings calls transcript", label: "Dictation & Meetings", glyph: "microphone" },
         { id: "time", keys: "clock time date 24-hour seconds reminders alarms wake notes pomodoro focus timer breaks bedtime wellbeing", label: "Time & Alarms", glyph: "alarm", group: "System" },
         { id: "motion", keys: "accessibility reduce motion animation contrast transparency text size larger bigger seeing", label: "Accessibility", glyph: "person-arms-spread" },
-        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine performance mode profile balanced saver fn+q docked gpu graphics nvidia intel gaming game lid", label: "Power & Idle", glyph: "power" },
+        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine performance mode profile balanced saver fn+q docked gpu graphics nvidia intel gaming game lid startup autostart start login memory", label: "Power & Idle", glyph: "power" },
         { id: "updates", keys: "software update aur flatpak check packages", label: "Software Update", glyph: "arrow-circle-up" },
         { id: "about", keys: "about restart version shell hardware cpu processor gpu graphics nvidia gsp displays ddc backup backups snapshot restore machine profile export import reset settings secrets keys ssh security privacy suite apps install luciole file manager efibootmgr hyprsunset reaper shiori kura shuush palettes colours web app webapp webapps pwa site sites doctor diagnostics health check", label: "About", glyph: "info" }
     ]

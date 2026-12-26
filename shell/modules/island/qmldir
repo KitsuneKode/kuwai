@@ -141,6 +141,7 @@ SettingsPanel 1.0 SettingsPanel.qml
 SettingsPointerPage 1.0 SettingsPointerPage.qml
 SettingsPowerPage 1.0 SettingsPowerPage.qml
 SettingsSaverPage 1.0 SettingsSaverPage.qml
+SettingsStartupGroup 1.0 SettingsStartupGroup.qml
 SettingsTimePage 1.0 SettingsTimePage.qml
 SettingsVersionGroup 1.0 SettingsVersionGroup.qml
 ShortcutMark 1.0 ShortcutMark.qml

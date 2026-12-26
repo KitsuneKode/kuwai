@@ -33,6 +33,12 @@ kuwai looks four times in about five seconds, so one short peak is never blamed 
 
 Under it are the last slow moments, with their cause. They come from the times you asked, from long memory shortages and from half a minute of heat. kuwai notices the last two with readings it takes anyway, so nothing extra runs in the background. The list stays on this computer and keeps the newest 20.
 
+## Too much memory is in use after logging in
+
+Open **Settings → Power** and scroll to **Starts when you log in**, or type `kuwai startup`. It lists the services you added, what each uses now, and a switch. A switch counts from your next login: nothing is stopped now, and you can turn it back on the same way.
+
+In the System panel, **Kept ready** is memory nothing uses. Linux holds it back for sudden needs, and most tools, `free` and btop included, count it as in use.
+
 ## The password prompt, clipboard and island all misbehave
 
 ```sh
