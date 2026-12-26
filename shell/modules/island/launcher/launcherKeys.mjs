@@ -8,6 +8,14 @@ export const NUMBERS = 9;
 export const HISTORY = 20;
 const ALIAS_MAX = 24;
 
+/** @param {any} row @returns {string} */
+export function shareableFile(row) {
+    const path = row?.kind === "file" && row.dir === false ? row.path
+        : row?.kind === "kura" && row.onDisk && row.hit?.onDisk && !["folder", "directory"].includes(row.hit.kind) ? row.hit.path : "";
+    if (typeof path !== "string" || !path.startsWith("/") || /[\x00-\x1f\x7f]/.test(path)) return "";
+    return path.slice(1).split("/").every(part => part && !part.startsWith(".")) ? path : "";
+}
+
 /** @param {any} r @returns {string} */
 export function targetOf(r) {
     if (!r) return "";

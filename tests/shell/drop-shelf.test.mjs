@@ -123,7 +123,7 @@ test("plain text cannot turn into a request for a local file", () => {
 });
 
 test("trust, consent and a complete byte stream come before success", () => {
-  for (const path of ["loading trust scan ask receiving done", "loading trust scan allow sending done",
+  for (const path of ["loading trust trust scan ask receiving done", "loading trust scan ask receiving done", "loading trust scan allow sending done",
     "loading trust pair verify waiting pin waiting sending done", "loading trust scan ask refused"]) {
     const stages = path.split(" ");
     for (let i = 1; i < stages.length; i++) expect(phoneStep(stages[i-1], stages[i])).toBe(true);

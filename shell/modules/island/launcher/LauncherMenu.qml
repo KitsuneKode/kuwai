@@ -52,6 +52,11 @@ ContextMenu {
     }
     ContextMenuItem { visible: rowMenu.vault; text: "Copy username"; shortcut: "Alt+↵"; onTriggered: rowMenu.host.runVault(rowMenu.what, false, true) }
     ContextMenuItem { visible: rowMenu.vault; text: "Copy code"; shortcut: "Ctrl+↵"; onTriggered: rowMenu.host.runVault(rowMenu.what, true, false) }
+    ContextMenuItem {
+        visible: !!LK.shareableFile(rowMenu.what) && !Saver.sessionAway && !Notifs.sharing && Clipboard.recSince <= 0
+        text: "Send to phone…"
+        onTriggered: rowMenu.host.offerFile(rowMenu.what)
+    }
     ContextMenuItem { visible: rowMenu.file; text: "Open enclosing folder"; glyph: "\u{f024b}"; shortcut: "Ctrl+↵"; onTriggered: rowMenu.host.fileFolder(rowMenu.what) }
     ContextMenuItem { visible: !!rowMenu.app; text: "Open another window"; glyph: "\u{f05af}"; shortcut: "Ctrl+↵"; onTriggered: rowMenu.host.hands.another(rowMenu.subject) }
     ContextMenuItem { visible: !!rowMenu.app; text: "Open in an empty workspace"; glyph: "\u{f0570}"; shortcut: "Ctrl+0"; onTriggered: rowMenu.host.hands.inWorkspace(rowMenu.subject, 0) }

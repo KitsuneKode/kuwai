@@ -17,7 +17,7 @@ What has shipped is in the [changelog](../CHANGELOG.md). This page is what comes
 
 ## Not planned
 
-- **AirDrop.** Apple doesn't let Linux take part. [Sending files to a phone](manual/sharing.md) uses LocalSend or the phone's browser.
+- **AirDrop.** Linux implementations remain experimental and can interrupt Wi-Fi. [Sending files to a phone](manual/sharing.md) uses LocalSend or the phone's browser.
 - **Other compositors.** kuwai is built on Hyprland's own features.
 - **An account, telemetry or a paid edition.**
 

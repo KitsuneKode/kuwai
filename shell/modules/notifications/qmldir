@@ -18,3 +18,4 @@ ShortcutSheet 1.0 ShortcutSheet.qml
 SoundView 1.0 SoundView.qml
 TodayRow 1.0 TodayRow.qml
 WifiList 1.0 WifiList.qml
+WifiSharing 1.0 WifiSharing.qml

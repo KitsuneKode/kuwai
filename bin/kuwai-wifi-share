@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+"""Share the current personal network or manage a private, volatile NetworkManager AP."""
+import base64
+import fcntl
+import json
+import os
+import pwd
+import secrets
+import subprocess
+import sys
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+if __name__ == "__main__":
+    os.environ.pop("G_DBUS_DEBUG", None)
+
+try:
+    from gi.repository import Gio, GLib
+except ImportError:
+    Gio = GLib = None
+
+NM = "org.freedesktop.NetworkManager"
+ROOT = "/org/freedesktop/NetworkManager"
+DEVICE = NM + ".Device"
+WIRELESS = DEVICE + ".Wireless"
+ACTIVE = NM + ".Connection.Active"
+PROFILE = NM + ".Settings.Connection"
+AP = NM + ".AccessPoint"
+WIFI = "802-11-wireless"
+SECURITY = WIFI + "-security"
+MARKER = "org.kuwai.hotspot"
+AP_RSN_CCMP = 64 | 32 | 8
+UNSAVED_VOLATILE = 1 | 4
+DISCONNECTED, ACTIVATED = 30, 100
+INFRA_MODE, AP_MODE = 2, 3
+ACTIVE_STATE = 2
+SHARE_PERMISSIONS = ("network-control", "settings.modify.own", "wifi.share.protected")
+
+
+class NetworkManager:
+    def __init__(self):
+        self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        self.owner = "org.freedesktop.DBus"
+        self.owner, = self.call("/org/freedesktop/DBus", self.owner, "GetNameOwner", "(s)", NM)
+
+    def call(self, path, interface, method, signature="()", *values):
+        return self.bus.call_sync(
+            self.owner, path, interface, method, GLib.Variant(signature, values), None,
+            Gio.DBusCallFlags.NO_AUTO_START, 15000 if method == "AddAndActivateConnection2" else 4000, None
+        ).unpack()
+
+    def objects(self):
+        return self.call("/org/freedesktop", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")[0]
+
+    def deactivate(self, active):
+        self.call(ROOT, NM, "DeactivateConnection", "(o)", active)
+
+
+@dataclass(frozen=True)
+class Network:
+    device: str
+    active: str
+    profile: str
+    uuid: str
+    ap: str
+    ssid: str
+    auth: str
+    hidden: bool
+    ours: bool
+    band: str = field(compare=False)
+    signal: int = field(compare=False)
+
+
+@dataclass
+class Status:
+    network: Network | None = None
+    hotspot: str = "unavailable"
+    adapter: tuple = ()
+
+    def result(self, code="ok", **extra):
+        n = self.network
+        return dict(ok=code == "ok", code=code, ssid=n.ssid if n else "",
+                    canShare=bool(n and n.auth), hotspot=self.hotspot, band=n.band if n else "",
+                    signal=n.signal if n else 0, **extra)
+
+
+def permission():
+    return ["user:" + pwd.getpwuid(os.getuid()).pw_name + ":"]
+
+
+def hotspot_ssid(uid):
+    return "Kuwai-" + uid[:6].upper()
+
+
+def profile(uid, interface):
+    v = GLib.Variant
+    name = hotspot_ssid(uid)
+    return {
+        "connection": {"type": v("s", WIFI), "uuid": v("s", uid), "id": v("s", name),
+                       "interface-name": v("s", interface), "autoconnect": v("b", False),
+                       "permissions": v("as", permission())},
+        "user": {"data": v("a{ss}", {MARKER: uid})},
+        WIFI: {"mode": v("s", "ap"), "ssid": v("ay", name.encode())},
+        SECURITY: {"key-mgmt": v("s", "wpa-psk"), "proto": v("as", ["rsn"]),
+                   "pairwise": v("as", ["ccmp"]), "group": v("as", ["ccmp"]),
+                   "psk": v("s", secrets.token_urlsafe(24))},
+        "ipv4": {"method": v("s", "shared"), "never-default": v("b", True)},
+        "ipv6": {"method": v("s", "disabled")},
+    }
+
+
+def owned(settings, flags, uid, interface, ssid):
+    c = settings["connection"]
+    security = settings.get(SECURITY, {})
+    return (flags & UNSAVED_VOLATILE == UNSAVED_VOLATILE
+            and settings.get("user", {}).get("data", {}).get(MARKER) == uid
+            and c.get("permissions") == permission() and c.get("autoconnect") is False
+            and c.get("interface-name") == interface and c.get("id") == ssid == hotspot_ssid(uid)
+            and settings.get("ipv4", {}).get("method") == "shared"
+            and security.get("key-mgmt") == "wpa-psk" and security.get("proto") == ["rsn"])
+
+
+def band(mhz):
+    if 2400 <= mhz < 2500:
+        return "2.4 GHz"
+    if 4900 <= mhz < 5925:
+        return "5 GHz"
+    if 5925 <= mhz <= 7125:
+        return "6 GHz"
+    return ""
+
+
+def network(nm, objects, path):
+    device = objects[path][DEVICE]
+    wireless = objects[path][WIRELESS]
+    active = device["ActiveConnection"]
+    ac = objects.get(active, {}).get(ACTIVE, {})
+    if (active not in objects[ROOT][NM]["ActiveConnections"]
+            or device["State"] != ACTIVATED or ac.get("State") != ACTIVE_STATE
+            or ac.get("Type") != WIFI or ac["Devices"] != [path]):
+        return None
+    profile_path, uid = ac["Connection"], ac["Uuid"]
+    settings, = nm.call(profile_path, PROFILE, "GetSettings")
+    c, wifi = settings["connection"], settings[WIFI]
+    if c.get("uuid") != uid or c.get("type") != WIFI:
+        return None
+    raw = bytes(wifi["ssid"])
+    try:
+        ssid = raw.decode()
+    except UnicodeError:
+        return None
+    if not 1 <= len(raw) <= 32 or not ssid.isprintable():
+        return None
+    ap_path = wireless["ActiveAccessPoint"]
+    ap = objects.get(ap_path, {}).get(AP, {})
+    mode = wifi.get("mode", "infrastructure")
+    ours = mode == "ap" and wireless["Mode"] == AP_MODE
+    if ours:
+        flags = objects[profile_path][PROFILE]["Flags"]
+        if not owned(settings, flags, uid, device["Interface"], ssid):
+            return None
+    elif mode != "infrastructure" or wireless["Mode"] != INFRA_MODE or not ap:
+        return None
+    if ap and bytes(ap["Ssid"]) != raw:
+        return None
+    key = settings.get(SECURITY, {}).get("key-mgmt")
+    auth = {"wpa-psk": "WPA", "sae": "SAE"}.get(key, "")
+    return Network(path, active, profile_path, uid, ap_path, ssid, auth, wifi.get("hidden", False),
+                   ours, band(ap.get("Frequency", 0)), 0 if ours else min(100, ap["Strength"]))
+
+
+def radio(interface):
+    try:
+        return (Path("/sys/class/net") / interface / "phy80211").resolve(strict=True)
+    except OSError:
+        return None
+
+
+def wifi_paths(objects):
+    return [p for p in objects[ROOT][NM]["Devices"] if WIRELESS in objects[p]]
+
+
+def adapter_status(objects):
+    manager = objects[ROOT][NM]
+    primary = manager["PrimaryConnection"]
+    uplink = objects.get(primary, {}).get(ACTIVE, {})
+    status = Status()
+    if not (manager["WirelessEnabled"] and primary in manager["ActiveConnections"]
+            and uplink.get("State") == ACTIVE_STATE
+            and uplink.get("Default") and uplink.get("Devices")):
+        return status
+    paths = wifi_paths(objects)
+    used = {p for a in manager["ActiveConnections"] for p in objects[a][ACTIVE]["Devices"]}
+    radios = {p: radio(objects[p][DEVICE]["Interface"]) for p in paths}
+    for path in paths:
+        dev, wifi = objects[path][DEVICE], objects[path][WIRELESS]
+        if not dev["Managed"] or wifi["WirelessCapabilities"] & AP_RSN_CCMP != AP_RSN_CCMP:
+            continue
+        if (path in used or dev["State"] != DISCONNECTED or dev["ActiveConnection"] != "/"
+                or wifi["ActiveAccessPoint"] != "/" or wifi["Mode"] not in (0, INFRA_MODE)
+                or None in radios.values() or list(radios.values()).count(radios[path]) != 1):
+            status.hotspot = "busy"
+            continue
+        return Status(None, "ready", (path, dev["Interface"], radios[path], primary))
+    return status
+
+
+def inspect(nm):
+    objects = nm.objects()
+    paths = wifi_paths(objects)
+    clients = []
+    for path in sorted(paths, key=lambda p: objects[p][WIRELESS]["Mode"] != AP_MODE):
+        n = network(nm, objects, path)
+        if n and n.ours:
+            return Status(n, "active")
+        if n:
+            clients.append(n)
+    status = adapter_status(objects)
+    primary = objects[ROOT][NM]["PrimaryConnection"]
+    status.network = clients[0] if len(clients) == 1 else next((n for n in clients if n.active == primary), None)
+    return status
+
+
+def escape(value):
+    return "".join(("\\" if ch in '\\;,:"' else "") + ch for ch in value)
+
+
+def applied_version(nm, n):
+    settings, version = nm.call(n.device, DEVICE, "GetAppliedConnection", "(u)", 0)
+    wifi = settings.get(WIFI, {})
+    key = settings.get(SECURITY, {}).get("key-mgmt")
+    if (settings.get("connection", {}).get("uuid") == n.uuid
+            and bytes(wifi.get("ssid", [])) == n.ssid.encode()
+            and wifi.get("mode", "infrastructure") == ("ap" if n.ours else "infrastructure")
+            and key == ("sae" if n.auth == "SAE" else "wpa-psk")):
+        return version
+    return None
+
+
+def qr(nm, status, expected):
+    n = status.network
+    if not n:
+        return status.result("disconnected")
+    if expected is not None and expected != n.ssid:
+        return status.result("changed")
+    if not n.auth:
+        return status.result("unsupported")
+    version = applied_version(nm, n)
+    if version is None or inspect(nm).network != n:
+        return status.result("changed")
+    try:
+        values, = nm.call(n.profile, PROFILE, "GetSecrets", "(s)", SECURITY)
+        password = values[SECURITY]["psk"]
+        if not password or not password.isprintable():
+            return status.result("secret")
+    except Exception:
+        return status.result("secret")
+    if inspect(nm).network != n:
+        return status.result("changed")
+    hidden = "H:true;" if n.hidden else ""
+    payload = f"WIFI:T:{n.auth};S:{escape(n.ssid)};P:{escape(password)};{hidden};"
+    try:
+        png = subprocess.run(["/usr/bin/qrencode", "-t", "PNG", "-o", "-", "-s", "6"],
+                             input=payload.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             env={}, check=True, timeout=4).stdout
+    except (OSError, subprocess.SubprocessError):
+        return status.result("encoder")
+    if not png.startswith(b"\x89PNG\r\n\x1a\n"):
+        return status.result("encoder")
+    current = inspect(nm)
+    if current.network != n or applied_version(nm, n) != version:
+        return current.result("changed")
+    return current.result(png=base64.b64encode(png).decode())
+
+
+def deactivate(nm, active, settings):
+    nm.deactivate(active)
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        objects = nm.objects()
+        if active not in objects and settings not in objects:
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def start(nm, status):
+    if status.hotspot != "ready":
+        return status.result("busy" if status.hotspot == "active" else status.hotspot)
+    path, interface, _, primary = status.adapter
+    permissions, = nm.call(ROOT, NM, "GetPermissions")
+    if any(permissions.get(NM + "." + key) != "yes" for key in SHARE_PERMISSIONS):
+        return status.result("unavailable")
+    uid = str(uuid.uuid4())
+    config = profile(uid, interface)
+    current = adapter_status(nm.objects())
+    if current.adapter != status.adapter:
+        return current.result("changed")
+    device, = nm.call(path, "org.freedesktop.DBus.Properties", "GetAll", "(s)", DEVICE)
+    if (not device["Managed"] or device["Interface"] != interface
+            or device["State"] != DISCONNECTED or device["ActiveConnection"] != "/"):
+        return Status(hotspot="busy").result("changed")
+    try:
+        settings, active, _ = nm.call(ROOT, NM, "AddAndActivateConnection2", "(a{sa{sv}}ooa{sv})",
+                                      config, path, "/", {"persist": GLib.Variant("s", "volatile")})
+        deadline = time.monotonic() + 12
+        while time.monotonic() < deadline:
+            objects = nm.objects()
+            ac = objects.get(active, {}).get(ACTIVE, {})
+            uplink = objects.get(primary, {}).get(ACTIVE, {})
+            if (ac.get("Uuid") != uid or ac["Connection"] != settings or ac["State"] > ACTIVE_STATE
+                    or objects[ROOT][NM]["PrimaryConnection"] != primary
+                    or uplink.get("State") != ACTIVE_STATE or not uplink.get("Default")):
+                break
+            if ac["State"] == ACTIVE_STATE:
+                current = inspect(nm)
+                n = current.network
+                if n and n.ours and (n.device, n.active, n.uuid) == (path, active, uid):
+                    return current.result()
+                break
+            time.sleep(0.25)
+    except Exception:
+        pass
+    try:
+        for candidate, item in nm.objects().items():
+            ac = item.get(ACTIVE, {})
+            if ac.get("Uuid") == uid and ac.get("Devices") == [path] and ac.get("Type") == WIFI:
+                if not deactivate(nm, candidate, ac["Connection"]):
+                    return Status().result("stop_failed")
+    except Exception:
+        return Status().result("stop_failed")
+    return Status().result("start_failed")
+
+
+def stop(nm, status):
+    n = status.network
+    if not n or not n.ours:
+        return status.result("inactive")
+    current = inspect(nm)
+    if current.network != n:
+        return current.result("changed")
+    try:
+        if deactivate(nm, n.active, n.profile):
+            return inspect(nm).result()
+    except Exception:
+        pass
+    return Status().result("stop_failed")
+
+
+def run(args):
+    if args == ["qr"] or len(args) == 2 and args[0] == "qr":
+        nm = NetworkManager()
+        return qr(nm, inspect(nm), args[1] if len(args) == 2 else None)
+    if args == ["status"]:
+        return inspect(NetworkManager()).result()
+    if args not in (["start"], ["stop"]):
+        return Status().result("usage")
+    with open(__file__, "rb") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return Status(hotspot="busy").result("busy")
+        nm = NetworkManager()
+        return (start if args == ["start"] else stop)(nm, inspect(nm))
+
+
+def main(args):
+    try:
+        result = run(args)
+    except Exception:
+        result = Status().result("backend")
+    print(json.dumps(result, separators=(",", ":")))
+    return 0 if result["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

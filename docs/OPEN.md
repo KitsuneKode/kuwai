@@ -47,4 +47,4 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 ## Decided against
 
-AirDrop, other compositors, an account or a paid edition, unlocking the screen from a phone, an assistant that types or approves by itself, automatic HDR when a film starts. The reasons are in `SCOPE.md`, `decisions/`, `AGENT-DESKTOP.md` and [ROADMAP-public.md](ROADMAP-public.md).
+AirDrop by default on unverified hardware (see [sharing](design/SHARING.md)), other compositors, an account or a paid edition, unlocking the screen from a phone, an assistant that types or approves by itself, automatic HDR when a film starts. The reasons are in `SCOPE.md`, `decisions/`, `AGENT-DESKTOP.md` and [ROADMAP-public.md](ROADMAP-public.md).

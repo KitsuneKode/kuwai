@@ -35,6 +35,13 @@ ShellRoot {
         QtObject { id: wifiCard; property var networks: ({ values: [] }); property bool scannerEnabled: false }
         QtObject { id: btCard; property bool enabled: true; property bool discovering: false }
         CenterContent { id: content; anchors.fill: parent; center: fake; hosting: true }
+        WifiSharing {
+            id: sharing
+            width: parent.width
+            open: false
+            visible: open
+            network: "Studio"
+        }
         TestCase { id: t; name: "CenterControls"; when: false }
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
         function picture(name) { scene.contentItem.grabToImage(r => r.saveToFile("/out/" + name + ".png")); t.wait(200); }
@@ -111,6 +118,38 @@ ShellRoot {
                 warmth.forceActiveFocus(Qt.TabFocusReason);
                 t.keyClick(Qt.Key_Right);
                 if (moves !== 1) { scene.fail("→ on a slider did not change it"); return; }
+                Notifs.shareKnown = true;
+                Notifs.dndMute = false;
+                sharing.open = true;
+                t.wait(350);
+                if (!sharing.info?.canShare || sharing.png || sharing.busy) { scene.fail("Wi-Fi status must load without a QR code"); return; }
+                const reveal = scene.find(sharing, c => c.visible && c.text === "Share Wi-Fi" && c.request !== undefined);
+                const hotspot = scene.find(sharing, c => c.visible && c.text === "Hotspot" && c.request !== undefined);
+                if (!reveal || !hotspot) { scene.fail("no Wi-Fi sharing controls"); return; }
+                reveal.forceActiveFocus(Qt.TabFocusReason);
+                t.keyClick(Qt.Key_Return);
+                t.wait(350);
+                if (!sharing.showing) { scene.fail("Enter did not show the Wi-Fi code: " + sharing.error); return; }
+                Notifs.dndMute = true;
+                if (sharing.showing || sharing.png) { scene.fail("screen sharing kept the Wi-Fi code"); return; }
+                Notifs.dndMute = false;
+                reveal.request();
+                sharing.network = "Guest";
+                t.wait(450);
+                if (sharing.png || sharing.busy) { scene.fail("a late code survived a network change"); return; }
+                hotspot.request();
+                if (sharing.prompt !== "start" || sharing.active) { scene.fail("opening hotspot must ask first"); return; }
+                sharing.back();
+                if (sharing.prompt || sharing.active) { scene.fail("cancel started the hotspot"); return; }
+                hotspot.request();
+                sharing.run("start");
+                t.wait(350);
+                if (!sharing.active || sharing.png) { scene.fail("the simulated hotspot did not start privately"); return; }
+                hotspot.request();
+                sharing.run("stop");
+                t.wait(350);
+                if (sharing.active || sharing.error) { scene.fail("the simulated hotspot did not stop"); return; }
+                sharing.open = false;
                 console.log("UI_SMOKE_CAPTURED");
                 Qt.quit();
             }

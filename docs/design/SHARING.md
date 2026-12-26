@@ -48,6 +48,24 @@ The QR secret is in a URL fragment and sent in a header. The page clears the fra
 
 Limit each transfer to 250 MB, 20 files or 64 KiB of text. Multiple files become one uncompressed ZIP with numbered members. Neither side extracts an archive. Refuse unsafe names, path components, control characters, symlinks, special files and size mismatches. Received bytes stay anonymous until complete and synced. Existing names get numbered alternatives. Untrusted files can still contain dangerous content. Check the sender before opening.
 
+## Wi-Fi controls and nearby transfers
+
+The control panel reads connection status only when opened, refreshed or notified of a network change. **Share Wi-Fi** requests the active personal profile's password through NetworkManager. Its helper checks the applied profile, passes the escaped payload to the QR encoder on standard input and returns a PNG to an uncached image. The QR image is a secret. Hiding the image clears the interface and rejects pending replies. It cannot revoke a copy someone has already made. No password enters the clipboard, a notification or an exported profile.
+
+**Hotspot** asks before either action. Starting requires an existing IPv4 default connection and a separate idle, managed Wi-Fi radio with access point, RSN and CCMP support. NetworkManager owns the temporary WPA2 network and shared address configuration. The profile is limited to the owner and has autoconnect disabled. Stop checks its marker, identifiers, flags and current activation. The helper rechecks the adapter before activation. NetworkManager does not provide an atomic reservation against a different client trying to activate the same adapter at that instant. See [NetworkManager’s activation API](https://networkmanager.pages.freedesktop.org/NetworkManager/NetworkManager/gdbus-org.freedesktop.NetworkManager.html).
+
+The transfer sheet offers each eligible private IPv4 link before trust. Selecting another link grants no permission. Browser invitations listen on the chosen address. LocalSend pairing and sends bind their source address to that address. The helper checks the interface, address, connection identity and name again on approval and during transfer. These are connection checks, not proof of peer identity.
+
+### Native sharing decision, 27 December 2026
+
+Keep the existing shelf and explicit receiver consent. Use verified LocalSend for a paired phone and a one-use browser invitation where the recipient can verify the certificate. A cable is the practical fallback with no shared network. A first-pair fingerprint that cannot be compared on a shipping phone remains a blocker. Never ask a user for a screenshot of a debug or key page.
+
+[Owly](https://github.com/t4t5/owly) reports bidirectional transfers with the iPhone share sheet on selected hardware. Its [driver table](https://github.com/t4t5/owly/blob/main/crates/owly-radio/drivers.toml) documents cases where an Intel adapter gives up ordinary Wi-Fi. A tested concurrent configuration is specific to one device variant. It does not establish concurrent operation on other Intel radios. [Apple's instructions](https://support.apple.com/en-us/119857) describe receiving modes and code requirements. We have no device proof for those flows. No native provider, background discovery or privileged radio service ships with this change.
+
+1. Qualify the current path on iPhone and Android with real fingerprint comparison, rejected requests, retries, a changed address, and lock or screen sharing mid-transfer. Check byte-for-byte results on both ends. Keep the default choice explicit.
+2. Prioritize a verified receive path for LocalSend and a progress indicator that survives closing the shelf. Today closing the shelf interrupts the job. Require a visible cancel action and immediate cancellation on a privacy change.
+3. Test native interoperability only with a spare radio or a disposable machine. Check the exact driver, chipset, firmware and system version. Capture success rates, time to first discovery, transfer duration, normal Wi-Fi continuity, recovery after cancellation and rejection of unsolicited files. Require a separate review of privileges, license and consent before enabling a provider. Keep Google [Quick Share](https://support.google.com/android/answer/9286773) a separate compatibility track.
+
 ## Five-minute owner check
 
 1. **0–1 min** On private Wi-Fi, send a harmless picture from the notch to Someone nearby. Scan and compare the certificate. Stop if the browser can't verify it. Decline once and make sure the old code can't be reused.
