@@ -387,7 +387,11 @@ def inspect_greeter(target: dict) -> dict:
         r = git(Path(target["git_repo"]), "rev-list", "--count", f"{clean_rev}..{target_rev}")
         if r.returncode == 0 and r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0:
             info["commits_behind"] = int(r.stdout.strip())
-    matches = installed in (target_rev, f"{target_rev}, root's checked copy")
+    named = installed.removesuffix(", root's checked copy")
+    if target.get("git_repo") and re.fullmatch(r"v\d+\.\d+\.\d+", named):
+        r = git(Path(target["git_repo"]), "rev-parse", "--verify", "--quiet", f"refs/tags/{named}^{{commit}}")
+        named = r.stdout.strip() if r.returncode == 0 else named
+    matches = bool(named) and named == target_rev
     info["revision_matches"] = matches
     if matches and info["manifest_valid"] and info["brightness_parity"]:
         rows = [f"{actual[path]}  ./{path.removeprefix('shell/')}\n" for path in sorted(actual) if path.startswith("shell/")]
