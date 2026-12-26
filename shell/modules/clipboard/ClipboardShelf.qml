@@ -562,7 +562,7 @@ Item {
         below: true
         menuW: 220
         title: "Show"
-        items: panel.filters.map(f => ({ id: f.id, label: f.label, glyph: f.glyph, keys: f.id === panel.filter ? ["✓"] : [] }))
+        items: panel.filters.map(f => ({ id: f.id, label: f.label, glyph: f.glyph, chosen: f.id === panel.filter }))
         onPicked: id => { panel.filter = id; panel.focusSearch(); }
     }
     Tips {

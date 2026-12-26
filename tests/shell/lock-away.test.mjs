@@ -360,8 +360,10 @@ describe("press, keys and origin", () => {
     expect(s.originFor(1000, 260, 0)).toBe(118);
     expect(s.originFor(NaN, 260, 2000)).toBe(118);
     const src = read("shell/components/TrayMenu.qml");
-    expect(src).toMatch(/transform: Scale \{ origin\.x: tm\.originX; origin\.y: 0; xScale: card\.grow; yScale: card\.grow \}/);
-    expect(src).toMatch(/grow: Theme\.reduceMotion \? 1 : 0\.96 \+ 0\.04 \* k\.value/);
+    expect(src).toMatch(/originX: tm\.originX/);
+    const card = read("shell/components/ui/MenuCard.qml");
+    expect(card).toMatch(/transform: Scale \{ origin\.x: card\.originX; origin\.y: card\.originY; xScale: card\.grow; yScale: card\.grow \}/);
+    expect(card).toMatch(/grow: Theme\.reduceMotion \? 1 : 0\.96 \+ 0\.04 \* k/);
   });
 
   test("a submenu swaps in place without a slide under reduced motion", () => {

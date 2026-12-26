@@ -180,13 +180,6 @@ QtObject {
             focus: true
             Keys.onPressed: e => menu.key(e)
 
-            // 0 → 1 on open (ease-out, enterMs), back to 0 quicker; then gone.
-            property real k: 0
-            Behavior on k { NumberAnimation { duration: ov.shown ? Theme.menuInMs : Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            Component.onCompleted: k = 1
-            onShownChanged: k = shown ? 1 : 0
-            onKChanged: if (!shown && k === 0) menu.where = null
-
             // A press anywhere else closes it, and does nothing more.
             MouseArea {
                 anchors.fill: parent
@@ -197,24 +190,16 @@ QtObject {
                 Accessible.ignored: true        // Esc does this from the keyboard
             }
 
-            Item {
+            // It grows from the corner at the pointer (Radix's transform origin); reduced motion: a fade.
+            MenuCard {
                 id: frame
-                readonly property bool floats: true          // it covers the panel (the rehearsal reads this)
+                shown: ov.shown
+                title: menu.title
                 x: ov.spot.x; y: ov.spot.y
                 width: ov.cardW; height: ov.cardH
-                opacity: ov.k
-                // It grows from the corner at the pointer (Radix's transform origin); reduced motion: a fade.
-                transform: Scale {
-                    origin.x: ov.spot.ox * frame.width
-                    origin.y: ov.spot.oy * frame.height
-                    xScale: Theme.reduceMotion || !ov.shown ? 1 : 0.96 + 0.04 * ov.k
-                    yScale: xScale
-                }
-                Accessible.role: Accessible.PopupMenu
-                Accessible.name: menu.title
-
-                MenuSurface { anchors.fill: parent }
-                MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: m => m.accepted = true }
+                originX: ov.spot.ox * width
+                originY: ov.spot.oy * height
+                onGone: menu.where = null
 
                 Flickable {
                     id: flick
@@ -224,11 +209,12 @@ QtObject {
                     boundsBehavior: Flickable.StopAtBounds
                     clip: true
 
-                    FluidHighlight {
+                    MenuHighlight {
+                        readonly property Item at: ov.current >= 0 && ov.current < rep.count ? rep.itemAt(ov.current) : null
                         parent: flick.contentItem
-                        radius: Theme.r1
                         ring: ov.byKeys
-                        target: ov.current >= 0 && ov.current < rep.count ? rep.itemAt(ov.current) : null
+                        target: at
+                        pressed: !!at && at.pressed
                     }
 
                     Column {
