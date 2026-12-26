@@ -116,6 +116,7 @@ Item {
         MenuCard {
             id: card
             shown: tm.open
+            within: false
             title: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "Menu").replace(/_/g, "") : "Menu"
             originX: tm.originX
             x: 12; y: 4

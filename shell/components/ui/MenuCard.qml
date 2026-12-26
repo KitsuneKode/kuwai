@@ -6,6 +6,7 @@ Item {
     id: card
     property bool shown: false
     property string title: ""
+    property bool within: true
     property real originX: 0
     property real originY: 0
     readonly property bool floats: true
@@ -24,6 +25,6 @@ Item {
     Accessible.role: Accessible.PopupMenu
     Accessible.name: title || "Menu"
 
-    MenuSurface { anchors.fill: parent }
+    MenuSurface { anchors.fill: parent; within: card.within }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: m => m.accepted = true; Accessible.ignored: true }
 }

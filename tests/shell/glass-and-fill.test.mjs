@@ -110,7 +110,7 @@ test("every menu is the same card, light and row", () => {
     for (const part of ["MenuCard {", "MenuHighlight {", "MenuRow {", "ScrollFade {"]) expect(src, p).toContain(part);
     expect(src, p).not.toMatch(/GlassCard \{|MenuSurface \{|FluidHighlight \{|NumberAnimation \{[^}]*menuInMs/);
   }
-  expect(read("shell/components/ui/MenuCard.qml")).toContain("MenuSurface { anchors.fill: parent }");
+  expect(read("shell/components/ui/MenuCard.qml")).toContain("MenuSurface { anchors.fill: parent; within: card.within }");
 });
 
 test("the glass shader takes colours premultiplied (as Qt hands them over) and draws an optional crisp edge", () => {

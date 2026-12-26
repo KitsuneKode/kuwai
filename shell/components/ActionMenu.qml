@@ -35,6 +35,7 @@ Item {
         query = "";
         byKeys = false;
         mouse.from = null;
+        Qt.callLater(light);
         if (open) from = anchorItem ? anchorItem.mapToItem(menu, 0, 0, anchorItem.width, anchorItem.height) : Qt.rect(width - Theme.s5, height - Theme.s5, Theme.s5, Theme.s5);
     }
 
@@ -53,7 +54,9 @@ Item {
     property int sel: 0
     property bool byKeys: false
     property string at: ""
-    function put(i) { sel = i; at = (rows[Math.max(0, i)] || {}).text || ""; }
+    property Item lit: null
+    function put(i) { sel = i; at = (rows[Math.max(0, i)] || {}).text || ""; Qt.callLater(light); }
+    function light() { list.forceLayout(); lit = sel >= 0 ? list.itemAtIndex(sel) : null; }
     onRowsChanged: { put(Menu.first(rows)); list.positionViewAtBeginning(); }
 
     // Keys from whoever owns the keyboard. Returns true if handled.
@@ -158,11 +161,10 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             model: menu.rows
             MenuHighlight {
-                readonly property Item at: list.count > 0 && menu.sel >= 0 ? list.itemAtIndex(menu.sel) : null
                 parent: list.contentItem
                 ring: menu.byKeys
-                target: at
-                pressed: !!at && at.pressed
+                target: menu.lit
+                pressed: !!menu.lit && menu.lit.pressed
             }
             delegate: MenuRow {
                 required property var modelData

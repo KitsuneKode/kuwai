@@ -126,7 +126,7 @@ Rectangle {
             implicitHeight: contentItem.implicitHeight + Theme.s2
             enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.menuInMs } }
             exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.menuOutMs } }
-            background: MenuSurface {}
+            background: MenuSurface { within: true }
             contentItem: ListView {
                 clip: true
                 implicitHeight: contentHeight
