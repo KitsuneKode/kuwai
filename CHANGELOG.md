@@ -5,7 +5,7 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
-## 0.5.0 — 2026-12-26
+## Unreleased
 
 ### kuwai can be used without seeing it, and without a mouse
 - kuwai now speaks to the screen reader Orca. Search results, notifications, the assistant's
@@ -23,6 +23,8 @@ is listed here.
   everything.
 - **Reduce motion** and **Reduce transparency** reach the last places that ignored them.
 - How it was tested, and what doesn't work yet: [Accessibility](docs/design/ACCESSIBILITY.md).
+
+## 0.5.0 — 2026-12-26
 
 ### One lock screen, one login, one screensaver
 - The login screen and the screensaver use the clock you chose for the lock
