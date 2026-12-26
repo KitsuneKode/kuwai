@@ -67,6 +67,7 @@ shades over your own picture that make text readable, and the preview of where a
 - **Choosing a region for a screenshot needs a pointer.** The whole screen and one window have keys.
 - **The picture editor (Satty)** says only "frame". It is another program.
 - **Orca doesn't run on the login screen.** The screen is ready for it, but nothing starts it there.
+  The plan is below.
 - **Orca's own keys** (its reading commands) may not reach it from other apps: Hyprland 0.57 doesn't
   have the interface GNOME gives Orca for that. kuwai's own words don't depend on them.
 - **Searching in Controls** finds Bluetooth and Wi-Fi, not every row.
@@ -74,6 +75,30 @@ shades over your own picture that make text readable, and the preview of where a
   or backlight. The sliders tried were Warmth and Dim; Wi-Fi was heard with staged networks.
 - **Braille** was not tried.
 - **Names are English** wherever kuwai is.
+
+## Plan: the screen reader on the login screen
+
+Not built. A mistake here can leave somebody without a way to log in, and it can only be proved on a
+real login screen in a virtual machine with Orca installed. The parts, in order:
+
+1. **A message bus of its own.** Today the login screen is started without one, so nothing can listen
+   to it and nothing can be switched on later. `greeter/start` starts a private bus as the greeter user, only when
+   Orca is installed. If the bus isn't up within a second, the login screen starts as it does today.
+2. **The same key.** `Super+F5` in `greeter/hyprland.lua` runs a new word of `greeter/keys`, which
+   starts or stops Orca. The screen shows and says "Screen reader on". Without Orca the key says so.
+3. **As the greeter user, never root.** The key is run by the login screen's own Hyprland, which is
+   already that user. Orca and speech get a new, empty home in the run folder and only system paths.
+   Orca runs Python it finds in its settings folder, so the copy of your home that the login screen
+   keeps for its pictures must never be Orca's home. The price: it starts with Orca's own voice and speed.
+4. **Nothing typed is spoken.** The field is already a password field, which is silent on the lock
+   screen. On top of that, key echo is off in the settings written into the empty home.
+5. **It ends with the login screen.** Orca and speech end when the login screen does, before the desktop starts,
+   so there are never two voices.
+
+Before it ships, in the virtual machine: turn it on and off with the key; hear the name, the field and
+"wrong password"; type a password and find none of it in what was said, nor in any log; log in with it on
+and hear one voice; do the same with Orca missing, with no sound, and with the bus broken.
+Also open: whether sound runs for the greeter user before anybody has logged in.
 
 ## What only a person can judge
 
