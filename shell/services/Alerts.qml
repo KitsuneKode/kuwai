@@ -64,8 +64,11 @@ Singleton {
         if (temporary) disks.push(DiskHealth.temporary(temporary));
         for (const n of DiskHealth.loud(v.disks, disks)) out.push(n);
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
-        if (hot === 3) Slow.note("heat", "");
-        if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
+        if (hot === 0) busiest = "";
+        if (hot === 2) whoWorks.running = true;
+        if (hot === 3) Slow.note("heat", busiest);
+        if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°",
+            detail: v.busiest ? "Mostly " + v.busiest + " · hot for 30 seconds" : "Hot for 30 seconds" });
         if (batteryLow) out.push({ id: "battery", level: "crit", glyph: "\u{f008e}", title: "Battery low", detail: "Plug in soon" });
         for (const n of DiskHealth.notices(disks, v.disks)) out.push(n);
         const healthItems = v.health ? SessionHealth.alerts(v.health) : [];
@@ -365,6 +368,12 @@ Singleton {
             }
         }
     }
+    property string busiest: ""
+    Process {
+        id: whoWorks
+        command: [Paths.bin + "/kuwai-activity", "--once"]
+        stdout: StdioCollector { onStreamFinished: root.busiest = Stats.busiest(text) }
+    }
     function sample(text) {
         const v = {};
         for (const l of text.split("\n")) {
@@ -380,6 +389,7 @@ Singleton {
         v.stalled = stall.on && holderRead;
         v.quiet = stall.quiet;
         v.holder = holder;
+        v.busiest = busiest;
         if (healthRead) v.health = { failedText: failedUnitsRaw, swapTotalKiB: v.SwapTotal || 0, swapFreeKiB: v.SwapFree || 0 };
         const high = 1 - (v.MemAvailable || 0) / v.MemTotal >= 0.82;
         if (!paused && tick % 6 === 0 && !temporaryRead.running) temporaryRead.running = true;

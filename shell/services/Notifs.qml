@@ -215,9 +215,8 @@ Singleton {
         // While the center is open the new one just lands in its list; so
         // does a quiet one (a bot's pull request, say).
         item.popup = toastsFor(item);
-        if (n.transient && !item.popup) { n.dismiss(); item.destroy(); return; }
         item.fleeting = fleeting;
-        if (verdict === "toast" && !item.popup) { n.dismiss(); item.destroy(); return; }
+        if (fleeting && !item.popup && !Triage.tellsAnyway(item, { away: away, calm: !!a.calm, place: placeOf(item) })) { n.dismiss(); item.destroy(); return; }
         // One app, one toast: a burst (14 meeting reminders) replaces its own
         // toast on screen instead of pushing everyone else's off. The earlier
         // ones stay in the history; the toast counts them (+13).
@@ -334,6 +333,7 @@ Singleton {
     property var centerMorphFromRect: null
     onPeekChanged: {
         peekExpanded = false; peekFor.interval = peekMs();
+        Qt.callLater(endFleeting);
         if (!peek) peekOn = ""; else if (!peekOn || !Screens.present(peekOn)) peekOn = Screens.focusedName;
     }
     readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: islandCovered || Alerts.showing, centerOpen: centerOpen, away: away })
@@ -383,6 +383,9 @@ Singleton {
         peek = q.length ? q[0] : null;
         peekQueue = q.slice(1);
         if (peek && !peekPaused) peekFor.restart();
+    }
+    function endFleeting() {
+        for (const i of items.filter(i => i.fleeting && !i.discard && !i.popup && peek !== i && reading !== i && peekQueue.indexOf(i) < 0)) dismiss(i);
     }
     function dropPeek() { peekExpanded = false; peekFor.interval = 5000; nextPeek(); }
     function hangUp(item) { peekQueue = peekQueue.filter(i => i !== item); if (peek === item) dropPeek(); if (item.popup) item.leaving = true; }

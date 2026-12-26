@@ -51,6 +51,26 @@ describe("idle gc policy", () => {
   });
 });
 
+describe("the launcher made ready before its first opening", () => {
+  const at = (over = {}) => Object.assign({ panel: "", away: false, met: false }, over);
+
+  test("once, with nothing open, while the session is in use", () => {
+    expect(Hygiene.launcherDue(at())).toBe(true);
+    expect(Hygiene.launcherDue(at({ panel: "calendar" }))).toBe(false);
+    expect(Hygiene.launcherDue(at({ away: true }))).toBe(false);
+    expect(Hygiene.launcherDue(at({ met: true }))).toBe(false);
+  });
+
+  test("in the background, given back at once, and never beside an open panel", () => {
+    const shell = read("shell/shell.qml");
+    expect(shell).toContain("launcherAhead.loading = true");
+    expect(shell).not.toContain("launcherAhead.active = true");
+    expect(shell).toMatch(/onPanelChanged\(\) \{\s*if \(Island\.panel === ""\) return;\s*launcherAhead\.active = false;/);
+    expect(shell).toMatch(/shellRoot\.launcherMet = true;\s*Qt\.callLater\(\(\) => \{ launcherAhead\.active = false; \}\);/);
+    expect(shell).toMatch(/repeat: true\s*running: !shellRoot\.launcherMet/);
+  });
+});
+
 describe("active-idle gc", () => {
   const at = (over = {}) => Object.assign({ idle: true, busy: false, lastGcAt: 1_000_000, now: 1_000_000 + 20 * MIN }, over);
 

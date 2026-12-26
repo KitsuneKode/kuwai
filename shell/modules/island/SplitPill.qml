@@ -41,6 +41,7 @@ Item {
     }
     readonly property bool hovered: pillHover.hovered
     readonly property alias inputTarget: hitTarget
+    readonly property alias tug: tug
     property bool needs: false
     property color tone: needs ? Theme.orange : "transparent"
     property bool attention: needs
@@ -60,7 +61,7 @@ Item {
     readonly property bool stackFront: stacked && stack.front === name
     readonly property int stackDepth: stackFront ? Math.min(2, stack.members.length - 1) : 0
     readonly property bool cycles: carousel || stacked
-    readonly property bool interacting: pullDrag.active || pillTap.pressed
+    readonly property bool interacting: tug.held || pillTap.pressed
     function step(delta) {
         if (stacked) split.stepStack(stack.side, delta);
         else if (carousel) stepped(delta);
@@ -113,10 +114,10 @@ Item {
     }
     Spring { id: sv; tier: pill.shown ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.002; target: pill.shown ? 1 : 0; Component.onCompleted: settle() }
     readonly property real off: stacked ? pillGap : -w * 0.6 + (w * 0.6 + pillGap) * progress
-    x: (belowNotch ? (split.width - w) / 2 : side > 0 ? from + off : from - off - w) + swipeX.value
+    x: (belowNotch ? (split.width - w) / 2 : side > 0 ? from + off : from - off - w) + tug.shiftX
     readonly property real pullLine: Theme.swipeThreshold * 0.8
-    readonly property real pullP: Math.max(0, Math.min(1, pull.value / pullLine))
-    readonly property bool pullArmed: pullDrag.active && pull.value >= pullLine
+    readonly property real pullP: Math.max(0, Math.min(1, tug.shiftY / pullLine))
+    readonly property bool pullArmed: tug.held && tug.shiftY >= pullLine
     property bool dismissible: false
     property bool carousel: false
     readonly property int iconPx: Theme.sp(Theme.glyphS)
@@ -130,114 +131,45 @@ Item {
     signal stepped(int delta)
     signal altActivated()
     signal merged()
-    y: split.topY + (belowNotch ? split.h + Theme.s2 : Math.round((split.h - split.ph) / 2)) + Math.max(0, pull.value) * 0.6 + Math.min(0, pull.value)
-    Spring { id: pull; tier: Theme.springFast; target: 0; epsilon: 0.2 }
-    Spring { id: swipeX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
+    y: split.topY + (belowNotch ? split.h + Theme.s2 : Math.round((split.h - split.ph) / 2)) + Math.max(0, tug.shiftY) * 0.6 + Math.min(0, tug.shiftY)
+    readonly property bool opens: pullable || panel !== ""
+    Pull {
+        id: tug
+        readonly property bool sideways: axis === "x"
+        outX: -1
+        outY: 1
+        room: sideways ? ((pill.dismissible || pill.mergeable) && !pill.cycles ? Infinity : 0) : pill.opens ? pill.pullLine : 0
+        back: !sideways && pill.dismissible ? Infinity : 0
+        line: sideways ? (pill.dismissible || pill.mergeable || pill.cycles ? Theme.swipeShort : Infinity) : pill.opens ? pill.pullLine : Infinity
+        backLine: (sideways ? pill.cycles : pill.dismissible) ? Theme.swipeShort : Infinity
+        onWent: (way, speed) => {
+            if (!pill.enabled || !split.atRest) return;
+            const act = IslandGestures.pillAct({ axis: axis, way: way, dismissible: pill.dismissible, carousel: pill.cycles, mergeable: pill.mergeable });
+            if (act === "dismiss") fly(way * Theme.swipeThreshold * 1.4, speed);
+            Qt.callLater(pill.act, act);
+        }
+    }
+    function act(what) {
+        if (tug.held || !enabled || !split.atRest) return;
+        if (what === "next") step(1);
+        else if (what === "prev") step(-1);
+        else if (what === "merge") merged();
+        else if (what === "dismiss") dismissed();
+        else if (what === "open") pullOpen();
+    }
     onShownChanged: if (shown) resetOnReveal()
     function resetOnReveal() {
-        if (!wv?.alive || !pull?.alive || !swipeX?.alive) return;
-        if (out) {
-            pull.target = 0;
-            swipeX.target = 0;
-        } else if (typeof wv.settle === "function" && typeof pull.snap === "function" && typeof swipeX.snap === "function") {
-            wv.settle();
-            pull.snap(0);
-            swipeX.snap(0);
-        }
+        if (!wv?.alive || !tug) return;
+        if (!out && typeof wv.settle === "function") wv.settle();
+        tug.drop();
     }
-    DragHandler {
-        id: pullDrag
+    PullHandler {
         parent: hitTarget
-        enabled: pill.enabled && (pill.pullable || pill.panel !== "" || pill.dismissible || pill.cycles || pill.mergeable)
-        target: null
-        dragThreshold: 4
-        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-        property real grabY: 0
-        property real grabX: 0
-        property real rawX: 0
-        property real rawY: 0
-        property string axis: ""
-        property int gesture: 0
-        onCanceled: gesture++
-        onActiveChanged: {
-            if (active) {
-                gesture++;
-                axis = "";
-                grabY = pull.value;
-                grabX = swipeX.value;
-                rawX = 0;
-                rawY = 0;
-                pull.snap(pull.value);
-                swipeX.snap(swipeX.value);
-                return;
-            }
-            const ended = gesture;
-            if (!pill.enabled || !split.atRest) {
-                pull.target = 0;
-                swipeX.target = 0;
-                return;
-            }
-            const usedAxis = axis || IslandGestures.lockAxis(rawX, rawY, "", 4);
-            const vx = centroid.velocity.x, vy = centroid.velocity.y;
-            const outcome = IslandGestures.pillSwipeOutcome({
-                axis: usedAxis,
-                rawX: rawX,
-                rawY: rawY,
-                pullY: pull.value,
-                vx: vx,
-                vy: vy,
-                pullLine: pill.pullLine,
-                dismissible: pill.dismissible,
-                carousel: pill.cycles,
-                mergeable: pill.mergeable,
-                swipeThreshold: Theme.swipeThreshold,
-                swipeFlick: Theme.swipeFlick
-            });
-            pull.velocity = Theme.reduceMotion ? 0 : vy;
-            pull.target = outcome === "dismissUp" ? -Theme.swipeThreshold * 1.4 : 0;
-            swipeX.velocity = Theme.reduceMotion ? 0 : vx;
-            swipeX.target = outcome === "dismiss" ? -Theme.swipeThreshold * 1.4 : 0;
-            if (outcome === "next") {
-                Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.step(1); });
-                return;
-            }
-            if (outcome === "prev") {
-                Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.step(-1); });
-                return;
-            }
-            if (outcome === "merge") {
-                Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.merged(); });
-                return;
-            }
-            if (outcome === "dismiss" || outcome === "dismissUp") {
-                Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.dismissed(); });
-                return;
-            }
-            if (outcome === "open" && (pill.pullable || pill.panel !== "")) Qt.callLater(() => {
-                if (ended === gesture && pill.enabled && split.atRest && !active) pill.pullOpen();
-            });
-        }
-        onTranslationChanged: {
-            if (!active) return;
-            rawX = translation.x;
-            rawY = translation.y;
-            axis = IslandGestures.lockAxis(rawX, rawY, axis, 6);
-            if (axis === "x") {
-                const dx = grabX + rawX;
-                swipeX.snap(dx <= 0 ? ((pill.dismissible || pill.mergeable) && !pill.cycles ? dx : -Theme.swipeDamp(-dx) * (pill.cycles ? 0.65 : 0.25)) : Theme.swipeDamp(dx) * (pill.cycles ? 0.65 : 0.25));
-                pull.snap(0);
-                return;
-            }
-            if (axis === "y" && (pill.pullable || pill.panel !== "" || pill.dismissible)) {
-                const d = grabY + rawY, L = pill.pullLine;
-                const canDown = pill.pullable || pill.panel !== "";
-                pull.snap(d <= 0 ? (pill.dismissible ? d : -Theme.swipeDamp(-d) * 0.25) : canDown ? (d <= L ? d : L + (d - L) * L * 0.55 / (L + 0.55 * (d - L))) : Theme.swipeDamp(d) * 0.25);
-                swipeX.snap(0);
-            }
-        }
+        pull: tug
+        enabled: pill.enabled && (pill.opens || pill.dismissible || pill.cycles || pill.mergeable)
     }
     width: w
-    height: split.ph + Math.max(0, pull.value) * 0.4
+    height: split.ph + Math.max(0, tug.shiftY) * 0.4
     visible: (out || (stackFront && shown)) && lane !== undefined
     readonly property bool masked: visible && (enabled || (stackFront && shown))
     readonly property bool interactiveTarget: shown && w >= split.minimumTarget - 0.5 && progress >= 0.995
@@ -287,7 +219,7 @@ Item {
     FocusRing { cornerRadius: Math.min(split.ph * 0.42, Theme.r3) }
     readonly property real fade: stacked ? Math.max(0, Math.min(1, shown ? (sv.value - 0.3) / 0.7 : (sv.value - 0.55) / 0.45))
                                          : Math.min(1, sv.value * 2)
-    opacity: fade * (1 - Math.min(0.65, Math.max(0, -swipeX.value) / (Theme.swipeThreshold * 1.6))) * (1 - Math.min(0.65, Math.max(0, -pull.value) / (Theme.swipeThreshold * 1.4)))
+    opacity: fade * (1 - Math.min(0.65, Math.max(0, -tug.shiftX) / (Theme.swipeThreshold * 1.6))) * (1 - Math.min(0.65, Math.max(0, -tug.shiftY) / (Theme.swipeThreshold * 1.4)))
     scale: 0.86 + 0.14 * sv.value
     transformOrigin: side > 0 ? Item.Left : Item.Right
 

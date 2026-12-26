@@ -9,38 +9,13 @@ import "../../services/clipstate.mjs" as ClipState
 Item {
     id: bodyRoot
     required property var panel
+    required property Pull pull
 
     Item {
         id: head
         anchors { left: parent.left; right: parent.right; top: parent.top }
         height: panel.headH
-        DragHandler {
-            target: null
-            xAxis.enabled: false
-            dragThreshold: 4
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchScreen | PointerDevice.TouchPad
-            readonly property Fling fling: Fling {}
-            property bool canceled: false
-            onCanceled: canceled = true
-            onActiveChanged: {
-                if (active) {
-                    canceled = false;
-                    fling.reset();
-                    fling.add(0, 0);
-                    const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                    if (dy0 !== 0) { fling.add(0, dy0); panel.dragPulled(-dy0); }
-                    return;
-                }
-                if (canceled) { panel.dragCanceled(); return; }
-                panel.dragReleased(fling.vy());
-            }
-            onCentroidChanged: {
-                if (!active) return;
-                const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                fling.add(0, dy);
-                panel.dragPulled(-dy);
-            }
-        }
+        PullHandler { pull: bodyRoot.pull }
         Icon {
             id: glyph
             x: 20

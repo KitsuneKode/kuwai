@@ -195,3 +195,45 @@ def test_watcher_before_server_and_idle_termination(tmp_path):
             if proc and proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=3)
+
+
+def test_the_shells_watcher_leaves_when_no_prompt_is_up_and_keeps_one_that_is(tmp_path):
+    import select
+
+    sock = tmp_path / "kuwai/auth.sock"
+    env = _clean_env(sock)
+    watcher = subprocess.Popen([CTL, "watch", "--while-asked"], env=env, stdout=subprocess.PIPE)
+    srv = None
+    try:
+        assert json.loads(watcher.stdout.readline())["pid"] == ""
+        srv = subprocess.Popen([CTL, "serve"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        assert select.select([watcher.stdout], [], [], 3)[0]
+        assert json.loads(watcher.stdout.readline())["pid"] == str(os.getpid())
+        time.sleep(5.5)
+        assert watcher.poll() is None, "it stays as long as the prompt does"
+        srv.terminate()
+        srv.wait(timeout=2)
+        assert json.loads(watcher.stdout.readline())["pid"] == ""
+        assert watcher.poll() is None, "a prompt that comes straight back is still followed"
+        assert watcher.wait(timeout=8) == 0
+    finally:
+        for proc in (watcher, srv):
+            if proc and proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=3)
+
+
+def test_the_status_helper_runs_only_while_something_asks():
+    prompt = (ROOT / "shell-auth/shell.qml").read_text()
+    helper = prompt[prompt.index("id: authCtl\n"):]
+    assert "running:" not in helper[:helper.index("stdout:")]
+    assert "onUiWarmChanged: authCtl.running = uiWarm" in prompt
+    island = (ROOT / "shell/services/Island.qml").read_text()
+    assert '"/kuwai-auth-ctl", "watch", "--while-asked"]' in island
+    assert 'event.name === "openlayer" && event.data === "kuwai-auth") root.watchAuth()' in island
+
+
+def test_a_used_prompt_starts_afresh_only_behind_the_lock_with_nothing_asking():
+    prompt = (ROOT / "shell-auth/shell.qml").read_text()
+    assert "running: root.used && root.sessionLocked && !root.flow && !root.uiWarm\n        onTriggered: Qt.exit(9)" in prompt
+    assert prompt.count("Qt.exit(9)") == 1

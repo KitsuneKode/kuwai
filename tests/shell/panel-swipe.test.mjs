@@ -1,34 +1,48 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { pullFor, closes, fromEdge, wheelUpDelta, isTouchpadWheel } from '../../shell/modules/island/panelSwipe.mjs';
+import { fromEdge, wheelUpDelta, isTouchpadWheel } from '../../shell/modules/island/panelSwipe.mjs';
+import { shown, travelOf, lands, resist } from '../../shell/config/pull.mjs';
 import { surface } from "../helpers/surfaces.mjs";
 
 const bar = surface("shell/modules/island/IslandBar.qml");
-const edge = readFileSync(new URL('../../shell/modules/island/PanelEdgeSwipe.qml', import.meta.url), 'utf8');
+const part = name => readFileSync(new URL(`../../shell/components/${name}.qml`, import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../../shell/config/Theme.qml', import.meta.url), 'utf8');
 const num = name => Number(theme.match(new RegExp(`readonly property (?:int|real) ${name}: ([\\d.]+)`))[1]);
 const THRESHOLD = num('swipeThreshold'), FLICK = num('swipeFlick');
 
-test('while the pointer is down the panel is the pointer: 20 px up is 20 px of island gone', () => {
-  expect(pullFor(20, 520)).toBe(20);
-  expect(pullFor(137, 520)).toBe(137);
-  expect(pullFor(900, 520)).toBe(520);
+test('while the pointer is down the surface is the pointer: 20 px up is 20 px of island gone', () => {
+  expect(shown(20, 520, 0)).toBe(20);
+  expect(shown(137, 520, 0)).toBe(137);
+  expect(shown(520, 520, 0)).toBe(520);
 });
 
-test('pulled the wrong way it gives, damped, and never runs away', () => {
-  expect(pullFor(-20, 520)).toBeLessThan(0);
-  expect(pullFor(-20, 520)).toBeGreaterThan(-20);
-  expect(pullFor(-400, 520)).toBeGreaterThan(-30);
+test('past either end it gives, damped, and never runs away', () => {
+  for (const far of [20, 400, 4000]) {
+    expect(shown(-far, 520, 0)).toBeLessThan(0);
+    expect(shown(-far, 520, 0)).toBeGreaterThan(-20);
+    expect(shown(520 + far, 520, 0)).toBeGreaterThan(520);
+    expect(shown(520 + far, 520, 0)).toBeLessThan(540);
+  }
+  expect(resist(30)).toBe(-resist(-30));
 });
 
-test('let go short and stopped it comes home; past the line or flicked up it closes', () => {
-  expect(closes(THRESHOLD - 1, 0, THRESHOLD, FLICK)).toBe(false);
-  expect(closes(THRESHOLD, 0, THRESHOLD, FLICK)).toBe(true);
-  expect(closes(4, -FLICK - 0.01, THRESHOLD, FLICK)).toBe(true);
+test('caught past an end, the hand takes it from where it is drawn', () => {
+  for (const travel of [-60, -12, 0, 80, 520, 545])
+    expect(shown(travelOf(shown(travel, 520, 0), 520, 0), 520, 0)).toBeCloseTo(shown(travel, 520, 0), 6);
 });
 
-test('a flick back down keeps it open, even past the line (the cards do the same)', () => {
-  expect(closes(THRESHOLD + 40, FLICK + 0.01, THRESHOLD, FLICK)).toBe(false);
+test('let go short and stopped it comes home; past the line or flicked it goes', () => {
+  const go = (travel, v) => lands(travel, v, THRESHOLD, Infinity, FLICK);
+  expect(go(THRESHOLD - 1, 0)).toBe(0);
+  expect(go(THRESHOLD, 0)).toBe(1);
+  expect(go(4, FLICK + 0.01)).toBe(1);
+  expect(go(-400, -3)).toBe(0);
+  expect(lands(-THRESHOLD, 0, THRESHOLD, THRESHOLD, FLICK)).toBe(-1);
+});
+
+test('a flick back always keeps it, from either side and however far past the line', () => {
+  expect(lands(THRESHOLD + 400, -FLICK, THRESHOLD, THRESHOLD, FLICK)).toBe(0);
+  expect(lands(-THRESHOLD - 400, FLICK, THRESHOLD, THRESHOLD, FLICK)).toBe(0);
 });
 
 test('the panel swipe starts only from its edges, so lists inside still scroll', () => {
@@ -37,39 +51,27 @@ test('the panel swipe starts only from its edges, so lists inside still scroll',
   expect(fromEdge(250, 500, 30, 36)).toBe(false);
 });
 
-test('the island wires the swipe 1:1, hands its speed to the shape, and the card release rule is the same', () => {
-  expect(edge).toMatch(/edge\.bar\.panelPull\(-dy\)/);
-  expect(edge).toMatch(/edge\.bar\.panelLet\(fling\.vy\(\)\)/);
-  expect(bar).toMatch(/sh\.velocity = Math\.min\(0, vy \* 1000\)/);
-  expect(bar).toMatch(/!win\.panelTracking && !surface\.cardWheelLet\.running; NumberAnimation/);
-  expect(bar).toMatch(/v < Theme\.swipeFlick && \(win\.pull >= Theme\.swipeThreshold \|\| v < -Theme\.swipeFlick\)/);
-  expect(bar).not.toMatch(/translation\.y < -60/);
+test('the panel, the menu, the cards and the hover views are one pull, and it hands its speed to the shape', () => {
+  const pull = readFileSync(new URL('../../shell/modules/island/IslandPull.qml', import.meta.url), 'utf8');
+  expect(pull.match(/\bPull \{/g)).toHaveLength(1);
+  expect(pull).toMatch(/drag\.carried -= win\.sh\.velocity;/);
+  expect(pull).toMatch(/win\.sh\.velocity = Theme\.reduceMotion \? 0 : -speed \* 1000/);
+  expect(bar).not.toMatch(/\bDragHandler \{/);
+  expect(part('Pull')).toMatch(/Shortcut \{ sequence: "Escape"; enabled: p\.held;/);
 });
 
-test('full-width edge swipes sit behind controls (click-safe) while a dedicated body-pinned grabber slides the panel up like a drawer', () => {
-  const edges = bar.match(/PanelEdgeSwipe \{[^}]*\}/g) || [];
-  expect(edges.length).toBe(2);
-  for (const e of edges) { expect(e).toMatch(/z: -1/); expect(e).toMatch(/enabled: win\.panelHere/); }
-  expect(bar).toMatch(/id: panelGrabber/);
+test('the full-width edges sit behind the controls, and the grabber is the shared handle', () => {
+  const edges = bar.match(/PullHandler \{ pull: win\.drag; enabled: win\.panelHere \}/g) || [];
+  expect(edges).toHaveLength(2);
+  expect(bar).toMatch(/PullGrip \{\n\s+id: panelGrabber/);
   expect(bar).toMatch(/y: body\.height - height/);
-  expect(bar).toMatch(/id: panelGrabArea[\s\S]*preventStealing: true/);
-  expect(bar).toMatch(/\(!panelScope\.leaving && win\.pull > 0 \? win\.pull : 0\)/);
-  expect(edge).not.toMatch(/MouseArea/);
-  expect(edge).toMatch(/DragHandler \{/);
-  expect(edge).toMatch(/PointerDevice\.TouchPad/);
-  expect(edge).not.toMatch(/Tip \{/);
-  expect(edge).not.toMatch(/WheelHandler/);
+  expect(part('PullHandler')).toMatch(/PointerDevice\.TouchPad/);
+  for (const name of ['Pull', 'PullHandler', 'PullGrip']) expect(part(name)).not.toMatch(/\b(TapHandler|Tip|WheelHandler) \{/);
 });
 
-test('the grabber has a 32 x 3 drag-only handle (no click-close, no xdg_popup Tip, no panel scroll hijack) and a passive mask keeps hit bounds stable while shrinking', () => {
-  expect(edge).toMatch(/property bool grabber: false/);
-  expect(edge).toMatch(/width: 32; height: 3; radius: height \/ 2/);
-  expect(edge).toMatch(/dragThreshold: 4/);
-  expect(edge).toMatch(/fling\.add\(0, 0\)/);
-  expect(edge).not.toMatch(/TapHandler/);
-  expect(bar).toMatch(/id: panelWheelMask/);
-  expect(bar).not.toMatch(/id: panelWheelHandler/);
-  expect(bar).toMatch(/Region \{ item: \(win\.panelHere && win\.panelTracking\) \|\| \(win\.grown && win\.glanceDragging\) \? surface\.panelWheelMask : null \}/);
+test('a passive mask keeps the hit bounds stable while the shape shrinks under the hand', () => {
+  expect(bar).toMatch(/id: pullMask\n\s+visible: win\.drag\.moved && win\.drag\.axis === "y"/);
+  expect(bar).toMatch(/Region \{ item: surface\.pullMask\.visible \? surface\.pullMask : null \}/);
 });
 
 test('open panels do not hijack scroll events to close, leaving scrolling strictly to panel content', () => {

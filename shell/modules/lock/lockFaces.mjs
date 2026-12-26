@@ -143,6 +143,29 @@ export function topOf(look, portrait) {
     return look.place === "middle" ? 0.4 : 0.11;
 }
 
+/** @param {number} px @returns {number} */
+export function dateScaleOf(px) { return Math.max(1, Math.min(1.5, px / 180)); }
+
+/** @param {number} width @param {number} least @returns {number} */
+export function sideOf(width, least) { return Math.round(Math.max(least, width * 0.08)); }
+
+/** @param {{ face: string }} look @param {boolean} portrait @returns {boolean} */
+export function aside(look, portrait) { return look.face === "day" && !portrait; }
+
+/**
+ * Where the date and the time rest, the same on the lock, the login and the screensaver.
+ * @param {{ face: string, place: string }} look @param {{ width: number, height: number }} area
+ * @param {{ width: number, height: number }} block @param {number} least @returns {{ x: number, y: number }}
+ */
+export function placeOf(look, area, block, least) {
+    const portrait = area.height > area.width;
+    const middle = look.place === "middle" && look.face !== "day" && look.face !== "listen";
+    return {
+        x: aside(look, portrait) ? sideOf(area.width, least) : (area.width - block.width) / 2,
+        y: area.height * topOf(look, portrait) - (middle ? block.height / 2 : 0)
+    };
+}
+
 /** @param {number} minute @param {number} span @returns {{ x: number, y: number }} */
 export function wander(minute, span) {
     const at = ((Math.floor(minute) % 60) + 60) % 60;

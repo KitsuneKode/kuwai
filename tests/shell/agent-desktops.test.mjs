@@ -4,7 +4,7 @@ import { countText, detail, extra, keyAction, markText, nameOf, read, tabName, t
 import { awakeReasons } from "../../shell/services/idleLadder.mjs";
 
 const src = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
-const one = { id: "k7q2", agent: "claude", folder: "shop", net: false, since: 1000, w: 1280, h: 800 };
+const one = { id: "k7q2", agent: "claude", folder: "shop", net: false, tools: false, since: 1000, w: 1280, h: 800 };
 
 describe("the index the helper writes", () => {
     test("reads what is there and drops what isn't a desktop", () => {
@@ -59,6 +59,8 @@ describe("what the island and the lock say", () => {
     test("says what it can see", () => {
         expect(detail(one, 1000 + 125 * 60)).toBe("Sees shop · no network · 2 h 5 min");
         expect(detail({ ...one, folder: "", net: true }, 1010)).toBe("Sees none of your files · network on · just started");
+        expect(detail({ ...one, tools: true }, 1010)).toContain("Sees shop and your own tools");
+        expect(detail({ ...one, folder: "", tools: true }, 1010)).toContain("Sees your own tools");
     });
 });
 

@@ -318,3 +318,18 @@ command -v plasma-systemmonitor >/dev/null 2>&1 && exec plasma-systemmonitor
 command -v kitty >/dev/null 2>&1 && exec kitty --class kuwai-monitor -e top
 exit 1
 `;
+
+/** @param {unknown} text @returns {string} the app doing the most work, when it does at least a core's worth and a third of all of it */
+export function busiest(text) {
+    /** @type {unknown} */
+    let units = null;
+    try { units = JSON.parse(String(text || "")).units; } catch (e) { return ""; }
+    if (!Array.isArray(units)) return "";
+    let all = 0, most = 0, name = "";
+    for (const u of units) {
+        const cpu = Number(u && u.cpu) || 0;
+        all += cpu;
+        if (cpu > most) { most = cpu; name = String(u.label || ""); }
+    }
+    return most >= 100 && most >= all / 3 ? name : "";
+}

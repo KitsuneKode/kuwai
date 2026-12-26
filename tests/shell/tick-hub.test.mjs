@@ -140,7 +140,7 @@ const AWAKE_ONLY = [
     ["shell/services/Alarms.qml", "running: root.armed.length > 0"],
     ["shell/services/Alarms.qml", "running: root.ringing !== null"],
     ["shell/modules/lock/Lock.qml", "root.lockedUntil > root.now"],
-    ["shell/components/ClockFace.qml", "running: face.running"],
+    ["shell/modules/lock/LockStand.qml", "running: stand.running"],
     ["shell/services/Display.qml", "id: screenRollbackTick"],
     ["shell/services/T3Code.qml", "running: root.away && root.atWork > 0"],
     ["shell/services/Clipboard.qml", "running: root.expiring.length > 0"],

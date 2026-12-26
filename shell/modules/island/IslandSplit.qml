@@ -30,7 +30,6 @@ import qs.services
 import Quickshell.Hyprland
 import "islandGestures.mjs" as IslandGestures
 import "islandCarousel.mjs" as IslandCarousel
-import "panelSwipe.mjs" as PanelSwipe
 import "hoverCard.mjs" as HoverCard
 import "../../services/approvals.mjs" as Ap
 import "../../services/switcher.mjs" as SwitchLogic
@@ -676,6 +675,7 @@ Item {
         return x;
     }
     readonly property bool hovered: pills.some(p => p.enabled && p.hovered) || leftBud.hovered || rightBud.hovered
+    readonly property bool pulling: pills.some(p => p.tug.held) || leftBud.tug.held || rightBud.tug.held
     readonly property Item leftBudTarget: leftBud.visible && leftBud.enabled ? leftBud.inputTarget : null
     readonly property Item rightBudTarget: rightBud.visible && rightBud.enabled ? rightBud.inputTarget : null
     Component.onCompleted: { seenKeys = activeKeys.slice(); hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }

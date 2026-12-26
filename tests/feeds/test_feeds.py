@@ -6,8 +6,11 @@ thread points at comes from a stub instead of gh.
 import importlib.machinery
 import importlib.util
 import json
+import os
 import re
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -206,7 +209,7 @@ def test_the_mark_decides_who_gets_it_and_is_never_sent(rf, monkeypatch):
         def send_message(self, m):
             sent.append(m)
             return self.refused
-    monkeypatch.setattr(rf.smtplib, "SMTP_SSL", Smtp)
+    monkeypatch.setattr("smtplib.SMTP_SSL", Smtp)
     monkeypatch.setattr(rf, "gmail_secret", lambda a: "x")
     monkeypatch.setattr(rf, "gmail_mark_read", lambda *a: None)
     notify = type("N", (), {"flash": staticmethod(lambda *a: said.append(a[2]))})
@@ -396,10 +399,6 @@ def test_a_notification_action_counts_only_from_the_notification_server(rf):
     import threading
     ran = []
 
-    class P:
-        def __init__(self, *a): self.a = a
-        def unpack(self): return self.a
-
     n = object.__new__(rf.Notifier)
     n.by_id = {7: {"key": "k", "on": {"open": lambda: ran.append("open"), "inline-reply": lambda t: ran.append("reply:" + t)}}}
     n.by_key = {}
@@ -407,12 +406,12 @@ def test_a_notification_action_counts_only_from_the_notification_server(rf):
     real = threading.Thread
     threading.Thread = lambda target, args=(), daemon=True: type("T", (), {"start": lambda self: target(*args)})()
     try:
-        n._signal(None, ":1.99", "", "", "ActionInvoked", P(7, "open"))
-        n._signal(None, ":1.99", "", "", "NotificationReplied", P(7, "hi"))
+        n._signal(":1.99", "ActionInvoked", (7, "open"))
+        n._signal(":1.99", "NotificationReplied", (7, "hi"))
         assert ran == []
-        n._signal(None, ":1.42", "", "", "ActionInvoked", P(7, "open"))
-        n._signal(None, ":1.42", "", "", "NotificationReplied", P(7, "hi"))
-        n._signal(None, ":1.42", "", "", "NotificationReplied", P(7, "again"))
+        n._signal(":1.42", "ActionInvoked", (7, "open"))
+        n._signal(":1.42", "NotificationReplied", (7, "hi"))
+        n._signal(":1.42", "NotificationReplied", (7, "again"))
         assert ran == ["open", "reply:hi"]
     finally:
         threading.Thread = real
@@ -519,3 +518,73 @@ def test_the_shell_keeps_that_a_card_came_from_a_feed():
     item = (ROOT / "shell/services/NotifItem.qml").read_text()
     assert "property bool feed: false" in item and "feed = !!a.feed;" in item
     assert "item.feed" in (ROOT / "shell/services/Notifs.qml").read_text()
+
+
+SERVER = r'''
+import json, subprocess, sys, threading, time
+from gi.repository import Gio, GLib
+sys.path.insert(0, sys.argv[1] + "/lib")
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+XML = """<node><interface name="org.freedesktop.Notifications">
+<method name="Notify"><arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="as" direction="in"/><arg type="a{sv}" direction="in"/><arg type="i" direction="in"/><arg type="u" direction="out"/></method>
+<method name="CloseNotification"><arg type="u" direction="in"/></method></interface></node>"""
+NAME, PATH = "org.freedesktop.Notifications", "/org/freedesktop/Notifications"
+address = Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION, None)
+flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION
+server = Gio.DBusConnection.new_for_address_sync(address, flags, None, None)
+stranger = Gio.DBusConnection.new_for_address_sync(address, flags, None, None)
+sent, closed, ran = [], [], []
+def called(bus, who, path, face, method, args, reply):
+    if method == "Notify":
+        sent.append(args.unpack())
+        reply.return_value(GLib.Variant("(u)", (40 + len(sent),)))
+    else:
+        closed.append(args.unpack()[0])
+        reply.return_value(None)
+server.register_object(PATH, Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], called, None, None)
+server.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName", GLib.Variant("(su)", (NAME, 0)), None, 0, 2000, None)
+threading.Thread(target=GLib.MainLoop().run, daemon=True).start()
+loader = SourceFileLoader("feeds", sys.argv[1] + "/bin/kuwai-feeds")
+feeds = module_from_spec(spec_from_loader("feeds", loader)); loader.exec_module(feeds)
+assert "gi" not in feeds.__dict__
+note = feeds.Notifier()
+threading.Thread(target=note.run, daemon=True).start()
+def until(ready):
+    for _ in range(300):
+        if ready(): return
+        time.sleep(0.01)
+    raise SystemExit("nothing came: " + json.dumps([sent, closed, ran]))
+def say(bus, member, kind, *args):
+    bus.emit_signal(None, PATH, NAME, member, GLib.Variant(kind, args)); bus.flush_sync(None)
+on = {"default": lambda: ran.append("open"), "inline-reply": lambda text: ran.append(text)}
+note.send("GitHub", "github", "Título", "body\0 \ud800", {"x-kuwai-feed": "github", "empty": "", "n": 5}, "k", on)
+until(lambda: 41 in note.by_id)
+say(stranger, "ActionInvoked", "(us)", 41, "default")
+say(server, "ActionInvoked", "(us)", 99, "default")
+say(server, "ActionInvoked", "(us)", 41, "default")
+until(lambda: ran == ["open"])
+say(server, "NotificationReplied", "(us)", 41, " dankë ")
+until(lambda: ran == ["open", "dankë"])
+note.send("GitHub", "github", "Again", "", {}, "k", {}, expire=2500)
+until(lambda: closed == [41] and note.by_key.get("k") == 42)
+note.close_key("k")
+until(lambda: closed == [41, 42])
+note.send("Gmail", "gmail", "Third", "", {}, "m", on)
+until(lambda: 43 in note.by_id)
+say(server, "NotificationClosed", "(uu)", 43, 2)
+until(lambda: not note.by_id and "m" not in note.by_key)
+print(json.dumps({"sent": sent, "ran": ran}))
+'''
+
+
+@pytest.mark.skipif(not shutil.which("dbus-run-session") or subprocess.run([sys.executable, "-c", "from gi.repository import Gio"], capture_output=True).returncode,
+                    reason="needs dbus-run-session and PyGObject")
+def test_notifications_go_out_and_come_back_over_a_real_bus(tmp_path):
+    env = {**{k: v for k, v in os.environ.items() if k != "DBUS_SESSION_BUS_ADDRESS"}, "HOME": str(tmp_path)}
+    r = subprocess.run(["dbus-run-session", "--", sys.executable, "-c", SERVER, str(ROOT)], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr + r.stdout
+    got = json.loads(r.stdout.strip().splitlines()[-1])
+    assert got["sent"][0] == ["GitHub", 0, "github", "Título", "body ?", ["default", "Open", "inline-reply", "Reply"], {"x-kuwai-feed": "github", "n": "5"}, -1]
+    assert got["sent"][1][-1] == 2500
+    assert got["ran"] == ["open", "dankë"]

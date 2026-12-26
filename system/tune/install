@@ -472,6 +472,10 @@ for p in $ALL $OPTIN; do
         resolved) live systemctl try-reload-or-restart systemd-resolved || later+=("resolved: LLMNR, mDNS and DNS-over-TLS apply at the next boot") ;;
         initramfs) rebuild; later+=("initramfs: the smaller boot image is used from the next boot") ;;
         wait-online)
+            if [ $LIVE = 1 ] && [ "$(systemctl is-enabled NetworkManager-wait-online.service 2>/dev/null)" = masked ]; then
+                say "wait-online: it was already off"
+                continue
+            fi
             live systemctl mask NetworkManager-wait-online.service
             record "mask NetworkManager-wait-online.service"
             later+=("wait-online: the next boot reaches the desktop without waiting for the network") ;;

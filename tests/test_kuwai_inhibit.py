@@ -36,8 +36,9 @@ def load():
     return module
 
 
-def test_messages_read_back_in_either_byte_order():
-    m = load()
+def test_messages_read_back_in_either_byte_order(monkeypatch):
+    monkeypatch.syspath_prepend(str(BIN.parents[1] / "lib"))
+    import kuwai_dbus as m
     body = m.Out()
     body.s("Zen")
     body.s("Playing a película")
@@ -52,7 +53,7 @@ def test_messages_read_back_in_either_byte_order():
     got = m.unpack(big)
     assert (got["member"], got["serial"], got["body"].values("u")) == ("GetFoo", 9, [77])
     assert m.plain("/tmp/a%20b%2c") == b"/tmp/a b,"
-    assert m.clean("  call\n\tin\x7fprogress ") == "call in progress"
+    assert load().clean("  call\n\tin\x7fprogress ") == "call in progress"
 
 
 DRIVER = r'''

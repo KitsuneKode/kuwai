@@ -130,9 +130,11 @@ def test_preset_previews_declines_and_roundtrips(tmp_path, monkeypatch, capsys):
     assert preset.change() == 0 and config.read_bytes() == preset.BLOCK + original
     assert config.stat().st_mode & 0o777 == 0o600
     assert preset.change() == 1
-    for host, port in (("example.org", 2222), ("github.com", 443)):
+    for host, port, wait in (("example.org", 2222, 10), ("github.com", 443, 4)):
         out = subprocess.check_output(["ssh", "-F", config, "-G", host], env={"HOME": str(tmp_path)}, text=True)
-        assert f"port {port}\n" in out and "connecttimeout 10\n" in out
+        assert f"port {port}\n" in out and f"connecttimeout {wait}\n" in out
+    assert preset.change(True) == 0 and config.read_bytes() == original
+    config.write_bytes(preset.BLOCKS[1] + original)
     assert preset.change(True) == 0 and config.read_bytes() == original
 
 

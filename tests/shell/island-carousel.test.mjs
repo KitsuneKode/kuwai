@@ -11,7 +11,7 @@ import {
     asksGrew
 } from "../../shell/modules/island/islandCarousel.mjs";
 import { carouselLimits } from "../../shell/services/limits.mjs";
-import { pillSwipeOutcome } from "../../shell/modules/island/islandGestures.mjs";
+import { pillAct } from "../../shell/modules/island/islandGestures.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -57,10 +57,7 @@ describe("islandCarousel", () => {
     });
 
     test("carousel gestures support swipe right to step", () => {
-        expect(pillSwipeOutcome({
-            axis: "x", rawX: 40, rawY: 0, pullY: 0, vx: 0, vy: 0,
-            pullLine: 32, dismissible: true, carousel: true, swipeThreshold: 40, swipeFlick: 0.45
-        })).toBe("next");
+        expect(pillAct({ axis: "x", way: -1, dismissible: true, carousel: true })).toBe("next");
     });
 
     test("Moments leaves Needs-you to the split capsules only while they can show it", () => {
@@ -73,7 +70,7 @@ describe("islandCarousel", () => {
 
     test("the notch menu gives the keyboard back when you click another window", () => {
         const bar = surface("shell/modules/island/IslandBar.qml");
-        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && !win\.panelHere/);
+        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && drag\.claims && !win\.panelHere/);
     });
 
     test("NotchMenu offers curated actions with keyboard and Esc support inside the notch", () => {

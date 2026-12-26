@@ -158,6 +158,7 @@ run() {
     export MALLOC_CONF="${MALLOC_CONF:-narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never}"
     export QSG_RENDER_LOOP=basic
     (umask 077; mkdir -p "$GL_STORE") 2>/dev/null && export __GL_SHADER_DISK_CACHE_PATH="$GL_STORE"
+    unset __GLX_VENDOR_LIBRARY_NAME
     export QV4_JIT_CALL_THRESHOLD="${QV4_JIT_CALL_THRESHOLD:-1000}"
     KUWAI_REVISION=$(git -C "$KUWAI" describe --always --dirty 2>/dev/null || printf unknown)
     export KUWAI_REVISION
@@ -241,7 +242,7 @@ start_unit() {
     write_env
     start_fresh kuwai-sleepguard.service "$KUWAI/bin/kuwai-sleepguard"
     start_fresh kuwai-screentime.service "$KUWAI/bin/kuwai-screentime" "$KUWAI/lib/screentime"
-    outdated kuwai-feeds.service "$KUWAI/bin/kuwai-feeds" && systemctl --user try-restart kuwai-feeds.service 2>/dev/null
+    outdated kuwai-feeds.service "$KUWAI/bin/kuwai-feeds" "$KUWAI/lib/kuwai_dbus.py" && systemctl --user try-restart kuwai-feeds.service 2>/dev/null
     local main
     main=$(unit_pid)
     for pid in $(shell_pids); do [ "$pid" != "$main" ] && kill -9 "$pid" 2>/dev/null; done

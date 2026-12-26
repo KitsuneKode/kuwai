@@ -143,7 +143,7 @@ def test_while_the_person_has_it_the_agent_can_do_nothing(env, running):
     with pytest.raises(desk.DesktopError):
         agent.take()
     person.take()
-    for act in (lambda: agent.do([{"type": "text", "text": "x"}]), lambda: agent.picture(), lambda: agent.run(["kitty"]), lambda: agent.usage()):
+    for act in (lambda: agent.do([{"type": "text", "text": "x"}]), lambda: agent.picture(), lambda: agent.run(["kitty"]), lambda: agent.run(job="j1")):
         with pytest.raises(desk.DesktopError) as e:
             act()
         assert e.value.code == "person_has_it"
@@ -169,7 +169,7 @@ def test_the_shell_is_told_who_and_never_what(env, running):
     path = desk.index_path(env)
     doc = json.loads(path.read_text())
     assert (doc["v"], doc["desktops"], "failed" in doc) == (1, rows, False) and path.stat().st_mode & 0o077 == 0
-    assert [set(r) for r in rows] == [{"id", "agent", "folder", "net", "since", "w", "h"}]
+    assert [set(r) for r in rows] == [{"id", "agent", "folder", "net", "tools", "since", "w", "h"}]
     assert rows[0]["agent"] == "claude" and rows[0]["folder"] == "shop"
 
 
@@ -252,6 +252,19 @@ def test_install_never_replaces_an_entry_unasked(tmp_path):
     assert "kuwai: old command" in "\n".join(said) and log() == ["mcp get kuwai"]
     assert install.install("claude", env, yes=True, replace=True, say=said.append) == 0
     assert [l.split()[1] for l in log()] == ["get", "get", "remove", "add"]
+
+
+def test_install_adds_to_opencode_and_finds_an_entry_in_its_settings(tmp_path):
+    env, log = fake_agent(tmp_path)
+    (tmp_path / "bin/claude").rename(tmp_path / "bin/opencode")
+    said = []
+    assert install.install("opencode", env, yes=True, say=said.append) == 0
+    assert len(log()) == 1 and log()[0].startswith("mcp add --global kuwai -- ") and "take kuwai out" in said[-1]
+    settings = tmp_path / ".config/opencode/opencode.jsonc"
+    settings.parent.mkdir(parents=True)
+    settings.write_text('{\n  // mine\n  "mcp": {"servers": {"kuwai": {"type": "local"}}},\n}')
+    assert install.install("opencode", env, yes=True, say=said.append) == 0 and len(log()) == 1
+    assert install.install("opencode", env, yes=True, replace=True, say=said.append) == 0 and len(log()) == 2
 
 
 def test_install_only_prints_for_an_agent_it_doesnt_know(tmp_path):
@@ -421,3 +434,69 @@ def test_crop_is_checked_before_capture_and_never_includes_other_titles(env, run
     assert d.picture(crop=[10, 24, 160, 64])[1] == []
     assert running.asked[0]["crop"] == "160x64+10+24"
     assert running.asked[0]["layers"] is False
+
+
+def test_running_a_program_says_how_it_ended_and_checks_what_is_asked(env, running, monkeypatch):
+    running()
+    agent = desk.Desktop(env, "k7q2", key="mine")
+    monkeypatch.setattr(sbx, "ctl_request", lambda _s, payload, timeout=0: running.asked.append(payload) or {
+        "ok": True, "job": "j1", "exit": 1, "said_untrusted": "no\n", "cut": True})
+    assert agent.run(["npm", "test"]) == {"ok": True, "job": "j1", "exit": 1, "output_untrusted": "no\n", "note": "Only the end of the output."}
+    assert running.asked[-1]["op"] == "run" and "generation" in running.asked[-1]
+    before = len(running.asked)
+    for bad in (dict(), dict(argv=["a"], job="j1"), dict(job="../x"), dict(argv=["a"], stop=True), dict(argv=["a\0"]), dict(argv="ls")):
+        with pytest.raises(desk.DesktopError) as e:
+            agent.run(**bad)
+        assert e.value.code == "bad_command"
+    assert len(running.asked) == before
+
+
+def test_memory_is_only_read_from_the_desktops_own_group():
+    assert desk.memory({"pid": os.getpid(), "unit": "kuwai-desk-none.service"}) == {"mb": None, "ended": 0}
+    assert desk.memory({}) == {"mb": None, "ended": 0}
+
+
+def test_a_desktop_goes_with_its_agent_unless_somebody_has_it(env, running, monkeypatch):
+    stopped = []
+    agent = subprocess.Popen(["sleep", "60"])
+    meta = running(tied=True, grace_s=.4, owner={"pid": agent.pid, "start": leftovers.start_ticks(agent.pid)})
+    watch = desk.threading.Thread(target=desk.end_with_agent, args=(meta, lambda: stopped.append(time.monotonic()), .05), daemon=True)
+    watch.start()
+    time.sleep(.5)
+    assert not stopped
+    hold = subprocess.Popen(["sleep", "60"])
+    desk._write_json(meta / "hold.json", desk.identity(hold.pid))
+    agent.kill()
+    agent.wait()
+    time.sleep(.8)
+    assert not stopped
+    hold.kill()
+    hold.wait()
+    watch.join(5)
+    assert len(stopped) == 1
+
+
+def test_the_agents_next_session_keeps_the_desktop(env, running):
+    stopped = []
+    meta = running(tied=True, grace_s=.6, owner=GONE)
+    watch = desk.threading.Thread(target=desk.end_with_agent, args=(meta, lambda: stopped.append(1), .05), daemon=True)
+    watch.start()
+    desk.Desktop(env, "k7q2", key="new", agent="agent:claude")
+    watch.join(1.2)
+    assert watch.is_alive() and not stopped
+    (meta / "state.json").write_text("{}")
+
+
+def test_a_desktop_the_person_started_does_not_end_with_a_process(running):
+    desk.end_with_agent(running(owner=GONE), lambda: pytest.fail("stopped"), .05)
+
+
+def test_own_tools_are_programs_only_and_named(env):
+    home = Path(env["HOME"])
+    for path in (".local/share/fnm/node-versions/v9.1.0/installation/bin/node", ".local/share/fnm/node-versions/v22.1.0/installation/bin/node",
+                 ".local/share/fnm/node-versions/v22.1.0/installation/lib/x", ".local/share/fnm/node-versions/v22.1.0/installation/etc/npmrc", ".bun/bin/bun", ".cargo/credentials.toml", ".npmrc"):
+        (home / path).parent.mkdir(parents=True, exist_ok=True)
+        (home / path).write_text("x")
+    kits = {k["name"]: k for k in desk.toolchains(env)}
+    assert set(kits) == {"Node", "Bun"}
+    assert [Path(f).relative_to(home.resolve()).as_posix() for f in kits["Node"]["folders"]] == [f".local/share/fnm/node-versions/v22.1.0/installation/{d}" for d in ("bin", "lib")]

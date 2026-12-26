@@ -1082,10 +1082,11 @@ class Executor:
             raise Denied("lease_paused")
         return current
 
-    def private_change(self, principal, target, binding, execute, authorize):
+    def private_change(self, principal, targets, binding, execute, authorize):
+        """One card for all the steps of one change. A result that isn't sure counts against the permission."""
         if not authorize:
             raise Denied("lease_required")
-        return self._private_request(principal, target, binding, execute, authorize)
+        return self._private_request(principal, targets, binding, execute, authorize)
 
     def _private_request(self, principal, target, binding, execute, authorize):
         if not self.confirm or not AGENT_NAME.fullmatch(principal):
@@ -1098,11 +1099,12 @@ class Executor:
         try:
             if authorize:
                 lease_id = authorize()["id"]
-            limit = self._rate(principal, 1)
+            several = isinstance(target, list) and len(target) > 1
+            limit = self._rate(principal, len(target) if several else 1)
             if limit:
                 raise Denied(limit)
-            nonce = self._approved_request({"principal": principal, "action": "desktop.change",
-                                            "target": target, "binding": binding})
+            card = {"targets": target} if several else {"target": target[0] if isinstance(target, list) else target}
+            nonce = self._approved_request({"principal": principal, "action": "desktop.change", **card, "binding": binding})
             if authorize:
                 authorize()
             receipt = self._confirmation("execute", nonce)
@@ -1120,7 +1122,7 @@ class Executor:
             self._lease_result(principal, lease_id, False)
             raise
         record("executed")
-        self._lease_result(principal, lease_id, True)
+        self._lease_result(principal, lease_id, not authorize or result.get("state") not in ("unsure", "stale"))
         return result
 
     def _ui_write(self, aid, resolved, effects, ctx):

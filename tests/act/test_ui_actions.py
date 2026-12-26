@@ -2,14 +2,14 @@
 import json
 import pytest
 
-from common import act, cat, owner_desk
+from common import act, cat, heard, owner_desk
 
 import kuwai_mcp as mcp
 
 
 def _call_mcp(srv, name, args=None, mid=1):
     r = srv.handle({"jsonrpc": "2.0", "id": mid, "method": "tools/call", "params": {"name": name, "arguments": args or {}}})
-    return r["result"]["structuredContent"], r["result"]["isError"]
+    return heard(r["result"]), r["result"]["isError"]
 
 
 def test_ui_actions_catalog_tiers_and_policy(tmp_path):
@@ -86,6 +86,4 @@ def test_desk_ui_mcp_compact_delta_privacy_and_secret_safety(tmp_path):
 
     actions_doc, err = _call_mcp(srv, "desk_actions")
     assert not err
-    action_ids = {a["id"] for a in actions_doc["actions"]}
-    assert "ui.snapshot" in action_ids and "ui.query" in action_ids
-    assert "ui.set" not in action_ids and "ui.press" not in action_ids
+    assert "workspace.go" in actions_doc and "ui." not in actions_doc

@@ -14,7 +14,6 @@ shell/modules/clipboard/ClipCard.qml#body:TapHandler:2 # a card of the shelf; ar
 shell/modules/clipboard/ClipCard.qml#qa:MouseArea:1 # every quick action is in the action menu (Ctrl+K)
 shell/modules/clipboard/ClipCard.qml#tap:TapHandler:1 # a card of the shelf; arrows choose it, Shift and Ctrl arrows mark
 shell/modules/clipboard/ClipboardShelf.qml#actArea:MouseArea:1 # Ctrl+K, shown in its tip
-shell/modules/clipboard/ClipboardWindow.qml#clipGrabArea:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
 shell/modules/clipboard/ClipboardShelf.qml#closeArea:MouseArea:1 # Esc, shown in its tip
 shell/modules/clipboard/ClipboardShelf.qml#dateArea:MouseArea:1 # Ctrl+D, shown in its tip
 shell/modules/clipboard/ClipboardShelf.qml#fhArea:MouseArea:1 # a footer hint; the key it shows does the same
@@ -36,7 +35,6 @@ shell/modules/island/DictationSatellite.qml#sat:TapHandler:1 # the notch at rest
 shell/modules/island/HiddenBud.qml#bud:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandSurface.qml#notchBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
 shell/modules/island/IslandSurface.qml#notchMenuBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
-shell/modules/island/IslandBody.qml#panelGrabArea:MouseArea:1 # a band or grab outside the panel; Esc closes
 shell/modules/island/IslandGlance.qml#glance:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#glance:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/HoverMediaRow.qml#row:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
@@ -63,7 +61,6 @@ shell/modules/island/ThemeCard.qml#starArea:MouseArea:1 # Ctrl+D favourites the 
 shell/modules/island/UpdatesPanel.qml#fpCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out
 shell/modules/lock/PasswordPill.qml#goPress:MouseArea:1 # Enter submits
 shell/modules/notes/NoteEditor.qml#list:TapHandler:1 # Notes: owned by another job, not audited here
-shell/modules/notes/NotesPanel.qml#grabArea:MouseArea:1 # Notes: owned by another job, not audited here
 shell/modules/notes/SlashMenu.qml#entry:MouseArea:1 # Notes: owned by another job, not audited here
 shell/components/ui/SearchField.qml#clearArea:MouseArea:1 # Esc clears the search
 shell/modules/notifications/CenterContent.qml#helpArea:MouseArea:1 # ? or F1 opens the shortcuts

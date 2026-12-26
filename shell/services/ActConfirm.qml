@@ -53,12 +53,11 @@ Singleton {
             return asked;
         }
         if (req.action === "desktop.change") {
-            const t = req.target;
-            if (!t || !["target", "summary", "ref", "confirmText"].every(k => typeof t[k] === "string" && t[k].length <= 4096)
-                    || typeof req.binding !== "string" || !/^[0-9a-f]{16}$/.test(req.binding))
+            const targets = Confirm.changeTargets(req);
+            if (!targets || typeof req.binding !== "string" || !/^[0-9a-f]{16}$/.test(req.binding))
                 return { ok: false, error: "bad_args" };
-            const result = broker.submit({ principal: req.principal, action: req.action, steps: [], targets: [t],
-                binding: req.binding, target: t.target, summary: t.summary, confirmText: t.confirmText });
+            const result = broker.submit({ principal: req.principal, action: req.action, steps: [], targets: targets,
+                binding: req.binding, target: targets[0].target, summary: targets[0].summary, confirmText: targets[0].confirmText });
             refresh();
             return result;
         }

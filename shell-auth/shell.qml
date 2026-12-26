@@ -50,6 +50,7 @@ ShellRoot {
 
     function begin() {
         const f = agent.flow;
+        used = true;
         tucked = false;
         openedAt = Date.now();
         succeeded = false; wrong = false; busy = false;
@@ -83,21 +84,21 @@ ShellRoot {
     }
     readonly property string ctlBin: Theme.pinnedRoot
         ? "/usr/local/share/kuwai/shell-auth/kuwai-auth-ctl"
-        : decodeURIComponent(String(Qt.resolvedUrl("../bin/kuwai-auth-ctl")).replace(/^file:\/\//, ""))
+        : Quickshell.shellDir + "/../bin/kuwai-auth-ctl"
     property string myPid: ""
     property int ctlBackoffMs: 1000
     Timer {
         id: authCtlRestart
         interval: root.ctlBackoffMs
-        onTriggered: authCtl.running = true
+        onTriggered: authCtl.running = root.uiWarm
     }
     Process {
         id: authCtl
-        running: true
         stdinEnabled: true
         command: ["setpriv", "--pdeathsig", "TERM", "--", root.ctlBin, "serve"]
         onStarted: { root.ctlBackoffMs = 1000; root.syncPending(); }
         onExited: {
+            if (!root.uiWarm) return;
             authCtlRestart.interval = root.ctlBackoffMs;
             root.ctlBackoffMs = Math.min(15000, root.ctlBackoffMs * 2);
             authCtlRestart.restart();
@@ -129,6 +130,13 @@ ShellRoot {
         }
     }
     property bool uiWarm: false
+    onUiWarmChanged: authCtl.running = uiWarm
+    property bool used: false
+    Timer {
+        interval: 20000
+        running: root.used && root.sessionLocked && !root.flow && !root.uiWarm
+        onTriggered: Qt.exit(9)
+    }
     Timer { id: uiCool; interval: 600; onTriggered: root.uiWarm = root.open || root.tucked }
     onOpenChanged: {
         if (open) { uiWarm = true; uiCool.stop(); } else uiCool.restart();

@@ -29,7 +29,6 @@ import qs.components.ui
 import qs.components
 import qs.services
 import "state.mjs" as OsdState
-import "../island/panelSwipe.mjs" as PanelSwipe
 import "../../services/outputs.mjs" as O
 import "../../services/volumeCurve.mjs" as Vol
 

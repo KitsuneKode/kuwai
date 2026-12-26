@@ -561,7 +561,7 @@ class Link:
         if not program:
             raise Failed("old", "This install has no program of its own to start.")
         if not shutil.which("bwrap"):
-            raise Failed("failed", "Bubblewrap isn't installed, and kuwai won't start an agent without it.")
+            raise Failed("failed", "Install bubblewrap first. kuwai uses it to keep the agent away from your files.")
         if self.agent.mode == "chat":
             work = self.private / "work"
             work.mkdir()

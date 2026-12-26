@@ -110,7 +110,7 @@ Column {
             label: "First volume"
             detail: "So headphones never start loud"
             Segmented {
-                options: [20, 30, 40, 50].map(n => ({ id: String(n), label: n + " %" }))
+                options: [20, 30, 40, 50].map(n => ({ id: String(n), label: n + "%" }))
                 current: String(Settings.soundSafeLevel)
                 onPicked: id => Settings.set("soundSafeLevel", Number(id))
             }

@@ -1,18 +1,17 @@
 # What's next
 
-What has shipped is in the [changelog](../CHANGELOG.md). This page is what comes after 0.4.0. There are no dates: one person builds kuwai, and a thing ships when it has been tested.
+What has shipped is in the [changelog](../CHANGELOG.md). This page is what comes after 0.5.0. There are no dates: one person builds kuwai, and a thing ships when it has been tested.
 
 ## Being built now
 
-- **A film of a day on kuwai**, recorded on the real desktop.
-- **Wallpapers of our own**, dark and light, that belong to the desktop and not to a photographer.
+- **kuwai with a screen reader**, tested with Orca, with the keyboard alone and with large text.
+- **Try it without installing.** An image you can start from a USB stick or in a virtual machine.
+- **Short films that explain one thing each**: installing, agents, and what happens when something breaks.
 
 ## Next
 
-- **Try it without installing.** An image you can start from a USB stick or in a virtual machine.
 - **More hardware, for real.** AMD laptops and desktops, docks, three screens and 4K. This needs people more than code: [the 15-minute checklist](HARDWARE-TESTING.md).
 - **Wallpapers for the light themes**, as good as the dark ones.
-- **A card for calls**, with answer and decline, that looks like one.
 - **Gamescope** for games that scale or show HDR badly on their own.
 - **Snapshots before a system update**, where the disk supports them.
 

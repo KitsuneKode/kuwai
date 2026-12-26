@@ -8,6 +8,7 @@ import "dictationPalette.mjs" as DictationPalette
 import "agentRegistry.mjs" as AgentRegistry
 import "appearance.mjs" as Appearance
 import "feel.mjs" as Feel
+import "pull.mjs" as Pull
 
 Singleton {
     id: root
@@ -159,22 +160,16 @@ Singleton {
     readonly property int tLockDate: 26
     readonly property int tLockHeadline: 34
     readonly property int tFarewellTitle: tLockHeadline
-    readonly property int tLockInitial: 36
-    readonly property int tLockName: 21
     readonly property int tLockBody: 17
     readonly property int tLockLine: tTitle3
-    readonly property real lockClockTop: 0.11
     readonly property int lockClockGap: s1
-    readonly property int lockLineTop: s5
     readonly property real lockChipGap: 0.4
-    readonly property real clockLead: 0.05
     readonly property real lockSmallWant: 4.5
-    readonly property real saverClockScale: 1.3
     readonly property real lockHintAlpha: 0.85
     readonly property int lockPillW: 320
+    readonly property real lockEntryFoot: 0.08
     readonly property int tagMaxW: 200
     function lockTint(accent) { return Qt.tint(Qt.rgba(1, 1, 1, 0.9), Qt.alpha(accent, 0.35)); }
-    function lockClockSize(screenH) { return Math.min(tLockClock, Math.floor(screenH * 0.2 / textScale)); }
     readonly property int glyphS: 16
     readonly property int glyphM: 18
     readonly property int glyphL: 22
@@ -815,13 +810,11 @@ Singleton {
     readonly property int toastGuardMs: 600
     readonly property int toastLingerMs: copiedMs
     readonly property int swipeThreshold: 45
+    readonly property real swipeShort: swipeThreshold * 0.65
     readonly property real swipeVelocity: 0.11
     readonly property real swipeFlick: 0.5
     readonly property int swipeOutMs: durBase
-    function swipeDamp(d) {
-        const damped = d / (1.5 + Math.abs(d) / 20);
-        return Math.abs(damped) < Math.abs(d) ? damped : d;
-    }
+    function swipeDamp(d) { return Pull.resist(d); }
 
     readonly property int barGap: 6
     readonly property int kuuPillW: 66

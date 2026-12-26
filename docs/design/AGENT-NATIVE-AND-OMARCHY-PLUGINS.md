@@ -394,9 +394,9 @@ Inside those totals, the long-running interpreters:
 | `kuwai-usage --watch` (bun) | 49 MiB |
 | `brightness.py --serve` | 19 MiB |
 | `kuwai-feeds` | 18 MiB |
-| `kuwai-bt-agent` | 16 MiB |
+| `kuwai-bt-agent` (6 MiB since 2026-12-26, without PyGObject) | 16 MiB |
 | `kuwai-inhibit` (6 MiB since 2026-12-25, without PyGObject) | 15 MiB |
-| `kuwai-auth-ctl` (two processes: `serve`, `watch`) | 12 MiB |
+| `kuwai-auth-ctl` (two processes: `serve`, `watch`; since 2026-12-26 only while something asks) | 12 MiB |
 | `kuwai-screentime watch` | 5 MiB |
 | `kuwai-power-watch` | 4 MiB |
 | **Seven Python programs, eight processes** | **89 MiB** |
@@ -454,6 +454,12 @@ and measure it. *Estimate*: 25–30 MiB, a saving of 13–18 MiB. **If the
 measured saving is under 15 MiB, do not do C1.** The supervision is worth
 having, and it is not worth a rewrite of four working helpers by itself.
 
+**Measured on 2026-12-26: not done.** `kuwai-inhibit` (5.9), `kuwai-power-watch`
+(3.7) and `brightness.py` (17.9) would share about 8 MB in one process, half of
+the gate. Speaking D-Bus without PyGObject gave more and left every helper on
+its own: `kuwai-inhibit` 15 → 6, `kuwai-feeds` 20 → 11, `kuwai-bt-agent`
+16.5 → 6.
+
 ### C2. The password prompt, loaded on demand
 
 Today `kuwai-auth.service` keeps a whole Quickshell running (software
@@ -490,6 +496,14 @@ software renderer, in a sandbox session. **Over 400 ms, do not do C2**: a
 password prompt that arrives late gets typed into the window behind it.
 Under it, the change goes through a written security review first. The most
 it saves is about 45 MiB.
+
+**Measured on 2026-12-26: built, tested and dropped.** A resident agent of 8 MB
+in Python worked, but on a busy computer the prompt came 440 to 1630 ms after
+the request, 700 in the middle. The resident window needs 40 to 260 ms there.
+An empty Quickshell alone takes 110 ms of processor time and its first window
+100 more, so no agent gets it under the gate. Instead the two status helpers
+run only while something asks (6 MB each), and a prompt that has been used
+starts afresh behind the lock screen, which gives back about 15 MB.
 
 ### C3. Taking apart the three largest files
 

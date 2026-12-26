@@ -382,6 +382,17 @@ plate hangs out so that the words in it line up with the rest.
   (a two-finger swipe there or on the notch too). The swipe is the cards' push
   back: the island follows the pointer 1:1, a flick or `Theme.swipeThreshold`
   closes it at the hand's speed, a flick back down keeps it.
+- **One drag.** Panels, the notch menu, the hover views, cards, capsules, the
+  resting notch, toasts, the clipboard, notes, the assistant and the volume card
+  are pulled by one part (`components/Pull`, held by `PullHandler`, a `PullGrip`
+  or two fingers). The surface follows from where it is now, also when caught
+  while it opens or leaves, and gives less and less past its end (20 px at most).
+  Distance or a flick decides; a flick back always keeps it. Escape and a lost
+  pointer bring it home. It leaves or returns on `Theme.springModerate` at the
+  speed it had. A surface that would gain the keyboard while held gets it when the
+  hand lets go: Hyprland releases the mouse buttons when a layer takes the
+  keyboard. So Escape works where the surface already has the keyboard, and a
+  surface that never has it is brought home by the hand.
 - A window that opens where Hyprland would focus it (Satty after a screenshot)
   takes the keyboard: whatever kuwai surface held it steps aside. Super+Q
   closes what you are looking at: the surface holding the keyboard if there is

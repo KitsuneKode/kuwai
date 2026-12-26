@@ -2,6 +2,7 @@
 """Unified status and single-prompt sync for kuwai's root-owned pieces."""
 import argparse
 from functools import wraps
+import fcntl
 import hashlib
 import json
 import os
@@ -191,7 +192,7 @@ def pinned_auth_unit_bytes(raw: bytes) -> bytes:
     lines = []
     for line in text.splitlines():
         if line.startswith("ExecStart="):
-            lines.append("ExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth")
+            lines.append("ExecStart=/bin/sh -c 'c=9; while [ $c = 9 ]; do /usr/bin/qs -p /usr/local/share/kuwai/shell-auth; c=$?; done; exit $c'")
         else:
             lines.append(line)
     return ("\n".join(lines) + "\n").encode("utf-8")
@@ -514,11 +515,39 @@ def workspace() -> Path:
     """Where a sync is staged: on disk, since /tmp has a quota, and yours alone. Root checks every file it takes from here."""
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai"
     work = base / "system"
-    if base.is_symlink() or work.is_symlink():
+    if work.is_symlink():
         raise RuntimeError(f"refusing a linked folder to prepare the update in: {work}")
+    if base.is_symlink():
+        base = base.resolve()
+        st = base.stat() if base.is_dir() else None
+        if st is None or st.st_uid != os.geteuid() or st.st_mode & 0o022:
+            raise RuntimeError(f"your cache folder is a link to a place other people can change: {base}")
+        work = base / "system"
     work.mkdir(parents=True, exist_ok=True)
     work.chmod(0o700)
     return work
+
+
+def sync_lock(work: Path):
+    lock = open(work / "sync.lock", "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise RuntimeError("another sync is still running; wait for it to finish") from None
+    return lock
+
+
+def sync_running() -> bool:
+    path = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai/system/sync.lock"
+    try:
+        with open(path) as lock:
+            fcntl.flock(lock, fcntl.LOCK_SH | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def as_root_prefix() -> list:
@@ -823,7 +852,7 @@ def cmd_status(args) -> int:
         return 1
     report = compute_status(target)
     if args.json:
-        print(json.dumps(report))
+        print(json.dumps(dict(report, syncing=sync_running())))
     elif args.check:
         print_status_check(report)
     else:
@@ -839,10 +868,18 @@ def cmd_sync(args) -> int:
     try:
         target = resolve_target(mode, args.tag or "", for_sync=True)
         work = workspace()
+        lock = None if args.dry_run else sync_lock(work)
     except (OSError, RuntimeError) as exc:
         print(f"kuwai system sync: {exc}", file=sys.stderr)
         return 1
+    try:
+        return prepare_sync(args, target, work)
+    finally:
+        if lock:
+            lock.close()
 
+
+def prepare_sync(args, target, work) -> int:
     if not target.get("fetch_release"):
         return sync_target(args, target, work, [])
     with tempfile.TemporaryDirectory(prefix="release-", dir=work) as cache:

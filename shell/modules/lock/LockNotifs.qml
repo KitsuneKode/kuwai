@@ -5,7 +5,7 @@
 // line of it, and the app's own status where its adapter gives one
 // ("✓ Completed", "Usage limit reached"). One card per conversation or
 // thread (the adapter's group), with a count and a card peeking out behind
-// it; three at most and "N more". A code (a verification or sign-in
+// it; three at most, "N more" opens the list, a card's arrow the message. A code (a verification or sign-in
 // message) never shows: "Code hidden · unlock to see". A new one springs in
 // at the top and the rest make room. A click asks for the password and
 // opens that notification once you're in (`tapped(item)`).
@@ -29,22 +29,42 @@ Column {
     readonly property var items: sample ? Samples.messages(now) : Notifs.items
     readonly property bool folded: mode === "count" && !open && !privateStack
     readonly property int count: folded ? groups.length : list.count
+    property string reading: ""
+    readonly property bool canOpen: !open && !privateStack && remaining > 0
+    readonly property bool canFold: open && !privateStack && (mode === "count" || groups.length > 3)
+    readonly property bool restOn: mode !== "off" && (remaining > 0 || canFold) && rest.height <= room
+    readonly property bool sweepOn: mode !== "off" && (undoable > 0 || open && clearable.length > 0) && sweep.height <= room
+    readonly property int undoable: Notifs.undo && Notifs.undo.surface === "lock" ? Notifs.undo.held.length : 0
     onModeChanged: open = false
+    onOpenChanged: if (!open) reading = ""
     property bool fresh: false
     function settleFresh() { fresh = false; }
-    function covers(from, p) { return fresh || rest.enabled && rest.visible && rest.contains(rest.mapFromItem(from, p)); }
+    function covers(from, p) {
+        const hit = i => !!i && i.enabled && i.visible && i.contains(i.mapFromItem(from, p));
+        if (fresh || hit(rest) || hit(sweep)) return true;
+        const at = list.mapFromItem(from, p);
+        const card = list.contains(at) ? list.itemAt(at.x + list.contentX, at.y + list.contentY) : null;
+        return !!card && hit(card.arrow);
+    }
+    function touched() { fresh = true; Qt.callLater(settleFresh); }
     function unfold(i) {
-        fresh = true;
-        Qt.callLater(settleFresh);
+        touched();
         open = true;
         syncModel();
         list.forceLayout();
         focusAt(i);
     }
+    function read(k, on) {
+        touched();
+        if (on) open = true;
+        reading = on ? k : "";
+    }
     readonly property int stop: { for (let i = 0; i < shownGroups.length; i++) if (shownGroups[i].k === last) return i; return 0; }
     function focusAt(i) {
         if (folded) { if (groups.length) unfold(i); return; }
-        const card = list.itemAtIndex(i < 0 ? list.count - 1 : i);
+        const at = i < 0 ? list.count - 1 : i;
+        if (list.interactive) list.positionViewAtIndex(at, ListView.Contain);
+        const card = list.itemAtIndex(at);
         if (card) card.button.forceActiveFocus(Qt.TabFocusReason);
     }
     function step(e, at) {
@@ -106,7 +126,7 @@ Column {
     Label { id: probeHead; visible: false; text: "Ag"; size: Theme.tCallout; weight: Theme.wSemibold }
     Label { id: probeBody; visible: false; text: "Ag"; size: Theme.tBody; weight: Theme.wMedium }
     readonly property bool privateStack: groups.length > 0 && groups.every(g => Notifs.lockHidden(g.item))
-    readonly property var shownGroups: privateStack || folded || mode === "off" ? [] : groups.slice(0, fits(groups.length, room, groups.slice(0, 3).map(cardHeight), spacing, probeBody.implicitHeight + Theme.s2))
+    readonly property var shownGroups: privateStack || folded || mode === "off" ? [] : open ? groups : groups.slice(0, fits(groups.length, room, groups.slice(0, 3).map(cardHeight), spacing, probeBody.implicitHeight + Theme.s2))
     readonly property var byKey: { const m = Object.create(null); for (const g of shownGroups) m[g.k] = g; return m; }
 
     readonly property int remaining: groups.slice(shownGroups.length).reduce((n, group) => n + group.count, 0)
@@ -137,9 +157,22 @@ Column {
     function clear(k) {
         const all = members(k);
         if (guarded(all)) return false;
-        for (const i of all) Notifs.remove(i);
+        Notifs.clear(all, "lock");
         return true;
     }
+    readonly property var clearable: groups.filter(g => !guarded(members(g.k)))
+    function clearAll() {
+        touched();
+        const all = [];
+        for (const g of clearable) for (const i of members(g.k)) all.push(i);
+        if (all.length) Notifs.clear(all, "lock");
+    }
+    function shows(i) { return !isCode(i) && !Notifs.lockHidden(i); }
+    function whole(i) { return shows(i) ? Privacy.reading(i.body) : preview(i); }
+    function earlier(k) {
+        return members(k).filter(shows).sort((a, b) => b.time - a.time).slice(1, 5);
+    }
+    function was(i, now) { return i.title && i.title !== now.title ? i.title + " · " + Privacy.glance(i.body) : Privacy.glance(i.body) || i.title || ""; }
 
     property real now: Date.now()
     onVisibleChanged: if (visible) now = Date.now()
@@ -171,8 +204,11 @@ Column {
         id: list
         width: parent.width
         visible: stack.shownGroups.length > 0
-        height: contentHeight
-        interactive: false
+        readonly property real most: stack.open ? Math.max(Theme.sp(64), stack.room - (stack.restOn || stack.sweepOn ? tools.height + stack.spacing : 0)) : Infinity
+        height: Math.min(contentHeight, most)
+        interactive: stack.open && contentHeight > height + 1
+        clip: interactive
+        boundsBehavior: Flickable.StopAtBounds
         spacing: 8
         model: model
         // One moment, one timing family: the arriving card (the lead) and the
@@ -186,8 +222,8 @@ Column {
             }
         }
         displaced: Transition {
-            enabled: !Theme.reduceMotion
-            NumberAnimation { property: "y"; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { property: "y"; duration: Theme.reduceMotion ? 0 : Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            NumberAnimation { properties: "opacity,scale"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         }
         remove: Transition {
             NumberAnimation { property: "opacity"; to: 0; duration: Theme.microMs }
@@ -197,6 +233,10 @@ Column {
             required property string k
             required property int index
             readonly property alias button: face
+            readonly property alias arrow: more
+            readonly property bool open: stack.reading === k
+            readonly property var before: stack.shows(item) ? stack.earlier(k) : []
+            readonly property bool opens: stack.shows(item) && (open || before.length > 0 || headLabel.truncated || lineLabel.truncated || stack.whole(item).length > line.length)
             readonly property var group: stack.byKey[k] || ({ item: ({}), count: 0 })
             readonly property var item: group.item
             readonly property bool loud: item.severity === "critical" || item.severity === "warning"
@@ -233,6 +273,12 @@ Column {
                 onActiveFocusChanged: if (activeFocus) stack.last = card.k
                 width: parent.width
                 height: Math.max(Theme.sp(64), Math.max(iconBox.height + 28, words.implicitHeight + 27))
+                clip: growing.running
+                Behavior on height {
+                    enabled: stack.open && !Theme.reduceMotion
+                    NumberAnimation { id: growing; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                }
+                onHeightChanged: if (card.open && list.interactive) list.positionViewAtIndex(card.index, ListView.Contain)
 
                 GlassCard {
                     id: faceBg
@@ -286,7 +332,7 @@ Column {
                         Label {
                             id: appLabel
                             anchors.left: parent.left
-                            width: parent.width - when.width - 8
+                            width: parent.width - when.width - when.anchors.rightMargin - 8
                             elide: Text.ElideRight
                             text: card.item.app || "Notification"
                             size: Theme.tSub; weight: Theme.wMedium
@@ -294,14 +340,17 @@ Column {
                         }
                         Label {
                             id: when
-                            anchors.right: parent.right
+                            anchors { right: parent.right; rightMargin: card.opens ? more.width - Theme.s2 : 0 }
                             text: stack.ago(card.item.time)
                             size: Theme.tSub
                             color: Theme.textSecondary
                         }
                     }
                     Label {
+                        id: headLabel
                         width: parent.width
+                        maximumLineCount: card.open ? 3 : 1
+                        wrapMode: card.open ? Text.Wrap : Text.NoWrap
                         elide: Text.ElideRight
                         text: stack.heading(card.item)
                         textFormat: Text.PlainText
@@ -312,13 +361,14 @@ Column {
                         id: lineLabel
                         visible: card.line !== ""
                         width: parent.width
-                        maximumLineCount: 1
+                        maximumLineCount: card.open ? 8 : 1
+                        wrapMode: card.open ? Text.Wrap : Text.NoWrap
                         elide: Text.ElideRight
-                        text: card.line
+                        text: card.open ? stack.whole(card.item) : card.line
                         textFormat: Text.PlainText
                         size: Theme.tBody
                         font.italic: stack.isCode(card.item)
-                        color: Qt.rgba(1, 1, 1, stack.isCode(card.item) ? 0.55 : 0.78)
+                        color: Qt.rgba(1, 1, 1, stack.isCode(card.item) ? 0.7 : 0.78)
                     }
                     Row {
                         id: statusRow
@@ -339,6 +389,32 @@ Column {
                             color: card.statusColor
                         }
                     }
+                    Repeater {
+                        model: card.open ? card.before : []
+                        Item {
+                            id: past
+                            required property var modelData
+                            width: words.width; height: pastLine.height + Theme.s2
+                            Label {
+                                id: pastLine
+                                anchors { left: parent.left; right: pastWhen.left; rightMargin: Theme.s2; bottom: parent.bottom }
+                                maximumLineCount: 2
+                                wrapMode: Text.Wrap
+                                elide: Text.ElideRight
+                                text: stack.was(past.modelData, card.item)
+                                textFormat: Text.PlainText
+                                size: Theme.tBody
+                                color: Theme.textSecondary
+                            }
+                            Label {
+                                id: pastWhen
+                                anchors { right: parent.right; top: pastLine.top }
+                                text: stack.ago(past.modelData.time)
+                                size: Theme.tSub
+                                color: Theme.textSecondary
+                            }
+                        }
+                    }
                     Label {
                         visible: card.guardNote
                         topPadding: 2
@@ -347,18 +423,42 @@ Column {
                         color: Qt.rgba(1, 1, 1, 0.62)
                     }
                 }
-                onActivated: stack.tapped(card.item)
+                Pressable {
+                    id: more
+                    visible: card.opens
+                    enabled: visible
+                    anchors { right: parent.right; rightMargin: Theme.s1; top: parent.top; topMargin: Theme.s1 }
+                    width: Theme.sp(32); height: width
+                    cornerRadius: height / 2
+                    tabStop: false
+                    label: card.open ? "Show less" : "Show more"
+                    onActivated: stack.read(card.k, !card.open)
+                    Rectangle { anchors.fill: parent; radius: height / 2; color: more.hovered ? Theme.wash(2) : "transparent"; Behavior on color { ColorAnimation { duration: Theme.hoverMs } } }
+                    Icon {
+                        anchors.centerIn: parent
+                        name: "caret-down"
+                        size: Theme.sp(Theme.glyphS)
+                        color: Theme.textSecondary
+                        rotation: card.open ? 180 : 0
+                        Behavior on rotation { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    }
+                }
+                onActivated: if (!stack.fresh) stack.tapped(card.item)
                 // The keyboard's way to the same two things: Enter asks to open it,
                 // Delete clears the conversation (as a swipe does).
                 onKeyPressed: e => {
-                    if (e.key === Qt.Key_Delete) {
+                    const to = card.opens ? LockKeys.fold(e, card.open) : null;
+                    if (to !== null) {
+                        stack.read(card.k, to);
+                        e.accepted = true;
+                    } else if (e.key === Qt.Key_Delete) {
                         stack.clear(card.k);
                         e.accepted = true;
                     } else stack.step(e, card.index);
                 }
                 // Only what the lock screen already shows (its heading and line, never more).
                 Accessible.name: (card.item.app || "Notification") + ": " + stack.heading(card.item)
-                Accessible.description: card.line + (statusRow.visible ? ". " + card.item.status : "") + (card.guardNote ? ". Unlock to clear" : "")
+                Accessible.description: card.line + (statusRow.visible ? ". " + card.item.status : "") + (card.guardNote ? ". Unlock to clear" : "") + (card.opens && !card.open ? ". Right arrow shows more" : "")
                 // Swipe it away, either way: the shell's one swipe (components/
                 // SwipeAway), as in the notch's list and the center. It follows the
                 // pointer 1:1 and fades with the distance; past 40 % of its width or
@@ -378,30 +478,54 @@ Column {
             }
         }
     }
-    Pressable {
-        id: rest
-        anchors.horizontalCenter: parent.horizontalCenter
-        visible: stack.mode !== "off" && stack.remaining > 0 && height <= stack.room
-        enabled: stack.folded
+    ScrollFade { flickable: list; active: stack.open }
+
+    component Chip: Pressable {
+        id: chip
+        property alias text: chipText.text
         cornerRadius: height / 2
-        width: more.width + Theme.s5; height: more.height + Theme.s3
-        onActivated: stack.unfold(0)
+        width: chipText.width + Theme.s5; height: chipText.height + Theme.s3
         onKeyPressed: e => {
             if (LockKeys.down(e, 0, 1) === null) return;
             e.accepted = true;
             stack.ended();
         }
-        GlassCard { anchors.fill: parent; radius: height / 2; tint: Theme.plated(stack.plate, rest.hovered ? Theme.wash(4).a : Theme.platter.a); sheen: 0; darkRing: 0 }
+        GlassCard { anchors.fill: parent; radius: height / 2; tint: Theme.plated(stack.plate, chip.hovered ? Theme.wash(4).a : Theme.platter.a); sheen: 0; darkRing: 0 }
         Label {
-            id: more
+            id: chipText
             anchors.centerIn: parent
-            text: stack.summary
             tabular: true
             size: Theme.tBody; weight: Theme.wMedium
             color: Theme.textPrimary
         }
-        Accessible.role: stack.folded ? Accessible.Button : Accessible.StaticText
-        Accessible.name: stack.summary
-        Accessible.description: stack.folded ? "Shows the messages" : ""
+        Accessible.name: text
+    }
+    Row {
+        id: tools
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: stack.restOn || stack.sweepOn
+        spacing: Theme.s2
+        Chip {
+            id: rest
+            visible: stack.restOn
+            enabled: stack.canOpen || stack.canFold
+            text: stack.canFold ? "Show less" : stack.summary
+            onActivated: {
+                if (stack.canOpen) { stack.unfold(stack.folded ? 0 : stack.shownGroups.length); return; }
+                stack.touched();
+                stack.open = false;
+            }
+            Accessible.role: enabled ? Accessible.Button : Accessible.StaticText
+            Accessible.description: stack.canOpen ? "Shows the messages" : ""
+        }
+        Chip {
+            id: sweep
+            visible: stack.sweepOn
+            text: stack.undoable > 0 ? "Cleared " + stack.undoable + " · Undo" : "Clear all"
+            onActivated: {
+                if (stack.undoable > 0) { stack.touched(); Notifs.undoClear(); }
+                else stack.clearAll();
+            }
+        }
     }
 }

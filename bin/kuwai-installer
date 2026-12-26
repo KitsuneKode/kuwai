@@ -104,10 +104,15 @@ root_pass() {
 
 if [ $UNDO = 1 ]; then
     step "Undo: root's part"
-    KUWAI_LOG_PHASE=undo run_logged undo-system root_pass --undo || warn "root's part was left partly (above)"
+    left=0
+    KUWAI_LOG_PHASE=undo run_logged undo-system root_pass --undo || { left=1; warn "root's part was left partly (above)"; }
     step "Undo: yours"
     if [ $DRY = 1 ]; then run_logged undo-user "$REPO/install.sh" --uninstall --dry-run || true
-    else run_logged undo-user "$REPO/install.sh" --uninstall || warn "some of your files were left (above)"; fi
+    else run_logged undo-user "$REPO/install.sh" --uninstall || { left=1; warn "some of your files were left (above)"; }; fi
+    if [ $left = 1 ]; then
+        fail "not everything was undone; the log is in $STATE/install.log. Fix what it says, then run the same command again"
+        exit 1
+    fi
     [ $DRY = 1 ] || { "$DONE" clear --prefix installer-; "$DONE" clear full-install; }
     ok "undone; the log stays in $STATE/install.log"
     exit 0

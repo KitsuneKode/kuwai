@@ -214,7 +214,7 @@ export function speed(s) {
 export function delivered(d) {
     if (!d || typeof d.rate !== "number") return { value: "", detail: "Measured after a few dictations" };
     const pct = Math.round(d.rate * 100);
-    return { value: pct + " %", detail: Math.round(d.rate * d.n) + " of the last " + d.n + " takes reached their field" };
+    return { value: pct + "%", detail: Math.round(d.rate * d.n) + " of the last " + d.n + " takes reached their field" };
 }
 
 /** @param {number[]} values @param {unknown} current @param {(n: number) => string} label @returns {{ id: string, label: string }[]} */

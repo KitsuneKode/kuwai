@@ -46,7 +46,7 @@ export function parseFailedUnits(text) {
         const m = /^(\S+)\s+\S+\s+\S+\s+\S+(?:\s+(.*))?$/.exec(line);
         const unit = m ? m[1] : line.split(/\s+/)[0];
         const desc = m && m[2] ? m[2] : "";
-        if (!unit || TRANSIENT_ANON.test(unit)) continue;
+        if (!unit || unit.endsWith(".scope") || TRANSIENT_ANON.test(unit)) continue;
         const stem = stemOf(unit);
         const bucket = /backup/i.test(unit) || /backup/i.test(desc) ? backups : services;
         const existing = bucket.get(stem);

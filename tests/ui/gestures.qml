@@ -2,11 +2,11 @@
 // --case gestures --motion full). What a gesture has to do, each as a check:
 //
 //   while the pointer is down the row IS the pointer (1:1, fade tied to distance)
-//   let go short and slow: it comes home
-//   let go past 40 % of its width: it leaves
+//   let go short and slow: it comes home; past 40 % of its width: it leaves
 //   a flick leaves from anywhere; a flick back home keeps it
 //   caught on its way home, it stays under the pointer (no jump)
 //   sent away by a button it leaves without a throw
+//   Escape, a lost pointer: home; a sheet caught opening or leaving stays in the hand (Pull)
 //
 // and the lock screen's cards are that same swipe (they had their own once).
 // With --motion reduced the same run checks that nothing is left mid-way.
@@ -18,7 +18,6 @@ import qs.components
 import qs.config
 import qs.services
 import qs.modules.lock
-import qs.modules.island
 import qs.modules.notifications
 
 ShellRoot {
@@ -47,15 +46,36 @@ ShellRoot {
             color: Theme.pill
             property int clicks: 0
             MouseArea { anchors.fill: parent; onClicked: panelBox.clicks++ }
-            QtObject {
-                id: fakeBar
-                property real pull: 0
-                property int lets: 0
+            opacity: 1 - boxPull.lift / 200
+            transform: Translate { x: boxPull.shiftX; y: boxPull.shiftY }
+            Pull {
+                id: boxPull
+                property int went1: 0
                 property real lastV: 0
-                function panelPull(up) { pull = up; }
-                function panelLet(v) { lets++; lastV = v; }
+                along: "y"
+                room: 120
+                onWent: (way, v) => { went1++; lastV = v; }
             }
-            PanelEdgeSwipe { id: panelEdge; z: -1; bar: fakeBar; y: parent.height - height; width: parent.width; height: 36 }
+            Item { id: edge; z: -1; y: parent.height - height; width: parent.width; height: 36; PullHandler { id: edgeDrag; pull: boxPull } }
+        }
+        Spring { id: melt; tier: Theme.surfaceIn; epsilon: 0.001; target: sheet.up ? 1 : 0 }
+        Rectangle {
+            id: sheet
+            property bool up: false
+            property int closes: 0
+            property int opens: 0
+            readonly property alias pull: sheetPull
+            x: 60; y: 200; z: 9
+            visible: melt.value > 0.01
+            width: 100 + 260 * Math.max(0, melt.value); height: sheetPull.tall
+            color: Theme.pill
+            MeltPull {
+                id: sheetPull
+                melt: melt; open: sheet.up; rest: 34; full: 400
+                onClosed: { sheet.closes++; sheet.up = false; }
+                onReopened: { sheet.opens++; sheet.up = true; }
+            }
+            PullHandler { pull: sheetPull }
         }
         Component {
             id: note
@@ -135,6 +155,132 @@ ShellRoot {
         }
         function drop(to, y) { driver.mouseRelease(scene.contentItem, cx + to, y === undefined ? cy : y, Qt.LeftButton); }
         function home() { swipe.reset(); driver.wait(50); }
+
+        function at(y) { driver.mouseMove(scene.contentItem, 240, y, 16, Qt.LeftButton); }
+        function press(y) { driver.mousePress(scene.contentItem, 240, y, Qt.LeftButton); }
+        function letGo(y) { driver.mouseRelease(scene.contentItem, 240, y, Qt.LeftButton); }
+        function flick(from, to, ms) {
+            const t0 = Date.now();
+            for (let k = 0; k < 1;) { k = Math.min(1, (Date.now() - t0 + 8) / ms); driver.mouseMove(scene.contentItem, 240, from + (to - from) * k, 8, Qt.LeftButton); }
+        }
+        function up(from, px, steps) { press(from); for (let i = 1; i <= steps; i++) at(from - px * i / steps); }
+        function onePull(still) {
+            scene.requestActivate();
+            for (let i = 0; i < 40 && !scene.active; i++) driver.wait(25);
+            if (!scene.active) return "the test window never got the keyboard";
+            const p = boxPull, y = panelBox.y + panelBox.height - 18;
+            driver.mouseClick(scene.contentItem, 240, y, Qt.LeftButton);
+            driver.wait(50);
+            if (panelBox.clicks !== 1 || p.went1) return "a tap on a panel's edge did not reach the control under it";
+            up(y, 60, 10);
+            if (!near(p.at, 60, 1)) return "60 px up did not pull the panel 60 px (pulled " + p.at + ")";
+            at(y - 80);
+            if (!near(p.at, 80, 1)) return "20 more px of pointer did not pull 20 more px";
+            at(y - 200);
+            if (p.at <= 120 || p.at >= 145) return "past the end the panel did not resist (" + p.at + ")";
+            at(y - 80);
+            if (!near(p.at, 80, 1)) return "back from past the end, the panel is not under the pointer (" + p.at + ")";
+            driver.wait(180);
+            letGo(y - 80);
+            if (p.went1 !== 1 || Math.abs(p.lastV) > 0.05) return "let go past the line and still, it did not go, or was thrown (" + p.lastV + ")";
+            if (panelBox.clicks !== 1) return "a pull also clicked the control under it";
+            driver.wait(400);
+            up(y, 30, 6); driver.wait(180); letGo(y - 30); driver.wait(400);
+            if (p.went1 !== 1 || !near(p.at, 0, 0.5)) return "a short, stopped pull did not come home";
+            for (let go = 0; go < 12 && p.went1 === 1; go++) {
+                press(y);
+                const t0 = Date.now();
+                flick(y, y - 36, 32);
+                const quick = Date.now() - t0 < 60;
+                letGo(y - 36);
+                if (quick) break;
+                driver.wait(400);
+            }
+            if (p.went1 !== 2 || p.lastV < Theme.swipeFlick) return "a flick short of the line did not go (" + p.lastV + " px/ms)";
+            driver.wait(400);
+            up(y, 135, 12); flick(y - 135, y - 51, 100); letGo(y - 51);
+            if (p.went1 !== 2) return "a flick back past the line still went";
+            driver.wait(400);
+            up(y, 100, 10);
+            driver.keyClick(Qt.Key_Escape);
+            if (p.held) return "Escape did not let go of the pull";
+            at(y - 110); driver.wait(still ? 20 : 400);
+            if (!near(p.at, 0, 0.5)) return "after Escape the panel went on following the pointer (" + p.at + ")";
+            letGo(y - 110);
+            if (p.went1 !== 2) return "after Escape, letting go still sent it away";
+            up(y, 100, 10);
+            edge.visible = false;
+            driver.wait(20);
+            if (p.held || p.went1 !== 2) return "a lost pointer counted as letting go (held " + p.held + ", went " + p.went1 + ")";
+            letGo(y - 100); edge.visible = true; driver.wait(400);
+            if (p.went1 !== 2 || !near(p.at, 0, 0.5)) return "a lost pointer did not send the panel home";
+            up(y, 100, 10);
+            edgeDrag.enabled = false;
+            at(y - 101); driver.wait(20);
+            if (p.held || p.went1 !== 2) return "a drag switched off under the hand counted as letting go";
+            letGo(y - 101); edgeDrag.enabled = true; driver.wait(400);
+            if (still) return "";
+            for (let go = 0; go < 12; go++) {
+                p.went1 = 0;
+                up(y, 40, 8); driver.wait(180); letGo(y - 40); driver.wait(20 + 6 * go);
+                const was = p.at;
+                press(y - 20);
+                at(y - 26);
+                const hold = p.at;
+                if (was > 3 && was < 39 && hold > 7) {
+                    if (hold > was + 7) return "caught on its way home the panel jumped (" + was + " to " + hold + ")";
+                    at(y - 46);
+                    if (!near(p.at, hold + 20, 1)) return "a caught panel does not follow the pointer";
+                    letGo(y - 46); driver.wait(500);
+                    return "";
+                }
+                letGo(y - 26); driver.wait(500);
+            }
+            return "the panel was never caught on its way home";
+        }
+        function sheetPull(still) {
+            const s = sheet;
+            s.up = true; driver.wait(still ? 60 : 900);
+            if (!near(s.height, 400, 1)) return "the sheet did not open (" + s.height + ")";
+            up(560, 60, 10);
+            if (!near(s.height, 340, 1)) return "the sheet is not under the pointer (" + s.height + ")";
+            driver.wait(180); letGo(500); driver.wait(still ? 40 : 900);
+            if (s.closes !== 1 || s.visible) return "a sheet pulled past the line did not close";
+            if (still) return "";
+            for (let go = 0; go < 12; go++) {
+                s.up = true; driver.wait(90);
+                const was = s.height, wide = s.width;
+                press(230); at(224);
+                const h = s.height;
+                if (was > 60 && was < 360 && s.pull.held) {
+                    if (h < was - 7) return "caught while opening the sheet jumped (" + was + " to " + h + ")";
+                    driver.wait(200);
+                    if (!near(s.height, h, 1)) return "held still while opening, the sheet kept moving (" + h + " to " + s.height + ")";
+                    if (s.width < wide) return "caught while opening, the sheet's width jumped back";
+                    at(204);
+                    if (!near(s.height, h - 20, 1)) return "a sheet caught while opening does not follow the pointer";
+                    driver.wait(180); letGo(204); driver.wait(900);
+                    if (!s.up || !near(s.height, 400, 1)) return "caught while opening and let go, the sheet did not finish opening (" + s.height + ")";
+                    up(560, 20, 4); driver.wait(180);
+                    at(420); driver.wait(180); letGo(420); driver.wait(40);
+                    const out = s.height, went = s.closes, back = s.opens;
+                    press(230); at(224);
+                    const caught = s.height;
+                    if (went !== 2 || out < 60) return "the sheet was not on its way out (" + went + ", " + out + ")";
+                    if (s.opens !== back + 1) return "a sheet on its way out could not be caught";
+                    if (caught > out + 1 || caught < out - 90) return "caught on its way out the sheet jumped (" + out + " to " + caught + ")";
+                    driver.wait(200);
+                    if (!near(s.height, caught, 1.5)) return "held on its way out, the sheet kept moving (" + caught + " to " + s.height + ")";
+                    for (let y = 240; y <= 600; y += 30) at(y);
+                    letGo(600); driver.wait(900);
+                    if (!s.up || !near(s.height, 400, 1)) return "caught on its way out and pushed back, the sheet did not stay (" + s.height + ")";
+                    s.up = false; driver.wait(900);
+                    return "";
+                }
+                letGo(224); s.up = false; driver.wait(900);
+            }
+            return "the sheet was never caught while opening";
+        }
 
         Timer {
             interval: 1000; running: true
@@ -261,23 +407,8 @@ ShellRoot {
                 if (Notifs.items.length !== 3) { scene.fail("a flick cleared a code on the lock screen"); return; }
                 Notifs.shareKnown = false;
 
-                const ex = panelBox.x + 200, ey = panelBox.y + panelBox.height - 18;
-                driver.mouseClick(scene.contentItem, ex, ey, Qt.LeftButton);
-                driver.wait(50);
-                if (panelBox.clicks !== 1 || fakeBar.lets !== 0) { scene.fail("a tap on a panel's edge did not reach the control under it"); return; }
-                driver.mousePress(scene.contentItem, ex, ey, Qt.LeftButton);
-                for (let i = 1; i <= 10; i++) driver.mouseMove(scene.contentItem, ex, ey - 6 * i, 20, Qt.LeftButton);
-                if (!scene.near(fakeBar.pull, 60, 1)) { scene.fail("60 px up a panel's edge did not pull the island 60 px (pulled " + fakeBar.pull + ")"); return; }
-                driver.mouseMove(scene.contentItem, ex, ey - 80, 20, Qt.LeftButton);
-                if (!scene.near(fakeBar.pull, 80, 1)) { scene.fail("20 more px of pointer did not pull 20 more px"); return; }
-                driver.wait(180);
-                driver.mouseRelease(scene.contentItem, ex, ey - 80, Qt.LeftButton);
-                if (fakeBar.lets !== 1 || Math.abs(fakeBar.lastV) > 0.05) { scene.fail("let go stopped, the edge did not hand over a still release"); return; }
-                if (panelBox.clicks !== 1) { scene.fail("a swipe on a panel's edge also clicked the control under it"); return; }
-                driver.mousePress(scene.contentItem, ex, ey, Qt.LeftButton);
-                for (let i = 1; i <= 4; i++) driver.mouseMove(scene.contentItem, ex, ey - 12 * i, 8, Qt.LeftButton);
-                driver.mouseRelease(scene.contentItem, ex, ey - 48, Qt.LeftButton);
-                if (fakeBar.lets !== 2 || fakeBar.lastV > -Theme.swipeFlick) { scene.fail("a flick up a panel's edge did not hand over its speed (" + fakeBar.lastV + " px/ms)"); return; }
+                const why = scene.onePull(still) || scene.sheetPull(still);
+                if (why) { scene.fail(why); return; }
 
                 Notifs.items = [];
                 const thrown = toastNote.createObject(scene);
@@ -305,6 +436,11 @@ ShellRoot {
                     driver.wait(180);
                     driver.mouseRelease(scene.contentItem, 120, ty, Qt.LeftButton);
                     driver.wait(600);
+                    driver.mousePress(scene.contentItem, tx, ty, Qt.LeftButton);
+                    for (let i = 1; i <= 5; i++) driver.mouseMove(scene.contentItem, tx + 20 * i, ty, 16, Qt.LeftButton);
+                    driver.keyClick(Qt.Key_Escape);
+                    driver.mouseRelease(scene.contentItem, tx + 100, ty, Qt.LeftButton);
+                    driver.wait(500);
                     if (thrown.flung || !scene.near(host.card.swipeX, 0, 1) || !thrown.popup) { scene.fail("a toast caught and brought back did not come home (" + host.card.swipeX + ")"); return; }
                 }
 

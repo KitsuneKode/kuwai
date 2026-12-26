@@ -56,30 +56,24 @@ Scope {
             property string shownPanel: ""
             property string fitPanel: ""
             function settleFit() { fitPanel = Morph.settledPanel(fitIn(panelScope.width, panelScope.height).shown, panelHere ? shownPanel : "", fitPanel); }
-            property int panelSeq: 0
-            property int glanceSeq: 0
-            onShownPanelChanged: { panelSeq++; resetPanelDrag(); touchIdle(); fitPanel = ""; Qt.callLater(settleFit); }
-            onGrownChanged: { glanceSeq++; if (!grown) { markExit(); resetGlanceWheel(); } }
-            onHoverFullChanged: { glanceSeq++; if (!hoverFull) markExit(); resetGlanceWheel(); }
+            onShownPanelChanged: { pullGesture.reset(); touchIdle(); fitPanel = ""; Qt.callLater(settleFit); }
+            onGrownChanged: { pullGesture.settle(); if (!grown) markExit(); }
+            onHoverFullChanged: { pullGesture.settle(); if (!hoverFull) markExit(); }
             onPanelHereChanged: {
-                panelSeq++;
-                resetPanelDrag();
+                if (panelHere) pullGesture.reset(); else pullGesture.settle();
                 fitPanel = "";
                 Qt.callLater(settleFit);
                 clockOpening = panelHere && Island.panel === "calendar" && !!clockStart && Date.now() - clockStartAt < 800;
                 if (!panelHere) clockClosing = shownPanel === "calendar" && (hovered || restRow.clockShown);
                 if (panelHere) {
-                    glanceSeq++;
-                    resetGlanceWheel();
                     const reused = shownPanel === Island.panel && !!panelLoader.item;
                     const known = reused ? null : knownPanelSize(Island.panel);
                     if (known) panelSize = known;
                     shownPanel = Island.panel;
                     panelLoader.focus = true;
-                    if (reused && typeof panelLoader.item.reopened === "function") panelLoader.item.reopened();
+                    if (reused && !pullGesture.catching && typeof panelLoader.item.reopened === "function") panelLoader.item.reopened();
                     grown = false;
                     pushed = false;
-                    pull = 0;
                     armPanel();
                     win.touchIdle();
                 } else {
@@ -203,21 +197,19 @@ Scope {
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
             onNotchMenuOpenChanged: {
-                resetMenuDrag();
                 if (notchMenuOpen) {
+                    pullGesture.reset();
                     intent.stop();
                     leave.stop();
-                    glanceSeq++;
-                    resetGlanceWheel();
                     grown = false;
                     pushed = false;
-                    pull = 0;
                     menuArmed = false;
                     menuArmSeq++;
                     menuArm.seq = menuArmSeq;
                     menuArm.restart();
                     if (notchMenuLoader.item) notchMenuLoader.item.forceActiveFocus();
                 } else {
+                    pullGesture.settle();
                     markExit();
                     win.holdNear();
                     menuArmed = false;
@@ -269,7 +261,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: !ActConfirm.keyboard && !Island.authShowing && (dropShelf.talking || (panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || notchMenuOpen || peekKeysHere || split.pinnedHoverKind !== "")
+            WlrLayershell.keyboardFocus: !ActConfirm.keyboard && !Island.authShowing && (dropShelf.talking || drag.keys || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || peekKeysHere || split.pinnedHoverKind !== "")
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -296,8 +288,7 @@ Scope {
                 Region { item: recSat.visible ? recSat.inputTarget : null }
                 Region { item: surface.notchBand.visible ? surface.notchBand : null }
                 Region { item: surface.notchMenuBand.visible ? surface.notchMenuBand : null }
-                Region { item: (win.panelHere && win.panelTracking) || (win.grown && win.glanceDragging) ? surface.panelWheelMask : null }
-                Region { item: win.notchMenuOpen && win.menuTracking ? surface.menuWheelMask : null }
+                Region { item: surface.pullMask.visible ? surface.pullMask : null }
             }
             onRestWChanged: proximity.keepZone()
             property alias near: proximity.near
@@ -326,7 +317,7 @@ Scope {
             }
             HyprlandFocusGrab {
                 windows: ActConfirm.surface ? [win, ActConfirm.surface] : [win]
-                active: win.panelHere && win.armed && !Island.keyless && !Island.authShowing && !ActConfirm.keyboard
+                active: win.panelHere && win.armed && drag.claims && !Island.keyless && !Island.authShowing && !ActConfirm.keyboard
                 onCleared: if (win.panelHere && win.armed && !ActConfirm.keyboard) Island.close()
             }
             property bool menuArmed: false
@@ -334,7 +325,7 @@ Scope {
             Timer { id: menuArm; property int seq: 0; interval: 160; onTriggered: if (win.notchMenuOpen && seq === win.menuArmSeq) win.menuArmed = true }
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.notchMenuOpen && win.menuArmed && !win.panelHere && !Island.authShowing
+                active: win.notchMenuOpen && win.menuArmed && drag.claims && !win.panelHere && !Island.authShowing
                 onCleared: if (win.notchMenuOpen) Island.closeNotchMenu()
             }
             property bool peekArmed: false
@@ -462,7 +453,7 @@ Scope {
             // island, but the island must stay grown or the menu loses its anchor.
             property int menus: 0
             onMenusChanged: if (menus === 0 && !hovered) leave.restart()
-            Timer { id: leave; interval: Theme.hoverLeaveMs; onTriggered: if (win.glanceDragging) restart(); else if (!win.hovered && win.menus === 0 && !win.notchMenuOpen && !win.peeked) win.grown = false }
+            Timer { id: leave; interval: Theme.hoverLeaveMs; onTriggered: if (win.pulling) restart(); else if (!win.hovered && win.menus === 0 && !win.notchMenuOpen && !win.peeked) win.grown = false }
             onHoveredChanged: {
                 if (notchMenuOpen) { intent.stop(); leave.stop(); }
                 else if (hovered && returning) { pushed = true; intent.stop(); }
@@ -639,8 +630,10 @@ Scope {
                 foldTailEnd.restart();
             }
             Timer { id: foldTailEnd; interval: Flick.TAIL_GAP_MS; onTriggered: win.foldTail = null }
-            property real pull: 0
-            property bool committing: false
+            readonly property alias pull: pullGesture.pull
+            readonly property alias lift: pullGesture.lift
+            readonly property alias drag: pullGesture.drag
+            readonly property bool pulling: (drag.held && !drag.wheeled) || split.pulling
             readonly property bool atRestTarget: !panelHere && !notchMenuOpen && !grown && !cardHere && !voxWords
             Timer { id: immediateExit; interval: Theme.durExit }
             readonly property bool returning: atRestTarget && (immediateExit.running || pv.value > 0 || mv.value > 0 || m.value > 0 || bv.value > 0 || nv.value > 0 || dv.value > 0 || wv.value > 0)
@@ -649,23 +642,9 @@ Scope {
                 if (hovered) pushed = true;
             }
             property bool pushed: false
-            Behavior on pull { enabled: !win.menuTracking && !surface.pushDrag.active && !win.committing && !win.glanceDragging && !win.panelTracking && !surface.cardWheelLet.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            function rubber(d, dim) { return pullGesture.rubber(d, dim); }
-            function pushBack(v) { return pullGesture.pushBack(v); }
-            property alias panelTracking: pullGesture.panelTracking
-            function panelPull(up) { return pullGesture.panelPull(up); }
-            function panelLet(vy) { return pullGesture.panelLet(vy); }
-            function resetPanelDrag() { return pullGesture.resetPanelDrag(); }
-            readonly property alias menuTracking: pullGesture.menuTracking
-            function menuPull(up) { return pullGesture.menuPull(up); }
-            function menuLet(vy) { return pullGesture.menuLet(vy); }
-            function resetMenuDrag() { return pullGesture.resetMenuDrag(); }
-            property alias glanceDragging: pullGesture.glanceDragging
-            function glancePull(dy) { return pullGesture.glancePull(dy); }
-            function glanceRelease(dy, v) { return pullGesture.glanceRelease(dy, v); }
-            function resetGlanceWheel() { return pullGesture.resetGlanceWheel(); }
-            function glanceWheel(up) { return pullGesture.glanceWheel(up); }
+            readonly property alias pullGesture: pullGesture
             IslandPull { id: pullGesture; win: win }
+            function putAway() { pullGesture.putAway(); }
             // The assistant working with its panel closed (or just finished): the edge light below.
             readonly property bool assistHere: (OllamaService.bgWorking || !!OllamaService.bgDone)
                 && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere && !deviceHere
@@ -740,7 +719,7 @@ Scope {
             // edge stepped while the right glided, and centred content
             // re-rounded against both — the island shimmied ±1 px as it grew.
             function reveal(v, arriving) { return Morph.reveal(v, arriving); }
-            function fitIn(cw, ch) { return Morph.fitIn(shapeW, frame.height, cw, ch); }
+            function fitIn(cw, ch) { return Morph.fitIn(shapeW, frame.height + lift, cw, ch, pullGesture.inHand); }
             property real exitW: 0
             property real exitH: 0
             function markExit() { exitW = shapeW; exitH = frame.height; if (Theme.reduceMotion) immediateExit.restart(); }

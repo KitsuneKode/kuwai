@@ -17,7 +17,7 @@ Landed and promoted to `stable`:
 - **Versioned Contracts & Decoupling:** Published `session.v1`, `palette.v1` (`kuwai palette --json`), `agent-cost.v1` (feed-first in `bin/kuwai-agent-cost` before SQLite fallback), `kuwai caps/verbs/do/ipc/shots`, and `kuwai act` phase 1; reduced `kuwai-hyde-ratchet` non-adapter files from 17 → 11.
 - **Kuu & Docs:** Kuu motion tokens promoted to `Theme.qml`; added `companion/still`, `companion/light`, and `companion/worst` scenes (`892` scenes total, rehearsal gate green); updated `README.md` measured stats; archived the three 2026-12-10 Claude Fable 5.2 High audits in [docs/research/2026-12-10-fable-ecosystem-audits.md](research/2026-12-10-fable-ecosystem-audits.md).
 
-Remaining (toward public signed `v0.4.0`; 0.3.0 was never tagged):
+Remaining (toward public signed `v0.5.0`; 0.3.0 was never tagged):
 - [ ] **Real-hardware verification:** Overnight NVIDIA soak (`bin/kuwai-soak --hours 8`), physical s2idle/deep sleep drain, real DDC brightness/DPMS wake, live Bluetooth multipoint handoff, live SongRec BT check.
 - [x] Shiori (`kura`) and Reaper (`reaper-bridge` and overlay) read kuwai’s `palette.v1.json` from the runtime directory and fall back to the saved palette.
 - [ ] Add `palette.v1.json` support to `kittymux` and wire `turn.v1` into `DictationLive.qml` once Shuush finalizes it.

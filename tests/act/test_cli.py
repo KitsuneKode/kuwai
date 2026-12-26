@@ -4,7 +4,7 @@ import os
 import stat
 import subprocess
 
-from common import ROOT
+from common import ROOT, heard
 
 ACT = ROOT / "bin" / "kuwai-act"
 
@@ -71,4 +71,4 @@ def test_mcp_process_handshake(tmp_path):
     code, out = run(tmp_path, "mcp", "--agent", "Codex", stdin="\n".join(json.dumps(m) for m in msgs) + "\n")
     assert code == 0 and out[0]["result"]["serverInfo"]["name"] == "kuwai"
     res = out[1]["result"]
-    assert res["isError"] is True and res["structuredContent"]["error"]["code"] in ("privacy_locked", "privacy_sharing", "lease_required")
+    assert res["isError"] is True and heard(res)["error"]["code"] in ("privacy_locked", "privacy_sharing", "lease_required")

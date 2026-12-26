@@ -26,6 +26,7 @@
     "shell/config/displayText.mjs",
     "shell/config/feel.mjs",
     "shell/config/dictationPalette.mjs",
+    "shell/config/pull.mjs",
     "shell/config/settingsState.mjs",
     "shell/config/tr.mjs",
     "shell/modules/clipboard/ocrText.mjs",

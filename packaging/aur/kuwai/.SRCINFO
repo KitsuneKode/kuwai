@@ -1,6 +1,6 @@
 pkgbase = kuwai
 	pkgdesc = A calm Hyprland desktop: a Dynamic Island, notifications, controls and an agent cockpit (Quickshell)
-	pkgver = 0.4.0
+	pkgver = 0.5.0
 	pkgrel = 1
 	url = https://github.com/KitsuneKode/kuwai
 	install = kuwai.install
@@ -81,6 +81,7 @@ pkgbase = kuwai
 	optdepends = zenity: choosing a picture file for your account
 	optdepends = efibootmgr: restarting into another system once
 	optdepends = qrencode: the code a phone scans to share a file
+	optdepends = bubblewrap: the assistant through ChatGPT or OpenCode
 	optdepends = python-aiohttp: sending files to a phone or someone nearby
 	optdepends = kdeconnect: an Android phone's battery, ringing and replies
 	optdepends = songrec: naming the song that is playing
@@ -89,7 +90,7 @@ pkgbase = kuwai
 	optdepends = easyeffects: equaliser presets for each output
 	optdepends = fwupd: firmware updates
 	optdepends = flatpak: apps from Flathub
-	source = kuwai::git+https://github.com/KitsuneKode/kuwai.git#tag=v0.4.0?signed
+	source = kuwai::git+https://github.com/KitsuneKode/kuwai.git#tag=v0.5.0?signed
 	validpgpkeys = 7C78CB855D504BDF3E9B74AFF150E88B50720270
 	sha256sums = SKIP
 

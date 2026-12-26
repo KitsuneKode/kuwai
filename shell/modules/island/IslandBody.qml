@@ -42,7 +42,7 @@ Item {
     width: win.shapeW
     height: frame.height
     clip: true
-    opacity: 1 - 0.55 * Math.min(1, Math.max(0, win.pull) / Math.max(45, sh.value * 0.35))
+    opacity: 1 - 0.55 * Math.min(1, win.lift * Math.max(pv.value, mv.value, m.value, bv.value, nv.value, dv.value) / Math.max(Theme.swipeThreshold, sh.value * 0.35))
 
     SurfaceScrim {
         id: bodyScrim
@@ -68,7 +68,7 @@ Item {
         clockHidden: win.clockFlying
         width: Math.max(0, rw.value)
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.round((win.restH - height) / 2)
+        y: Math.round((win.restH - height) / 2) + win.pullGesture.give
         opacity: Morph.restIn(Math.max(m.value, pv.value, mv.value, bv.value, nv.value, dv.value))
                  * Math.max(0, Math.min(1, (frame.height / Math.max(1, win.restH) - 0.5) / 0.4))
         enabled: opacity > 0.01
@@ -128,23 +128,24 @@ Item {
 
     Loader {
         id: glanceLoader
-        enabled: win.grown || win.glanceDragging
+        enabled: win.grown
         active: (win.grown && !win.hoverFull) || (m.value > 0.01 && fv.value < 0.99 && Settings.hoverView !== "full")
         x: Math.round((body.width - width) / 2)
         width: item ? Math.min(item.implicitWidth, win.maxWinW - 40) : Math.min(460, win.maxWinW - 40)
         height: item ? Math.min(item.implicitHeight, win.maxWinH - 40) : Theme.sp(52)
         readonly property real k: win.reveal(m.value, win.grown)
         readonly property real fitW: win.fitIn(width, height).w
-        opacity: (win.grown || !win.hoverFull ? 1 : 0) * k * (win.glanceDragging || !win.grown ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - fv.value * 2.5) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
+        opacity: (win.grown || !win.hoverFull ? 1 : 0) * k * (!win.grown ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - fv.value * 2.5) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        scale: win.grown || win.glanceDragging ? 0.92 + 0.08 * fitW : win.exitScale(width, height)
+        scale: win.grown ? 0.92 + 0.08 * fitW : win.exitScale(width, height)
         transformOrigin: Item.Top
-        visible: opacity > 0.01 || (win.glanceDragging && win.grown && !win.hoverFull)
+        visible: opacity > 0.01 || (win.drag.moved && win.grown && !win.hoverFull)
+        transform: Translate { x: win.pullGesture.drag.shiftX; y: -win.lift }
         sourceComponent: IslandGlance { bar: win }
     }
     Loader {
         id: hoverLoader
-        enabled: (win.grown && win.hoverFull) || win.glanceDragging
+        enabled: win.grown && win.hoverFull
         active: (win.grown && win.hoverFull) || (m.value > 0.01 && fv.value > 0.01)
         focus: win.peekKeysHere
         width: item ? Math.min(item.implicitWidth, win.maxWinW - 40) : Math.min(720, win.maxWinW - 40)
@@ -152,12 +153,13 @@ Item {
         x: Math.round((body.width - width) / 2)
         readonly property real k: win.reveal(Math.min(m.value, fv.value), win.grown && win.hoverFull)
         readonly property bool arriving: win.grown && win.hoverFull
-        opacity: k * (win.glanceDragging || !arriving ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
+        opacity: k * (!arriving ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        scale: arriving || win.glanceDragging ? 0.92 + 0.08 * win.fitIn(width, height).w : win.exitScale(width, height)
+        scale: arriving ? 0.92 + 0.08 * win.fitIn(width, height).w : win.exitScale(width, height)
         transformOrigin: Item.Top
-        visible: opacity > 0.01 || (win.glanceDragging && win.grown && win.hoverFull)
+        visible: opacity > 0.01 || (win.drag.moved && win.grown && win.hoverFull)
         onLoaded: if (win.peekKeysHere && item) Qt.callLater(() => { if (win.peekKeysHere && hoverLoader.item) hoverLoader.item.focusFirst(); })
+        transform: Translate { x: win.pullGesture.drag.shiftX; y: -win.lift }
         sourceComponent: IslandHover { bar: win }
     }
 
@@ -166,6 +168,7 @@ Item {
         enabled: win.bannerHere
         active: win.bannerHere || bv.value > 0.01
         x: Math.round((body.width - Theme.cardW) / 2)
+        transform: Translate { y: -win.lift }
         readonly property real k: win.reveal(bv.value, win.bannerHere)
         opacity: k * (win.bannerHere ? win.fitIn(Theme.cardW, win.bannerH).shown : 1) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value) * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -183,7 +186,8 @@ Item {
         active: win.peekHere || nv.value > 0.01
         x: Math.round((body.width - Math.min(Theme.cardW, body.width)) / 2)
         width: Math.min(Theme.cardW, Math.max(body.width, 1))
-        height: body.height
+        height: body.height + win.lift
+        transform: Translate { y: -win.lift }
         readonly property real k: win.reveal(nv.value, win.peekHere)
         readonly property real fit: Math.min(1, body.width / Theme.cardW)
         opacity: k * (win.peekHere ? win.fitIn(Theme.cardW, win.peekH).shown : 1) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value) * 3)
@@ -206,9 +210,8 @@ Item {
         readonly property real cardW: alarmKind ? Theme.cardW : powerKind && item ? Math.min(win.maxWinW - 40, item.implicitWidth) : Theme.cardWNarrow
         x: Math.round((body.width - cardW) / 2)
         readonly property real k: win.reveal(dv.value, win.deviceHere)
-        readonly property real lift: win.deviceHere ? Math.max(0, win.pull) : 0
-        opacity: k * (win.deviceHere ? win.fitIn(cardW, win.cardH - lift).shown : 1) * Math.max(0, 1 - lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value, nv.value) * 3)
-        transform: Translate { y: -deviceLoader.lift }
+        opacity: k * (win.deviceHere ? win.fitIn(cardW, win.cardH).shown : 1) * Math.max(0, 1 - win.lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value, nv.value) * 3)
+        transform: Translate { y: -win.lift }
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         scale: Theme.reduceMotion ? 1 : win.deviceHere ? 0.94 + 0.06 * win.fitIn(cardW, win.cardH).w : win.exitScale(cardW, win.cardH)
         transformOrigin: Item.Top
@@ -252,13 +255,13 @@ Item {
         readonly property var fit: Morph.panelFit(win.fitIn(width, height), win.shownPanel, win.fitPanel)
         readonly property real fitShown: win.fitIn(width, height).shown
         onFitShownChanged: win.settleFit()
-        opacity: leaving ? k : k * (win.panelTracking ? 1 : fit.shown)
+        opacity: leaving ? k : k * fit.shown
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        readonly property real dragK: win.panelTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
+        readonly property real dragK: Math.min(1, win.lift / Math.max(1, height))
         scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, fit.w)) * (1 - 0.03 * dragK)
         transformOrigin: Item.Top
         visible: win.panelHere || opacity > 0.05
-        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? 0 : -8) * (1 - panelScope.k) - (!panelScope.leaving && win.pull > 0 ? win.pull : 0) }
+        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? 0 : -8) * (1 - panelScope.k) - win.lift }
         layer.enabled: !Theme.reduceMotion && !win.keyed && panelScope.k > 0.001 && panelScope.k < 0.995
         layer.smooth: true
         layer.effect: MultiEffect {
@@ -402,20 +405,18 @@ Item {
             title: Island.titleOf(win.shownPanel) + " keys"
             corner: Theme.r4
         }
-        PanelEdgeSwipe {
+        Item {
             z: -1
-            bar: win
-            enabled: win.panelHere
             width: parent.width
             height: Math.max(win.backH, 36)
+            PullHandler { pull: win.drag; enabled: win.panelHere }
         }
-        PanelEdgeSwipe {
+        Item {
             z: -1
-            bar: win
-            enabled: win.panelHere
             y: parent.height - height
             width: parent.width
             height: 36
+            PullHandler { pull: win.drag; enabled: win.panelHere }
         }
         PointHandler {
             acceptedButtons: Qt.AllButtons
@@ -437,13 +438,13 @@ Item {
         readonly property bool leaving: !win.notchMenuOpen
         enabled: !leaving
         readonly property real k: !leaving ? win.reveal(mv.value, true) : PanelSwipe.exitReveal(mv.value)
-        opacity: leaving ? k : k * (win.menuTracking ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - pv.value * 3)
+        opacity: leaving ? k : k * win.fitIn(width, height).shown * Math.max(0, 1 - pv.value * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        readonly property real dragK: win.menuTracking && win.pull > 0 ? Math.min(1, win.pull / Math.max(1, height)) : 0
+        readonly property real dragK: Math.min(1, win.lift / Math.max(1, height))
         scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
         transformOrigin: Item.Top
         visible: win.notchMenuOpen || opacity > 0.05
-        transform: Translate { y: Theme.reduceMotion ? 0 : (notchMenuScope.leaving ? 0 : -6) * (1 - notchMenuScope.k) - (!notchMenuScope.leaving && win.pull > 0 ? win.pull : 0) }
+        transform: Translate { y: Theme.reduceMotion ? 0 : (notchMenuScope.leaving ? 0 : -6) * (1 - notchMenuScope.k) - win.lift }
         Loader {
             id: notchMenuLoader
             anchors.fill: parent
@@ -460,65 +461,16 @@ Item {
             }
         }
     }
-    Item {
+    PullGrip {
         id: panelGrabber
         z: 90
-        visible: (win.panelHere || win.notchMenuOpen) && body.height >= win.restH + height
+        pull: win.drag
+        visible: (win.panelHere || win.notchMenuOpen) && (pull.held || body.height >= win.restH + height)
         anchors.horizontalCenter: parent.horizontalCenter
         y: body.height - height
-        width: Math.min(body.width - 40, 180)
-        height: Theme.s5
-        Accessible.role: Accessible.Button
+        width: Math.min(body.width - 40, implicitWidth)
         Accessible.name: win.notchMenuOpen ? "Close island menu" : "Close panel"
         Accessible.onPressAction: win.notchMenuOpen ? Island.closeNotchMenu() : Island.close()
-        MouseArea {
-            id: panelGrabArea
-            anchors.fill: parent
-            hoverEnabled: true
-            preventStealing: true
-            cursorShape: dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-            readonly property Fling fling: Fling {}
-            property real pressY: 0
-            property bool dragging: false
-            onPressed: mouse => {
-                pressY = mapToItem(win.contentItem, mouse.x, mouse.y).y;
-                dragging = false;
-                fling.reset();
-                fling.add(0, 0);
-            }
-            onPositionChanged: mouse => {
-                if (!pressed) return;
-                const dy = mapToItem(win.contentItem, mouse.x, mouse.y).y - pressY;
-                if (!dragging && Math.abs(dy) < 4) return;
-                dragging = true;
-                fling.add(0, dy);
-                if (win.panelHere) win.panelPull(-dy);
-                else if (win.notchMenuOpen) win.menuPull(-dy);
-            }
-            onReleased: {
-                const was = dragging;
-                dragging = false;
-                if (was) {
-                    if (win.panelHere) win.panelLet(fling.vy());
-                    else if (win.notchMenuOpen) win.menuLet(fling.vy());
-                }
-            }
-            onCanceled: {
-                const was = dragging;
-                dragging = false;
-                if (was) {
-                    win.resetPanelDrag();
-                    win.resetMenuDrag();
-                }
-            }
-        }
-        Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: parent.height - height - Theme.s1 - 2
-            width: 32; height: 3; radius: height / 2
-            color: panelGrabArea.dragging || panelGrabArea.containsMouse ? Theme.edge(4) : Theme.edge(1)
-            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-        }
     }
     Component { id: calendarPanel; CalendarPanel {} }
     Component { id: powerPanel; PowerPanel {} }

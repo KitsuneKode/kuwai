@@ -21,6 +21,8 @@ sys.path[:0] = [sys.argv[1] + "/lib", sys.argv[1] + "/bin"]
 import kuwai_chat_agents as a
 a.program_of = lambda _id: os.environ.get("FAKE_PROGRAM", sys.executable)
 a.jail = lambda program, args, agent, work, private: [program, sys.argv[2], *args]
+found = a.shutil.which
+a.shutil.which = lambda name: name if name == "bwrap" else found(name)
 a.APPROVE_S, a.IDLE_S = float(os.environ.get("FAKE_APPROVE", 120)), float(os.environ.get("FAKE_IDLE", 60))
 sys.exit(a.serve(*sys.argv[3:]))
 """

@@ -146,13 +146,16 @@ kuwai act undo [PLAN_ID]
 kuwai act journal
 kuwai act serve                     # JSON lines: {"op":"plan","request":{…}} → one line each
 kuwai mcp --agent claude            # desk_state, desk_ui, desk_ui_act, desk_actions, desk_plan, desk_apply, desk_undo
-                                    # desktop_start, desktop_find, desktop_change, desktop_look, desktop_input, desktop_run, desktop_status, desktop_stop
-kuwai mcp install claude            # or codex: shows the command, asks, never replaces an entry unasked
+                                    # desktop_start, desktop_find, desktop_change, desktop_look, desktop_input, desktop_run, desktop_web,
+                                    # desktop_film, desktop_hand, desktop_status, desktop_stop
+kuwai mcp install claude            # or codex, or opencode: shows the command, asks, never replaces an entry unasked
 ```
 
 Use [a private desktop](AGENT-DESKTOP.md) for apps. Approving `desktop_start` grants 20 minutes
 of private access through this same lease store. It gives no navigation rights on the owner's desktop.
-`desktop_change` additionally needs a one-use approval bound to the observed control and requested value.
+`desktop_change` additionally needs a one-use approval bound to the observed controls and requested values,
+one card for all its steps. Each step counts towards the 30 a minute. Three unsure or stale results in a row pause the lease.
+`desk_actions` says each action and target once. It names apps only for a `query`.
 A locked screen allows an existing private grant to continue, and prevents new approvals.
 
 For any other agent, `kuwai mcp install NAME` prints an entry to paste.

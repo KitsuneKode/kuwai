@@ -48,6 +48,13 @@ export function down(e, at, count) {
     return move(e.key, at, count);
 }
 
+/** @param {Press} e @param {boolean} open @returns {boolean | null} */
+export function fold(e, open) {
+    if (chorded(e.modifiers)) return null;
+    if (!open) return e.key === KEY.Right ? true : null;
+    return e.key === KEY.Left || e.key === KEY.Escape ? false : null;
+}
+
 /** @param {string[]} keys @param {number} held @param {string[]} kept @returns {number} */
 export function heir(keys, held, kept) {
     for (let i = held; i < keys.length; i++) if (kept.includes(keys[i])) return i;

@@ -18,7 +18,6 @@ import qs.config
 import qs.components
 import qs.services
 import "panelSwipe.mjs" as PanelSwipe
-import "islandGestures.mjs" as IslandGestures
 
 Item {
     id: glance
@@ -169,7 +168,6 @@ Item {
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     // Pull it down for everything (or up to put it away): the island follows
     // the pointer and the release decides on distance or speed (IslandBar).
-    Fling { id: pullFling }
     LiveWheel {
         anchors.fill: parent
         z: 41
@@ -188,55 +186,11 @@ Item {
         onWheel: wheel => {
             const devType = wheel.device ? wheel.device.type : 0;
             const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
-            if (!touch) { wheel.accepted = false; return; }
-            const phased = wheel.phase !== Qt.NoScrollPhase;
-            const up = PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, phased, true);
-            if (up !== 0 || glance.bar.glanceDragging) {
-                wheel.accepted = true;
-                if (up !== 0) glance.bar.glanceWheel(up);
-            } else {
-                wheel.accepted = false;
-            }
+            const up = touch ? PanelSwipe.wheelUpDelta(wheel.pixelDelta.y, wheel.angleDelta.y, wheel.inverted, SessionState.trackpadNatural, wheel.phase !== Qt.NoScrollPhase, true) : 0;
+            wheel.accepted = touch && (up === 0 ? glance.bar.drag.held : glance.bar.drag.wheel(up));
         }
     }
-    DragHandler {
-        enabled: glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere
-        target: null
-        dragThreshold: 4
-        property string axis: ""
-        property bool canceled: false
-        onCanceled: canceled = true
-        onActiveChanged: {
-            if (active) {
-                canceled = false;
-                axis = "";
-                pullFling.reset();
-                pullFling.add(0, 0);
-                const dx0 = centroid.scenePosition.x - centroid.scenePressPosition.x;
-                const dy0 = centroid.scenePosition.y - centroid.scenePressPosition.y;
-                if (dx0 !== 0 || dy0 !== 0) {
-                    pullFling.add(dx0, dy0);
-                    axis = IslandGestures.lockAxis(dx0, dy0, axis, 4);
-                    if (axis === "y") glance.bar.glancePull(dy0);
-                }
-                return;
-            }
-            if (canceled) { glance.bar.glancePull(0); glance.bar.glanceDragging = false; return; }
-            const dx = centroid.scenePosition.x - centroid.scenePressPosition.x;
-            const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-            const usedAxis = axis || IslandGestures.lockAxis(dx, dy, "", 4);
-            if (usedAxis === "x") glance.bar.sideSwipe(dx, pullFling.vx() * 1000);
-            else glance.bar.glanceRelease(dy, pullFling.vy());
-        }
-        onCentroidChanged: {
-            if (!active) return;
-            const dx = centroid.scenePosition.x - centroid.scenePressPosition.x;
-            const dy = centroid.scenePosition.y - centroid.scenePressPosition.y;
-            pullFling.add(dx, dy);
-            axis = IslandGestures.lockAxis(dx, dy, axis, 4);
-            if (axis === "y") glance.bar.glancePull(dy);
-        }
-    }
+    PullHandler { pull: glance.bar.drag; enabled: active || (glance.bar.grown && !glance.bar.hoverFull && !glance.bar.panelHere) }
     TapHandler {
         onTapped: eventPoint => {
             if (hiddenBtn.visible) {

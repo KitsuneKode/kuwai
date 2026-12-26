@@ -196,3 +196,13 @@ test("one scanner asks BlueZ to start once and to stop once, and another app's s
   scanner("3", false);
   expect(asked).toEqual([]);
 });
+
+test("a connected device disconnects, paired or not", () => {
+  for (const paired of [true, false]) {
+    const did = [];
+    const s = functions("shell/services/BluetoothState.qml", ["act", "busy", "setError", "setWantConnect"], { wantConnect: {}, errors: {}, BluetoothDeviceState: { Connecting: 1, Disconnecting: 2 } });
+    s.act({ address: "A", paired, connected: true, pair: () => did.push("pair"), connect: () => did.push("connect"), disconnect: () => did.push("disconnect") });
+    expect(did).toEqual(["disconnect"]);
+    expect(s.wantConnect).toEqual({});
+  }
+});

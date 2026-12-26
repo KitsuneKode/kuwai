@@ -485,6 +485,9 @@ Singleton {
             root.sessions = [ChatStore.metaOf({ id: initId, title: "New Chat", model: root.model, mode: root.mode, agent: root.agent, updatedAt: Date.now() }, 0)];
             root.activeSessionId = initId;
             root.messages = [];
+            root.summary = "";
+            root.summaryUpTo = 0;
+            root.lastStats = null;
             root.indexDirty = true;
         }
     }
@@ -497,7 +500,8 @@ Singleton {
         // Reuse the current chat only if it's the empty one; never overwrite another
         // (this used to replace sessions[0], which could be a real chat).
         const cur = root.sessions.findIndex(x => x.id === root.activeSessionId);
-        if (cur >= 0 && root.messages.length === 0 && !(root.streaming && root.draftSessionId === root.activeSessionId)) {
+        if (cur >= 0 && root.messages.length === 0 && !(root.streaming && root.draftSessionId === root.activeSessionId)
+                && !root.queue.some(q => q.session === root.activeSessionId)) {
             const gone = root.activeSessionId;
             const updated = [...root.sessions];
             updated[cur] = newSess;
@@ -668,6 +672,7 @@ Singleton {
 
         const filtered = root.sessions.filter(s => s.id !== id);
         root.sessions = filtered;
+        root.queue = root.queue.filter(q => q.session !== id);
         if (root.held[id]) { const h = Object.assign({}, root.held); delete h[id]; root.held = h; }
         if (root.dirty[id]) { const d = Object.assign({}, root.dirty); delete d[id]; root.dirty = d; }
         root.removeChatFile(id);

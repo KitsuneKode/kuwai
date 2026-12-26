@@ -242,6 +242,12 @@ def test_the_password_prompt_keeps_and_reads_no_compiled_code():
     assert {"QML_IMPORT_PATH", "QML2_IMPORT_PATH", "QML_DISK_CACHE", "QML_DISK_CACHE_PATH", "QML_FORCE_DISK_CACHE"} <= set(unset)
 
 
+def test_the_password_prompt_never_loads_the_nvidia_driver_it_does_not_draw_with():
+    unit = (ROOT / "systemd/kuwai-auth.service").read_text()
+    assert "Environment=QT_QUICK_BACKEND=software" in unit.splitlines()
+    assert "__GLX_VENDOR_LIBRARY_NAME" in re.search(r"^UnsetEnvironment=(.*)$", unit, re.M)[1].split()
+
+
 def test_the_login_screen_keeps_its_own_where_only_it_can_write():
     install = (ROOT / "greeter/install").read_text()
     assert 'install -d -m700 -o greeter -g greeter "$DEST/cache"' in install

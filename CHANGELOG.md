@@ -5,7 +5,17 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
-## Unreleased
+## 0.5.0 — 2026-12-26
+
+### One lock screen, one login, one screensaver
+- The login screen and the screensaver use the clock you chose for the lock
+  screen, the same size and in the same place, so nothing jumps between them.
+  Your picture and the password sit where the lock screen has them.
+- Notifications on the lock screen open into a list you can scroll. A card's
+  arrow opens the message right there, with the earlier ones from the same
+  conversation. Chats and codes stay hidden until you unlock.
+- "Clear all" clears what may be cleared while locked, and "Undo" brings it
+  back.
 
 ### The assistant uses the agent you already have
 - The assistant can answer with your ChatGPT account, through Codex, or with
@@ -18,6 +28,30 @@ is listed here.
   your coding agents. In Agent mode every command and every change asks first.
 - When something goes wrong, the assistant says what happened and what to do: signed
   out, plan used up and until when, no connection, or an agent that needs an update.
+
+### Agents can do more on their private desktop
+- An agent reads a web page as text and fills in its form by name, with choices and files.
+  Electron apps and Chrome work by name too.
+- It hears how a command ended and what it printed. `kuwai desktop exec -- npm run dev`
+  runs a command from the agent's own shell on its desktop.
+- A desktop ends a minute after its agent, with everything on it. It used to stay for 20.
+- A program that uses up the desktop's memory ends, and the desktop goes on.
+- An agent can ask you to sign in somewhere, and sees nothing while you do. It can leave
+  you a picture or a short film of what it made.
+- You can let a desktop use your own Node, Bun, Rust and Python. The card asks first.
+- `kuwai mcp install opencode` adds kuwai to OpenCode.
+
+### Agents work faster on their private desktop, and ask you less often
+- An agent can ask for several steps at once, such as filling in a form and saving it.
+  You see all of them on one card. Six test tasks need 8 approvals where they needed 15,
+  take 2.4 seconds instead of 20 and cost a tenth of the tokens.
+- A button that worked no longer counts as a failure. Three of them used to pause the
+  agent's permission, so it couldn't even add up on a calculator.
+- Codex can see the pictures of its desktop. It never could.
+- You can only allow a long request after its last step was on the screen. Until then the
+  button says **See the rest**. Denying works at once.
+- The answer says what was done, what wasn't and when kuwai can't tell. The same request
+  sent twice does nothing the second time.
 
 ### kuwai knows more laptops
 - kuwai now looks for known problems of your hardware when you install it, after
@@ -76,13 +110,51 @@ is listed here.
 - The drop shelf is built when you first use it, not at every start.
 - The helper that lets a video or a call keep the screen on uses 6 MB instead of 15, and
   no longer needs `python-gobject`.
+- The helper behind GitHub and Gmail notices starts at 11 MB instead of 20, and the
+  password prompt on NVIDIA at 23 instead of 34.
+- The password prompt's two helpers, 6 MB each, run only while something asks for your
+  password. After you have used it, the prompt starts afresh the next time you lock.
+- Bluetooth pairing waits with 6 MB instead of 16. A request the device takes back at once
+  no longer shows.
+- The first search after you log in opens as fast as the ones after it. kuwai gets it ready
+  in the background 40 seconds after the start.
 
 ### The fox says hello
 - Reach the notch with the pointer and the fox looks out on the other side, swings once and
   hangs there while the notch opens. It is gone as soon as you leave.
 - **Settings → Island → Fox** still turns it off.
 
+### Pulling feels the same everywhere
+- Panels, cards, the clipboard, notes and the assistant follow the pointer or two fingers
+  one to one. Past the end they give a little and come back with the speed you left them.
+- You can catch a panel while it is still closing, and pull it open again.
+- `Esc` lets go of a panel you are holding, and it goes back.
+
 ### Fixed
+- Firmware updates show up by themselves. kuwai read a list that nothing on
+  Arch ever downloads, so the row stayed empty for most people.
+- A window you drag or resize stays under the pointer. It used to trail behind it.
+- The warning that the processor is too hot names the app that is working the hardest.
+- `kuwai system sync` works when your cache folder is a link to another disk. It used to
+  refuse, so the login screen could stay old for weeks.
+- Undoing the installation says so when part of it couldn't be undone, and can be run again.
+  It used to say "undone" either way.
+- Undoing **wait-online** no longer turns the network wait back on when it was already off
+  before kuwai.
+- A short critical notification that only the notch would show is shown. It used to vanish.
+- Adding a keyboard layout in **Settings** keeps the variant of the others, such as
+  nodeadkeys.
+- After you delete your last chat, the assistant forgets its summary and its waiting
+  messages. A new chat no longer takes the place of an empty one that has a message waiting.
+- A Bluetooth device that is connected but not paired disconnects when you click it.
+- **Settings** keeps the chosen page or search result in sight when names take two lines.
+- **System files need syncing** says **Syncing…** until the sync has ended, and says when it
+  didn't finish.
+- A program that keeps crashing is told once an hour. One browser used to fill the whole
+  list.
+- A closed window of an app no longer counts as **A background service stopped**.
+- `kuwai doctor --github-ssh` also gives up on a lost connection after 4 seconds and tries
+  again, up to eight times.
 - In **Themes**, the arrow keys move between the pictures again. From the last one in a row
   `→` goes to **Apply** and the options beside it, and `←` goes back. `Tab` goes straight to
   the options.
@@ -91,6 +163,8 @@ is listed here.
 - Changing the theme or the font no longer closes a kitty window that is just opening.
 - On a computer without systemd, a slow start could leave two copies of the
   desktop running. kuwai now waits for the first one.
+- The installer now offers `bubblewrap`. Without it, the assistant could not use
+  ChatGPT or OpenCode.
 
 ## 0.4.0 — 2026-12-24
 

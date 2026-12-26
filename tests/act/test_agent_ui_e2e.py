@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from common import act, cat, owner_desk, valid
+from common import act, cat, heard, owner_desk, valid
 import kuwai_mcp as mcp
 
 AGENT = "agent:editor"
@@ -69,7 +69,7 @@ def apply(ex, action, args):
 def call(server, name, args):
     r = server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                        "params": {"name": name, "arguments": args}})
-    return r["result"]["structuredContent"]
+    return heard(r["result"])
 
 
 @pytest.mark.parametrize("action,args,done", [

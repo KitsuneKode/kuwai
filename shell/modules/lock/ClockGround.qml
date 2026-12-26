@@ -13,7 +13,7 @@
 // gone by 72 % of the height, so the rest of the wallpaper keeps its own light. lib/rehearse/wall.py models the
 // same rule; tests/ui/clock-ground.qml measures the real picture.
 //
-//   ClockGround { anchors.fill: parent; source: wall.source; ink: view.tint; base: 0.22; face: clockFace }
+//   ClockGround { anchors.fill: parent; source: wall.source; ink: view.tint; base: 0.22; area: zone }
 import QtQuick
 import qs.config
 import "clockPalette.mjs" as ClockPalette
@@ -26,7 +26,6 @@ Item {
     property real base: 0.22            // the scrim already over the whole wallpaper
     property real want: 3.5             // large text needs 3:1; over it, for the blur's unevenness
     readonly property real most: 0.62   // never darker than this: past it the wallpaper is gone
-    property Item face: null
     property int edge: Qt.TopEdge
     property rect area: Qt.rect(0, 0, 0, 0)
     readonly property real below: ground.edge === Qt.BottomEdge ? 1 - zone.y : zone.y + zone.height
@@ -34,10 +33,7 @@ Item {
     readonly property alias full: band.full
     readonly property rect zone: {
         if (width <= 0 || height <= 0) return Qt.rect(0.33, 0.10, 0.34, 0.20);
-        if (area.width > 0) return Qt.rect(area.x / width, area.y / height, area.width / width, area.height / height);
-        if (!face) return Qt.rect(0.33, 0.10, 0.34, 0.20);
-        const w = Math.min(width, face.width + 2 * Theme.s5);
-        return Qt.rect((width - w) / 2 / width, Theme.lockClockTop - 0.01, w / width, Math.min(1, face.height / height + 0.02));
+        return area.width > 0 ? Qt.rect(area.x / width, area.y / height, area.width / width, area.height / height) : Qt.rect(0.33, 0.10, 0.34, 0.20);
     }
     onZoneChanged: sample()
     // How bright it gets behind the clock (0-1, sRGB; what 95 % of the zone is under), and the shade for it.

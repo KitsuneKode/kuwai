@@ -80,7 +80,7 @@ def populate_drifted_sysroot(sysroot: Path, rev1: str):
     (adir / "kuwai-auth-ctl").write_text("#!/bin/sh\necho auth-v1\n")
     aunit = sysroot / "etc/systemd/user/kuwai-auth.service"
     aunit.parent.mkdir(parents=True)
-    aunit.write_text("[Service]\nExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth\n")
+    aunit.write_text("[Service]\nExecStart=/bin/sh -c 'c=9; while [ $c = 9 ]; do /usr/bin/qs -p /usr/local/share/kuwai/shell-auth; c=$?; done; exit $c'\n")
 
     wake_bin = sysroot / "usr/local/libexec/kuwai-wake-root"
     wake_bin.parent.mkdir(parents=True)
@@ -258,6 +258,19 @@ def test_root_pieces_are_staged_on_disk_in_a_folder_of_yours(tmp_path):
     assert linked.returncode == 1
     assert "linked" in linked.stderr
     assert (sysroot / "usr/local/lib/kuwai/kuwai-update-root").read_text() == "old"
+
+    (home / ".cache/kuwai/system").unlink()
+    disk = tmp_path / "big-disk"
+    (home / ".cache/kuwai").rename(disk)
+    (home / ".cache/kuwai").symlink_to(disk)
+    disk.chmod(0o777)
+    shared = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert shared.returncode == 1
+    assert "other people can change" in shared.stderr
+    disk.chmod(0o755)
+    moved = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert moved.returncode == 0, moved.stderr
+    assert Path(seen.read_text().split()[0]).parent == disk / "system"
 
 
 def test_system_sync_refuses_dirty_stable_checkout(tmp_path):
@@ -488,3 +501,21 @@ def test_system_tune_previews_applies_with_one_prompt_and_undoes(tmp_path):
     assert not (sysroot / "etc/tmpfiles.d/kuwai-mglru.conf").exists()
     assert not (sysroot / "etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf").exists()
     assert len(pkexec_count.read_text().splitlines()) == 2
+
+
+def test_status_says_a_sync_is_running_and_a_second_one_waits_for_it(tmp_path):
+    import fcntl
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path / "home"), "KUWAI_STABLE_DIR": str(repo), "KUWAI_SYSROOT": str(sysroot)}
+    status = lambda: json.loads(run_kuwai(["system", "status", "--stable", "--json"], env=env).stdout)
+    assert status()["syncing"] is False
+    work = tmp_path / "home/.cache/kuwai/system"
+    work.mkdir(parents=True)
+    with open(work / "sync.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        assert status()["syncing"] is True
+        second = run_kuwai(["system", "sync", "--stable"], env=env)
+        assert second.returncode == 1 and "still running" in second.stderr
+    assert status()["syncing"] is False
