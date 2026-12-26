@@ -508,6 +508,7 @@ FocusScope {
                     Toggle { on: Theme.reduceMotion; enabled: !Theme.envReduce && !(Theme.hyprStill && !Theme.userReduce); onToggled: Theme.setReduceMotion(!Theme.reduceMotion) }
                 }
             }
+            SettingsAids {}
             SettingsGroup {
                 title: "Seeing"
                 SettingsRow {
