@@ -6,6 +6,7 @@ keeps a failed run's folder for a day, to read its files). Leftovers of runs tha
 starts: their folders, their gpg-agents, and the agents' socket folders."""
 import atexit
 import ctypes
+import functools
 import os
 import shutil
 import signal
@@ -68,6 +69,21 @@ def never_root():
         raise pytest.UsageError("refusing to run: couldn't keep the tests from asking for root (no_new_privs)")
 
 
+def keep_buses_dead():
+    """A test that builds its own environment leaves the bus addresses out, and systemctl then finds the real
+    system bus and asks the owner for a password. What a test starts gets them, unless the test names its own."""
+    start = subprocess.Popen.__init__
+    dead = {k: os.environ[k] for k in ("DBUS_SYSTEM_BUS_ADDRESS", "DBUS_SESSION_BUS_ADDRESS")}
+
+    @functools.wraps(start)
+    def init(self, *args, **kw):
+        if kw.get("env") is not None:
+            kw["env"] = {**dead, **kw["env"]}
+        start(self, *args, **kw)
+
+    subprocess.Popen.__init__ = init
+
+
 def isolate_from_the_live_session(run_dir):
     """Every test, and everything it starts, gets a runtime folder of its own and bus addresses that lead
     nowhere. A helper a test forgot to fake then fails instead of reaching the owner's user manager
@@ -107,6 +123,7 @@ def pytest_configure(config):
     _run["manager_before"] = leftovers.manager_test_vars(_run["real_env"])
     never_root()
     isolate_from_the_live_session(d)
+    keep_buses_dead()
     atexit.register(_end_run)
     if signal.getsignal(signal.SIGTERM) in (signal.SIG_DFL, None):
         signal.signal(signal.SIGTERM, _on_term)
