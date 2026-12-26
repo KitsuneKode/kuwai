@@ -22,10 +22,11 @@ Singleton {
     property var staged: null
     property int activeStages: 0
     property int animatingStages: 0
+    property int lingerTimers: 0
     property int denLookTimers: 0
     property string activePlace: ""
 
-    readonly property int timersRunning: (until.running ? 1 : 0) + (save.running ? 1 : 0) + animatingStages + denLookTimers
+    readonly property int timersRunning: (until.running ? 1 : 0) + (save.running ? 1 : 0) + animatingStages + lingerTimers + denLookTimers
 
     readonly property string barred: staged ? "" : M.blocked({
         sharing: !Notifs.shareKnown || Notifs.sharing,
@@ -102,6 +103,7 @@ Singleton {
             stageLoaded: activeStages > 0,
             activeStages: activeStages,
             animatingStages: animatingStages,
+            lingerTimers: lingerTimers,
             timersRunning: timersRunning,
             untilRunning: until.running,
             saveRunning: save.running,

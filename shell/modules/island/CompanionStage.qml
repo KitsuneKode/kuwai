@@ -23,23 +23,35 @@ Item {
     height: (Shapes.TALL + Shapes.SWING) * unit + overlap
     clip: true
 
-    readonly property bool animatingNow: stepper.running || fade.running || linger.running
+    readonly property bool animatingNow: stepper.running || fade.running
     property bool countedAnim: false
+    property bool countedLinger: false
     function syncAnim() {
         const now = animatingNow;
         if (now === countedAnim) return;
         countedAnim = now;
         Companion.animatingStages = Math.max(0, Companion.animatingStages + (now ? 1 : -1));
     }
+    function syncLinger() {
+        const now = linger.running;
+        if (now === countedLinger) return;
+        countedLinger = now;
+        Companion.lingerTimers = Math.max(0, Companion.lingerTimers + (now ? 1 : -1));
+    }
     onAnimatingNowChanged: syncAnim()
     Component.onCompleted: {
         Companion.activeStages++;
         syncAnim();
+        syncLinger();
     }
     Component.onDestruction: {
         if (countedAnim) {
             countedAnim = false;
             Companion.animatingStages = Math.max(0, Companion.animatingStages - 1);
+        }
+        if (countedLinger) {
+            countedLinger = false;
+            Companion.lingerTimers = Math.max(0, Companion.lingerTimers - 1);
         }
         Companion.activeStages = Math.max(0, Companion.activeStages - 1);
     }
@@ -106,7 +118,7 @@ Item {
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
         onFinished: if (to === 0) stage.home()
     }
-    Timer { id: linger; interval: Theme.copiedMs; onTriggered: Companion.drop() }
+    Timer { id: linger; interval: Theme.copiedMs; onRunningChanged: stage.syncLinger(); onTriggered: Companion.drop() }
 
     Connections {
         target: stage.host

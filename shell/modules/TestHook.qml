@@ -68,7 +68,7 @@ Scope {
                 const ok = Companion.hear({ kind: arg || "agent_waiting", key: "test:" + Date.now(), seconds: 600, verified: true }, "");
                 return JSON.stringify({ ok: ok, why: Companion.why, reaction: Companion.cue ? Companion.cue.reaction : "" });
             }
-            if (action === "show") {
+            if (action === "stage" || action === "play") {
                 let opts = { place: "under", hold: 0 };
                 let name = arg || "agent_waiting";
                 if (name.startsWith("{")) {
