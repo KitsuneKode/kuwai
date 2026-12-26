@@ -5,6 +5,7 @@ goes when the run ends, fails, is interrupted, or is stopped with SIGTERM (KUWAI
 keeps a failed run's folder for a day, to read its files). Leftovers of runs that were killed outright are reaped when the next run
 starts: their folders, their gpg-agents, and the agents' socket folders."""
 import atexit
+import ctypes
 import os
 import shutil
 import signal
@@ -57,6 +58,16 @@ LIVE_SESSION_VARS = ("HYPRLAND_INSTANCE_SIGNATURE", "WAYLAND_DISPLAY", "DISPLAY"
                      "JOURNAL_STREAM", "SYSTEMD_EXEC_PID", "MANAGERPID")
 
 
+PR_SET_NO_NEW_PRIVS = 38
+
+
+def never_root():
+    """No test, and nothing it starts, can gain rights: sudo and pkexec then stop before they ask the owner
+    for a password. Three passwords not given lock the owner's account for ten minutes."""
+    if ctypes.CDLL(None, use_errno=True).prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0):
+        raise pytest.UsageError("refusing to run: couldn't keep the tests from asking for root (no_new_privs)")
+
+
 def isolate_from_the_live_session(run_dir):
     """Every test, and everything it starts, gets a runtime folder of its own and bus addresses that lead
     nowhere. A helper a test forgot to fake then fails instead of reaching the owner's user manager
@@ -94,6 +105,7 @@ def pytest_configure(config):
         config.option.basetemp = os.path.join(d, "t")
     _run["real_env"] = {k: os.environ.get(k, "") for k in ("PATH", "HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")}
     _run["manager_before"] = leftovers.manager_test_vars(_run["real_env"])
+    never_root()
     isolate_from_the_live_session(d)
     atexit.register(_end_run)
     if signal.getsignal(signal.SIGTERM) in (signal.SIG_DFL, None):

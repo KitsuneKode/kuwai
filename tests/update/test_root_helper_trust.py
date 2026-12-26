@@ -133,6 +133,7 @@ def test_the_helper_is_installed_only_from_roots_checked_release(updater, monkey
 def test_without_roots_release_every_hint_names_the_way_that_works(updater, monkeypatch, capsys, tmp_path):
     m = updater
     monkeypatch.setattr(m, 'RELEASE', str(tmp_path / 'current'))
+    monkeypatch.setattr(m, 'RELEASE_VERIFY', str(tmp_path / 'current/bin/kuwai-verify'))
     monkeypatch.setattr(m, 'helper_ok', lambda: False)
     R = FakeRun()
     root = m.Root(R)
@@ -157,6 +158,7 @@ def test_when_this_copy_is_ahead_of_roots_release_the_hints_name_trust_clone(upd
     (release / 'bin/kuwai-update-root').write_text('#!/usr/bin/python3\nolder\n')
     (tmp_path / 'current').symlink_to('releases/v1.0.0')
     monkeypatch.setattr(m, 'RELEASE', str(tmp_path / 'current'))
+    monkeypatch.setattr(m, 'RELEASE_VERIFY', str(tmp_path / 'current/bin/kuwai-verify'))
     monkeypatch.setattr(m, 'helper_ok', lambda: False)
     R = FakeRun()
     root = m.Root(R)
@@ -174,6 +176,7 @@ def test_when_this_copy_is_ahead_of_roots_release_the_hints_name_trust_clone(upd
     (release / 'bin/kuwai-update-root').write_bytes(Path(m.HELPER_SRC).read_bytes())
     monkeypatch.undo()
     monkeypatch.setattr(m, 'RELEASE', str(tmp_path / 'current'))
+    monkeypatch.setattr(m, 'RELEASE_VERIFY', str(tmp_path / 'current/bin/kuwai-verify'))
     monkeypatch.setattr(m, 'helper_ok', lambda: False)
     R = FakeRun()
     m.Root(R).run('upgrade')
