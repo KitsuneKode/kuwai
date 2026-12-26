@@ -333,7 +333,7 @@ def undo_after_cut(lab, facts):
 
 PACKAGES_LEAVE = (r"^\+ (account|group) (avahi|fwupd|greeter|i2c|passim|rtkit|seat) ", r"/etc/(passwd|group|shadow|gshadow)-? ",
                   r"^\+ package (python|mpdecimal|openssl-3) ", r"^\+ file /usr/share/(icons/|applications/intent)", r"^\+ file /usr/lib/libvsscript.so ")
-KEPT_ON_PURPOSE = r"/home/ada/(\.config|\.local|\.cache|Pictures)(/| )"
+KEPT_ON_PURPOSE = r"^\+ file /home/ada/(\.config|\.local|\.cache|Pictures)(/| )"
 
 
 def release(m, name, what, *more):
