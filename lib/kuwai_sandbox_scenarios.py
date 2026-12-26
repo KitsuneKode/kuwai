@@ -22,6 +22,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario agent-answer [...]
     kuwai-sandbox-session scenario share-cover [...]
     kuwai-sandbox-session scenario live-no-answer [...]
+    kuwai-sandbox-session scenario reader [...]
 """
 import json
 import os
@@ -30,6 +31,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import kuwai_sandbox_reader as reader
+import kuwai_sandbox_reader_journeys as journeys
 
 TOOL_ROOT = Path(__file__).resolve().parents[1]
 CLI = TOOL_ROOT / "bin" / "kuwai-sandbox-session"
@@ -2376,6 +2380,7 @@ SCENARIOS = {
     "lock-over": scenario_lock_over,
     "share-cover": scenario_share_cover,
     "live-no-answer": scenario_live_no_answer,
+    "reader": journeys.scenario_reader,
 }
 
 SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual", "lock-keys": "dual"}
@@ -2393,8 +2398,14 @@ def run(name, sid=None, monitors=None, worktree=".", output=None, out_dir=None, 
         return {"ok": False, "error": {"code": "no_such_scenario", "message": f"no scenario {name!r}", "hint": "one of: " + ", ".join(sorted(SCENARIOS))}}
     started = None
     probe = Sandbox(sid or "", output or "", out_dir or ".")
+    ears = []
+    if name == "reader" and not sid:
+        folder = os.environ.get("KUWAI_READER_DIR", "")
+        if not reader.usable(folder):
+            return {"ok": True, "scenario": name, "skipped": "Orca isn't here: python -I tests/reader/fetch.py DIR, then KUWAI_READER_DIR=DIR"}
+        ears = ["--reader", folder]
     if not sid:
-        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors or SCENARIO_MONITORS.get(name, "single"), *(["--film", *(["--opt", "google"] if CALL_BROWSER.exists() else [])] if name in SCENARIO_FILMED else []), timeout=120.0)
+        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors or SCENARIO_MONITORS.get(name, "single"), *(["--film", *(["--opt", "google"] if CALL_BROWSER.exists() else [])] if name in SCENARIO_FILMED else []), *ears, timeout=120.0)
         if not reply.get("ok"):
             return {"ok": False, "scenario": name, "error": reply.get("error", reply)}
         sid = started = reply["id"]
@@ -2415,7 +2426,7 @@ def run(name, sid=None, monitors=None, worktree=".", output=None, out_dir=None, 
         sb = Sandbox(sid, output, out)
         sb.fresh = started is not None
         sb.call("ipc", sid, "test", "quiet", "on")
-        selftest = sb.call("selftest", sid, "--output", output)
+        selftest = {"ok": True} if name == "reader" else sb.call("selftest", sid, "--output", output)
         result = {"scenario": name, "id": sid, "output": output, "scale": scale, "out": str(out),
                   "pointer": {"ok": selftest.get("ok"), "max_err": selftest.get("max_err")}}
         if not selftest.get("ok"):

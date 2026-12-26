@@ -30,6 +30,7 @@ if str(TOOL_ROOT / "lib") not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT / "lib"))
 
 import kuwai_leftovers as leftovers  # noqa: E402
+import kuwai_sandbox_reader as orca  # noqa: E402
 import kuwai_scope as scope  # noqa: E402
 import kuwai_vinput as vinput  # noqa: E402
 
@@ -1831,6 +1832,8 @@ def _inner_main(sid, worktree_str):
         last_act = touch_activity()
         if speaking:
             speaking.join(5)
+        if cfg.get("reader"):
+            orca.start(c_env, spawn, debug=cfg["reader"] == "debug")
         write_ready({
             "ok": True,
             "hypr_instance": sig,
@@ -2625,9 +2628,15 @@ def cmd_start(args, env=None):
 
         now = time.time()
         hard_deadline = now + hard_ttl_s
+        reader_root = None
+        if getattr(args, "reader", None):
+            reader_root = orca.usable(args.reader)
+            if reader_root is None:
+                raise SandboxError("no_reader", f"no Orca in {args.reader}", "python -I tests/reader/fetch.py DIR puts one there", exit_code=2)
         (rt_dir / "boot.json").write_text(
             json.dumps({
                 "id": sid,
+                "reader": ("debug" if args.reader_debug else "on") if reader_root else "",
                 "worktree": str(worktree),
                 "monitors": monitors,
                 "with_shell": not args.no_shell,
@@ -2654,7 +2663,7 @@ def cmd_start(args, env=None):
             fc_cache=fc_cache,
             mesa_cache=mesa_cache,
             lang=None if locale_conf else "C.UTF-8",
-            binds=opt_binds(getattr(args, "opt", None)),
+            binds=[*opt_binds(getattr(args, "opt", None)), *([("--ro-bind", reader_root, orca.ROOT)] if reader_root else [])],
         )
         (meta_dir / "launch.json").write_text(
             json.dumps({"worktree": str(worktree), "bwrap_argv": bwrap_argv}),
@@ -2975,7 +2984,13 @@ def build_parser():
     p_start.add_argument("--no-shell", action="store_true", help="boot Hyprland only without Quickshell")
     p_start.add_argument("--locale-conf", default=None, metavar="FILE", help="start without LANG, with FILE as the fake home's ~/.config/locale.conf (a session the greeter started)")
     p_start.add_argument("--opt", action="append", default=[], metavar="NAME", help="show the sandbox the application folder /opt/NAME, read-only (repeatable)")
+    p_start.add_argument("--reader", metavar="DIR", help="run Orca in the sandbox, from the folder tests/reader/fetch.py filled; what it says is written down (see `said`)")
+    p_start.add_argument("--reader-debug", action="store_true", help="keep Orca's own long log too (orca-debug.log; it slows Orca down)")
     p_start.add_argument("--shell-env", action="append", default=[], metavar="KEY=VALUE", help="set MALLOC_CONF or a QSG_/QT_/QML_/QV4_ variable for the shell (repeatable)")
+
+    p_said = sub.add_parser("said", help="what the sandbox's screen reader said, one entry for each thing")
+    p_said.add_argument("id")
+    p_said.add_argument("--since", type=float, default=0.0, metavar="TIME", help="only what came after this time (seconds since 1970, as in `at`)")
 
     sub.add_parser("list", help="list active sandboxes (reaps dead folders first)")
 
@@ -3140,6 +3155,11 @@ def dispatch(argv=None, env=None):
             res = run_doctor(env)
             print(json.dumps(res))
             return 0 if res["ok"] else 2
+
+        if args.cmd == "said":
+            _, rt_dir, _, _ = load_live_sandbox(base, args.id)
+            print(json.dumps({"ok": True, "id": args.id, "cmd": "said", "now": time.time(), "said": orca.heard(rt_dir, args.since), "untrusted": True}))
+            return 0
 
         if args.cmd == "list":
             print(json.dumps({"ok": True, "cmd": "list", "sandboxes": list_sandboxes(base, reap=True)}))
