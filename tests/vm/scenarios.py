@@ -368,6 +368,17 @@ def signed(lab, facts):
     publish(lab, "signed", "released")
 
 
+ANSWER = rb"""touch ~/.lab/said
+while sleep 0.5; do
+    case $(tail -c 60 ~/.lab/said | tr -d '\r\0' | sed 's/\x1b\[[?0-9;]*[a-zA-Z]//g') in
+        *"checked release? [y/N]"*|*"[Y/n]"*) echo y ;;
+        *"[y/N]"*) echo n ;;
+        *"(default=1):"*) echo ;;
+    esac
+done
+"""
+
+
 @scenario
 def by_the_manual(lab, facts):
     """docs/manual/install.md as it is written: kuwai-setup --deps, yes to everything, kuwai-session on a text console."""
@@ -376,7 +387,8 @@ def by_the_manual(lab, facts):
     lab_module.source(m)
     release(m, "v90.0.0", "good")
     started = time.time()
-    rc, said = m.stream("while sleep 0.5; do echo y; done | script -qefc 'cd ~ && kuwai/bin/kuwai-setup --deps' /dev/null", "install.log")
+    m.ssh("cat > ~/.lab/answer.sh", stdin=ANSWER)
+    rc, said = m.stream("bash ~/.lab/answer.sh | script -qefO ~/.lab/said -c 'cd ~ && kuwai/bin/kuwai-setup --deps'", "install.log")
     facts["install"] = f"exit {rc} in {time.time() - started:.0f} s"
     facts["root's copy"] = m.ssh("readlink /usr/local/lib/kuwai/current", check=False).stdout.strip()
     facts["session entry"] = m.ssh("ls /usr/share/wayland-sessions /usr/local/share/wayland-sessions 2>/dev/null | grep -i kuwai", check=False).stdout.strip() or "none"

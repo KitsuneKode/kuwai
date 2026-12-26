@@ -178,6 +178,7 @@ def test_undo_tells_every_part_that_the_clone_is_trusted(tmp_path, fakes):
     clone, target = tmp_path / "clone", tmp_path / "target"
     for part in ("install", "packages"):
         shutil.copytree(ROOT / part, clone / part)
+    write(clone / "system/release.sh", (ROOT / "system/release.sh").read_text())
     asked = tmp_path / "asked"
     for part in ("system/session", "system/plymouth/install", "system/tune/install"):
         p = write(clone / part, f'#!/bin/sh\necho "{part} $*" >>"{asked}"\n')
