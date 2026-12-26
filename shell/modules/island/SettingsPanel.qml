@@ -122,6 +122,11 @@ FocusScope {
         const i = sections.findIndex(x => x.id === SettingsIndex.page(page));
         const row = Island.settingsRow;
         Island.settingsRow = null;
+        if (!row && !query) {
+            goPending = false;
+            target = targetGroup = targetKey = "";
+            markLater.restart();
+        }
         if (row && i >= 0) {
             target = row.label;
             targetKey = row.key || "";

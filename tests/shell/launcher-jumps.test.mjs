@@ -71,11 +71,13 @@ describe("where the launcher offers them", () => {
     const Island = { settingsRow: { label: "Hover delay", key: "hoverDelay", group: "On hover" }, settingsPage: "island" };
     const s = functions("shell/modules/island/SettingsPanel.qml", ["goTo"], {
       Island, SettingsIndex: { page: id => id }, sections: [{ id: "island" }], current: 0,
-      settings: { Window: {}, inPage: () => false }, markLater: { restart() {} },
+      query: "", settings: { Window: {}, inPage: () => false }, markLater: { restart() {} },
       target: "", targetKey: "", targetGroup: "", goPending: false
     });
     s.goTo("island");
     expect([s.target, s.targetKey, s.targetGroup, s.goPending]).toEqual(["Hover delay", "hoverDelay", "On hover", true]);
     expect(Island.settingsRow).toBeNull();
+    s.goTo("island");
+    expect([s.target, s.targetKey, s.targetGroup, s.goPending]).toEqual(["", "", "", false]);
   });
 });
