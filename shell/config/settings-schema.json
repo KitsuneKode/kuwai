@@ -323,7 +323,9 @@
       "asks": [
         "wrong city",
         "weather location",
-        "change weather city"
+        "change weather city",
+        "location",
+        "my city"
       ],
       "kept": true
     },
@@ -417,7 +419,9 @@
       "requires": [],
       "restartScope": "live",
       "asks": [
-        "check for updates"
+        "check for updates",
+        "automatic updates",
+        "update automatically"
       ]
     },
     {
@@ -859,7 +863,8 @@
         "screen off time",
         "turn off the screen",
         "screen turns off",
-        "screen goes black"
+        "screen goes black",
+        "screen timeout"
       ]
     },
     {
@@ -881,7 +886,8 @@
         "go to sleep",
         "stop sleeping",
         "laptop sleeping",
-        "computer sleeps"
+        "computer sleeps",
+        "hibernate"
       ]
     },
     {
@@ -1077,7 +1083,8 @@
       "restartScope": "live",
       "asks": [
         "keep awake",
-        "stay awake"
+        "stay awake",
+        "keep screen on"
       ]
     },
     {
@@ -1201,7 +1208,9 @@
       "restartScope": "live",
       "asks": [
         "hard to read",
-        "easier to read"
+        "easier to read",
+        "high contrast",
+        "more contrast"
       ]
     },
     {
@@ -2864,7 +2873,13 @@
       "label": "Full name",
       "detail": "Shown on the login and lock screens, and to apps that ask",
       "group": "Name",
-      "words": "full name shown on the login and lock screens, and to apps that ask name real name display name rename"
+      "words": "full name shown on the login and lock screens, and to apps that ask name real name display name rename",
+      "asks": [
+        "username",
+        "user name",
+        "change my name",
+        "display name"
+      ]
     },
     {
       "page": "account",
@@ -2888,7 +2903,12 @@
       "label": "Automatic login",
       "detail": "Off: the login screen always asks for your password",
       "group": "Logging in",
-      "words": "automatic login off: the login screen always asks for your password logging in autologin auto-login log in without password"
+      "words": "automatic login off: the login screen always asks for your password logging in autologin auto-login log in without password",
+      "asks": [
+        "log in automatically",
+        "sign in automatically",
+        "skip the password"
+      ]
     },
     {
       "page": "account",

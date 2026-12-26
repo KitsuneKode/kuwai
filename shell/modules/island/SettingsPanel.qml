@@ -59,6 +59,12 @@ FocusScope {
         const r = results[i];
         if (!r) return;
         pick = i;
+        if (r.section.elsewhere) {
+            target = targetKey = "";
+            markLater.restart();
+            if (go) SettingsIndex.openPlace(Array.from(r.row.go));
+            return;
+        }
         target = r.row ? r.row.label : "";
         targetKey = r.row ? (r.row.key || "") : "";
         targetGroup = r.row ? r.row.group : "";
@@ -365,7 +371,7 @@ FocusScope {
                         }
                         Label {
                             width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
-                            text: res.modelData.row ? res.modelData.section.label + (res.modelData.row.group ? " · " + res.modelData.row.group : "") : "Page"
+                            text: res.modelData.section.elsewhere ? "Opens " + res.modelData.section.label : res.modelData.row ? res.modelData.section.label + (res.modelData.row.group ? " · " + res.modelData.row.group : "") : "Page"
                             size: Theme.tFootnote; color: Theme.textTertiary
                         }
                     }
@@ -383,7 +389,7 @@ FocusScope {
                 width: parent.width - 24
                 spacing: 4
                 Label { text: "No Results"; size: Theme.tBody; weight: Theme.wMedium; color: Theme.textSecondary }
-                Label { width: parent.width; wrapMode: Text.Wrap; text: "Nothing in Settings matches “" + settings.query + "”. Try a shorter word."; size: Theme.tFootnote; color: Theme.textTertiary }
+                Label { width: parent.width; wrapMode: Text.Wrap; text: "Nothing matches “" + settings.query + "”. Try one shorter word."; size: Theme.tFootnote; color: Theme.textTertiary }
             }
         }
         }

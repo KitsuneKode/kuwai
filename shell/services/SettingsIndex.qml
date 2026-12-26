@@ -10,6 +10,7 @@ import Quickshell.Io
 import qs.config
 import "settingsSearch.js" as Find
 import "../config/settingsSchema.js" as Contract
+import "settingsPlaces.mjs" as Places
 
 Singleton {
     id: root
@@ -21,13 +22,13 @@ Singleton {
         { id: "island", keys: "island behaviour top bar waybar notch shape style minimal hidden everything reveal approach pills hover weather now playing record recording", label: "Island", glyph: "pill", group: "Desktop" },
         { id: "notifs", keys: "notifications toast where they appear clear seen private away recap", label: "Notifications", glyph: "bell" },
         { id: "launcher", keys: "launcher clipboard pins history secrets search web", label: "Launcher & Clipboard", glyph: "magnifying-glass" },
-        { id: "agents", keys: "agents providers accounts coding claude codex cursor grok opencode antigravity kiro devin muse pi fx factory gemini copilot usage limits budget assistant ai local ollama diagnose crash", label: "Agents & Assistant", glyph: "code" },
+        { id: "agents", keys: "agents providers accounts coding claude codex chatgpt cursor grok opencode antigravity kiro devin muse pi fx factory gemini copilot usage limits budget assistant ai local ollama diagnose crash", label: "Agents & Assistant", glyph: "code" },
         { id: "displays", keys: "displays screens monitors workspaces desktops scale resolution refresh rate hz hidpi dim brightness", label: "Displays & Workspaces", glyph: "monitor", group: "Devices" },
         { id: "sound", keys: "sound audio output outputs speakers headphones iem dac bluetooth earbuds hdmi priority order best first eq equalizer preset volume limit loud safe connect codec", label: "Sound", glyph: "speaker-high" },
         { id: "keyboard", keys: "keyboard layout language input method ime fcitx ibus switch layouts typing function keys f7 f8 f10 fn repeat mac command starter", label: "Keyboard", glyph: "keyboard" },
         { id: "shortcuts", keys: "shortcuts keys keybindings keybinds hotkeys bind rebind chord change reset default super", label: "Shortcuts", glyph: "command" },
         { id: "pointer", keys: "mouse trackpad touchpad pointer speed acceleration natural scrolling tap to click scroll gestures swipe pinch palm rejection drag wheel tilt thumb buttons hot corners middle paste", label: "Mouse & Trackpad", glyph: "mouse" },
-        { id: "dictation", keys: "dictation voice speech dictate microphone mic warm listen queue takes live words preedit cleanup tidy offline studio learning corrections vocabulary restart voxtype shuush meetings calls transcript", label: "Dictation & Meetings", glyph: "microphone" },
+        { id: "dictation", keys: "dictation voice typing speech dictate microphone mic warm listen queue takes live words preedit cleanup tidy offline studio learning corrections vocabulary restart voxtype shuush meetings calls transcript", label: "Dictation & Meetings", glyph: "microphone" },
         { id: "time", keys: "clock time date 24-hour seconds reminders alarms wake notes pomodoro focus timer breaks bedtime wellbeing", label: "Time & Alarms", glyph: "alarm", group: "System" },
         { id: "motion", keys: "accessibility reduce motion animation contrast transparency text size larger bigger seeing", label: "Accessibility", glyph: "person-arms-spread" },
         { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine performance mode profile balanced saver fn+q docked gpu graphics nvidia intel gaming game lid", label: "Power & Idle", glyph: "power" },
@@ -54,6 +55,16 @@ Singleton {
         }
     }
     readonly property var rows: Contract.rows(Settings.schema)
+    readonly property var searched: sections.concat(Places.sections)
+    function openPlace(go) {
+        const [panel, where] = go;
+        if (panel === "controls") { if (where === "sound") Notifs.toggleCenter("sound", "key"); else Notifs.openControls(where, "key"); }
+        else if (panel === "theme") Island.themes(where);
+        else if (panel === "launcher") Island.openWith(where);
+        else if (panel === "clipboard") Clipboard.toggle("all");
+        else if (panel === "calendar") Island.openCalendar(where);
+        else Island.open(panel, Island.screen, "key");
+    }
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
     function find(q, limit) {
@@ -66,7 +77,7 @@ Singleton {
             if (r.label === "NVIDIA GPU") return !!PowerMode.gpu.nvidiaPci;
             return true;
         });
-        if (String(q).trim().toLowerCase() !== "changed") return Find.search(sections, offered, q, limit);
+        if (String(q).trim().toLowerCase() !== "changed") return Find.search(searched, offered.concat(Places.rows.filter(r => r.label === "VPN" ? NetExtras.vpns.length > 0 : r.label === "Printers" ? NetExtras.printers.length > 0 : r.page !== "@power" || Battery.present && Battery.limit.supported)), q, limit);
         const keys = Settings.changedOn("");
         return offered.filter(r => keys.indexOf(r.key) >= 0).map(r => ({ section: sections.find(s => s.id === r.page), row: r })).filter(r => r.section);
     }
