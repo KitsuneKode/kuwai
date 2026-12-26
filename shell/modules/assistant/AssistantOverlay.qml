@@ -116,7 +116,7 @@ Scope {
             // gets a short panel, not a tall one with dead space; it stops at compactH
             // and scrolls from there. Studio stays full height.
             readonly property real chatNeed: OllamaService.messages.length === 0 && !OllamaService.busyHere
-                                             ? 260 : scroll.contentHeight + 12
+                                             ? Math.max(260, greeting.implicitHeight + Theme.s4 * 2) : scroll.contentHeight + 12
             readonly property real headH: Theme.sp(38)
             readonly property real fitH: chatNeed + headH + 1 + 12 + promptInput.implicitHeight + 12 + 32
             readonly property real targetH: root.fullMode ? fullH : root.studioMode ? studioH : Math.max(300, Math.min(compactH, fitH))
@@ -458,9 +458,10 @@ Scope {
                                     visible: OllamaService.messages.length === 0 && !OllamaService.busyHere
 
                                     Column {
+                                        id: greeting
                                         anchors.centerIn: parent
                                         spacing: 18
-                                        width: Math.min(560, parent.width * 0.9)
+                                        width: Math.min(Theme.sp(560), parent.width * 0.9)
 
                                         Column {
                                             anchors.horizontalCenter: parent.horizontalCenter
@@ -509,7 +510,7 @@ Scope {
                                             visible: OllamaService.canAnswer
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             width: Math.min(parent.width, implicitWidthGuess)
-                                            readonly property real implicitWidthGuess: 560
+                                            readonly property real implicitWidthGuess: Theme.sp(560)
                                             spacing: 8
 
                                             Suggestion { icon: "app-window"; text: "Look at this window"; onClicked: OllamaService.snapshotActiveWindow() }

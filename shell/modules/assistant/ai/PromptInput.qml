@@ -724,7 +724,7 @@ Rectangle {
                         anchors.centerIn: parent
                         name: parent.stopping ? "stop" : "arrow-up"
                         style: parent.stopping ? "fill" : "bold"
-                        size: Theme.glyphS
+                        size: Theme.sp(Theme.glyphS)
                         color: parent.stopping ? Theme.onDanger : root.canSend ? Theme.contrastInk(Theme.accentFill) : Theme.textDim
                     }
 
