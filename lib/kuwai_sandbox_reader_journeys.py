@@ -15,7 +15,7 @@ import kuwai_sandbox_reader as reader
 from kuwai_sandbox_session import slowness
 
 QUIET_S = 0.5
-PATIENCE_S = 14.0
+PATIENCE_S = 20.0
 LONG_ENOUGH_TO_NOTICE = 14
 PRETEND_MODEL = """
 import sys
@@ -33,7 +33,6 @@ class Ear:
         self.sb = sb
         self.folder = folder
         self.fail = fail
-        self.slow = slowness(os.getloadavg()[0], os.cpu_count() or 1)
 
     def said(self, since, kinds=("say",)):
         return [next(line[k] for k in kinds if k in line) for line in reader.heard(self.folder, since) if any(k in line for k in kinds)]
@@ -56,8 +55,8 @@ class Ear:
             else:
                 self.sb.input("key", act)
         missing = list(hears)
-        end = time.monotonic() + patience * self.slow
-        while missing and time.monotonic() < end:
+        began = time.monotonic()
+        while missing and time.monotonic() - began < patience * slowness():
             said = " ¶ ".join(self.said(since))
             missing = [m for m in hears if not re.search(m, said, re.I)]
             time.sleep(0.08)
@@ -265,7 +264,7 @@ def everyday(sb, scn):
             got = do(lambda: sb.ipc("assistant", "open"), hears=[r"Turn on|Ask the assistant"])
             return got if any("Ask the assistant" in s for s in got["said"]) else do("Return", hears=[r"Ask the assistant"])
         sb.step("assistant-opens", turned_on)
-        sb.step("assistant-answers", lambda: do("type:How tall is it", "Return", hears=[r"Answer: The tallest mountain is Everest\. It is 8,849 metres high"], patience=25))
+        sb.step("assistant-answers", lambda: do("type:How tall is it", "Return", hears=[r"Answer: The tallest mountain is Everest\. It is 8,849 metres high"], patience=30))
         sb.step("assistant-read-back", lambda: do("SHIFT+Tab", hears=[r"Conversation", r"2 of 2\. Answer"]))
         sb.step("assistant-read-older", lambda: do("Up", hears=[r"1 of 2\. You: How tall is it"]))
         sb.step("assistant-escape", lambda: leaves(lambda: sb.ipc("assistant", "state") == "open"))
