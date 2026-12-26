@@ -74,6 +74,8 @@ def test_generation_switch_and_rollback(tmp_path, monkeypatch):
             raise RuntimeError("failed after switch")
         return base
 
+    settled = []
+    monkeypatch.setitem(publish.__globals__, "on_disk", lambda top: settled.append((dest / "generations" / new).exists()))
     with monkeypatch.context() as patch:
         patch.setitem(publish.__globals__, "active_code", fail_after_switch)
         with pytest.raises(RuntimeError, match="after switch"):
@@ -82,6 +84,7 @@ def test_generation_switch_and_rollback(tmp_path, monkeypatch):
     assert (dest / "code-revision").read_text() == (dest / "shell/shell.qml").read_text() == "first"
     assert not (dest / "generations" / new).exists()
     publish(second, dest, tmp_path, new)
+    assert settled == [False, False], "its files are on the disk before the login screen points at them"
     assert links == {name: (dest / name).lstat().st_ino for name in stage["ENTRIES"]}
     assert (dest / "current").resolve().name == new
     keys = subprocess.check_output([dest / "keys"], text=True, env={"PATH": "/usr/bin:/bin"}).strip()

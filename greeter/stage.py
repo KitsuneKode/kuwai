@@ -196,6 +196,11 @@ def migrate_entries(dest, top, uid, work, rollback):
         rollback.callback(swap, path, entry)
 
 
+def on_disk(top):
+    if top == Path("/"):
+        os.sync()
+
+
 def publish(src, dest, top, expected):
     uid = os.geteuid()
     secure(dest, top, uid)
@@ -214,6 +219,7 @@ def publish(src, dest, top, expected):
             generations.mkdir(mode=0o755, exist_ok=True)
             if base == dest:
                 migrate_entries(dest, top, uid, work, rollback)
+            on_disk(top)
             generation = generations / expected
             secure(generation, top, uid)
             if generation.exists():
