@@ -96,6 +96,19 @@ Column {
                 onToggled: groups.setGaming(!groups.gaming.enabled)
             }
         }
+        SettingsRow {
+            key: "gameClipSound"
+            label: "Sound in game clips"
+            detail: Settings.gameClipSound === "game" ? "Only the game. Your microphone is never recorded"
+                : Settings.gameClipSound === "desktop" ? "Everything you hear, calls and music too. Not your microphone"
+                : "Clips are silent"
+            Segmented {
+                label: "Sound in game clips"
+                options: [{ id: "game", label: "Game" }, { id: "desktop", label: "Everything" }, { id: "none", label: "None" }]
+                current: Settings.gameClipSound
+                onPicked: id => Settings.set("gameClipSound", id)
+            }
+        }
     }
 
     SettingsGroup {

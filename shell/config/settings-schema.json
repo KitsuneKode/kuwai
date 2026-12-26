@@ -672,6 +672,28 @@
       "restartScope": "live"
     },
     {
+      "key": "gameClipSound",
+      "type": "string",
+      "default": "game",
+      "enum": [
+        "game",
+        "desktop",
+        "none"
+      ],
+      "maxLength": 512,
+      "section": "power",
+      "label": "Sound in game clips",
+      "detail": "The game alone, everything you hear, or none. Your microphone is never recorded",
+      "group": "Gaming",
+      "searchTerms": "game clip recording sound audio record capture video desktop music voice microphone silent",
+      "requires": [],
+      "restartScope": "live",
+      "asks": [
+        "record game sound",
+        "game clip has no sound"
+      ]
+    },
+    {
       "key": "lockClockColor",
       "type": "string",
       "default": "auto",
