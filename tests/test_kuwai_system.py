@@ -442,6 +442,34 @@ def test_status_compares_greeter_to_target_even_when_manifest_matches(tmp_path):
     assert not report["in_sync"] and report["drifted"] == ["greeter"]
 
 
+def test_status_knows_a_release_by_its_name_or_its_commit(tmp_path):
+    import hashlib
+
+    repo, older, _ = make_stable_repo(tmp_path)
+    root = tmp_path / "sysroot"
+    populate_drifted_sysroot(root, older)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_SYSROOT": str(root),
+           "KUWAI_STABLE_DIR": str(repo), "KUWAI_SYSTEM_DIRECT": "1"}
+    assert run_kuwai(["system", "sync", "--stable"], env=env).returncode == 0
+    base = root / "var/lib/kuwai-greeter"
+    installed = (base / "code-revision").read_text().strip()
+
+    def drifted(name):
+        (base / "code-revision").write_text(name + "\n")
+        manifest = base / "code-manifest.json"
+        hashes = json.loads(manifest.read_text())
+        hashes["code-revision"] = hashlib.sha256((name + "\n").encode()).hexdigest()
+        manifest.write_text(json.dumps(hashes))
+        return json.loads(run_kuwai(["system", "status", "--stable", "--json"], env=env).stdout)["drifted"]
+
+    assert drifted("v1.2.3") == ["greeter"]
+    git(repo, "tag", "v1.2.3", older)
+    assert drifted("v1.2.3") == ["greeter"]
+    git(repo, "tag", "-f", "v1.2.3", installed)
+    assert drifted("v1.2.3") == []
+    assert drifted(installed + "+dirty") == ["greeter"]
+
+
 def test_status_rejects_unexpected_owner_and_group(tmp_path, monkeypatch):
     import os
     import runpy
