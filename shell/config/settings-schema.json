@@ -2181,6 +2181,18 @@
       "restartScope": "live"
     },
     {
+      "key": "drawForward",
+      "type": "boolean",
+      "default": false,
+      "section": "pointer",
+      "label": "Draw with Forward",
+      "detail": "Hold the forward thumb button to draw instead of navigating forward",
+      "group": "Drawing",
+      "searchTerms": "one handed side mouse button thumb gesture",
+      "requires": ["drawGestures"],
+      "restartScope": "live"
+    },
+    {
       "key": "drawActions",
       "type": "array",
       "default": [

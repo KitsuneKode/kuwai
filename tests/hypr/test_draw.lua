@@ -5,7 +5,8 @@ _G.kuwai = { run = function(id) assert(id == "a:SUPER+V"); runs = runs + 1 end }
 _G.hl = {
 	on = function(name, fn) hooks[name] = fn end,
 	bind = function(name, fn, opts)
-		assert(opts.non_consuming)
+		assert(opts.non_consuming or name == "mouse:276")
+		if name == "code:105" then assert(opts.ignore_mods) end
 		if opts.release then name = name .. ":up" end
 		guards[name] = fn
 		return { remove = function() guards[name] = nil end }
@@ -22,7 +23,7 @@ _G.hl = {
 	end,
 }
 package.loaded["kuwai.core"] = {
-	mods_down = {}, locked = function() return locked end, clock = function() return now end,
+	state = {}, mods_down = {}, locked = function() return locked end, clock = function() return now end,
 	game = { identify = function(w) return w.game end }, keys = {fixed = function(e) return e.fixed end},
 	palette_index = { ["|SUPER+V"] = {}, ["|SUPER+Q"] = {}, ["|F9"] = { fixed = true } },
 }
@@ -100,3 +101,51 @@ local approved = tonumber(events[#events]:match("draw:(%d+):end"))
 kuwai.run = function(id) assert(id == "a:SUPER+Q"); runs = runs + 1 end
 kuwai.draw_run(approved, "SUPER+Q", true)
 assert(runs == 2)
+
+local K = package.loaded["kuwai.core"]
+kuwai.draw_config(true, "", true)
+local function press() return guards["mouse:276"]() end
+local function lift() guards["mouse:276:up"]() end
+K.mods_down[37] = true
+start()
+assert(not timer.active)
+release()
+assert(press().pass_event and not timer.active)
+lift()
+K.mods_down[37] = nil
+press()
+guards.mouse_down()
+lift()
+assert(not timer.active and events[#events]:match(":cancel$"))
+press()
+assert(timer.active)
+release()
+assert(timer.active)
+lift()
+assert(not timer.active and events[#events]:match(":end:"))
+press()
+key(9, 1)
+lift()
+assert(not timer.active and events[#events]:match(":cancel$"))
+window.fullscreen = 2
+assert(press().pass_event and not timer.active)
+lift()
+window.fullscreen = 0
+press()
+K.state["mouse.thumb"] = "workspace"
+K.draw_thumb_changed()
+assert(not timer.active)
+press()
+assert(not timer.active)
+lift()
+K.state["mouse.thumb"] = nil
+K.draw_thumb_changed()
+press()
+assert(timer.active)
+kuwai.draw_config(true, "", false)
+assert(not timer.active)
+press()
+assert(not timer.active)
+lift()
+kuwai.draw_config(false, "", true)
+assert(not next(guards))

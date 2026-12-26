@@ -2,6 +2,7 @@ local K = require("kuwai.core")
 local enabled, ignored, timer, stroke, pending
 local serial, guards, down = 0, {}, {}
 local right_ctrl = 105
+local want_forward, forward = false, false
 
 for _, aid in ipairs({ "SUPER+V", "SUPER+CTRL+LEFT", "SUPER+CTRL+RIGHT", "SUPER+A", "SUPER+N" }) do
 	local e = K.palette_index["|" .. aid]
@@ -48,13 +49,13 @@ local function sample()
 	end
 end
 
-local function start()
+local function start(source)
 	if stroke or next(down) then return end
 	cancel()
 	local owner, p = context(), hl.get_cursor_pos()
 	if not owner or not p then return end
 	for code in pairs(K.mods_down or {}) do
-		if code ~= right_ctrl then return end
+		if source == "forward" or code ~= right_ctrl then return end
 	end
 	if timer then
 		timer:set_enabled(true)
@@ -64,32 +65,46 @@ local function start()
 		timer = handle
 	end
 	serial = serial + 1
-	stroke = { owner = owner, x = math.floor(p.x), y = math.floor(p.y), ticks = 0 }
+	stroke = { source = source, owner = owner, x = math.floor(p.x), y = math.floor(p.y), ticks = 0 }
 	send("begin", p)
+end
+
+local function finish(source)
+	if not stroke or stroke.source ~= source then return end
+	local p = hl.get_cursor_pos()
+	if not p or stroke.owner ~= context() then return cancel() end
+	timer:set_enabled(false)
+	pending, stroke = { owner = stroke.owner, until_time = K.clock() + 9 }, nil
+	send("end", p)
 end
 
 local function key(code, _, state)
 	if not enabled then return end
-	if code ~= right_ctrl then
-		if state == 1 then cancel() end
-	elseif state == 0 and stroke then
-		local p = hl.get_cursor_pos()
-		if not p or stroke.owner ~= context() then return cancel() end
-		timer:set_enabled(false)
-		pending, stroke = { owner = stroke.owner, until_time = K.clock() + 9 }, nil
-		send("end", p)
+	if state == 1 and (code ~= right_ctrl or (stroke and stroke.source == "forward")) then
+		cancel()
+	elseif code == right_ctrl and state == 0 then
+		finish("ctrl")
 	end
 end
 
+local function press_forward()
+	if stroke then
+		cancel()
+	else
+		start("forward")
+	end
+	if not stroke then return { pass_event = true } end
+end
+
 local function install()
-	local function watch(name, fn, release)
+	local function watch(name, fn, release, consume)
 		local handle = hl.bind(name, fn, {
-			release = release == true, non_consuming = true, transparent = true,
-			ignore_mods = name:match("^mouse:") ~= nil,
+			release = release == true, non_consuming = not consume, transparent = true,
+			ignore_mods = name:match("^mouse:") ~= nil or name == "code:" .. right_ctrl,
 		})
 		guards[#guards + 1] = assert(handle)
 	end
-	for n = 272, 276 do
+	for n = 272, forward and 275 or 276 do
 		watch("mouse:" .. n, function()
 			down[n] = true
 			if stroke then cancel() end
@@ -98,12 +113,26 @@ local function install()
 	end
 	for _, wheel in ipairs({ "mouse_up", "mouse_down", "mouse_left", "mouse_right" }) do
 		watch("CTRL + " .. wheel, cancel)
+		if forward then watch(wheel, function() if stroke then cancel() end end) end
 	end
-	watch("code:" .. right_ctrl, start)
+	if forward then
+		watch("mouse:276", press_forward, false, true)
+		watch("mouse:276", function() finish("forward") end, true)
+	end
+	watch("code:" .. right_ctrl, function() start("ctrl") end)
 end
 
-function kuwai.draw_config(on, list)
+local function uninstall()
+	for _, b in ipairs(guards) do b:remove() end
+	guards, down = {}, {}
+end
+
+function kuwai.draw_config(on, list, mouse)
 	cancel()
+	want_forward = mouse == true
+	local next_forward = want_forward and (K.state["mouse.thumb"] or "app") == "app"
+	if forward ~= next_forward then uninstall() end
+	forward = next_forward
 	enabled, ignored = on == true, tostring(list or ""):lower()
 	if enabled and #guards == 0 then
 		local ok, err = pcall(install)
@@ -112,11 +141,12 @@ function kuwai.draw_config(on, list)
 			K.err("draw gestures: " .. tostring(err))
 		end
 	end
-	if not enabled then
-		for _, b in ipairs(guards) do b:remove() end
-		guards, down = {}, {}
-	end
+	if not enabled then uninstall() end
 	return hl.dsp.no_op()
+end
+
+function K.draw_thumb_changed()
+	if enabled and want_forward then kuwai.draw_config(true, ignored, true) end
 end
 
 function kuwai.draw_cancel(id)

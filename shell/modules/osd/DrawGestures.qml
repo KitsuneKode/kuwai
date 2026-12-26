@@ -9,6 +9,7 @@ import "../../services/drawGestures.mjs" as Draw
 Scope {
     id: root
     readonly property bool armed: Settings.loaded && Settings.drawGestures && !Saver.sessionAway
+    readonly property bool forward: Settings.drawForward
     readonly property string ignored: Settings.drawIgnore
     readonly property var assignments: Settings.drawActions
     readonly property var actions: armed ? assignments.map(id => Draw.action(KeyBinds.byAid[id])) : []
@@ -40,9 +41,10 @@ Scope {
         reset();
         if (!Settings.loaded) return;
         const safe = /^[a-zA-Z0-9_., +:-]*$/.test(ignored);
-        Hyprland.dispatch("kuwai.draw_config(" + (armed && safe ? "true" : "false") + ",'" + (safe ? ignored : "") + "')");
+        Hyprland.dispatch("kuwai.draw_config(" + (armed && safe ? "true" : "false") + ",'" + (safe ? ignored : "") + "'," + forward + ")");
     }
     onArmedChanged: Qt.callLater(sync)
+    onForwardChanged: Qt.callLater(sync)
     onIgnoredChanged: Qt.callLater(sync)
     onActionsChanged: if (stroke) reset()
     Component.onCompleted: Qt.callLater(sync)

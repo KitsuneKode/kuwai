@@ -8,6 +8,7 @@ import "../../services/drawGestures.mjs" as Draw
 SettingsGroup {
     id: root
     title: "Drawing"
+    readonly property bool forwardFree: (SessionState.values["mouse.thumb"] || "app") === "app"
     property int editing: -1
     readonly property bool enabledHere: Settings.drawGestures
     onEnabledHereChanged: editing = -1
@@ -24,6 +25,18 @@ SettingsGroup {
         label: "Draw gestures"
         detail: "Hold right Ctrl and move the pointer. Pause for hints, return to the start or press Esc to cancel."
         Toggle { on: root.enabledHere; onToggled: Settings.set("drawGestures", !root.enabledHere) }
+    }
+    SettingsRow {
+        visible: root.enabledHere
+        key: "drawForward"
+        label: "Draw with Forward"
+        detail: !root.forwardFree ? "Set Thumb buttons to Apps to use Forward here."
+            : "Hold the forward thumb button to draw. This replaces Forward navigation."
+        Toggle {
+            enabled: root.forwardFree || Settings.drawForward
+            on: Settings.drawForward
+            onToggled: Settings.set("drawForward", !Settings.drawForward)
+        }
     }
     SettingsRow {
         visible: root.enabledHere

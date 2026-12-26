@@ -102,6 +102,13 @@ or down then right for Notifications. Release after the action appears. Return
 to the ring or press Escape to cancel. Normal right-click and right-drag stay
 with the application. This also works with one-finger pointer movement.
 
+For one-handed use, enable Draw with Forward. Hold the mouse’s Forward
+thumb button (BTN_EXTRA), move and release. This reserves Forward for drawing,
+including short taps. Back and the right button keep their usual behavior.
+Right Ctrl still works. Other Thumb buttons modes take precedence until you
+choose Apps again. Switch Draw with Forward off to restore navigation. Both
+drawing switches default to off.
+
 Choose Change on a stroke to search keyboard actions or turn that stroke off.
 An action that needs a held key cannot be assigned. Only the five original
 palette entries run immediately. For other actions, release, then hold the
@@ -110,7 +117,7 @@ crossing displays or switching submaps cancels a stroke. Games detected by Kuwai
 and fullscreen windows are excluded. Excluded windows matches comma-separated
 parts of window classes without regard to case.
 
-The settings are `drawGestures` (false by default), `drawActions` (palette IDs
+The settings are `drawGestures`, `drawForward`, `drawActions` (palette IDs
 in ↑ ← → ↓← ↓→ order, empty string for off) and `drawIgnore`. The switch also
 works with `kuwai set drawGestures true` and `kuwai set drawGestures false`.
 No input device permissions are required. While drawing, global logical pointer
