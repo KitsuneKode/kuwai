@@ -8,11 +8,13 @@ Item {
     property var look: Faces.drawn(Settings.lockFace, Settings.lockFaceLook, { music: false })
     property real areaW: 1920
     property real areaH: 1080
+    property real floor: areaH
     property color ink: "white"
     property bool running: true
     property date now: new Date()
     readonly property bool aside: Faces.aside(look, areaH > areaW)
-    readonly property int px: Faces.clockPx(look, areaW, areaH, Theme.textScale, clock.perPx)
+    readonly property int fullPx: Faces.clockPx(look, areaW, areaH, Theme.textScale, clock.perPx)
+    readonly property int px: Faces.fitPx(look, { width: areaW, height: areaH }, fullPx, floor, look.date === "on" ? Theme.lockDateRoom : 0)
     readonly property real gap: Math.round(px * 0.09) + Theme.s2
     readonly property var spot: Faces.placeOf(look, { width: areaW, height: areaH }, { width: width, height: height }, Theme.s5)
     readonly property alias digits: clock

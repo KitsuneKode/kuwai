@@ -198,6 +198,7 @@ Item {
         u: view.u
         ask: ask.value
         floor: unlockBox.y + Math.min(hint.y, entry.y)
+        clockFloor: unlockBox.ceiling
         hintZone: Qt.rect(unlockBox.x + hint.x, unlockBox.y + hint.y, hint.width, hint.height)
         onFailed: img => view.failed(img, "lock")
         onTapped: item => view.tap(item)

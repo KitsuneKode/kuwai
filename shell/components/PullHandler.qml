@@ -27,8 +27,8 @@ DragHandler {
         pull.take(dx(), dy());
         pull.follow(dx(), dy());
     }
-    onShownChanged: if (!shown) end(false)
-    Component.onDestruction: end(false)
+    onShownChanged: if (!shown && holding) end(false)
+    Component.onDestruction: if (holding && pull) pull.lose()
     onCentroidChanged: if (active && holding) pull.follow(dx(), dy())
     onGrabChanged: (change, point) => { if (change === PointerDevice.UngrabExclusive) end(point.state === EventPoint.Released); }
     onCanceled: end(false)

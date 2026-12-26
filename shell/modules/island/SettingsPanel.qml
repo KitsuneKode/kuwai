@@ -61,7 +61,7 @@ FocusScope {
         targetKey = r.row ? (r.row.key || "") : "";
         targetGroup = r.row ? r.row.group : "";
         goPending = go;
-        Qt.callLater(settings.revealPick);
+        revealLater.restart();
         const si = sections.findIndex(x => x.id === r.section.id);
         if (si >= 0 && si !== current) current = si;     // onCurrentChanged marks once the page is in
         else markLater.restart();
@@ -219,6 +219,7 @@ FocusScope {
           clip: true
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight + bottomMargin > height
+          Timer { id: revealLater; interval: 0; onTriggered: settings.revealCurrent() }
           function reveal(i) {
               const it = i === 0 ? meRow : settings.sideItem(i - 1);
               if (it) revealAt(it.mapToItem(sideCol, 0, 0).y, it.height);
@@ -229,8 +230,8 @@ FocusScope {
               if (y - clear < contentY) contentY = Math.max(0, y - clear);
               else if (y + h + clear > contentY + height) contentY = Math.min(end, y + h + clear - height);
           }
-          onHeightChanged: if (!moving) Qt.callLater(settings.revealCurrent)
-          onContentHeightChanged: if (!moving) Qt.callLater(settings.revealCurrent)
+          onHeightChanged: if (!moving) revealLater.restart()
+          onContentHeightChanged: if (!moving) revealLater.restart()
         Item {
             id: sideWrap
             visible: !settings.query

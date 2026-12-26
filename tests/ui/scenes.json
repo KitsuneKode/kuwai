@@ -62481,9 +62481,7 @@
      }
     ]
    ],
-   "windows": {
-    "pull": 48
-   },
+   "steps": [{"calls": [["~IslandPull.drag.take", [0, -1]], ["~IslandPull.drag.follow", [0, -48]]]}],
    "midway": true
   },
   {

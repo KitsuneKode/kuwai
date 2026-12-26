@@ -18,6 +18,7 @@ Item {
     readonly property alias field: entry
     readonly property alias hint: hint
     readonly property alias picture: avatar
+    readonly property real ceiling: y + height - Theme.sp(76) - Theme.s5
     readonly property rect pillBox: Qt.rect(x + entry.x + (entry.width - entry.pillWidth) / 2, y + entry.y, entry.pillWidth, entry.pillHeight)
     signal activity()
     signal dismissed()

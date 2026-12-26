@@ -237,6 +237,7 @@ Item {
         id: stand
         areaW: view.width
         areaH: view.height
+        floor: you.ceiling
         x: Math.round(aside ? spot.x : (view.width - width) / 2)
         y: Math.round(spot.y)
         opacity: view.shown(view.tClock)

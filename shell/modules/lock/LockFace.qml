@@ -21,6 +21,7 @@ Item {
     property real u: 0
     property real ask: 0
     property real floor: height * 0.86
+    property real clockFloor: height
     property rect hintZone: Qt.rect(0, 0, 0, 0)
     property alias portal: slot.data
     function covers(from, p) { return notifs.covers(from, p); }
@@ -49,7 +50,7 @@ Item {
     function tick() { now = new Date(); minute.interval = 60000 - (Date.now() % 60000) + 50; minute.restart(); }
     Timer { id: minute; running: face.shown; interval: 60000 - (Date.now() % 60000) + 50; onTriggered: face.tick() }
 
-    readonly property int fullPx: Faces.clockPx(look, width, height, Theme.textScale, clock.perPx)
+    readonly property int fullPx: Faces.fitPx(look, { width: width, height: height }, Faces.clockPx(look, width, height, Theme.textScale, clock.perPx), clockFloor, look.date === "on" ? Theme.lockDateRoom : 0)
     readonly property int clockPx: Math.round(fullPx * stand.scale)
     readonly property real dateScale: Faces.dateScaleOf(clockPx)
     readonly property real gap: Math.round(clockPx * 0.09) + Theme.s2

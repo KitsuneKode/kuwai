@@ -53,6 +53,17 @@ describe("the lock's faces", () => {
                 if (f.id === "poster") expect(px * 1.54).toBeLessThan(h * 0.7);
             }
     });
+    test("the time ends above the password at every size, screen and text size", () => {
+        for (const [w, h] of [[1366, 768], [1440, 810], [1920, 1080], [3440, 1440], [1080, 1920]])
+            for (const f of Faces.FACES) for (const text of [1, 1.2, 2]) {
+                const floor = h * 0.92 - 76 * text - 24, date = 49 * text + 8, look = Faces.lookOf(f.id, []);
+                const most = Faces.clockPx(look, w, h, text, 2.6), px = Faces.fitPx(look, { width: w, height: h }, most, floor, date);
+                const block = px * (f.id === "poster" ? 1.63 : 0.83) + date;
+                expect(px).toBeGreaterThan(60);
+                expect(px).toBeLessThanOrEqual(most);
+                expect(Faces.placeOf(look, { width: w, height: h }, { width: 10, height: block }, 24).y + block).toBeLessThanOrEqual(floor + 1);
+            }
+    });
     test("Geist Mono has no heavy cut, so it isn't offered", () => {
         expect(Faces.choices("weight", { style: "mono" }).map(c => c.id)).toEqual(["regular", "medium"]);
         expect(Faces.choices("weight", { style: "auto" })).toHaveLength(3);

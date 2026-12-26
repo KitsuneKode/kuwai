@@ -168,6 +168,7 @@ Singleton {
     readonly property real lockHintAlpha: 0.85
     readonly property int lockPillW: 320
     readonly property real lockEntryFoot: 0.08
+    readonly property real lockDateRoom: sp(tLockDate * 1.9) + s2
     readonly property int tagMaxW: 200
     function lockTint(accent) { return Qt.tint(Qt.rgba(1, 1, 1, 0.9), Qt.alpha(accent, 0.35)); }
     readonly property int glyphS: 16

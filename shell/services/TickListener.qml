@@ -23,7 +23,7 @@ QtObject {
     onEveryChanged: if (built) sync(running ? every : "")
     onLiveChanged: if (live && triggeredOnStart) Qt.callLater(fireStart)
     Component.onCompleted: { built = true; sync(running ? every : ""); }
-    Component.onDestruction: { built = false; sync(""); }
+    Component.onDestruction: { built = false; if (held) Tick.hold(held, false); }
 
     property Connections link: Connections {
         target: Tick

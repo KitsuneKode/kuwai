@@ -106,6 +106,18 @@ export function clockPx(look, w, h, textScale, perPx) {
 }
 
 /**
+ * That size, or less when the date and the time would reach what stands below them.
+ * @param {{ face: string, place: string }} look @param {{ width: number, height: number }} area
+ * @param {number} px @param {number} floor @param {number} date the most room the date takes
+ * @returns {number}
+ */
+export function fitPx(look, area, px, floor, date) {
+    const middle = look.place === "middle" && look.face !== "day" && look.face !== "listen";
+    const room = (floor - area.height * topOf(look, area.height > area.width)) * (middle ? 2 : 1) - date;
+    return Math.max(24, Math.min(px, Math.floor(room / (look.face === "poster" ? 1.65 : 0.85))));
+}
+
+/**
  * The face drawn now: Listening with nothing playing stands as Quiet.
  * @param {unknown} face @param {ReadonlyArray<unknown> | null | undefined} tweaks @param {{ music?: boolean }} now
  * @returns {Look & { face: string, chosen: string }}
