@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Parallel isolated bun test runner for kuwai (uses Bun 1.5 --parallel + LPT timings).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+JOBS="${KUWAI_BUN_JOBS:-$(nproc | awk '{n=int($1/2); if(n<2)n=2; if(n>6)n=6; print n}')}"
+TIMINGS="${KUWAI_BUN_TIMINGS:-/var/tmp/kuwai-bun-timings.json}"
+cd "$ROOT"
+if [ -f "$TIMINGS" ]; then
+  exec bun test --parallel="$JOBS" --timings="$TIMINGS" --update-timings "$@"
+else
+  exec bun test --parallel="$JOBS" --timings="$TIMINGS" --update-timings "$@"
+fi

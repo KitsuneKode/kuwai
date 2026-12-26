@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Zero-dependency parallel pytest runner for kuwai (rice).
+
+Shards all tests/**/test_*.py across worker processes (LPT by file size),
+each with its own private TMPDIR under /var/tmp. Drops zero tests and
+returns non-zero if any worker fails.
+"""
+import concurrent.futures
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TESTS_DIR = ROOT / "tests"
+
+
+def discover_test_files(paths):
+    files = []
+    for p in paths:
+        path = Path(p)
+        if not path.is_absolute():
+            path = ROOT / path
+        if path.is_file():
+            files.append(path)
+        elif path.is_dir():
+            files.extend(path.rglob("test_*.py"))
+    # Longest-processing-time heuristic: largest files first
+    unique = sorted(set(files), key=lambda f: f.stat().st_size, reverse=True)
+    return [str(f.relative_to(ROOT)) for f in unique]
+
+
+def shard_lpt(files, n_shards):
+    buckets = [[] for _ in range(n_shards)]
+    weights = [0] * n_shards
+    for f in files:
+        sz = (ROOT / f).stat().st_size
+        idx = min(range(n_shards), key=lambda i: weights[i])
+        buckets[idx].append(f)
+        weights[idx] += sz
+    return [b for b in buckets if b]
+
+
+def run_shard(shard_idx, shard_files, extra_args):
+    tmp = tempfile.mkdtemp(prefix=f"kuwai-pytest-w{shard_idx}-", dir="/var/tmp")
+    env = os.environ.copy()
+    env["TMPDIR"] = tmp
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *extra_args, *shard_files]
+    t0 = time.monotonic()
+    try:
+        proc = subprocess.run(cmd, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        return shard_idx, proc.returncode, round(time.monotonic() - t0, 2), proc.stdout
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main():
+    args = sys.argv[1:]
+    jobs = int(os.environ.get("KUWAI_PYTEST_JOBS", str(max(2, min(6, (os.cpu_count() or 4) // 2)))))
+    extra_args = []
+    targets = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a in ("-j", "--jobs") and i + 1 < len(args):
+            jobs = max(1, int(args[i + 1]))
+            i += 2
+        elif a.startswith("-"):
+            extra_args.append(a)
+            i += 1
+        else:
+            targets.append(a)
+            i += 1
+    if not targets:
+        targets = ["tests"]
+
+    files = discover_test_files(targets)
+    if not files:
+        print("kuwai-pytest: no test_*.py files found", file=sys.stderr)
+        return 2
+
+    shards = shard_lpt(files, min(jobs, len(files)))
+    t0 = time.monotonic()
+    failed = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(shards)) as ex:
+        futs = [ex.submit(run_shard, idx, sf, extra_args) for idx, sf in enumerate(shards, 1)]
+        for fut in concurrent.futures.as_completed(futs):
+            idx, rc, dt, out = fut.result()
+            last = out.strip().splitlines()[-1] if out.strip() else ""
+            if rc != 0:
+                failed += 1
+                print(f"\n=== shard {idx} FAILED (rc={rc}, {dt}s) ===\n{out}", file=sys.stderr)
+            else:
+                print(f"[shard {idx}/{len(shards)}] ok in {dt}s — {last}")
+
+    total_dt = round(time.monotonic() - t0, 2)
+    print(f"kuwai-pytest: {len(files)} files across {len(shards)} workers in {total_dt}s ({'FAIL' if failed else 'PASS'})")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
