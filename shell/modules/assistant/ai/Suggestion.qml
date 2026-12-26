@@ -8,9 +8,9 @@ Rectangle {
     property string icon: "lightning"
     signal clicked()
 
-    implicitHeight: 34
+    implicitHeight: Theme.sp(22) + 12
     implicitWidth: row.implicitWidth + 24
-    radius: 17
+    radius: height / 2
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
     border.width: 1
     border.color: Theme.ink(area.containsMouse ? 0.14 : 0.08)
@@ -27,7 +27,7 @@ Rectangle {
 
         Icon {
             name: root.icon
-            size: 14
+            size: Theme.sp(Theme.tBody)
             color: area.containsMouse ? Theme.textPrimary : Theme.textTertiary
             anchors.verticalCenter: parent.verticalCenter
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }

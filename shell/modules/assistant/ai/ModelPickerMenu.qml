@@ -298,7 +298,7 @@ Item {
                             Icon {
                                 visible: row.modelData.kind === "sign-in"
                                 name: "arrow-square-out"
-                                size: 14
+                                size: Theme.sp(Theme.tBody)
                                 color: Theme.textTertiary
                                 anchors.verticalCenter: parent.verticalCenter
                             }
@@ -306,7 +306,7 @@ Item {
                                 visible: row.current
                                 name: "check"
                                 style: "bold"
-                                size: 14
+                                size: Theme.sp(Theme.tBody)
                                 color: Theme.textPrimary
                                 anchors.verticalCenter: parent.verticalCenter
                             }

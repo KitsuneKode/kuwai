@@ -515,7 +515,7 @@ Item {
                 anchors.centerIn: parent
                 text: Alerts.active.length ? Alerts.active[0].glyph : ""
                 font.family: Theme.fontGlyph
-                font.pixelSize: 15
+                font.pixelSize: Theme.tCallout
                 color: Alerts.active.length && Alerts.active[0].level === "crit" ? Theme.red : Theme.orange
                 HoverHandler { id: alertHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: Island.open("system", rest.bar.screenName, "pointer", "island") }

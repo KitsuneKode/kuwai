@@ -32,7 +32,7 @@ Item {
         Item {
             id: row
             width: parent.width
-            height: 28
+            height: Theme.sp(20) + 8
 
             Rectangle {
                 anchors.fill: parent
@@ -48,9 +48,9 @@ Item {
                 spacing: 8
 
                 Item {
-                    width: 16; height: 16
+                    width: Theme.sp(16); height: Theme.sp(16)
                     anchors.verticalCenter: parent.verticalCenter
-                    Icon { anchors.centerIn: parent; name: "brain"; size: 14; color: root.isThinking ? Theme.accent : Theme.textTertiary }
+                    Icon { anchors.centerIn: parent; name: "brain"; size: Theme.sp(Theme.tBody); color: root.isThinking ? Theme.accent : Theme.textTertiary }
                 }
 
                 Item {
@@ -73,7 +73,7 @@ Item {
                         layer.enabled: sweep.visible
                         layer.smooth: true
                         Rectangle {
-                            width: 44
+                            width: Theme.sp(24) + 20
                             height: parent.height
                             x: -width + sweepX * (parent.width + width)
                             property real sweepX: 0
@@ -106,7 +106,7 @@ Item {
                     opacity: area.containsMouse || root.expanded ? 1 : 0
                     name: "caret-right"
                     style: "bold"
-                    size: 11
+                    size: Theme.sp(Theme.tCaption)
                     color: Theme.textTertiary
                     rotation: root.expanded ? 90 : 0
                     anchors.verticalCenter: parent.verticalCenter
@@ -155,7 +155,7 @@ Item {
                 text: root.text.trim()
                 color: Theme.textTertiary
                 font.family: Theme.fontText
-                font.pixelSize: 13
+                font.pixelSize: Theme.sp(Theme.tSub)
                 lineHeight: 1.35
                 wrapMode: Text.Wrap
             }

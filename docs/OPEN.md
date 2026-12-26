@@ -22,8 +22,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 | Progress of a long command | The end shows in the notch | How far it is | M |
 | Parts of kuwai for Omarchy | All of kuwai runs over Omarchy | Single parts an Omarchy user can add | L |
 | A public page for the building blocks | Tests show each one | A page, and a way to take one | L |
-| The last raw sizes | Colours and curves are all from the shared list | 47 sizes, 4 durations and 72 corners | M |
-| Three kinds of menu | `ActionMenu`, `TrayMenu`, `ContextMenu` | One | M |
+| The last raw sizes | Colours and curves are all from the shared list | 4 sizes, 4 durations and 30 corners | M |
 | HyDE in kuwai's files | An adapter | 11 files outside it still know HyDE | M |
 
 ## Needs a real machine or a person

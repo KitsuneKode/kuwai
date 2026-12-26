@@ -21,11 +21,11 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: 18
+            height: Theme.sp(18)
             Row {
                 spacing: 7
                 anchors.verticalCenter: parent.verticalCenter
-                Icon { name: "list-checks"; size: 14; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                Icon { name: "list-checks"; size: Theme.sp(Theme.tBody); color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                 Label { text: "Plan"; size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textSecondary; anchors.verticalCenter: parent.verticalCenter }
             }
             Label {
@@ -50,12 +50,12 @@ Rectangle {
                 spacing: 9
 
                 Item {
-                    width: 16; height: 18
+                    width: Theme.sp(16); height: Theme.sp(18)
                     Icon {
                         anchors.centerIn: parent
                         name: stepRow.isDone ? "check-circle" : stepRow.isNow ? "circle-notch" : "circle"
                         style: stepRow.isDone ? "fill" : stepRow.isNow ? "bold" : "regular"
-                        size: 15
+                        size: Theme.sp(Theme.tCallout)
                         color: stepRow.isDone ? Theme.green : stepRow.isNow ? Theme.accent : Theme.textDim
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                         RotationAnimation on rotation {

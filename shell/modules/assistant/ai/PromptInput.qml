@@ -199,7 +199,7 @@ Rectangle {
                     id: qrow
                     required property var modelData
                     width: queueList.width
-                    height: 30
+                    height: Theme.sp(22) + 8
                     radius: Theme.r1
                     color: Theme.ink(qArea.containsMouse ? 0.06 : 0)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -212,12 +212,12 @@ Rectangle {
                     Item {
                         id: ring
                         x: 8
-                        width: 14; height: 14
+                        width: Theme.sp(14); height: Theme.sp(14)
                         anchors.verticalCenter: parent.verticalCenter
                         Rectangle {
                             visible: !qrow.modelData.steering
                             anchors.centerIn: parent
-                            width: 9; height: 9; radius: 4.5
+                            width: Theme.sp(9); height: Theme.sp(9); radius: height / 2
                             color: "transparent"
                             border.width: 1.5
                             border.color: Theme.textTertiary
@@ -225,7 +225,7 @@ Rectangle {
                         Icon {
                             visible: qrow.modelData.steering
                             anchors.centerIn: parent
-                            name: "circle-notch"; style: "bold"; size: 12; color: Theme.accent
+                            name: "circle-notch"; style: "bold"; size: Theme.sp(Theme.tFootnote); color: Theme.accent
                             RotationAnimation on rotation { running: qrow.visible && qrow.modelData.steering && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
                         }
                     }
@@ -245,13 +245,13 @@ Rectangle {
                         opacity: qArea.containsMouse || qSend.activeFocus || qEdit.activeFocus || qDrop.activeFocus ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                         spacing: 0
-                        MessageAction { id: qSend; width: 26; height: 26; icon: "arrow-up"; tip: "Send now"; onClicked: OllamaService.sendQueuedNow(qrow.modelData.id) }
+                        MessageAction { id: qSend; width: Theme.sp(18) + 8; height: Theme.sp(18) + 8; icon: "arrow-up"; tip: "Send now"; onClicked: OllamaService.sendQueuedNow(qrow.modelData.id) }
                         MessageAction {
                             id: qEdit
-                            width: 26; height: 26; icon: "pencil-simple"; tip: "Edit"
+                            width: Theme.sp(18) + 8; height: Theme.sp(18) + 8; icon: "pencil-simple"; tip: "Edit"
                             onClicked: { inputArea.text = OllamaService.takeQueued(qrow.modelData.id); inputArea.cursorPosition = inputArea.text.length; root.focusInput(); }
                         }
-                        MessageAction { id: qDrop; width: 26; height: 26; icon: "x"; tip: "Remove"; onClicked: { OllamaService.removeQueued(qrow.modelData.id); root.focusInput(); } }
+                        MessageAction { id: qDrop; width: Theme.sp(18) + 8; height: Theme.sp(18) + 8; icon: "x"; tip: "Remove"; onClicked: { OllamaService.removeQueued(qrow.modelData.id); root.focusInput(); } }
                     }
                 }
             }
@@ -268,9 +268,9 @@ Rectangle {
                 Rectangle {
                     id: chip
                     required property var modelData
-                    height: 30
+                    height: Theme.sp(22) + 8
                     width: chipRow.implicitWidth + 14
-                    radius: 10
+                    radius: Theme.r1
                     color: Theme.wash(1)
                     border.width: 1
                     border.color: Theme.edge(1)
@@ -290,7 +290,7 @@ Rectangle {
                         Rectangle {
                             visible: !!chip.modelData.thumb
                             width: 30; height: 22
-                            radius: 6
+                            radius: Theme.r1
                             clip: true
                             color: "black"
                             anchors.verticalCenter: parent.verticalCenter
@@ -306,7 +306,7 @@ Rectangle {
                         Icon {
                             visible: !chip.modelData.thumb
                             name: chip.modelData.icon
-                            size: 13
+                            size: Theme.sp(Theme.tSub)
                             color: Theme.textTertiary
                             anchors.verticalCenter: parent.verticalCenter
                         }
@@ -319,12 +319,12 @@ Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Rectangle {
-                            width: 18; height: 18
-                            radius: 9
+                            width: Theme.sp(18); height: Theme.sp(18)
+                            radius: height / 2
                             color: Theme.ink(xArea.containsMouse ? 0.14 : 0)
                             anchors.verticalCenter: parent.verticalCenter
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                            Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: 10; color: Theme.textTertiary }
+                            Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: Theme.sp(Theme.tCaption); color: Theme.textTertiary }
                             MouseArea { id: xArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.removeChip(chip.modelData.key) }
                             Accessible.role: Accessible.Button
                             Accessible.name: "Remove " + chip.modelData.label
@@ -492,23 +492,23 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: 36
+            height: Theme.sp(24) + 12
 
             Row {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
 
-                MessageAction { width: 30; height: 30; radius: 15; icon: "paperclip"; tip: "Attach files · or drop them here"; onClicked: OllamaService.pickFiles() }
+                MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; radius: height / 2; icon: "paperclip"; tip: "Attach files · or drop them here"; onClicked: OllamaService.pickFiles() }
                 Item {
                     id: micBtn
-                    width: 30; height: 30
+                    width: Theme.sp(22) + 8; height: Theme.sp(22) + 8
                     activeFocusOnTab: true
                     FocusRing { cornerRadius: Theme.r3 }
                     anchors.verticalCenter: parent.verticalCenter
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 30; height: 30; radius: 15
+                        width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; radius: height / 2
                         color: root.micState === "recording" ? Theme.tint(Theme.red, 0.18) : Theme.ink(micArea.containsMouse ? 0.08 : 0)
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                         SequentialAnimation on scale {
@@ -523,7 +523,7 @@ Rectangle {
                         anchors.centerIn: parent
                         name: root.micState === "transcribing" ? "circle-notch" : "microphone"
                         style: root.micState === "recording" ? "fill" : root.micState === "transcribing" ? "bold" : "regular"
-                        size: 15
+                        size: Theme.sp(Theme.tCallout)
                         color: root.micState === "recording" ? Theme.red : micArea.containsMouse ? Theme.textPrimary : Theme.textTertiary
                         RotationAnimation on rotation {
                             running: root.visible && root.micState === "transcribing" && !Theme.reduceMotion
@@ -546,16 +546,16 @@ Rectangle {
                         hoverSource: micArea
                     }
                 }
-                MessageAction { width: 30; height: 30; radius: 15; icon: "app-window"; tip: "Attach the window you were in"; onClicked: OllamaService.snapshotActiveWindow() }
-                MessageAction { width: 30; height: 30; radius: 15; icon: "selection"; tip: "Attach part of the screen"; onClicked: OllamaService.takeScreenshot() }
+                MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; radius: height / 2; icon: "app-window"; tip: "Attach the window you were in"; onClicked: OllamaService.snapshotActiveWindow() }
+                MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; radius: height / 2; icon: "selection"; tip: "Attach part of the screen"; onClicked: OllamaService.takeScreenshot() }
 
                 Item { width: 4; height: 1 }
 
                 Rectangle {
                     id: modeSwitch
-                    height: 30
+                    height: Theme.sp(22) + 8
                     width: chatSeg.width + agentSeg.width + 6
-                    radius: 15
+                    radius: height / 2
                     color: Theme.wash(1)
                     anchors.verticalCenter: parent.verticalCenter
                     readonly property bool agent: OllamaService.mode === "agent"
@@ -578,7 +578,7 @@ Rectangle {
                         x: 3 + (modeSwitch.agent ? chatSeg.width : 0)
                         y: 3
                         width: modeSwitch.agent ? agentSeg.width : chatSeg.width
-                        height: 24
+                        height: Theme.sp(22) + 2
                         radius: Theme.r2
                         color: modeSwitch.agent ? Theme.tint(Theme.accent, 0.22) : Theme.wash(2)
                         Behavior on x { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -589,7 +589,7 @@ Rectangle {
                         x: 3; y: 3
                         Item {
                             id: chatSeg
-                            width: chatLbl.implicitWidth + 20; height: 24
+                            width: chatLbl.implicitWidth + 20; height: Theme.sp(22) + 2
                             Label { id: chatLbl; anchors.centerIn: parent; text: "Chat"; size: Theme.tSub; weight: Theme.wMedium
                                     color: !modeSwitch.agent ? Theme.textPrimary : Theme.textTertiary }
                             MouseArea { id: chatSegArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -603,12 +603,12 @@ Rectangle {
                         }
                         Item {
                             id: agentSeg
-                            width: agentRow.implicitWidth + 20; height: 24
+                            width: agentRow.implicitWidth + 20; height: Theme.sp(22) + 2
                             Row {
                                 id: agentRow
                                 anchors.centerIn: parent
                                 spacing: 5
-                                Icon { anchors.verticalCenter: parent.verticalCenter; name: "lightning"; style: modeSwitch.agent ? "fill" : "regular"; size: 12
+                                Icon { anchors.verticalCenter: parent.verticalCenter; name: "lightning"; style: modeSwitch.agent ? "fill" : "regular"; size: Theme.sp(Theme.tFootnote)
                                        color: modeSwitch.agent ? Theme.accent : Theme.textTertiary }
                                 Label { anchors.verticalCenter: parent.verticalCenter; text: "Agent"; size: Theme.tSub; weight: Theme.wMedium
                                         color: modeSwitch.agent ? Theme.textPrimary : Theme.textTertiary }
@@ -623,9 +623,9 @@ Rectangle {
                             Accessible.onPressAction: { OllamaService.mode = "agent"; OllamaService.syncCurrentSession(); }
                         }
                     }
-                    MessageAction { x: 0; width: chatSeg.width; height: 30; color: "transparent"; icon: ""; enabled: false; hoverSource: chatSegArea
+                    MessageAction { x: 0; width: chatSeg.width; height: Theme.sp(22) + 8; color: "transparent"; icon: ""; enabled: false; hoverSource: chatSegArea
                                     tip: modeSwitch.chatDoes + " · Ctrl+." }
-                    MessageAction { x: chatSeg.width; width: agentSeg.width; height: 30; color: "transparent"; icon: ""; enabled: false; hoverSource: agentSegArea
+                    MessageAction { x: chatSeg.width; width: agentSeg.width; height: Theme.sp(22) + 8; color: "transparent"; icon: ""; enabled: false; hoverSource: agentSegArea
                                     tip: modeSwitch.agentDoes + " · Ctrl+." }
                 }
 
@@ -633,11 +633,11 @@ Rectangle {
 
                 Rectangle {
                     id: modelPill
-                    height: 30
+                    height: Theme.sp(22) + 8
                     activeFocusOnTab: true
                     FocusRing { cornerRadius: modelPill.radius }
                     width: modelRow.implicitWidth + 22
-                    radius: 15
+                    radius: height / 2
                     anchors.verticalCenter: parent.verticalCenter
                     color: Theme.ink(modelArea.containsMouse || (root.picker && root.picker.open) ? 0.10 : 0.05)
                     scale: modelArea.pressed ? Theme.pressScale : 1
@@ -661,7 +661,7 @@ Rectangle {
                         Icon {
                             name: "caret-down"
                             style: "bold"
-                            size: 10
+                            size: Theme.sp(Theme.tCaption)
                             color: Theme.textTertiary
                             rotation: root.picker && root.picker.open ? 180 : 0
                             anchors.verticalCenter: parent.verticalCenter
@@ -702,12 +702,12 @@ Rectangle {
                 id: sendBox
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: 36; height: 36
+                width: Theme.sp(24) + 12; height: Theme.sp(24) + 12
 
                 Rectangle {
                     id: sendBtn
                     anchors.fill: parent
-                    radius: 18
+                    radius: height / 2
                     readonly property bool stopping: OllamaService.busyHere && !root.canSend
                     function press() { if (stopping) OllamaService.cancel(); else if (root.canSend) root.submit(); }
                     activeFocusOnTab: stopping || root.canSend

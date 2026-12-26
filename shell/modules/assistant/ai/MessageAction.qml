@@ -9,13 +9,13 @@ Rectangle {
     property var hoverSource: abArea
     property int tipAlign: 0
     signal clicked()
-    width: 28; height: 28
+    width: Theme.sp(20) + 8; height: Theme.sp(20) + 8
     radius: Theme.r1
     color: Theme.ink(abArea.containsMouse ? 0.08 : 0)
     scale: abArea.pressed ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     Behavior on scale { NumberAnimation { duration: abArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-    Icon { anchors.centerIn: parent; name: ab.icon; size: 15; color: abArea.containsMouse ? Theme.textPrimary : Theme.textTertiary }
+    Icon { anchors.centerIn: parent; name: ab.icon; size: Theme.sp(Theme.tCallout); color: abArea.containsMouse ? Theme.textPrimary : Theme.textTertiary }
     MouseArea { id: abArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: ab.clicked() }
     activeFocusOnTab: ab.enabled && ab.icon !== ""
     Accessible.ignored: ab.icon === ""
@@ -44,8 +44,8 @@ Rectangle {
         anchors.right: ab.tipAlign === 1 ? parent.right : undefined
         anchors.left: ab.tipAlign === -1 ? parent.left : undefined
         width: tipLabel.implicitWidth + 14
-        height: 22
-        radius: 6
+        height: Theme.sp(18) + 4
+        radius: Theme.r1
         color: Theme.sheet(Qt.rgba(0.15, 0.15, 0.18, 0.98))
         border.width: 1
         border.color: Theme.edge(1)

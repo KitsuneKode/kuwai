@@ -117,7 +117,7 @@ Column {
                     Rectangle {
                         id: ld
                         required property int index
-                        width: 8; height: 8; radius: 4
+                        width: 8; height: 8; radius: height / 2
                         color: "white"; opacity: 0.6
                         SequentialAnimation {
                             id: ldWave

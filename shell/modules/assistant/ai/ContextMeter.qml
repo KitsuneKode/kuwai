@@ -12,13 +12,13 @@ Item {
 
     visible: OllamaService.contextUsed > 0 && !OllamaService.agent
     implicitWidth: row.implicitWidth + 12
-    implicitHeight: 30
+    implicitHeight: Theme.sp(22) + 8
     width: implicitWidth
     height: implicitHeight
 
     Rectangle {
         anchors.fill: parent
-        radius: 15
+        radius: height / 2
         color: Theme.ink(hover.hovered ? 0.08 : 0)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
@@ -31,7 +31,7 @@ Item {
 
         Shape {
             id: ring
-            width: 16; height: 16
+            width: Theme.sp(16); height: Theme.sp(16)
             anchors.verticalCenter: parent.verticalCenter
             preferredRendererType: Shape.CurveRenderer
             property real shown: root.ratio
@@ -67,7 +67,7 @@ Item {
         anchors.right: parent.right
         width: tip.implicitWidth + 24
         height: tip.implicitHeight + 16
-        radius: 10
+        radius: Theme.r1
         color: Theme.sheet(Qt.rgba(0.15, 0.15, 0.18, 0.98))
         border.width: 1
         border.color: Theme.edge(1)

@@ -136,7 +136,7 @@ Item {
     Rectangle {
         visible: picker.applying && picker.applyingName === card.modelData.name && !card.isCurrent
         anchors { right: shot.right; top: shot.top; margins: 8 }
-        width: 22; height: 22; radius: 11
+        width: 22; height: 22; radius: height / 2
         color: Theme.chip
         Icon {
             id: spinGlyph

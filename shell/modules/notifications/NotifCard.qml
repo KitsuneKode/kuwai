@@ -365,7 +365,7 @@ Item {
                         anchors.centerIn: parent
                         color: card.critical || card.warning ? card.accent : Theme.textPrimary
                         name: card.critical ? "warning" : card.warning ? "warning-octagon" : "bell"   // alert / alert-outline / bell
-                        size: 20
+                        size: Theme.glyphL
                     }
                 }
                 Rectangle {
@@ -641,7 +641,7 @@ Item {
 
     // Close button: macOS-style, on the top-left corner, while hovered.
     Rectangle {
-        width: 22; height: 22; radius: 11
+        width: 22; height: 22; radius: height / 2
         x: -6; y: -6
         opacity: hover.hovered && !card.behind ? 1 : 0
         visible: opacity > 0

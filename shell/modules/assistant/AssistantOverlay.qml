@@ -396,7 +396,7 @@ Scope {
 
                                     MessageAction {
                                         visible: root.studioMode
-                                        width: 30; height: 30
+                                        width: Theme.sp(22) + 8; height: Theme.sp(22) + 8
                                         icon: "sidebar-simple"
                                         tip: "Chats · Ctrl+B"
                                         anchors.verticalCenter: parent.verticalCenter
@@ -431,11 +431,11 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 2
 
-                                    MessageAction { width: 30; height: 30; icon: "note-pencil"; tip: "New chat · Ctrl+N"; onClicked: { OllamaService.newChat(); promptInput.focusInput(); } }
-                                    MessageAction { width: 30; height: 30; icon: "squares-four"; tip: "Open an app · Ctrl+O"; onClicked: root.appLauncherOpen = !root.appLauncherOpen }
-                                    MessageAction { width: 30; height: 30; icon: root.studioMode ? "arrows-in-simple" : "arrows-out-simple"; tip: (root.studioMode ? "Smaller" : "Bigger, with your chats") + " · Ctrl+M"; onClicked: root.studioMode = !root.studioMode }
-                                    MessageAction { width: 30; height: 30; icon: root.fullMode ? "corners-in" : "corners-out"; tip: (root.fullMode ? "Back to studio" : "Almost full screen") + " · Ctrl+Shift+M"; onClicked: root.fullMode = !root.fullMode }
-                                    MessageAction { width: 30; height: 30; icon: "x"; tip: "Close · Esc"; tipAlign: 1; onClicked: Assistant.hide() }
+                                    MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; icon: "note-pencil"; tip: "New chat · Ctrl+N"; onClicked: { OllamaService.newChat(); promptInput.focusInput(); } }
+                                    MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; icon: "squares-four"; tip: "Open an app · Ctrl+O"; onClicked: root.appLauncherOpen = !root.appLauncherOpen }
+                                    MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; icon: root.studioMode ? "arrows-in-simple" : "arrows-out-simple"; tip: (root.studioMode ? "Smaller" : "Bigger, with your chats") + " · Ctrl+M"; onClicked: root.studioMode = !root.studioMode }
+                                    MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; icon: root.fullMode ? "corners-in" : "corners-out"; tip: (root.fullMode ? "Back to studio" : "Almost full screen") + " · Ctrl+Shift+M"; onClicked: root.fullMode = !root.fullMode }
+                                    MessageAction { width: Theme.sp(22) + 8; height: Theme.sp(22) + 8; icon: "x"; tip: "Close · Esc"; tipAlign: 1; onClicked: Assistant.hide() }
                                 }
                             }
 
@@ -624,8 +624,8 @@ Scope {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     anchors.bottom: parent.bottom
                                     anchors.bottomMargin: show || Theme.reduceMotion ? 10 : 6
-                                    width: 34; height: 34
-                                    radius: 17
+                                    width: Theme.sp(22) + 12; height: Theme.sp(22) + 12
+                                    radius: height / 2
                                     color: Theme.sheet(Qt.rgba(0.16, 0.16, 0.19, 0.96))
                                     border.width: 1
                                     border.color: Theme.edge(1)
@@ -635,7 +635,7 @@ Scope {
                                     Behavior on opacity { NumberAnimation { duration: toBottom.show ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                     Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                     Behavior on scale { NumberAnimation { duration: tbArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                                    Icon { anchors.centerIn: parent; name: "arrow-down"; style: "bold"; size: 14; color: Theme.textPrimary }
+                                    Icon { anchors.centerIn: parent; name: "arrow-down"; style: "bold"; size: Theme.sp(Theme.tBody); color: Theme.textPrimary }
                                     NumberAnimation {
                                         id: glideDown
                                         target: scroll; property: "contentY"
@@ -797,8 +797,8 @@ Scope {
                             // Search Header
                             Rectangle {
                                 width: parent.width
-                                height: 42
-                                radius: 10
+                                height: Theme.sp(22) + 20
+                                radius: Theme.r1
                                 color: Theme.well(0.35)
                                 border.width: 1
                                 border.color: appSearchInput.activeFocus ? Theme.accent : Theme.edge(1)
@@ -810,7 +810,7 @@ Scope {
 
                                     Icon {
                                         name: "magnifying-glass"
-                                        size: 15
+                                        size: Theme.sp(Theme.tCallout)
                                         color: Theme.accent
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
@@ -821,7 +821,7 @@ Scope {
                                         anchors.verticalCenter: parent.verticalCenter
                                         color: Theme.textPrimary
                                         font.family: Theme.fontText
-                                        font.pixelSize: 14
+                                        font.pixelSize: Theme.sp(Theme.tBody)
                                         selectByMouse: true
                                         clip: true
                                         Keys.onPressed: event => {
@@ -849,9 +849,9 @@ Scope {
 
                                     Rectangle {
                                         id: escBadge
-                                        height: 22
+                                        height: Theme.sp(18) + 4
                                         width: escLabel.implicitWidth + 12
-                                        radius: 5
+                                        radius: Theme.r1
                                         color: Theme.wash(2)
                                         anchors.verticalCenter: parent.verticalCenter
 
@@ -900,7 +900,7 @@ Scope {
                                 delegate: Rectangle {
                                     id: appItem
                                     width: appListView.width
-                                    height: 44
+                                    height: Theme.sp(24) + 20
                                     radius: Theme.r1
                                     color: (appListView.currentIndex === index || appItemArea.containsMouse) 
                                         ? Theme.tint(Theme.accent, 0.15) 
@@ -923,7 +923,7 @@ Scope {
                                         // The app's own icon from the icon theme; a quiet glyph if it has none.
                                         Item {
                                             id: appIcon
-                                            width: 26; height: 26
+                                            width: Theme.sp(18) + 8; height: Theme.sp(18) + 8
                                             anchors.verticalCenter: parent.verticalCenter
                                             readonly property string path: modelData.icon ? NotifAdapters.iconSource(modelData.icon) : ""
                                             IconImage { anchors.fill: parent; visible: appIcon.path !== ""; source: appIcon.path; asynchronous: true }
@@ -931,7 +931,7 @@ Scope {
                                                 visible: appIcon.path === ""
                                                 anchors.centerIn: parent
                                                 name: "app-window"
-                                                size: 18
+                                                size: Theme.sp(Theme.glyphM)
                                                 color: Theme.textTertiary
                                             }
                                         }
