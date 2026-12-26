@@ -303,7 +303,7 @@ FocusScope {
                         readonly property int at: entry.index + 1
                         readonly property bool on: settings.current === at
                         width: parent.width
-                        height: Math.max(36, sideLabel.implicitHeight + 10)
+                        height: Math.max(36, sideLabel.implicitHeight + 10, chip.height + Theme.s2)
                         radius: Theme.r2
                         color: !on && itemArea.containsMouse ? Theme.rowHover : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
