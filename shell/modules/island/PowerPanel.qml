@@ -518,6 +518,7 @@ FocusScope {
         width: parent.width - Theme.s4 * 2
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
+        opacity: confirm.visible ? 0 : 1
         text: a.id === "sleep" && power.sleepHint ? power.sleepHint : a.hint
         size: Theme.tSub
         color: power.holding >= 0 ? Theme.textPrimary : Theme.textTertiary

@@ -10,8 +10,7 @@ Item {
     Elevation { target: surface; radius: surface.radius; strength: surface.strength }
     GlassCard {
         anchors.fill: parent
-        level: "menu"
-        tint: Qt.alpha(spec.tint, surface.within ? 1 : spec.tint.a)
+        level: surface.within ? "solid" : "menu"
         radius: surface.radius
         edgeColor: Theme.menuEdge
     }
