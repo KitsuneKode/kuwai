@@ -7,7 +7,7 @@ const read = f => readFileSync(new URL('../../shell/' + f, import.meta.url), 'ut
 test('a Control Center tile: a rounded well inside the rounded tile, legible ink on any tone', () => {
   const tile = read('components/ui/ControlTile.qml');
   expect(tile).toContain('radius: Theme.r3');
-  expect(tile).toContain('width: 34; height: 34; radius: Theme.r2');
+  expect(tile).toContain('width: Theme.sp(20) + 14; height: width; radius: Theme.r2');
   expect(tile).toContain('color: tile.on ? Theme.inkOnFill(tile.tone) : Theme.textPrimary');
   expect(tile).toContain('border.color: tile.on ? (Theme.contrast ? Theme.chosenEdge : Theme.tint(tile.tone, 0.28)) : Theme.edge(0)');
 });
