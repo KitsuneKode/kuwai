@@ -85,6 +85,7 @@ QuietHours 1.0 QuietHours.qml
 singleton Reminders 1.0 Reminders.qml
 singleton Running 1.0 Running.qml
 singleton Saver 1.0 Saver.qml
+singleton ScreenReader 1.0 ScreenReader.qml
 singleton ScreenTime 1.0 ScreenTime.qml
 singleton Screens 1.0 Screens.qml
 singleton SessionState 1.0 SessionState.qml

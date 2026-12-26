@@ -132,7 +132,7 @@ FocusScope {
         }
         Accessible.role: Accessible.EditableText
         Accessible.name: f.name
-        Accessible.description: f.description
+        Spoken { id: choice; live: input.activeFocus; typed: input.text; text: f.description }
     }
 
     Rectangle {

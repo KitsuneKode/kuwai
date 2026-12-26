@@ -156,7 +156,7 @@ Item {
         readonly property string linkGlyph: !card.item ? "" : card.item.link === "bluetooth" ? "bluetooth" : card.item.link === "usb" ? "usb" : ""
         visible: linkGlyph !== ""
         x: mark.x + mark.width - width + 3; y: mark.y - 3
-        width: 22; height: 22; radius: 11
+        width: 22; height: 22; radius: height / 2
         color: Theme.chip            // an opaque disc on black
         border.width: 2; border.color: Theme.cutout
         scale: 0.8 + 0.2 * card.settle
@@ -199,7 +199,7 @@ Item {
                     // One ripple from the dot as the link closes.
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 6; height: 6; radius: 3
+                        width: 6; height: 6; radius: height / 2
                         color: "transparent"
                         border.width: 1.5; border.color: Theme.green
                         visible: card.ripple > 0.001 && card.ripple < 0.999
@@ -284,7 +284,7 @@ Item {
         Rectangle {
             anchors.centerIn: parent
             visible: card.battery < 0 && !card.act
-            width: 30; height: 30; radius: 15
+            width: 30; height: 30; radius: height / 2
             scale: 0.8 + 0.2 * card.settle
             opacity: card.settle
             color: Theme.tint(Theme.green, 0.18)

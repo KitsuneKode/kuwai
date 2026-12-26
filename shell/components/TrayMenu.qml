@@ -59,11 +59,12 @@ Item {
     function rowAt(i) { return list.itemAtIndex(i); }
     function lightFirst() { const i = keys.move(Qt.Key_Home); list.hoverRow = i >= 0 ? rowAt(i) : null; }
 
+    readonly property real maxH: Theme.sp(560)
     width: 0; height: 0
     onOpenChanged: {
         count(open);
-        if (open) { stack = []; list.hoverRow = null; aim(); k.target = 1; }
-        else { k.target = 0; byKeys = false; preview = false; closed(); }
+        if (open) { stack = []; list.hoverRow = null; aim(); }
+        else { byKeys = false; preview = false; closed(); }
     }
     function close() { open = false; }
     property real originX: (pop.implicitWidth - 24) / 2
@@ -87,27 +88,18 @@ Item {
     }
     function back() { if (stack.length) { stack = stack.slice(0, -1); slideIn(); if (byKeys) Qt.callLater(lightFirst); } }
 
-    // 0 hidden → 1 shown: 160 ms ease-out in, 110 ms out.
-    QtObject {
-        id: k
-        property real target: 0
-        property real value: 0
-        Behavior on value { NumberAnimation { duration: Theme.reduceMotion ? 0 : k.target > 0 ? Theme.menuInMs : Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        onTargetChanged: value = target
-    }
-
     QsMenuOpener { id: opener; menu: tm.items && !tm.stack.length ? null : (tm.current || null) }
 
     PopupWindow {
         id: pop
-        visible: tm.anchorItem !== null && (tm.open || k.value > 0.01)
+        visible: tm.anchorItem !== null && (tm.open || card.k > 0.01)
         color: "transparent"
         anchor.item: tm.anchorItem
         anchor.edges: Edges.Bottom
         anchor.gravity: Edges.Bottom
         anchor.margins.top: 10
         implicitWidth: Theme.sp(260)
-        implicitHeight: Math.min(560, card.implicitHeight) + 24
+        implicitHeight: Math.min(tm.maxH, card.implicitHeight) + 24
 
         readonly property bool pointed: cardHover.hovered || backArea.containsMouse || !!list.hoverRow?.underPointer || tm.anchorHovered
         Timer {
@@ -121,18 +113,17 @@ Item {
             onCleared: if (tm.open && !tm.preview) tm.close()
         }
 
-        Item {
+        MenuCard {
             id: card
+            shown: tm.open
+            within: false
+            title: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "Menu").replace(/_/g, "") : "Menu"
+            originX: tm.originX
             x: 12; y: 4
             width: pop.implicitWidth - 24
-            implicitHeight: list.contentHeight + (tm.stack.length ? header.height + 4 : 0) + 12
-            height: Math.min(560, implicitHeight)
-            opacity: k.value
-            readonly property real grow: Theme.reduceMotion ? 1 : 0.96 + 0.04 * k.value
-            transform: Scale { origin.x: tm.originX; origin.y: 0; xScale: card.grow; yScale: card.grow }
+            implicitHeight: list.contentHeight + (tm.stack.length ? header.height : 0) + pad * 2
+            height: Math.min(tm.maxH, implicitHeight)
             HoverHandler { id: cardHover }
-            Accessible.role: Accessible.PopupMenu
-            Accessible.name: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "Menu").replace(/_/g, "") : "Menu"
             ListKeys {
                 id: keys
                 count: list.count
@@ -155,19 +146,17 @@ Item {
                 e.accepted = true;
             }
 
-            MenuSurface { anchors.fill: parent }
-
             // Submenu header.
             Item {
                 id: header
                 visible: tm.stack.length > 0
-                x: 6; y: 6
-                width: card.width - 12; height: visible ? Theme.sp(30) : 0
+                x: card.pad; y: card.pad
+                width: card.width - card.pad * 2; height: visible ? Theme.sp(30) : 0
                 Rectangle { anchors.fill: parent; radius: Theme.r1; color: backArea.containsMouse ? Theme.pill : "transparent"; Behavior on color { ColorAnimation { duration: Theme.hoverMs } } }
                 Row {
-                    anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-                    spacing: 6
-                    Icon { anchors.verticalCenter: parent.verticalCenter; color: Theme.accent; name: "caret-left"; size: Theme.sp(Theme.glyphS) }
+                    anchors { left: parent.left; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                    spacing: Theme.s2
+                    Icon { anchors.verticalCenter: parent.verticalCenter; color: Theme.textSecondary; name: "caret-left"; size: Theme.sp(Theme.glyphS) }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "Back").replace(/_/g, "") : ""; size: Theme.tBody; weight: Theme.wSemibold }
                 }
                 MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tm.back() }
@@ -181,10 +170,10 @@ Item {
 
             ListView {
                 id: list
-                x: 6
-                y: header.visible ? header.y + header.height + 2 : 6
-                width: card.width - 12
-                height: card.height - y - 6
+                x: card.pad
+                y: card.pad + header.height
+                width: card.width - card.pad * 2
+                height: card.height - y - card.pad
                 clip: true
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
@@ -195,19 +184,13 @@ Item {
                     NumberAnimation { target: drift; property: "x"; from: Theme.s2; to: 0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                 }
 
-                // One highlight for the menu (fluid hover): it glides from row to
-                // row under the pointer, neutral like ActionMenu's (no accent
-                // flood on every row passed over); disabled rows don't light.
                 property Item hoverRow: null
                 function indexOf(row) { for (let i = 0; i < count; i++) if (itemAtIndex(i) === row) return i; return -1; }
-                FluidHighlight {
+                MenuHighlight {
                     parent: list.contentItem
-                    radius: Theme.r1
                     target: list.hoverRow
                     ring: tm.byKeys
-                    instant: true
-                    fill: list.hoverRow?.pressed ? Theme.wash(3) : Theme.wash(2)
-                    edge: Theme.menuEdge
+                    pressed: !!list.hoverRow && list.hoverRow.pressed
                 }
 
                 delegate: MenuRow {
@@ -236,6 +219,7 @@ Item {
                     onActivated: tm.trigger(row.e)
                 }
             }
+            ScrollFade { flickable: list }
         }
     }
 }

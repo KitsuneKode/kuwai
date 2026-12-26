@@ -26,7 +26,7 @@ Item {
         Item {
             visible: root.folds && !root.live && !root.anyPending
             width: parent.width
-            height: 28
+            height: Theme.sp(20) + 8
 
             Rectangle {
                 anchors.fill: parent
@@ -40,9 +40,9 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 Item {
-                    width: 16; height: 16
+                    width: Theme.sp(16); height: Theme.sp(16)
                     anchors.verticalCenter: parent.verticalCenter
-                    Icon { anchors.centerIn: parent; name: "wrench"; size: 14; color: Theme.textTertiary }
+                    Icon { anchors.centerIn: parent; name: "wrench"; size: Theme.sp(Theme.tBody); color: Theme.textTertiary }
                 }
                 Label {
                     text: (Turn.toolSummary(root.parts) || ("Used " + root.parts.length + " tools")) + (root.anyFailed ? " · one failed" : "")
@@ -53,7 +53,7 @@ Item {
                 Icon {
                     name: "caret-right"
                     style: "bold"
-                    size: 11
+                    size: Theme.sp(Theme.tCaption)
                     color: Theme.textTertiary
                     rotation: root.userOpen ? 90 : 0
                     anchors.verticalCenter: parent.verticalCenter

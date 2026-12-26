@@ -3,7 +3,8 @@
 
   kuwai-rehearse                         every scene, text at 1, 1.2 and 2 times
   kuwai-rehearse usage system            only scenes whose id starts so
-  kuwai-rehearse --scale 2               one text scale
+  kuwai-rehearse --scale 2               one text scale (1.5 too, which a whole run leaves out)
+  kuwai-rehearse --contrast lock         with Increase contrast on: text wants 7:1
   kuwai-rehearse --gate                  also fail (exit 1) on a fault that
                                          is not in the list of known ones
   kuwai-rehearse --changed [BASE]        only the scenes whose panels changed
@@ -171,7 +172,7 @@ def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=No
             faults.append(gate.Fault(sid, "not-staged", "fail", f"{why} ({(here / 'runtime.log').relative_to(out)})", None))
             continue
         frame["id"] = sid
-        found = gate.judge(frame, img)
+        found = gate.judge(frame, img, strong=RUN.get("strong", False))
         screen = os.environ.get("KUWAI_REHEARSE_SCREEN")
         if screen in SCREENS:
             issue = check_output(here, s["id"], screen, frame, img)
@@ -571,7 +572,8 @@ def own_folder(prefix):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("only", nargs="*", help="scene id prefixes (default: all)")
-    ap.add_argument("--scale", type=float, action="append", choices=[1, 1.2, 2], help="text scale (default: 1, 1.2 and 2)")
+    ap.add_argument("--scale", type=float, action="append", choices=[1, 1.2, 1.5, 2], help="text scale (default: 1, 1.2 and 2)")
+    ap.add_argument("--contrast", action="store_true", help="every scene with Increase contrast on, text judged at 7:1")
     ap.add_argument("--screen", action="append", choices=SCREENS, help="stage selected panels at this output size and scale (repeatable)")
     ap.add_argument("--scenes", type=Path, default=ROOT / "tests/ui/scenes.json")
     ap.add_argument("--out", type=Path)
@@ -593,6 +595,8 @@ def main():
 
     if args.screen and (not args.only or args.pill or args.wall or args.accept or args.pixels != 1):
         ap.error("--screen needs scene prefixes and cannot change the baseline or export scale")
+    if args.contrast and (args.accept or args.pill or args.wall):
+        ap.error("--contrast only looks at scenes and never changes the baseline")
     if args.wall:
         return wall_run(args)
     slot.lower_priority()
@@ -693,6 +697,9 @@ def scenes_main(args):
             return 0
     if args.only:
         scenes = [s for s in scenes if any(s["id"].startswith(p) for p in args.only)]
+    if getattr(args, "contrast", False):
+        RUN["strong"] = True
+        scenes = [{**s, "set": s.get("set", []) + [["@setting", "highContrast", True]]} for s in scenes]
     if not scenes:
         print("no scene matches", file=sys.stderr)
         return 2
@@ -800,7 +807,7 @@ def case_once(out, case, title, rule, motion, folder):
 
 
 def scenes_run(args, scenes, seed, running, out, targeted):
-    whole = not targeted and not args.scale
+    whole = not targeted and not args.scale and not RUN.get("strong")
     scales = args.scale or [1, 1.2, 2]
 
     if args.pixels != 1:

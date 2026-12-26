@@ -5,8 +5,8 @@
 //   └──────────────────────────┃─────────────┘   a 2px handle line at its edge
 //
 // Craft, from the FF spec: the fill is glued to the pointer while dragging
-// (no spring: direct manipulation); a click on the track springs it to the
-// click (moderate spring); outside changes glide there too. The handle line
+// (no spring: direct manipulation); a press on the track springs it to the
+// pointer at once (moderate spring); outside changes glide there too. The handle line
 // grows 2px taller and brightens 45% → 70% → 100% across rest / hover / drag;
 // at the minimum a zero offset keeps it visible. The value brightens on
 // hover. The hit area runs 8px past each edge. Wheel and two-finger scroll
@@ -16,7 +16,7 @@ import qs.config
 import "../services/change.mjs" as Change
 import "../services/controlsRegistry.mjs" as ControlRegistry
 
-Item {
+FocusScope {
     id: s
 
     property real value: 0
@@ -27,7 +27,9 @@ Item {
     property string label
     property string glyph
     property string icon: ""
-    property string valueText: Math.round(norm(value) * 100) + "%"
+    property string name: label
+    readonly property int percent: Math.round(norm(value) * 100)
+    property string valueText: percent + "%"
     property color fillColor: Theme.wash(3)
     property bool dim: false                  // muted: the fill goes quiet
     property string agentRef: ""
@@ -59,7 +61,7 @@ Item {
     Component.onCompleted: {
         s._regId = ControlRegistry.registerControl(s, {
             role: "slider",
-            name: () => s.label || s.Accessible.name,
+            name: () => s.name,
             value: () => s.value,
             enabled: () => s.enabled,
             actions: ["set", "increase", "decrease"],
@@ -169,6 +171,7 @@ Item {
 
     MouseArea {
         id: area
+        Accessible.ignored: true
         anchors.fill: parent
         anchors.margins: -8                      // hit area 8px past each edge
         hoverEnabled: true
@@ -176,30 +179,37 @@ Item {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         property bool dragged: false
+        property bool caught: false
+        property real downAt: 0
+        property real downValue: 0
 
         function fractionAt(mx, my) {
             const p = s.vertical ? (s.height + 8 - my) : (mx - 8);
             return Math.max(0, Math.min(1, (p - s.zeroOffset) / Math.max(1, s.length - s.zeroOffset)));
         }
         onPressed: mouse => {
-            dragged = false;
-            if (mouse.button === Qt.RightButton) s.rightClicked();
-        }
-        onPositionChanged: mouse => {
-            if (!pressed || (pressedButtons & Qt.RightButton)) return;
-            dragged = true;
+            dragged = caught = false;
+            if (mouse.button === Qt.RightButton) { s.rightClicked(); return; }
             const f = fractionAt(mouse.x, mouse.y);
-            shown.snap(f);                       // glued to the pointer
-            s.request(s.denorm(f), "drag", "person");
-        }
-        onReleased: mouse => {
-            if (mouse.button === Qt.RightButton) return;
-            if (dragged) { shown.target = s.norm(s.value); return; }
-            // A click: spring there.
-            const f = fractionAt(mouse.x, mouse.y);
+            downAt = s.vertical ? mouse.y : mouse.x;
+            downValue = s.value;
             shown.target = f;
             s.request(s.denorm(f), "press", "person");
         }
+        onPositionChanged: mouse => {
+            if (!pressed || (pressedButtons & Qt.RightButton)) return;
+            if (!dragged && Math.abs((s.vertical ? mouse.y : mouse.x) - downAt) < 2) return;
+            dragged = true;
+            const f = fractionAt(mouse.x, mouse.y);
+            caught = caught || Math.abs(shown.value - f) * s.length < 8;
+            if (caught) shown.snap(f);
+            else shown.target = f;
+            s.request(s.denorm(f), "drag", "person");
+        }
+        onReleased: mouse => {
+            if (mouse.button !== Qt.RightButton && (dragged || s.value !== downValue)) shown.target = s.norm(s.value);
+        }
+        onCanceled: shown.target = s.norm(s.value)
         // Scrolling scrolls the page, not the slider under the pointer on its
         // way past (that set brightness to nothing while you scrolled
         // Controls): while a list it sits in is still moving, or the wheel
@@ -226,16 +236,27 @@ Item {
 
     // Keyboard and screen readers: ←→ (a fader: ↑↓) move it a twentieth, Shift a
     // fifth; Home/End to the ends. ↑↓ on a slider lying flat go to the next row.
-    activeFocusOnTab: s.enabled
-    Accessible.role: Accessible.Slider
-    Accessible.name: s.label + (s.valueText ? ", " + s.valueText : "")
-    Accessible.onIncreaseAction: s.nudge(1)
-    Accessible.onDecreaseAction: s.nudge(-1)
+    Item {
+        id: stop
+        readonly property var shownPercent: /^(\d{1,3})\s?%$/.exec(s.valueText)
+        property int value: shownPercent ? Math.min(100, Number(shownPercent[1])) : s.percent
+        property int minimumValue: 0
+        property int maximumValue: 100
+        anchors.fill: parent
+        focus: true
+        activeFocusOnTab: s.enabled
+        Accessible.role: Accessible.Slider
+        Accessible.name: s.name
+        Accessible.onIncreaseAction: s.nudge(1)
+        Accessible.onDecreaseAction: s.nudge(-1)
+        Keys.forwardTo: [sliderKeys]
+        Spoken { id: spoken; live: stop.activeFocus; text: stop.shownPercent ? "" : s.valueText; wait: Theme.settleMs }
+        FocusRing { cornerRadius: track.radius }
+    }
     function nudge(dir, reason, source) {
         const span = s.to - s.from, step = Math.max(Math.abs(s.stepSize), Math.abs(span) / 20) * (span < 0 ? -1 : 1);
         return s.request(s.value + dir * step, reason || "program", source || "person");
     }
-    Keys.forwardTo: [sliderKeys]
     SliderKeys {
         id: sliderKeys
         readonly property real span: s.to - s.from
@@ -245,5 +266,4 @@ Item {
         onStepped: by => s.request(s.value + by, "key", "person")
         onEnded: last => s.request(last ? s.to : s.from, "key", "person")
     }
-    FocusRing { cornerRadius: track.radius }
 }

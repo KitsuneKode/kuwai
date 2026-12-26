@@ -104,7 +104,7 @@ Column {
             Accessible.role: Accessible.EditableText
             Accessible.passwordEdit: true
             Accessible.name: entry.placeholder
-            Accessible.description: entry.line.trim()
+            Spoken { id: state; key: "password"; lock: true; live: !entry.preview; text: entry.line.trim(); wait: entry.lock.checking ? Theme.settleMs : Theme.handoffMs }
             onTextChanged: { if (text !== entry.lock.password) entry.lock.password = text; if (text.length && !Theme.reduceMotion) for (const w of lockDots.waves) w.restart(); }
             Row {
                 id: lockDots
@@ -117,7 +117,7 @@ Column {
                     Rectangle {
                         id: ld
                         required property int index
-                        width: 8; height: 8; radius: 4
+                        width: 8; height: 8; radius: height / 2
                         color: "white"; opacity: 0.6
                         SequentialAnimation {
                             id: ldWave
@@ -204,7 +204,7 @@ Column {
             width: parent.width + Theme.s4; height: parent.height + Theme.s1
             radius: height / 2
             visible: entry.plate > 0.005 && entry.line.trim() !== ""
-            color: Qt.alpha(Theme.glassBlack, entry.plate)
+            color: Theme.plate(entry.plate)
         }
     }
 }

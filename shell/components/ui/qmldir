@@ -21,6 +21,8 @@ Field 1.0 Field.qml
 HoldPill 1.0 HoldPill.qml
 LevelBar 1.0 LevelBar.qml
 MarkTile 1.0 MarkTile.qml
+MenuCard 1.0 MenuCard.qml
+MenuHighlight 1.0 MenuHighlight.qml
 MenuRow 1.0 MenuRow.qml
 MenuSurface 1.0 MenuSurface.qml
 Meter 1.0 Meter.qml

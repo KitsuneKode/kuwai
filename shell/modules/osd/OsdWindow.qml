@@ -110,7 +110,7 @@ GlassCard {
     readonly property real inner: win.inIsland ? Math.max(0, Math.min(1, (reveal - 0.45) / 0.45)) : 1
     scale: (Theme.reduceMotion ? 1 : 0.97 + 0.03 * reveal) * (cardArea.pressed && !cardArea.dragging ? 0.98 : 1)
     transformOrigin: Item.Top
-    Behavior on scale { enabled: !enter.running && !leave.running; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on scale { enabled: !Theme.reduceMotion && !enter.running && !leave.running; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
     HoverHandler {
         id: cardHover

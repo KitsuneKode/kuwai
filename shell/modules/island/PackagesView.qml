@@ -66,7 +66,7 @@ FocusScope {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Filter packages"
-                Accessible.description: pv.sel >= 0 && pv.shown[pv.sel] ? pv.shown[pv.sel].name : ""
+                Spoken { id: choice; live: field.activeFocus; typed: field.text; text: pv.sel >= 0 && pv.shown[pv.sel] ? pv.shown[pv.sel].name + ", " + (pv.sel + 1) + " of " + pv.shown.length : "" }
                 Keys.onPressed: e => {
                     if (e.key === Qt.Key_Home || e.key === Qt.Key_End || e.key === Qt.Key_Space) return;
                     if (pv.keys.handle(e)) e.accepted = true;

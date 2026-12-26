@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.components
 import qs.config
 import qs.services
 import qs.modules.island
@@ -21,6 +22,7 @@ ShellRoot {
         ] })
         FocusScope {
             id: host
+            Component.onCompleted: Announce.attach(host)
             anchors.fill: parent
             focus: true
             Loader {

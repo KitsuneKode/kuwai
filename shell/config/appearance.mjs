@@ -7,6 +7,7 @@ import { contrastRatio, oklch, oklchHex, rgbOf } from "./dictationPalette.mjs";
 export const MODES = ["dark", "light", "auto"];
 export const DAY_GROUND = "#e3e3e3";
 export const DAY_PAPER = "#f6f6f6";
+export const NIGHT_GROUND = "#2c2c2e";
 export const INK_TURN = { from: 0.4, to: 0.6 };
 
 /** @param {unknown} mode @param {boolean} daylight @returns {boolean} */
@@ -41,6 +42,20 @@ function deepen(c, target, ground) {
 
 /** @param {Colour} c @param {boolean} [strong] @returns {string} */
 export function dayInk(c, strong) { return deepen(c, strong ? 7 : 4.5, DAY_GROUND); }
+
+/** @param {Colour} c @param {number} [target] @returns {string} */
+export function nightInk(c, target = 7) {
+    const own = "#" + rgbOf(c).map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+    if (contrastRatio(own, NIGHT_GROUND) >= target) return own;
+    const tone = oklch(c);
+    const chroma = tone.C < 0.02 ? 0 : tone.C;
+    let lo = tone.L, hi = 1;
+    for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2;
+        if (contrastRatio(oklchHex(mid, chroma, tone.h), NIGHT_GROUND) >= target) hi = mid; else lo = mid;
+    }
+    return oklchHex(hi, chroma, tone.h);
+}
 
 /** @param {Colour} c @param {boolean} [strong] @returns {string} */
 export function dayFill(c, strong) {

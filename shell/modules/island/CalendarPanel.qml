@@ -15,7 +15,7 @@ FocusScope {
     focus: true
     Accessible.role: Accessible.Grouping
     Accessible.name: "Calendar"
-    Accessible.description: Qt.formatDate(cal.selected, "dddd d MMMM yyyy")
+    Spoken { id: choice; live: cal.activeFocus; text: Qt.formatDate(cal.selected, "dddd d MMMM yyyy") }
 
     property date today: new Date()
     property date now: new Date()

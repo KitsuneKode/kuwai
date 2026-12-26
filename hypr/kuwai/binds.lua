@@ -514,5 +514,6 @@ bind("ALT + SHIFT + mouse_up", "Zoom out", A.zoom(1 / 1.15))
 bind("ALT + SHIFT + mouse:274", "Reset zoom", A.zoom(0))
 bind(S .. " + ALT + equal", "Zoom in at the cursor", A.zoom(1.25), rep)
 bind(S .. " + ALT + minus", "Zoom out", A.zoom(0.8), rep)
+bind(S .. " + F5", "Screen reader on or off", BIN .. "/kuwai-reader toggle --notify", { locked = true })
 
 group(nil)

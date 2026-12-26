@@ -116,7 +116,7 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
         text: btn.holding || btn.held > 0 ? "Hold to " + btn.verb : btn.label
         size: Theme.tSub; weight: Theme.wMedium
-        color: Qt.rgba(1, 1, 1, btn.holding ? 0.95 : over.hovered ? 0.94 : 0.78)
+        color: Qt.rgba(1, 1, 1, Theme.contrast ? 1 : btn.holding ? 0.95 : over.hovered ? 0.94 : 0.78)
     }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
     TapHandler {

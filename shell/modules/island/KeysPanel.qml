@@ -205,9 +205,15 @@ FocusScope {
             selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search shortcuts, apps, features and modes"
-            Accessible.description: {
-                const r = pal.rows[pal.current];
-                return r && !r.header ? String(r.text || r.name || "") + (pal.chip !== "All" ? ", in " + pal.chip : "") : pal.chip !== "All" ? "In " + pal.chip : "";
+            Spoken {
+                id: choice
+                live: field.activeFocus
+                typed: field.text
+                text: {
+                    const r = pal.rows[pal.current], picks = pal.rows.filter(x => !x.header);
+                    if (!r || r.header) return pal.empty ? "No results" : pal.chip !== "All" ? "In " + pal.chip : "";
+                    return [String(r.text || r.name || ""), (r.caps || []).join(" "), pal.chip !== "All" ? "in " + pal.chip : "", (picks.indexOf(r) + 1) + " of " + picks.length].filter(Boolean).join(", ");
+                }
             }
             onTextChanged: pal.query = text
             Keys.onPressed: event => {

@@ -39,7 +39,7 @@ Item {
 
     Accessible.role: Accessible.SpinBox
     Accessible.name: name
-    Accessible.description: (count ? String(model[current]) : "") + (unit ? " " + unit : "")
+    Spoken { id: choice; live: wheel.activeFocus; text: (wheel.count ? String(wheel.model[wheel.current]) : "") + (wheel.unit ? " " + wheel.unit : "") }
     Accessible.onIncreaseAction: step(1)
     Accessible.onDecreaseAction: step(-1)
 

@@ -10,6 +10,7 @@ would see on it. Two kinds:
          at the side of its list, a target too small
          to hit, a panel taller than the island can show, the program's
          insides shown as words.
+         With increased contrast on (`strong`) text wants 7:1, large text 4.5:1.
   look   worth a person's eye on the contact sheet, never a verdict alone: a
          large empty band, a little too many type sizes, lopsided insets.
 
@@ -26,6 +27,8 @@ MIN_TYPE = 10
 MIN_TARGET = 24
 READABLE = 4.5
 READABLE_LARGE = 3.0
+STRONG = 7.0
+STRONG_LARGE = 4.5
 FAINT = 3.0
 INKLESS = 24
 ISLAND = (1080, 600)
@@ -141,7 +144,7 @@ def _covered(thing, covers) -> bool:
     return False
 
 
-def judge(frame: dict, image=None) -> list[Fault]:
+def judge(frame: dict, image=None, strong=False) -> list[Fault]:
     scene, scale = frame["id"], float(frame.get("scale", 1) or 1)
     panel = (0.0, 0.0, float(frame["w"]), float(frame["h"]))
     worst = frame.get("kind") == "worst"
@@ -206,8 +209,10 @@ def judge(frame: dict, image=None) -> list[Fault]:
                 need = READABLE_LARGE if large else READABLE
                 if ratio < FAINT:
                     add("unreadable", "fail", f"{_label(t)} has {ratio:.1f}:1 against what is under it", _shown(t))
-                elif ratio < need and t.get("on", True):
+                elif not strong and ratio < need and t.get("on", True):
                     add("faint", "look", f"{_label(t)} has {ratio:.1f}:1 against what is under it (text wants {need:g}:1)", _shown(t))
+                elif strong and ratio < (STRONG_LARGE if large else STRONG) - 0.05 and t.get("on", True):
+                    add("not-strong", "fail", f"{_label(t)} has {ratio:.1f}:1 with increased contrast (it wants {STRONG_LARGE if large else STRONG:g}:1)", _shown(t))
                 elif ratio >= need and t["t"].strip() and _inkless(image, t, bg):
                     add("hidden", "fail", f"{_label(t)} is set to show, but none of it is on the picture: something is drawn over it", _shown(t))
 

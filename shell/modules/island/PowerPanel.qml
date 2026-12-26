@@ -30,7 +30,14 @@ FocusScope {
     readonly property var keyMap: ({ more: [{ k: ["←", "→", "↑", "↓"], t: "Choose" }, { k: ["1", "–", "6"], t: "Choose by number" }, { k: ["↵"], t: "Hold it to confirm" }] })
     Accessible.role: Accessible.List
     Accessible.name: "Power"
-    Accessible.description: [power.actions[power.current]?.label, updateNote.visible ? updateNote.label : ""].filter(Boolean).join(". ")
+    Spoken {
+        id: said
+        live: power.activeFocus
+        text: {
+            const a = power.actions[power.current];
+            return a ? [a.label + ", " + (power.current + 1) + " of " + power.actions.length, a.hold ? Tr.t("Hold Enter to confirm") : "", updateNote.visible ? updateNote.label : ""].filter(Boolean).join(". ") : "";
+        }
+    }
 
     readonly property var actions: [
         { id: "lock", label: Tr.t("Lock"), hint: Tr.t("Click or press ↵ to lock"), glyph: "lock", hold: false, cmd: [Paths.bin + "/kuwai", "lock"] },
@@ -113,7 +120,7 @@ FocusScope {
                 power.confirmAction(1);
             } else {
                 if (!power.sleepHint) power.sleepHint = "Couldn’t check sleep blockers.";
-                power.Accessible.announce(power.sleepHint);
+                Announce.say(power.sleepHint, { key: "sleep" });
             }
         }
     }
@@ -236,7 +243,7 @@ FocusScope {
         width: parent.width - Theme.s4 * 2; height: 40
         ClippingRectangle {
             id: face
-            width: 40; height: 40; radius: 20
+            width: 40; height: 40; radius: height / 2
             color: Theme.pill
             Image { id: faceImg; anchors.fill: parent; source: "file://" + Quickshell.env("HOME") + "/.face"; sourceSize: Qt.size(80, 80); fillMode: Image.PreserveAspectCrop; asynchronous: true }
             Label { visible: faceImg.status !== Image.Ready; anchors.centerIn: parent; text: power.user.charAt(0); size: Theme.tTitle3; weight: Theme.wSemibold }

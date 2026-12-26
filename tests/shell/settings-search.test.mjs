@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { foundRow, visibleTarget } from "../../shell/modules/island/settingsTarget.mjs";
 import { functions } from "../helpers/qml.mjs";
+import * as Places from "../../shell/services/settingsPlaces.mjs";
 
 const lib = readFileSync(new URL("../../shell/services/settingsSearch.js", import.meta.url), "utf8").replace(/^\.pragma library\s*$/m, "");
 const { search } = new Function(lib + "\nreturn { search };")();
@@ -110,10 +111,10 @@ describe("the found row is the setting, not a label that matches", () => {
 });
 
 test("hardware rows follow the same devices in search as in Settings", () => {
-  const Battery = { present: false };
+  const Battery = { present: false, limit: { supported: true } };
   const PowerMode = { available: false, gpu: { integrated: "amd", nvidiaPci: "" } };
   const index = functions("shell/services/SettingsIndex.qml", ["find"], {
-    Battery, PowerMode, hasTrackpad: false, sections, rows, Find: { search }
+    Battery, PowerMode, hasTrackpad: false, searched: sections, rows, Find: { search }, Places, NetExtras: { vpns: [], printers: [] }
   });
   const matches = q => index.find(q, 40).filter(r => r.row).map(r => r.row.label);
   expect(matches("tap to click")).not.toContain("Tap to click");
@@ -128,4 +129,24 @@ test("hardware rows follow the same devices in search as in Settings", () => {
   expect(matches("drawn by")).toContain("Drawn by");
   expect(matches("on battery")).toContain("On battery");
   expect(matches("switch by itself")).toContain("Switch by itself");
+});
+
+describe("in ordinary words", () => {
+  const all = sections.concat(Places.sections), offered = rows.concat(Places.rows);
+  const top = q => { const r = search(all, offered, q)[0]; return r ? (r.row ? r.row.label : r.section.label) : ""; };
+  const expected = {
+    "wifi": "Wi-Fi", "wi-fi password": "Wi-Fi", "internet": "Wi-Fi", "pair headphones": "Bluetooth", "vpn": "VPN", "printer": "Printers",
+    "blue light": "Night Shift", "night shift": "Night Shift", "mute": "Volume and outputs", "mic volume": "Microphone", "hdr": "Display mode and HDR",
+    "focus mode": "Do Not Disturb", "mute notifications": "Do Not Disturb", "charge limit": "Stop charging at 80%", "battery health": "Stop charging at 80%",
+    "change background": "Wallpaper", "accent color": "Theme and accent color", "uninstall apps": "Install and remove apps", "disk space": "Free up space",
+    "say a command": "What you can say", "clear clipboard": "Clipboard history", "high contrast": "Increase contrast", "screen timeout": "Screen off",
+    "automatic updates": "Check every", "username": "Full name", "log in automatically": "Automatic login", "keep screen on": "Caffeine turns on",
+    "location": "Weather for", "chatgpt": "Agents & Assistant", "voice typing": "Dictation & Meetings", "text too small": "Text size", "dark mode": "Appearance",
+  };
+  for (const [q, label] of Object.entries(expected)) test(q, () => expect(top(q)).toBe(label));
+  test("what kuwai cannot set is not found somewhere else", () => { for (const q of ["default browser", "time zone", "cursor size"]) expect(top(q)).toBe(""); });
+  test("a place opens a panel and is never listed as a page", () => {
+    for (const r of Places.rows) expect(r.go[0]).toBeTruthy();
+    expect(search(all, offered, "controls").some(r => !r.row && r.section.elsewhere)).toBe(false);
+  });
 });

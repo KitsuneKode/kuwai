@@ -155,6 +155,7 @@ Item {
             drag.target = Qt.binding(() => card.view.here ? card : null);
             card.rebind();
         }
+        onCanceled: { drag.target = Qt.binding(() => card.view.here ? card : null); card.rebind(); }
         onClicked: mouse => {
             if (mouse.button === Qt.MiddleButton) { if (card.view.pointerMoved && card.p >= 1) card.view.closeWindow(card.rec); }
             else card.view.focusWindow(card.rec);

@@ -9,6 +9,7 @@ import Quickshell
 import QtQuick.Layouts
 import QtQuick.Controls as QtControls
 import qs.config
+import qs.components.ui
 import "../services/change.mjs" as Change
 import "../services/controlsRegistry.mjs" as ControlRegistry
 import "../services/keynav.mjs" as Nav
@@ -104,23 +105,28 @@ Rectangle {
             required property var modelData
             required property int index
             width: drop.width
-            height: Theme.sp(32)
+            height: Theme.sp(30)
+            padding: 0
             highlighted: drop.highlightedIndex === index
-            background: Rectangle { radius: Theme.r1; color: choice.highlighted ? Theme.rowHover : "transparent" }
+            background: Rectangle { radius: Theme.r1; color: choice.highlighted ? Theme.wash(2) : "transparent"; border.width: choice.highlighted ? 1 : 0; border.color: Theme.menuEdge }
             contentItem: Label {
-                leftPadding: 8
+                leftPadding: Theme.s2
+                rightPadding: Theme.s5 + Theme.s2
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
                 text: choice.modelData.label
-                size: Theme.tBody; weight: choice.index === drop.currentIndex ? Theme.wSemibold : Theme.wRegular
+                size: Theme.tBody
+                Icon { visible: choice.index === drop.currentIndex; anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter } name: "check"; size: Theme.sp(Theme.glyphS) }
             }
         }
         popup: QtControls.Popup {
-            y: drop.height + 4
+            y: drop.height + Theme.s1
             width: drop.width
-            padding: 4
-            implicitHeight: contentItem.implicitHeight + 8
-            background: Rectangle { radius: Theme.r2; color: Theme.glassSolid; border.width: 1; border.color: Theme.cardEdge }
+            padding: Theme.s1
+            implicitHeight: contentItem.implicitHeight + Theme.s2
+            enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.menuInMs } }
+            exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.menuOutMs } }
+            background: MenuSurface { within: true }
             contentItem: ListView {
                 clip: true
                 implicitHeight: contentHeight
@@ -195,7 +201,7 @@ Rectangle {
         radius: seg.radius - seg.pad
         color: Theme.thumb
         border.width: 1
-        border.color: Theme.edge(1)
+        border.color: Theme.contrast ? Theme.chosenEdge : Theme.edge(1)
     }
 
     Row {
@@ -268,7 +274,7 @@ Rectangle {
     activeFocusOnTab: !seg.compact
     Accessible.role: Accessible.PageTabList
     Accessible.name: seg.rowLabel || (seg.options.find(o => o.id === seg.current) || {}).label || ""
-    Accessible.description: seg.rowLabel ? (seg.options.find(o => o.id === seg.current) || {}).label || "" : ""
+    Spoken { id: choice; live: seg.activeFocus && !!seg.rowLabel; text: (seg.options.find(o => o.id === seg.current) || {}).label || "" }
     property ListKeys keys: ListKeys {
         axis: "horizontal"
         activate: false

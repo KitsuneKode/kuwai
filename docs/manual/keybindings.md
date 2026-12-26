@@ -192,6 +192,7 @@ Screenshots are disabled while locked. With Reaper installed, Reaper takes these
 | `Super+K` | Next keyboard layout (bound only when multiple layouts are configured) |
 | `Super+Alt+=` / `-` / `Alt+Shift+Scroll` | Zoom in / out at the cursor |
 | `Alt+Shift+Middle Click` | Reset the zoom |
+| `Super+F5` | Turn the screen reader on or off, also on the lock screen (needs Orca) |
 
 ## Dictation (only when `voxtype` is installed, `hypr/kuwai/voxtype.lua`)
 

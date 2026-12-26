@@ -32,9 +32,10 @@ ShellRoot {
         // panel may take all but 40 of each).
         readonly property bool dialog: !!(cur && cur.open)
         readonly property int margin: dialog ? 0 : 40
+        readonly property real tallness: cur && cur.size ? cur.size[1] || (panel.item ? Math.ceil(panel.item.implicitHeight) : 0) || 640 : 0
         readonly property bool fullOutput: !!Quickshell.env("KUWAI_REHEARSE_SCREEN")
         width: fullOutput ? Screen.width : cur && cur.size ? cur.size[0] + margin : 1120
-        height: fullOutput ? Screen.height : cur && cur.size ? cur.size[1] + margin : 640
+        height: fullOutput ? Screen.height : cur && cur.size ? tallness + margin : 640
         // The brightest thing a wallpaper can put behind the island: the
         // island's black is 94 % opaque, so this is its lightest ground.
         color: Theme.light ? "#000000" : "#ffffff"
@@ -99,7 +100,7 @@ ShellRoot {
             anchors.horizontalCenter: parent.horizontalCenter
             readonly property Item surfaceScrim: stageScrim
             width: stage.screen && !(stage.cur && stage.cur.size) ? 1066 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[0], stage.width - stage.margin) : panel.item ? Math.min(panel.item.implicitWidth, stage.width - 40) : 0
-            height: stage.screen && !(stage.cur && stage.cur.size) ? 600 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[1], stage.height - stage.margin) : panel.item ? Math.min(panel.item.implicitHeight, stage.height - 40) : 0
+            height: stage.screen && !(stage.cur && stage.cur.size) ? 600 : stage.cur && stage.cur.size ? Math.min(stage.tallness, stage.height - stage.margin) : panel.item ? Math.min(panel.item.implicitHeight, stage.height - 40) : 0
             Rectangle { visible: !stage.screen; anchors.fill: parent; radius: Theme.r4; color: Theme.notchFill }
             Loader { id: panel; anchors.fill: parent; focus: true }
             SurfaceScrim { id: stageScrim; shape: "rect"; cornerRadius: Theme.r4 }

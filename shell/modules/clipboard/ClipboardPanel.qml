@@ -458,7 +458,7 @@ Scope {
             { id: "pin", label: Clipboard.isPinned(e) ? "Unpin" : "Pin", glyph: "\u{f0403}", keys: ["Ctrl", "P"], section: "Entry" }
         ];
         if (txt) a.push({ id: "edit", label: "Edit, then paste", glyph: "\u{f03eb}", keys: ["Ctrl", "E"], section: "Entry" });
-        if (txt) a.push({ id: "nvim", label: "Edit in Neovim (the edit is copied)", glyph: "\u{f06e5}", keys: ["Ctrl", "Shift", "E"], section: "Entry" });
+        if (txt) a.push({ id: "nvim", label: "Edit in Neovim", glyph: "\u{f06e5}", keys: ["Ctrl", "Shift", "E"], section: "Entry" });
         if (img) {
             a.push({ id: "ocr", label: "Detect text (OCR)", glyph: "\u{f05e7}", keys: ["Ctrl", "O"], section: "Image" });
             a.push({ id: "save", label: "Save to Screenshots…", glyph: "\u{f0193}", keys: ["Ctrl", "S"], section: "Image" });
@@ -602,7 +602,7 @@ Scope {
     // delete, ⌃Z) or "wipe" (clearing history, ⌃⇧⌫ again).
     property string statusAct: ""
     readonly property int statusMs: 2600
-    function say(msg, ms, act) { status = msg; statusAct = act || ""; statusTimer.interval = typeof ms === "number" && ms > 0 ? ms : statusMs; statusTimer.restart(); }
+    function say(msg, ms, act) { status = msg; Announce.say(msg, { key: "clipboard" }); statusAct = act || ""; statusTimer.interval = typeof ms === "number" && ms > 0 ? ms : statusMs; statusTimer.restart(); }
     Timer { id: statusTimer; interval: root.statusMs; onTriggered: { root.status = ""; root.statusAct = ""; } }
 
     // Deleting is held for Theme.undoMs (Clipboard.hold): ⌃Z brings the

@@ -193,7 +193,7 @@ Item {
         Rectangle {
             visible: !!acts.a.secondary
             anchors.verticalCenter: parent.verticalCenter
-            width: secLabel.implicitWidth + 28; height: 40; radius: 20
+            width: secLabel.implicitWidth + 28; height: 40; radius: height / 2
             color: card.asks ? (secArea.containsMouse ? Theme.wash(2) : "transparent") : Theme.tint(card.tone, secArea.containsMouse ? 0.34 : 0.24)
             scale: secArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -211,7 +211,7 @@ Item {
             visible: !!acts.a.primary
             anchors.verticalCenter: parent.verticalCenter
             readonly property bool named: card.asks || (card.kind === "update" && (card.item?.named || ["Later", "Open", "Put left"].includes(acts.a.primary?.[0] || "")))
-            width: named ? record.implicitWidth + Theme.s5 : 40; height: 40; radius: 20
+            width: named ? record.implicitWidth + Theme.s5 : 40; height: 40; radius: height / 2
             color: priArea.containsMouse ? Theme.knobHover : Theme.knob
             scale: priArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }

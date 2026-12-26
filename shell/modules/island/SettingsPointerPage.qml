@@ -238,7 +238,7 @@ Column {
             detail: "Independent of mouse speed (built-in and external trackpads)"
             Slider {
                 Layout.fillWidth: true; Layout.preferredWidth: Theme.sp(160); Layout.maximumWidth: Theme.sp(160); implicitHeight: Theme.sp(28)
-                Accessible.name: "Trackpad speed, " + valueText
+                name: "Trackpad speed"
                 from: -1; to: 1
                 value: Number(pointerPage.ptr("trackpad-speed"))
                 valueText: Math.round((value + 1) * 50) + "%"
@@ -331,7 +331,7 @@ Column {
             detail: "Independent of trackpad speed"
             Slider {
                 Layout.fillWidth: true; Layout.preferredWidth: Theme.sp(160); Layout.maximumWidth: Theme.sp(160); implicitHeight: Theme.sp(28)
-                Accessible.name: "Mouse speed, " + valueText
+                name: "Mouse speed"
                 from: -1; to: 1
                 value: Number(pointerPage.ptr("speed"))
                 valueText: Math.round((value + 1) * 50) + "%"

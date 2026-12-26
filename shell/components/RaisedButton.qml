@@ -43,7 +43,7 @@ Item {
         visible: b.enabled
         color: Theme.shadow(b.pressed ? 0.18 : 0.34)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Behavior on y { NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Behavior on y { enabled: !Theme.reduceMotion; NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
     Rectangle {
         y: b.depth
@@ -75,7 +75,7 @@ Item {
                 GradientStop { position: 1.0; color: b.enabled && b.solid ? Qt.darker(face.base, b.lit ? 1.04 : 1.16) : face.base }
             }
             border.width: 1
-            border.color: b.solid ? Qt.darker(b.fill, 1.25) : b.lit ? Theme.edge(4) : Theme.edge(3)
+            border.color: b.solid && !Theme.contrast ? Qt.darker(b.fill, 1.25) : b.lit ? Theme.edge(4) : Theme.edge(3)
             Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
         }
         Rectangle {

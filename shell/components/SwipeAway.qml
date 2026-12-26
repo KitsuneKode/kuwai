@@ -12,7 +12,7 @@
 // `leaving` fires the moment it's going (release past the line, the × or
 // Delete): remove the row then, so the rows below close the gap while it
 // slides, not after. `away(dir)` sends it out without a drag. Still here `keepMs`
-// later (its item stayed), it springs home and says `kept`. Reduced motion: no springs.
+// later, it springs home and says `kept`; Escape or a lost pointer: home too.
 import QtQuick
 import qs.config
 
@@ -53,36 +53,38 @@ DragHandler {
     // Back in place, as new (a row reused for another notification).
     function reset() { gone = false; sx.snap(0); }
 
-    onActiveChanged: {
-        if (active) {
-            if (gone) return;
-            grab = sx.value;                     // caught on its way home: from here
-            sx.snap(grab);
-            fling.reset();
-            return;
-        }
+    property bool following: false
+    function end(kept, speed) {
+        if (!following) return;
+        following = false;
         if (gone) return;
-        if (held) {
-            sx.velocity = 0;
-            sx.target = 0;
-            if (Math.abs(sx.value) > 2) refused();
-            return;
-        }
         const x = sx.value, dir = x < 0 ? -1 : 1;
-        const flick = fling.vx() * dir;          // px/ms, + is outward
-        if (Math.abs(x) > 2 && flick > -Theme.swipeFlick
+        const flick = kept ? speed * dir : 0;   // px/ms, + is outward
+        if (kept && !held && Math.abs(x) > 2 && flick > -Theme.swipeFlick
                 && (Math.abs(x) >= span * 0.4 || flick > Theme.swipeFlick)) {
             gone = true;
             sx.velocity = Math.max(0, flick) * dir * 1000;
             sx.target = dir * span;
             leaving();
-        } else {
-            sx.velocity = fling.vx() * 1000;
-            sx.target = 0;
+            return;
         }
+        sx.velocity = held ? 0 : flick * dir * 1000;
+        sx.target = 0;
+        if (kept && held && Math.abs(x) > 2) refused();
     }
-    onTranslationChanged: {
+    onActiveChanged: {
+        if (!active) { Qt.callLater(end, enabled, fling.vx()); return; }
         if (gone) return;
+        following = true;
+        grab = sx.value;                     // caught on its way home: from here
+        sx.snap(grab);
+        fling.reset();
+    }
+    onCanceled: end(false, 0)
+    onEnabledChanged: if (!enabled) end(false, 0)
+    readonly property Shortcut leaveKey: Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; enabled: h.following; onActivated: h.end(false, 0); onActivatedAmbiguously: h.end(false, 0) }
+    onTranslationChanged: {
+        if (gone || !following) return;
         fling.add(translation.x, 0);
         sx.snap(grab + (held ? Theme.swipeDamp(translation.x) : translation.x));
     }

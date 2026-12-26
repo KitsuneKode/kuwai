@@ -238,11 +238,14 @@ export function keyIntent(e, isRisky) {
  * @returns {"go" | "stop" | "plain"}
  */
 export function actionTone(text, index, critical) {
-    if (critical && index === 0) return "stop";
     const t = str(text).trim().toLowerCase();
     if (/^(allow|approve|accept|yes|confirm|ok|join|answer|install|update|restart now)\b/.test(t)) return "go";
+    if (critical && index === 0) return "stop";
     return "plain";
 }
+
+/** The one action that carries the fill: the first yes, or none. @param {{text?: string}[]} actions @returns {number} */
+export function yesAt(actions) { return Array.from(actions || []).findIndex(a => actionTone(str(a && a.text), 1, false) === "go"); }
 
 const PIN_FP = /^[0-9a-f]{16}$/;
 

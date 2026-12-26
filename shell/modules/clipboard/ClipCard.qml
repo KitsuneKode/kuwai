@@ -239,7 +239,7 @@ Item {
             TextEdit {
                 id: snippet
                 visible: card.e && !card.masked && ["code", "text", "email"].includes(card.e.kind)
-                anchors { fill: parent; margins: 10 }
+                anchors { fill: parent; margins: 10; rightMargin: 10 + (card.pinned ? Theme.sp(Theme.glyphS) + Theme.s1 : 0) }
                 readOnly: true
                 activeFocusOnPress: false
                 selectByMouse: false

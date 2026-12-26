@@ -85,8 +85,16 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
   test('arriving content still waits until the shape holds it', () => {
     expect(reveal(0.2, true)).toBe(0);
     expect(reveal(0.75, true)).toBe(1);
-    expect(fitIn(300, 40, 370, 52).shown).toBe(0);
+    expect(fitIn(200, 28, 370, 52).shown).toBe(0);
+    expect(fitIn(333, 47, 370, 52).shown).toBe(1);
     expect(fitIn(370, 52, 370, 52).shown).toBe(1);
+  });
+
+  test('arriving content is never cut at its sides once it can be read', () => {
+    for (let share = 0.55; share <= 1; share += 0.01) {
+      const { scale, shown } = fitIn(640 * share, 466 * share, 640, 466);
+      if (shown >= 0.9) expect((640 * scale - 640 * share) / 2).toBeLessThan(8);
+    }
   });
 
   test('a shape released already smaller than its content (drag up) starts its exit unscaled', () => {

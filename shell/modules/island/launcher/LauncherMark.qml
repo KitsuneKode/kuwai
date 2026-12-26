@@ -22,6 +22,7 @@ Item {
         return "";
     }
     property string failed: ""
+    function drop(art) { failed = art; }
     readonly property bool pictured: app !== "" && failed !== app
     readonly property string art: mark?.brand ? mark.brand === "shazam" ? AgentArt.tiles + "shazam.svg" : mark.brand.startsWith("kuwai-") ? "file://" + Paths.root + "/system/icons/hicolor/scalable/apps/" + mark.brand + ".svg" : AgentArt.tile(mark.brand) : ""
 
@@ -31,7 +32,7 @@ Item {
     Loader {
         anchors.fill: parent
         active: lead.live
-        sourceComponent: lead.pictured ? picture : lead.art ? brand : lead.mark?.plain ? plate : tile
+        sourceComponent: lead.pictured ? picture : lead.art && lead.failed !== lead.art ? brand : lead.mark?.plain ? plate : tile
     }
     Component {
         id: picture
@@ -47,6 +48,7 @@ Item {
         Image {
             source: lead.art
             sourceSize: Qt.size(Math.round(lead.size * Theme.pixelRatio(this)), Math.round(lead.size * Theme.pixelRatio(this)))
+            onStatusChanged: if (status === Image.Error) Qt.callLater(lead.drop, lead.art)
         }
     }
     Component {

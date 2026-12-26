@@ -152,6 +152,12 @@ describe("notification actions", () => {
     expect(A.actionTone("Dismiss", 0, true)).toBe("stop");
     expect(A.actionTone("Allow", 1, true)).toBe("go");
   });
+  test("answering a call is never drawn as something dangerous, and one action carries the fill", () => {
+    expect(A.actionTone("Answer", 0, true)).toBe("go");
+    expect(A.yesAt([{ text: "Answer" }, { text: "Answer with a message" }, { text: "Decline" }])).toBe(0);
+    expect(A.yesAt([{ text: "Deny" }, { text: "Allow" }])).toBe(1);
+    expect(A.yesAt([{ text: "Mark read" }])).toBe(-1);
+  });
 });
 
 describe("promptPin", () => {

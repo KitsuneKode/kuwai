@@ -34,7 +34,7 @@ FocusScope {
     id: ap
     Accessible.role: Accessible.List
     Accessible.name: Island.titleOf("agents")
-    Accessible.description: ap.rows[ap.sel] ? String(ap.rows[ap.sel].title || "") : "No agents running"
+    Spoken { id: choice; live: ap.activeFocus; text: ap.rows[ap.sel] ? [String(ap.rows[ap.sel].title || ""), ap.rows[ap.sel].word || ap.word(ap.rows[ap.sel].state), (ap.sel + 1) + " of " + ap.rows.length].filter(Boolean).join(", ") : "No agents running" }
     focus: true
     implicitWidth: Theme.panelS
     implicitHeight: col.implicitHeight + (ap.inStrip ? Theme.s2 + Theme.s5 : Theme.s4 + Theme.s5)

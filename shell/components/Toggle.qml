@@ -60,7 +60,7 @@ Item {
         anchors.centerIn: parent
         width: parent.width; height: 26
         radius: height / 2
-        color: Qt.tint(Theme.wash(3), Qt.alpha(Theme.lively(Theme.green), Math.max(0, Math.min(1, k.value))))
+        color: Qt.tint(Theme.switchOff, Qt.alpha(Theme.switchOn, Math.max(0, Math.min(1, k.value))))
     }
     // The knob: Apple's pressed stretch is 19/16 of its width (22 → 26 px),
     // with a soft shadow under it so it sits on the track rather than in it.

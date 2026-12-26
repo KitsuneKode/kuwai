@@ -50,7 +50,7 @@ Row {
         Rectangle {
             visible: rest.recDot && rest.activity !== "rec"
             anchors.verticalCenter: parent.verticalCenter
-            width: 6; height: 6; radius: 3
+            width: 6; height: 6; radius: height / 2
             color: Theme.red
             HoverHandler { id: recAsideHover; margin: Math.ceil((Theme.s5 - width) / 2); cursorShape: Qt.PointingHandCursor }
             TapHandler { margin: Math.ceil((Theme.s5 - width) / 2); onTapped: Clipboard.recordKey() }
@@ -62,7 +62,7 @@ Row {
         Rectangle {
             visible: Activities.micInUse
             anchors.verticalCenter: parent.verticalCenter
-            width: 6; height: 6; radius: 3
+            width: 6; height: 6; radius: height / 2
             color: Theme.orange
             HoverHandler { id: micHover; margin: 6 }
             Tip { text: "Microphone in use" + (Activities.micUseSummary ? " · " + Activities.micUseSummary : Activities.micName ? " · " + Activities.micName : ""); shown: micHover.hovered; below: true }
@@ -70,7 +70,7 @@ Row {
         Rectangle {
             visible: DictationLive.warm && !Activities.micInUse
             anchors.verticalCenter: parent.verticalCenter
-            width: 6; height: 6; radius: 3
+            width: 6; height: 6; radius: height / 2
             readonly property bool wordless: true
             color: "transparent"
             border.width: 1; border.color: Theme.textTertiary
@@ -80,7 +80,7 @@ Row {
         Rectangle {
             visible: Activities.camInUse
             anchors.verticalCenter: parent.verticalCenter
-            width: 6; height: 6; radius: 3
+            width: 6; height: 6; radius: height / 2
             color: Theme.green
             HoverHandler { id: camHover; margin: 6 }
             Tip { text: "Camera in use" + (Activities.camUsers.length ? " · " + Activities.camUsers.join(", ") : ""); shown: camHover.hovered; below: true }
@@ -88,7 +88,7 @@ Row {
         Rectangle {
             visible: Notifs.shareKnown && Notifs.dndMute
             anchors.verticalCenter: parent.verticalCenter
-            width: 6; height: 6; radius: 3
+            width: 6; height: 6; radius: height / 2
             color: Theme.purple
             HoverHandler { id: shareHover; margin: 6 }
             Tip { text: "Your screen is being shared or recorded · notifications are held"; shown: shareHover.hovered; below: true }
@@ -125,7 +125,7 @@ Row {
             id: missedDot
             visible: Notifs.missed.length > 0 && rest.shows("missed")
             anchors.verticalCenter: parent.verticalCenter
-            width: 6; height: 6; radius: 3
+            width: 6; height: 6; radius: height / 2
             color: Notifs.missed.some(i => i.severity === "critical") ? Theme.critical : Theme.textPrimary
             HoverHandler { id: missedHover; margin: Math.ceil((Theme.s5 - width) / 2); cursorShape: Qt.PointingHandCursor }
             TapHandler { acceptedButtons: Qt.LeftButton; margin: Math.ceil((Theme.s5 - width) / 2); onTapped: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName) }

@@ -35,14 +35,13 @@ test("4-step ascending glass opacity ladder in Theme.qml", () => {
   expect(elev.hc).toBeLessThanOrEqual(island.hc);
 });
 
-test("blueFill and redFill achieve >= 4.5:1 WCAG AA contrast with white ink", () => {
+test("blueFill and redFill carry white ink at 4.5:1, at 7:1 with increased contrast", () => {
   for (const src of [themeSrc, authThemeSrc]) {
-    const blue = src.match(/property color blueFill:\s*"(#[0-9a-fA-F]{6})"/);
-    const red = src.match(/property color redFill:\s*"(#[0-9a-fA-F]{6})"/);
-    expect(blue).not.toBeNull();
-    expect(red).not.toBeNull();
-    expect(contrast("#ffffff", blue[1])).toBeGreaterThanOrEqual(4.5);
-    expect(contrast("#ffffff", red[1])).toBeGreaterThanOrEqual(4.5);
+    for (const name of ["blueFill", "redFill"]) {
+      const [, strong, plain] = src.match(new RegExp(`property color ${name}: contrast \\? "(#[0-9a-f]{6})" : "(#[0-9a-f]{6})"`));
+      expect(contrast("#ffffff", plain), name).toBeGreaterThanOrEqual(4.5);
+      expect(contrast("#ffffff", strong), name).toBeGreaterThanOrEqual(7);
+    }
     expect(src).toContain("function fillFor(c)");
     expect(src).toMatch(/readonly property color accentFill: fillFor\(accent(Seed)?\)/);
   }
@@ -93,7 +92,7 @@ test("the expanded island breathes (76-80 %) yet keeps 4.5:1 on white; the resti
 });
 
 test("floating containers are G2 glass; nothing paints the old opaque menu fill", () => {
-  for (const p of ["shell/components/ui/MenuSurface.qml", "shell/components/ActionMenu.qml", "shell/components/Tips.qml", "shell/components/ConfirmationDialog.qml", "shell/modules/assistant/ai/ModelPickerMenu.qml"]) {
+  for (const p of ["shell/components/ui/MenuSurface.qml", "shell/components/Tips.qml", "shell/components/ConfirmationDialog.qml", "shell/modules/assistant/ai/ModelPickerMenu.qml"]) {
     const src = read(p);
     expect(src, p).toMatch(/GlassCard \{[^}]*level: "menu"[^}]*edgeColor: Theme\.menuEdge/);
     expect(src, p).not.toContain("Theme.menuSurface");
@@ -103,6 +102,15 @@ test("floating containers are G2 glass; nothing paints the old opaque menu fill"
     expect(read(p), p).toMatch(/GlassCard \{[\s\S]*?tint: Theme\.plated\(/);
     expect(read(p), p).not.toMatch(/color: Qt\.alpha\(Theme\.glassBlack, \w+\.plate\)/);
   }
+});
+
+test("every menu is the same card, light and row", () => {
+  for (const p of ["shell/components/ActionMenu.qml", "shell/components/TrayMenu.qml", "shell/components/ui/ContextMenu.qml"]) {
+    const src = read(p);
+    for (const part of ["MenuCard {", "MenuHighlight {", "MenuRow {", "ScrollFade {"]) expect(src, p).toContain(part);
+    expect(src, p).not.toMatch(/GlassCard \{|MenuSurface \{|FluidHighlight \{|NumberAnimation \{[^}]*menuInMs/);
+  }
+  expect(read("shell/components/ui/MenuCard.qml")).toContain("MenuSurface { anchors.fill: parent; within: card.within }");
 });
 
 test("the glass shader takes colours premultiplied (as Qt hands them over) and draws an optional crisp edge", () => {

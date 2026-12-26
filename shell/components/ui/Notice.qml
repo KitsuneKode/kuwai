@@ -90,6 +90,8 @@ Rectangle {
         Accessible.role: Accessible.StaticText
         Accessible.name: n.more
     }
+    readonly property string news: visible ? title : ""
+    onNewsChanged: if (news) Announce.say(Accessible.name, { wait: Theme.settleMs })
     Accessible.role: Accessible.AlertMessage
     Accessible.name: n.title + (n.detail ? ". " + n.detail : "")
 }

@@ -86,7 +86,8 @@ export function limitLine(limits, now, when) {
  */
 export function trouble(agent, reason, said, resetsAt, when) {
     const name = nameOf(agent), tool = AGENTS[agent].update;
-    const words = String(said || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    const whole = String(said || "").replace(/\s+/g, " ").trim();
+    const words = whole.length > 200 ? whole.slice(0, 199).replace(/\s+\S*$/, "") + "…" : whole;
     /** @type {(title: string, detail: string, action: string) => { title: string, detail: string, action: string }} */
     const say = (title, detail, action) => ({ title: title, detail: detail, action: action });
     switch (reason) {

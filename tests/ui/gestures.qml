@@ -153,7 +153,7 @@ ShellRoot {
             driver.mousePress(scene.contentItem, cx, at, Qt.LeftButton);
             for (let i = 1; i <= steps; i++) driver.mouseMove(scene.contentItem, cx + to * i / steps, at, ms, Qt.LeftButton);
         }
-        function drop(to, y) { driver.mouseRelease(scene.contentItem, cx + to, y === undefined ? cy : y, Qt.LeftButton); }
+        function drop(to, y) { driver.mouseRelease(scene.contentItem, cx + to, y === undefined ? cy : y, Qt.LeftButton); driver.wait(16); }
         function home() { swipe.reset(); driver.wait(50); }
 
         function at(y) { driver.mouseMove(scene.contentItem, 240, y, 16, Qt.LeftButton); }
@@ -364,6 +364,21 @@ ShellRoot {
 
                 driver.wait(1200);
                 if (swipe.gone || !scene.near(swipe.offset, 0, 1) || swipe.fade < 0.99) { scene.fail("a row whose item stayed was left out of sight"); return; }
+
+                scene.home(); scene.went = 0;
+                scene.pull(150, 10, 12);
+                driver.keyClick(Qt.Key_Escape);
+                driver.mouseMove(scene.contentItem, scene.cx + 170, scene.cy, 16, Qt.LeftButton);
+                driver.wait(still ? 20 : 400);
+                if (!scene.near(swipe.offset, 0, 1)) { scene.fail("after Escape the row went on following the pointer"); return; }
+                scene.drop(170);
+                if (swipe.gone || scene.went !== 0) { scene.fail("after Escape, letting go still sent the row away"); return; }
+                scene.pull(150, 10, 12);
+                swipe.enabled = false;
+                driver.wait(still ? 20 : 400);
+                if (swipe.gone || scene.went !== 0 || !scene.near(swipe.offset, 0, 1)) { scene.fail("a lost pointer sent the row away"); return; }
+                scene.drop(150);
+                swipe.enabled = true;
 
                 // 8 · The lock screen's card is the same swipe: a flick clears its conversation.
                 Notifs.shareKnown = true;

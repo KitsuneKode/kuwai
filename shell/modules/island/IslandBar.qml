@@ -55,7 +55,7 @@ Scope {
             readonly property bool panelHere: Island.panel !== "" && Island.screen === screenName
             property string shownPanel: ""
             property string fitPanel: ""
-            function settleFit() { fitPanel = Morph.settledPanel(fitIn(panelScope.width, panelScope.height).shown, panelHere ? shownPanel : "", fitPanel); }
+            function settleFit() { fitPanel = Morph.settledPanel(fitIn(panelScope.width, panelScope.height).scale, panelHere ? shownPanel : "", fitPanel); }
             onShownPanelChanged: { pullGesture.reset(); touchIdle(); fitPanel = ""; Qt.callLater(settleFit); }
             onGrownChanged: { pullGesture.settle(); if (!grown) markExit(); }
             onHoverFullChanged: { pullGesture.settle(); if (!hoverFull) markExit(); }
@@ -132,7 +132,7 @@ Scope {
                 panelGhost.show = 1;
                 surface.ghostOut.restart();
                 win.shownPanel = Island.panel;
-                if (win.fitIn(panelScope.width, panelScope.height).shown < 0.99) {
+                if (win.fitIn(panelScope.width, panelScope.height).scale < 0.99) {
                     surface.panelIn.stop();
                     panelLoader.swapIn = 1;
                 } else surface.panelIn.restart();

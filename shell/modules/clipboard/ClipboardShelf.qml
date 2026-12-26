@@ -109,8 +109,14 @@ Item {
             Keys.forwardTo: [panel.searchKeys]
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search the clipboard"
-            Accessible.description: !panel.entry ? "" : panel.entry.secret ? "Hidden secret"
-                : panel.entry.kind === "image" ? "Image" : String(panel.entry.preview || "").replace(/\s+/g, " ").slice(0, 120)
+            Spoken {
+                id: choice
+                live: search.activeFocus && panel.historyLoaded
+                typed: search.text
+                text: !panel.entry ? (panel.entries.length ? "" : [emptyTitle.text, emptyBody.text].filter(Boolean).join(". "))
+                    : [panel.entry.secret ? "Hidden secret" : panel.entry.kind === "image" ? "Image" : String(panel.entry.preview || "").replace(/\s+/g, " ").slice(0, 120),
+                       panel.metaOf(panel.entry), (panel.entries.indexOf(panel.current) + 1) + " of " + panel.entries.length].filter(Boolean).join(", ")
+            }
         }
         Rectangle {
             id: dateBtn
@@ -325,6 +331,7 @@ Item {
             color: Theme.textTertiary
         }
         Label {
+            id: emptyTitle
             anchors.horizontalCenter: parent.horizontalCenter
             text: panel.dictation && Clipboard.dictationState === "unavailable" ? "Couldn't read dictations"
                 : panel.shots && Clipboard.shotState === "unavailable" ? "Couldn't read screenshots"
@@ -336,6 +343,7 @@ Item {
             color: Theme.textSecondary
         }
         Label {
+            id: emptyBody
             anchors.horizontalCenter: parent.horizontalCenter
             visible: text !== ""
             text: panel.dictation ? "" : panel.query ? `Nothing matches “${panel.query}”.` : panel.filter === "pinned" ? "Ctrl+P pins the selected card." : emptyNote.off ? "Kept on this computer only" : "Copy something and it lands here."
@@ -554,7 +562,7 @@ Item {
         below: true
         menuW: 220
         title: "Show"
-        items: panel.filters.map(f => ({ id: f.id, label: f.label, glyph: f.glyph, keys: f.id === panel.filter ? ["✓"] : [] }))
+        items: panel.filters.map(f => ({ id: f.id, label: f.label, glyph: f.glyph, chosen: f.id === panel.filter }))
         onPicked: id => { panel.filter = id; panel.focusSearch(); }
     }
     Tips {

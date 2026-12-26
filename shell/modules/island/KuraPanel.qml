@@ -228,7 +228,7 @@ FocusScope {
             selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search files"
-            Accessible.description: kura.sel ? kura.sel.name : ""
+            Spoken { id: choice; live: input.activeFocus; typed: input.text; text: kura.sel ? kura.sel.name : "" }
             onTextChanged: { kura.navigated = false; Kura.setField(text, cursorPosition); }
             onCursorPositionChanged: Kura.setCursor(cursorPosition)
             Keys.onPressed: event => kura.keys(event)

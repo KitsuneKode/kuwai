@@ -33,7 +33,7 @@ PanelWindow {
         width: parent.width - 48
         spacing: Theme.s4
 
-        Label { text: "Buttons"; size: 11; weight: Theme.wSemibold; color: Theme.textTertiary }
+        Label { text: "Buttons"; size: Theme.tCaption; weight: Theme.wSemibold; color: Theme.textTertiary }
         Row {
             spacing: Theme.s3
             Button { text: "Update 31"; kind: "primary" }
@@ -42,7 +42,7 @@ PanelWindow {
             Button { text: "Details"; kind: "quiet" }
             Button { text: "Disabled"; enabled: false }
         }
-        Label { text: "Chips"; size: 11; weight: Theme.wSemibold; color: Theme.textTertiary }
+        Label { text: "Chips"; size: Theme.tCaption; weight: Theme.wSemibold; color: Theme.textTertiary }
         Row {
             spacing: Theme.s2
             Chip { text: "Security"; tone: Theme.red; icon: "shield-check" }
@@ -51,11 +51,11 @@ PanelWindow {
             Chip { text: "AUR"; tone: Theme.textSecondary }
             Chip { text: "Selected"; tone: Theme.accent }
         }
-        Label { text: "Notices"; size: 11; weight: Theme.wSemibold; color: Theme.textTertiary }
+        Label { text: "Notices"; size: Theme.tCaption; weight: Theme.wSemibold; color: Theme.textTertiary }
         Notice { icon: "warning"; title: "Reboot to finish"; detail: "The kernel changed (6.18 → 6.19). Your session stays as it is until then."; action: "Reboot"; tone: Theme.orange }
         Notice { icon: "x-circle"; title: "The update failed"; detail: "A mirror timed out. Nothing was changed."; tone: Theme.red }
         Notice { icon: "check"; title: "Everything is up to date"; tone: Theme.green }
-        Label { text: "Card · Meter · Tiles · Toggle"; size: 11; weight: Theme.wSemibold; color: Theme.textTertiary }
+        Label { text: "Card · Meter · Tiles · Toggle"; size: Theme.tCaption; weight: Theme.wSemibold; color: Theme.textTertiary }
         Card {
             Meter { title: "Memory"; value: 0.62; detail: "9.8 of 16 GB" }
             Meter { title: "Disk"; value: 0.93; detail: "12 GB free" }

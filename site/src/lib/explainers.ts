@@ -3,7 +3,7 @@ import type { Video } from "./schema";
 
 export interface Explainer extends Video { id: string; tall?: boolean; note: string; transcript: string[] }
 
-const published = "2026-12-25T22:00:00+05:30";
+const published = "2026-12-26T09:00:00+05:30";
 const made = (id: string, about: Omit<Explainer, "id" | "file" | "poster" | "published">): Explainer => ({ id, file: `/media/guides/${id}.mp4`, poster: `/media/guides/${id}.webp`, published, ...about });
 
 export const START = made("start", {

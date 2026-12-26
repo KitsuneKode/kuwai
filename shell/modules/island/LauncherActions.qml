@@ -15,6 +15,8 @@ QtObject {
         { name: "Activity", sub: "Apps and servers, what each one uses", also: "task manager processes monitor running", glyph: "\u{f0ee0}", run: () => Qt.callLater(() => Island.openSystem("activity")), keep: true },
         { name: "Why is my computer slow?", sub: "The likeliest cause, and what helps", also: "lag laggy hot heat fan freeze hang performance speed", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.openSystem("detail:slow")), keep: true },
         { name: "Keyboard shortcuts", was: "Keyboard Shortcuts", sub: "Every Hyprland and kuwai shortcut", glyph: "\u{f030c}", run: () => Qt.callLater(() => Island.open("keys", Island.screen, "key")), keep: true },
+        { name: "Screen reader", sub: "Turn Orca on or off · Super+F5", also: "accessibility orca speech voiceover narrator read aloud blind", run: () => Apps.run([Paths.bin + "/kuwai-reader", "toggle", "--notify"]) },
+        { name: "Magnifier", sub: "Twice the size around the pointer, or back", also: "accessibility zoom enlarge low vision", run: () => ScreenReader.magnifyToggle() },
         { name: "Calendar", sub: "This month", glyph: "\u{f00ed}", run: () => Qt.callLater(() => Island.open("calendar", Island.screen, "key")), keep: true },
         { name: "Timers", sub: "Running timers · or type 10 min tea", also: "countdown stopwatch", glyph: "\u{f13ab}", run: () => Qt.callLater(() => Island.openCalendar("timers")), keep: true },
         { name: "Alarms", sub: "Set and turn off alarms · or type alarm 7am", also: "wake up", glyph: "\u{f0020}", run: () => Qt.callLater(() => Island.openCalendar("alarms")), keep: true },

@@ -56,7 +56,7 @@ Item {
         anchors.fill: parent
         radius: Theme.r4
         visible: media.plate > 0.005
-        color: Qt.alpha(Theme.glassBlack, media.plate)
+        color: Theme.plate(media.plate)
     }
     Rectangle {
         anchors.fill: parent

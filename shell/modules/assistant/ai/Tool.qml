@@ -70,7 +70,7 @@ Item {
         Item {
             id: row
             width: parent.width
-            height: 28
+            height: Theme.sp(20) + 8
 
             Rectangle {
                 anchors.fill: parent
@@ -86,13 +86,13 @@ Item {
                 spacing: 8
 
                 Item {
-                    width: 16; height: 16
+                    width: Theme.sp(16); height: Theme.sp(16)
                     anchors.verticalCenter: parent.verticalCenter
                     Icon {
                         anchors.centerIn: parent
                         name: root.running && !root.pending ? "circle-notch" : root.icon
                         style: root.running && !root.pending ? "bold" : "duotone"
-                        size: 14
+                        size: Theme.sp(Theme.tBody)
                         color: root.status === "failed" ? Theme.red : root.running ? Theme.accent : Theme.textTertiary
                         RotationAnimation on rotation {
                             running: root.visible && root.running && !root.pending && !Theme.reduceMotion
@@ -136,8 +136,8 @@ Item {
                 Rectangle {
                     visible: root.exitCode > 0
                     width: exitLabel.implicitWidth + 12
-                    height: 18
-                    radius: 9
+                    height: Theme.sp(18)
+                    radius: height / 2
                     color: Theme.tint(Theme.red, 0.16)
                     anchors.verticalCenter: parent.verticalCenter
                     Label {
@@ -178,7 +178,7 @@ Item {
                     opacity: area.containsMouse || root.expanded ? 1 : 0
                     name: "caret-right"
                     style: "bold"
-                    size: 11
+                    size: Theme.sp(Theme.tCaption)
                     color: Theme.textTertiary
                     rotation: root.expanded ? 90 : 0
                     anchors.verticalCenter: parent.verticalCenter
@@ -237,7 +237,7 @@ Item {
                 id: body
                 width: parent.width
                 implicitHeight: bodyCol.implicitHeight + 20
-                radius: 10
+                radius: Theme.r1
                 color: Theme.well(0.28)
 
                 Column {
@@ -255,7 +255,7 @@ Item {
                         text: root.bodyText
                         color: Theme.textSecondary
                         font.family: Theme.fontMono
-                        font.pixelSize: 12
+                        font.pixelSize: Theme.sp(Theme.tFootnote)
                         wrapMode: Text.WrapAnywhere
                         maximumLineCount: root.showAll ? 100000 : 8
                         elide: Text.ElideRight

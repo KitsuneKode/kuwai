@@ -5,6 +5,38 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### kuwai can be used without seeing it, and without a mouse
+- kuwai now speaks to the screen reader Orca. Search results, notifications, the assistant's
+  answers, errors and progress are read out, once each. We tried 13 everyday tasks with Orca
+  and the keyboard only, from starting an app to unlocking the screen.
+- `Super+F5` turns the screen reader on or off, also on the lock screen. So do **Settings →
+  Accessibility**, the launcher and `kuwai reader on`. When Orca is missing, kuwai says what
+  to install.
+- The magnifier has a place in **Settings → Accessibility** and in the launcher.
+- **Increase contrast** is much stronger: brighter text, clear edges round every control, a
+  thicker ring where the keyboard is, and no see-through glass.
+- The lock screen, the login screen and the password prompt say that they are checking and
+  what went wrong. What you type is never spoken.
+- Escape from a message you are reading goes back to your notifications. It used to close
+  everything.
+- **Reduce motion** and **Reduce transparency** reach the last places that ignored them.
+- How it was tested, and what doesn't work yet: [Accessibility](docs/design/ACCESSIBILITY.md).
+
+### Quicker and calmer
+- A panel opened with a key can be read about a third sooner. Its content grows with the
+  island. It used to come after it.
+- The question before **Sleep** says when an agent is working and would be interrupted.
+- Sliders answer the press. They used to wait for the release.
+- A row or card you are swiping goes back if the drag is interrupted, and Escape lets go of it.
+- Every menu looks and moves the same. A check marks the choice in force.
+- The Settings search understands more everyday words ("wifi", "shut down", "clear
+  history") and opens things that live outside Settings.
+- "Answer" and "Allow" on a notification are never red, and only one button is filled.
+- The sound button in Controls opens the list of outputs. It used to switch to the next one.
+- The assistant's buttons grow with **Text size**.
+
 ## 0.5.0 — 2026-12-26
 
 ### One lock screen, one login, one screensaver
@@ -131,6 +163,12 @@ is listed here.
 - `Esc` lets go of a panel you are holding, and it goes back.
 
 ### Fixed
+- A default install on a fresh Arch stopped at a package Arch doesn't have. It now leaves
+  out what your repositories don't offer and says so. Bluetooth works right after an install,
+  and the installer asks its questions again.
+- With the desktop starting behind your lock screen: when kuwai can't load, the login screen
+  comes up directly. Before, a spare lock screen took your password first, and the session it
+  opened ended a few seconds later.
 - Firmware updates show up by themselves. kuwai read a list that nothing on
   Arch ever downloads, so the row stayed empty for most people.
 - A window you drag or resize stays under the pointer. It used to trail behind it.

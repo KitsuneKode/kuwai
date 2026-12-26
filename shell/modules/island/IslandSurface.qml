@@ -293,7 +293,9 @@ Item {
             Accessible.onPressAction: Island.closeNotchMenu()
         }
         Accessible.role: Accessible.Grouping
-        Accessible.name: "Island"
+        Accessible.name: win.panelHere ? "" : "Island"
+        Component.onCompleted: Announce.attach(frame)
+        Component.onDestruction: Announce.detach(frame)
         PullHandler { pull: win.drag; enabled: win.cardHere || holding }
         PullCatch { z: 900; pull: win.drag }
         MouseArea {
