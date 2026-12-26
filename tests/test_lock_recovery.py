@@ -176,6 +176,35 @@ def test_a_shell_that_cannot_load_gives_the_first_lock_up_at_once(tmp_path):
     assert not trace.exists()
 
 
+def test_a_notification_nobody_answers_never_holds_up_the_rescue(tmp_path):
+    repo, _, _, _, env = setup_recover_fixture(tmp_path)
+    shutil.copy2(ROOT / "bin/kuwai-shell", repo / "bin/kuwai-shell")
+    shutil.copytree(ROOT / "lib", repo / "lib", dirs_exist_ok=True)
+    (repo / "shell").mkdir()
+    shutil.copy2(ROOT / "shell/qml-cache.sh", repo / "shell/qml-cache.sh")
+    order = tmp_path / "order"
+    make_stub(repo / "bin/kuwai-rescue", f"echo rescue >>{order}")
+    for name in ("systemctl", "busctl", "notify-send", "qs", "waybar", "hyprctl", "pkill", "systemd-run"):
+        make_stub(tmp_path / "tools" / name, "exit 1")
+    make_stub(tmp_path / "tools/gdbus", "exec sleep 8")
+    make_stub(tmp_path / "tools/setsid", f"echo watch >>{order}")
+    p = subprocess.Popen([str(repo / "bin/kuwai-shell"), "--broken"], env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.monotonic() + 5
+        while time.monotonic() < end and not (order.exists() and len(order.read_text().split()) == 2):
+            time.sleep(0.05)
+        assert sorted(order.read_text().split()) == ["rescue", "watch"]
+    finally:
+        os.killpg(p.pid, 9)
+        p.wait()
+
+
+def test_the_screen_still_locks_when_idle_without_a_config_of_your_own():
+    body = (ROOT / "bin/kuwai-shell").read_text().split("spare_idle() {", 1)[1].split("\n}", 1)[0]
+    assert 'hypridle -c "$KUWAI/hypr/hypridle.conf"' in body and (ROOT / "hypr/hypridle.conf").is_file()
+
+
 def test_greeter_keys_writes_output_name_for_internal_and_external(tmp_path):
     tools = tmp_path / "tools"
     tools.mkdir()

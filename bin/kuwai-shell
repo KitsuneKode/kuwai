@@ -54,11 +54,19 @@ failed_to_load() { [ -n "$1" ] && strings "$1" 2>/dev/null | grep -q 'Failed to 
 
 notify_critical() {
     local title=$1 body=$2
-    gdbus call --session --dest org.freedesktop.Notifications \
+    timeout 10 gdbus call --session --dest org.freedesktop.Notifications \
         --object-path /org/freedesktop/Notifications \
         --method org.freedesktop.Notifications.Notify \
         'Shell' 0 'dialog-error' "$title" "$body" '[]' '{"urgency": <byte 2>}' 15000 \
-        >/dev/null 2>&1 || true
+        >/dev/null 2>&1 </dev/null &
+}
+
+spare_idle() {
+    if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hypridle.conf" ] || ! inside_unit; then
+        systemctl --user start hypridle.service 2>/dev/null
+    elif command -v hypridle >/dev/null; then
+        hypridle -c "$KUWAI/hypr/hypridle.conf" >/dev/null 2>&1 </dev/null &
+    fi
 }
 
 WATCH='
@@ -90,7 +98,7 @@ fall_back() {
     echo "kuwai-shell: the shell didn't load: $why" >&2
     local bar="Waybar is up meanwhile; "
     waybar_start || bar=""
-    systemctl --user start hypridle.service 2>/dev/null
+    spare_idle
     if [ "$KUWAI" = "$(readlink -f "${XDG_DATA_HOME:-$HOME/.local/share}/kuwai")" ]; then
         notify_critical "The island stopped working" "Your windows are fine. Super + Ctrl + Alt + Backspace starts it again."
     else
