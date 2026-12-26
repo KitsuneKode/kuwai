@@ -26,6 +26,8 @@ describe("12 distinct reactions", () => {
             expect(ps.flatMap(p => p.points.flat()).every(Number.isFinite)).toBe(true);
             const signPolys = ps.slice(-5).filter(p => p.points.length > 0);
             expect(signPolys.length, r.id).toBeGreaterThan(0);
+            const vis = S.fan(f, 8).concat(ps).flatMap(p => p.points).filter(p => p[1] > 0);
+            expect(vis.every(p => Math.abs(p[0]) <= S.SPAN / 2 - 1 && p[1] <= S.TALL - 0.5), r.id + " fits inside SPAN x TALL").toBe(true);
             const sig = JSON.stringify([mood.tone, mood.eyeMode, mood.sign, f.tilt, f.earL, f.mouth, f.fan]);
             signatures.add(sig);
         }
