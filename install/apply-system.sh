@@ -117,7 +117,7 @@ undo() {
     [ $DRY = 0 ] || dry=(--dry-run)
     for c in $(awk -F'\t' '$1 == "ran" { print $2 }' "$RECEIPT" | tac); do
         case $c in
-            greeter) live "$REPO/greeter/install" --undo "${trust[@]}" || rc=1 ;;
+            greeter) [ -d "$ROOT/var/lib/kuwai-greeter" ] || continue; live "$REPO/greeter/install" --undo "${trust[@]}" || rc=1 ;;
             wake) live "$REPO/system/install" --undo "${trust[@]}" || rc=1 ;;
             session)
                 if [ $DRY = 1 ]; then act "$REPO/system/session" --undo "${trust[@]}"
@@ -133,7 +133,7 @@ undo() {
     done <"$RECEIPT"
     restore_files || rc=1
     local pkgs
-    pkgs=$(awk -F'\t' '$1 == "pkg" { printf "%s ", $2 }' "$RECEIPT")
+    pkgs=$(awk -F'\t' 'NR == FNR { here[$1] = 1; next } $1 == "pkg" && $2 in here { printf "%s ", $2 }' <(pkg_installed) "$RECEIPT")
     [ -z "$pkgs" ] || say "  packages the installer added stay installed; to remove them: sudo pacman -Rns $pkgs"
     if [ $rc = 0 ] && [ $DRY = 0 ]; then
         rm -rf -- "$RECEIPT_DIR" "$PROGRESS" "$QUEUE" "$KUWAI_KEEP/summary"

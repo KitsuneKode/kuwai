@@ -43,16 +43,37 @@ while IFS= read -r line; do
     summary_add skipped "package $line"
 done <"$dropped"
 
+live_run() { [ -z "$KUWAI_TARGET" ] && [ "$KUWAI_DRY" = 0 ]; }
+if live_run; then
+    "$KUWAI_PACMAN" -Sy || die "couldn't fetch Arch's package lists, so no package was installed. Check the network, then: kuwai-installer --resume"
+    offered=$("$KUWAI_PACMAN" -Ssq 2>/dev/null || true)
+    if [ -n "$offered" ]; then
+        needed=$(pkg_file_names "$REPO/packages/core.txt"; pkg_file_names "$REPO/packages/fonts.txt")
+        there=(); lost=()
+        for p in "${kept[@]}"; do
+            if grep -qx -- "$p" <<<"$offered"; then there+=("$p")
+            elif grep -qx -- "$p" <<<"$installed"; then :
+            elif grep -qx -- "$p" <<<"$needed"; then lost+=("$p")
+            else
+                warn "$p isn't in your repositories, so it's left out"
+                summary_add skipped "package $p: not in your repositories"
+            fi
+        done
+        [ ${#lost[@]} = 0 ] || die "your repositories don't have ${lost[*]}, which kuwai needs; nothing was installed"
+        kept=("${there[@]}")
+    fi
+fi
+
 new=()
 for p in "${kept[@]}"; do grep -qx -- "$p" <<<"$installed" || new+=("$p"); done
 ok "${#kept[@]} packages wanted, ${#new[@]} not installed yet"
 [ ${#new[@]} = 0 ] || say "  new: ${new[*]}"
 flags=(-Syu --needed)
 [ "$KUWAI_YES" = 0 ] || flags+=(--noconfirm)
-if [ -n "$KUWAI_TARGET" ] || [ "$KUWAI_DRY" = 1 ]; then
+if ! live_run; then
     live "$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}"
     exit 0
 fi
-"$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}" || die "pacman didn't finish the transaction, so nothing after it ran (kuwai-installer --resume tries again)"
 for p in "${new[@]}"; do record_pkg "$p"; done
+"$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}" || die "pacman didn't finish the transaction, so nothing after it ran (kuwai-installer --resume tries again)"
 summary_add installed "${#new[@]} packages (profile $KUWAI_PROFILE)"

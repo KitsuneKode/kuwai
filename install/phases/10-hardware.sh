@@ -36,8 +36,8 @@ tune() {
     [ "$KUWAI_DRY" = 0 ] || args+=(--dry-run)
     [ "$KUWAI_TRUST" = 0 ] || args+=(--trust-clone)
     [ -z "$list" ] || { args+=(--skip "$list"); ok "left out on this machine: $list"; }
-    "$REPO/system/tune/install" "${args[@]}" 2>&1 | sed 's/^/  /'
     record_ran tune
+    "$REPO/system/tune/install" "${args[@]}" 2>&1 | sed 's/^/  /'
     summary_add installed "system settings (tune)${list:+, without $list}"
 }
 

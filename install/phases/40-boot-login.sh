@@ -42,8 +42,8 @@ plymouth() {
     local args=(--no-initramfs "${trust[@]}")
     [ -z "$KUWAI_TARGET" ] || args+=(--root "$KUWAI_TARGET")
     [ "$KUWAI_DRY" = 0 ] || args+=(--dry-run)
-    "$REPO/system/plymouth/install" "${args[@]}" 2>&1 | sed 's/^/  /'
     record_ran plymouth
+    "$REPO/system/plymouth/install" "${args[@]}" 2>&1 | sed 's/^/  /'
     summary_add installed "boot splash"
 }
 
@@ -51,16 +51,16 @@ greeter() {
     step "Login screen"
     if [ "${KUWAI_NO_GREETER:-0}" = 1 ]; then ok "skipped (--no-greeter)"; summary_add skipped "login screen (--no-greeter)"; return 0; fi
     if ! as_root_live; then live "$REPO/greeter/install" --yes "${trust[@]}"; return 0; fi
-    "$REPO/greeter/install" --yes "${trust[@]}" 2>&1 | sed 's/^/  /'
     record_ran greeter
+    "$REPO/greeter/install" --yes "${trust[@]}" 2>&1 | sed 's/^/  /'
     summary_add installed "login screen (greetd)"
 }
 
 wake() {
     step "Alarms that wake the machine"
     if ! as_root_live; then live "$REPO/system/install" "${trust[@]}"; return 0; fi
-    "$REPO/system/install" "${trust[@]}" 2>&1 | sed 's/^/  /'
     record_ran wake
+    "$REPO/system/install" "${trust[@]}" 2>&1 | sed 's/^/  /'
     summary_add installed "wake alarms"
 }
 
@@ -68,8 +68,8 @@ session() {
     step "kuwai on the login screen"
     if [ "$KUWAI_DRY" = 1 ]; then act "$REPO/system/session" "${trust[@]}"; return 0; fi
     if [ -n "$KUWAI_TARGET" ] && [ "$(id -u)" = 0 ]; then live "$REPO/system/session" "${trust[@]}"; return 0; fi
-    KUWAI_SYSROOT=$KUWAI_TARGET "$REPO/system/session" "${trust[@]}" 2>&1 | sed 's/^/  /'
     record_ran session
+    KUWAI_SYSROOT=$KUWAI_TARGET "$REPO/system/session" "${trust[@]}" 2>&1 | sed 's/^/  /'
     summary_add installed "kuwai session entry"
 }
 
