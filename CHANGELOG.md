@@ -25,7 +25,7 @@ is listed here.
 - How it was tested, and what doesn't work yet: [Accessibility](docs/design/ACCESSIBILITY.md).
 
 ### Quicker and calmer
-- A panel opened with a key can be read about twice as soon. Its content grows with the
+- A panel opened with a key can be read about a third sooner. Its content grows with the
   island. It used to come after it.
 - Confirming **Sleep**, **Restart** or **Shut Down** while an agent or an update is working
   does it. The button did nothing before, and the question didn't say why it asked.

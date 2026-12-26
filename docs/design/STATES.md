@@ -47,7 +47,7 @@ blind replace (`size:` also means icon size).
 
 - **Open:** shape springs (surfaceIn, ~3% overshoot when growing); content
   fades/unblurs in 160 ms late, once the shape is mostly there. From a key it
-  is there from the first frame and grows with the shape.
+  fades in at once and grows with the shape.
 - **Close:** content out first (90 ms), shape follows 110 ms later,
   critically damped. Closing is faster than opening.
 - **Keyboard-driven and repeated actions:** no entrance animation.

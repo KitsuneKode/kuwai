@@ -158,9 +158,9 @@ critically damped (tabs, things that must land exactly), `springSlow` 0.24s
 bounce 0.12 (large surfaces, morphs). Exits are tweens one tier quicker.
 
 **A key never waits.** A panel opened or closed by a key uses `surfaceKeyIn`
-and `surfaceKeyOut`, without overshoot. Its content is there from the first
-frame, scaled to the island's width while the shape grows, so it can be read
-before the shape has settled. An empty box that fills later is a fault.
+and `surfaceKeyOut`, without overshoot. Its content fades in at once,
+scaled to the island's width while the shape grows, so it can be read before
+the shape has settled. An empty box that fills later is a fault.
 
 **Press is the answer.** A slider moves and applies on the press, then follows
 the pointer. A drag that loses its pointer (a grab taken, the screen locked, Esc)
