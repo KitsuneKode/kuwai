@@ -189,7 +189,7 @@ FocusScope {
     // ── Sidebar ──────────────────────────────────────────────────────────
     Rectangle {
         id: side
-        width: Math.min(Theme.sp(232), Math.round(settings.width * 0.38))
+        width: Math.min(Theme.sp(240), Math.round(settings.width * 0.38))
         height: parent.height
         color: Theme.wash(0)
         // The search sits where the title was (System Settings): the panel
