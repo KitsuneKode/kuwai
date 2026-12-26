@@ -14,6 +14,8 @@ Item {
     property real level: 0
     property bool locked: false
     property color ink: "white"
+    readonly property date now: stand.now
+    readonly property Item digits: stand.digits
     readonly property bool aside: stand.aside
     readonly property int lineSize: Theme.tLockLine
 
@@ -88,7 +90,7 @@ Item {
             visible: !!nextEvent.event && !face.dark
             anchors.horizontalCenter: face.aside ? undefined : parent.horizontalCenter
             opacity: face.dim
-            now: stand.now.getTime()
+            now: face.now.getTime()
             locked: face.locked
             size: face.lineSize; color: face.soft; maxWidth: face.lineWidth
         }
