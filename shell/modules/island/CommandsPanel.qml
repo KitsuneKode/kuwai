@@ -48,6 +48,13 @@ FocusScope {
             selectByMouse: true
             onTextChanged: cmds.query = text
             Accessible.name: "Search voice commands"
+            Spoken {
+                id: choice
+                live: field.activeFocus
+                typed: field.text
+                readonly property var row: cmds.rows[cmds.current] || null
+                text: row && !row.header ? [row.say, row.does].filter(Boolean).join(", ") : cmds.query ? "No results" : ""
+            }
             Keys.onPressed: event => {
                 Island.noteKey();
                 if (event.key === Qt.Key_Down) cmds.move(1);

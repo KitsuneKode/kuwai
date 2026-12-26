@@ -15,6 +15,7 @@ KEYS = {"Down": 0xFF54, "Escape": 0xFF1B, "Menu": 0xFF67, "Tab": 0xFF09, "Return
 Atspi.init()
 desktop = Atspi.get_desktop(0)
 heard = []
+since = 0
 
 
 def note(event):
@@ -27,7 +28,7 @@ def note(event):
 
 
 listener = Atspi.EventListener.new(note)
-for kind in ("object:property-change:accessible-description", "object:announcement", "object:state-changed:focused"):
+for kind in ("object:announcement", "object:state-changed:focused"):
     listener.register(kind)
 
 
@@ -87,11 +88,15 @@ def press(node, action="Press"):
 
 
 def key(name):
+    global since
+    since = len(heard)
     Atspi.generate_keyboard_event(KEYS[name], None, Atspi.KeySynthType.SYM)
     pump(0.25)
 
 
 def hold_return(seconds):
+    global since
+    since = len(heard)
     Atspi.generate_keyboard_event(36, None, Atspi.KeySynthType.PRESS)
     pump(seconds)
     Atspi.generate_keyboard_event(36, None, Atspi.KeySynthType.RELEASE)
@@ -99,6 +104,8 @@ def hold_return(seconds):
 
 
 def type_into(field, text):
+    global since
+    since = len(heard)
     try:
         Atspi.EditableText.set_text_contents(field, text)
     except (GLib.Error, TypeError, NotImplementedError):
@@ -107,9 +114,18 @@ def type_into(field, text):
     pump(0.4)
 
 
-def described(field, check, what):
-    wait(what + f" (field says {field.get_description()!r})", lambda: check(field.get_description()))
-    return field.get_description()
+def said():
+    return [h[2] for h in heard[since:] if h[0] == "object:announcement"]
+
+
+def described(check, what):
+    """What the screen reader is told about the chosen row after the last key: announced, once."""
+    try:
+        wait(what, lambda: any(check(words) for words in said()))
+    except AssertionError as fault:
+        on = focused()
+        raise AssertionError(f"{fault}; told {said()}, the keyboard is on {on and on.get_name()!r}") from None
+    return next(words for words in said() if check(words))
 
 
 def told(text):
@@ -124,21 +140,20 @@ app = subprocess.Popen(["qs", "-p", "/app/shell/launcher-access.qml"])
 try:
     field = find(FIELD, "text", tries=500)
     field_has_focus()
-    first = described(field, lambda d: d.startswith("Browse commands, Type > for actions and settings, 1 of "), "opening never described the first row")
+    first = described(lambda d: d.startswith("Browse commands, Type > for actions and settings, 1 of "), "opening never described the first row")
     print("OPEN", first)
     key("Down")
-    second = described(field, lambda d: not d.startswith("Browse commands") and " of " in d, "Down never moved what the field describes")
-    assert any(h[0].endswith("accessible-description") and h[1] == FIELD for h in heard), f"no description event; heard {heard}"
+    second = described(lambda d: not d.startswith("Browse commands") and " of " in d, "Down never moved what the field describes")
     print("DOWN", second)
 
     type_into(field, "Alpha")
-    print("TYPED", described(field, lambda d: d.startswith("Alpha Notes, Text editor, 1 of "), "typing never described the top hit"))
+    print("TYPED", described(lambda d: d.startswith("Alpha Notes, Text editor, 1 of "), "typing never described the top hit"))
 
     type_into(field, "! nothing")
-    print("EMPTY", described(field, lambda d: d == "Nothing running matches “nothing”", "an empty list was never spoken"))
+    print("EMPTY", described(lambda d: d == "Nothing running matches “nothing”", "an empty list was never spoken"))
 
     type_into(field, "! staged")
-    described(field, lambda d: d.startswith("Staged server · shop, ") and "port 3000, this computer" in d, "the first row was never described")
+    described(lambda d: d.startswith("Staged server · shop, ") and "port 3000, this computer" in d, "the first row was never described")
     key("Return")
     stop = wait("Enter never opened the row onto Stop", lambda: (lambda n: n if n and n.get_name() == "Hold to stop Staged server · shop" else None)(focused()))
     print("ENTER opened it, on", repr(stop.get_name()))
@@ -155,29 +170,30 @@ try:
     key("Return")
     wait("the row never opened again", lambda: focused() and focused().get_name() == "Hold to stop Staged server · shop")
     key("Return")
-    assert "Stopping" not in Atspi.Accessible.get_description(field), "a tap on Hold to stop must not stop it"
+    assert not any("Stopping" in words for words in said()), "a tap on Hold to stop must not stop it"
     hold_return(1.2)
-    described(field, lambda d: "Stopping" in d, "holding Enter on it never stopped it")
+    described(lambda d: "Stopping" in d, "holding Enter on it never stopped it")
+    field_has_focus()
     print("STOP took a hold")
 
     key("Down")
-    described(field, lambda d: d.startswith("Staged editor, "), "Down never reached the editor")
+    described(lambda d: d.startswith("Staged editor, "), "Down never reached the editor")
     key("Return")
     wait("the editor never opened", lambda: focused() and focused().get_name() == "Stop Staged editor")
     key("Return")
     wait("stopping an app with a window never asked first", lambda: has(find("Cancel", "button"), "FOCUSED"))
     key("Return")
     wait(f"cancelling left the keyboard on {focused() and focused().get_name()!r}", lambda: has(find(FIELD, "text"), "FOCUSED"))
-    described(field, lambda d: d.startswith("Staged editor, ") and "Stopping" not in d, "Cancel must not stop it")
+    described(lambda d: d.startswith("Staged editor, ") and "Stopping" not in d, "Cancel must not stop it")
     print("CANCEL returned to the field and stopped nothing")
 
     key("Down")
-    described(field, lambda d: d.startswith("Staged daemon, Belongs to the administrator"), "a locked row never says why")
+    described(lambda d: d.startswith("Staged daemon, Belongs to the administrator"), "a locked row never says why")
     assert not [n for n in walk(desktop) if n.get_name() == "Stop Staged daemon"], "a locked row must not offer Stop"
     print("LOCKED says why")
 
     type_into(field, "Alpha")
-    described(field, lambda d: d.startswith("Alpha Notes, "), "the search never came back")
+    described(lambda d: d.startswith("Alpha Notes, "), "the search never came back")
     key("Menu")
     wait("the Menu key never moved the keyboard into the menu", lambda: not has(find(FIELD, "text"), "FOCUSED"))
     def current_item():

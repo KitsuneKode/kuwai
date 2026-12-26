@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../../services/announce.mjs" as Said
 
 Rectangle {
     id: root
@@ -13,6 +14,8 @@ Rectangle {
     property Item hoverRow: null
 
     implicitHeight: col.implicitHeight + 24
+    readonly property string asks: visible ? Said.sentence([root.request.summary, ...root.options.map((o, i) => (i + 1) + ", " + o)]) : ""
+    onAsksChanged: if (asks) Announce.say(asks, { key: "asks", wait: Theme.settleMs })
     radius: Theme.r2
     color: Theme.wash(1)
     border.width: 1

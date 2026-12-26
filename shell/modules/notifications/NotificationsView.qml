@@ -12,6 +12,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/notifGroups.mjs" as Groups
+import "../../services/announce.mjs" as Said
 
 Item {
     id: view
@@ -77,6 +78,8 @@ Item {
     property bool keyboard: false
     readonly property alias list: list                   // the last move came from keys
     readonly property int selectedIndex: visibleItems.indexOf(selected)
+    readonly property string spoken: !selected ? (visibleItems.length ? Said.results(resultCount, "notification") : emptyTitle.text + ". " + emptyBody.text)
+        : [selected.app || "Notification", Notifs.titleForDisplay(selected), Notifs.readable(Notifs.bodyForDisplay(selected, false)), Notifs.isRead(selected) ? "" : "new", (selectedIndex + 1) + " of " + visibleItems.length].filter(Boolean).join(", ")
     property var shownBefore: []
     onVisibleItemsChanged: {
         if (selected && visibleItems.indexOf(selected) < 0)

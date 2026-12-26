@@ -3,6 +3,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/announce.mjs" as Said
 
 FocusScope {
     id: card
@@ -21,13 +22,22 @@ FocusScope {
         review.contentY = 0;
         furthest = review.height;
         ready.restart();
+        tell();
     }
+    function tell() {
+        if (!prompt) return;
+        const asks = prompt.targets.map(t => Said.sentence([t.target, t.summary, t.confirmText || "Allow this control to change?"]));
+        [Said.sentence([heading.text, "From " + prompt.principal]), ...asks.slice(0, 5), asks.length > 5 ? "And " + (asks.length - 5) + " more" : "", hint.text]
+            .forEach((s, i) => Announce.say(s, { key: "approval-" + i, wait: Theme.settleMs + i }));
+    }
+    onKeyboardChanged: if (keyboard) Announce.say(hint.text, { key: "approval-keys" })
+    Component.onCompleted: tell()
     Timer { id: ready; interval: Theme.settleMs; running: true }
     onSeenChanged: if (seen) ready.restart()
     function scroll(by) { review.contentY = Math.max(0, Math.min(review.contentHeight - review.height, review.contentY + by)); }
     function respond(allow) {
         if (allow && !seen) { scroll(review.height - Theme.sp(Theme.s5)); return; }
-        if (prompt && (!allow || !ready.running)) card.answer(prompt.id, allow);
+        if (prompt && (!allow || !ready.running)) { Announce.say(allow ? "Allowed" : "Denied", { key: "approval-keys" }); card.answer(prompt.id, allow); }
     }
     Shortcut { sequences: ["Y", "Return", "Enter"]; enabled: card.keyboard; autoRepeat: false; onActivated: card.respond(true) }
     Shortcut { sequences: ["N", "Esc"]; enabled: card.keyboard; autoRepeat: false; onActivated: card.respond(false) }
@@ -97,6 +107,7 @@ FocusScope {
         ScrollFade { flickable: review }
         ScrollHint { flickable: review; inside: true }
         Label {
+            id: hint
             width: parent.width
             wrapMode: Text.Wrap
             size: Theme.tCaption

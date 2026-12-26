@@ -525,7 +525,7 @@ FocusScope {
     readonly property string spoken: Modes.spokenOf({ rows: results, current: current, dockSel: dockSel, tipSel: selectable ? -1 : tipSel, empty: emptyText })
     readonly property string emptyText: selectable === 0 && query.trim() !== "" && !calcMode && !procMode && !results.some(r => r.kind === "tips" && !!r.sub)
         ? emptyNote || "No results for “" + query.trim() + "”" : ""
-    function say(text) { if (showing && text) field.Accessible.announce(text); }
+    function say(text) { if (showing && text) Announce.say(text, { key: "launcher-note" }); }
     readonly property string emptyNote: {
         if (mode === "vault") return Saver.sessionAway ? "Logins hidden while away" : Notifs.sharing ? "Hidden while sharing your screen" : "No matching logins";
         if (pkgMode && pkgLoaded && pkgDone && !pkgHits.length && pkgQuery.trim().length >= 2) return "No package matches “" + pkgQuery.trim() + "”";
@@ -707,7 +707,7 @@ FocusScope {
             selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: launcher.mode === "vault" ? "Search Bitwarden logins" : "Search apps, windows, actions"
-            Accessible.description: launcher.running ? launcher.running.spoken : launcher.spoken
+            Spoken { id: choice; live: launcher.showing && field.activeFocus; text: launcher.running ? launcher.running.spoken : launcher.spoken; typed: field.text }
             onTextChanged: {
                 if (launcher.mode === "vault" && !text.startsWith("pw ") && text !== "pw") text = "";
                 if (text.startsWith("pw ") && Vault.blocked && text.length > 3) text = "pw ";

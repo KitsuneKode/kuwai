@@ -272,6 +272,9 @@ Item {
         }
         Keys.forwardTo: [win.panelKeys]
         readonly property alias sheet: panelSheet
+        readonly property string opened: win.panelHere ? win.shownPanel : ""
+        onOpenedChanged: if (opened) titleSoon.restart()
+        Timer { id: titleSoon; interval: Theme.stepMs; onTriggered: if (panelScope.opened && !(panelScope.keys.held && panelScope.keys.held.Accessible.name)) Announce.say(Island.titleOf(panelScope.opened), { key: "panel" }) }
         property PanelKeys keys: PanelKeys { scope: panelScope; surface: panelLoader.item; onSheetAsked: panelSheet.ask() }
         Connections {
             target: panelScope.Window.window

@@ -9,6 +9,7 @@ MoveChat 1.0 MoveChat.qml
 PlanCard 1.0 PlanCard.qml
 PromptInput 1.0 PromptInput.qml
 QuestionCard 1.0 QuestionCard.qml
+ReadAlong 1.0 ReadAlong.qml
 ReasoningBlock 1.0 ReasoningBlock.qml
 Suggestion 1.0 Suggestion.qml
 Tool 1.0 Tool.qml

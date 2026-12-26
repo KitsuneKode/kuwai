@@ -16,7 +16,7 @@ import qs.config
 import "../services/change.mjs" as Change
 import "../services/controlsRegistry.mjs" as ControlRegistry
 
-Item {
+FocusScope {
     id: s
 
     property real value: 0
@@ -27,7 +27,9 @@ Item {
     property string label
     property string glyph
     property string icon: ""
-    property string valueText: Math.round(norm(value) * 100) + "%"
+    property string name: label
+    readonly property int percent: Math.round(norm(value) * 100)
+    property string valueText: percent + "%"
     property color fillColor: Theme.wash(3)
     property bool dim: false                  // muted: the fill goes quiet
     property string agentRef: ""
@@ -59,7 +61,7 @@ Item {
     Component.onCompleted: {
         s._regId = ControlRegistry.registerControl(s, {
             role: "slider",
-            name: () => s.label || s.Accessible.name,
+            name: () => s.name,
             value: () => s.value,
             enabled: () => s.enabled,
             actions: ["set", "increase", "decrease"],
@@ -226,16 +228,26 @@ Item {
 
     // Keyboard and screen readers: ←→ (a fader: ↑↓) move it a twentieth, Shift a
     // fifth; Home/End to the ends. ↑↓ on a slider lying flat go to the next row.
-    activeFocusOnTab: s.enabled
-    Accessible.role: Accessible.Slider
-    Accessible.name: s.label + (s.valueText ? ", " + s.valueText : "")
-    Accessible.onIncreaseAction: s.nudge(1)
-    Accessible.onDecreaseAction: s.nudge(-1)
+    Item {
+        id: stop
+        property int value: s.percent
+        property int minimumValue: 0
+        property int maximumValue: 100
+        anchors.fill: parent
+        focus: true
+        activeFocusOnTab: s.enabled
+        Accessible.role: Accessible.Slider
+        Accessible.name: s.name
+        Accessible.onIncreaseAction: s.nudge(1)
+        Accessible.onDecreaseAction: s.nudge(-1)
+        Keys.forwardTo: [sliderKeys]
+        Spoken { id: spoken; live: stop.activeFocus; text: s.valueText === s.percent + "%" ? "" : s.valueText; wait: Theme.settleMs }
+        FocusRing { cornerRadius: track.radius }
+    }
     function nudge(dir, reason, source) {
         const span = s.to - s.from, step = Math.max(Math.abs(s.stepSize), Math.abs(span) / 20) * (span < 0 ? -1 : 1);
         return s.request(s.value + dir * step, reason || "program", source || "person");
     }
-    Keys.forwardTo: [sliderKeys]
     SliderKeys {
         id: sliderKeys
         readonly property real span: s.to - s.from
@@ -245,5 +257,4 @@ Item {
         onStepped: by => s.request(s.value + by, "key", "person")
         onEnded: last => s.request(last ? s.to : s.from, "key", "person")
     }
-    FocusRing { cornerRadius: track.radius }
 }

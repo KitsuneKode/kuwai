@@ -268,7 +268,7 @@ Rectangle {
     activeFocusOnTab: !seg.compact
     Accessible.role: Accessible.PageTabList
     Accessible.name: seg.rowLabel || (seg.options.find(o => o.id === seg.current) || {}).label || ""
-    Accessible.description: seg.rowLabel ? (seg.options.find(o => o.id === seg.current) || {}).label || "" : ""
+    Spoken { id: choice; live: seg.activeFocus && !!seg.rowLabel; text: (seg.options.find(o => o.id === seg.current) || {}).label || "" }
     property ListKeys keys: ListKeys {
         axis: "horizontal"
         activate: false

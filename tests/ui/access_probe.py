@@ -45,8 +45,8 @@ app = subprocess.Popen(["qs", "-p", "/app/shell/access.qml"])
 try:
     activate("Tray test")
     find("Tray activated")
-    activate("Brightness, 55%", "Increase")
-    assert abs(Atspi.Value.get_current_value(find("Brightness, 55%")) - 0.55) < 0.001
+    activate("Brightness", "Increase")
+    assert Atspi.Value.get_current_value(find("Brightness")) == 55
     activate("Smooth")
     assert not has(find("Smooth"), "SELECTED")
     assert has(find("Adaptive"), "SELECTED")

@@ -18,6 +18,7 @@ import qs.services
 import "settingsTarget.mjs" as Target
 import "../../services/rowKeys.mjs" as RowKeys
 import "../../services/keynav.mjs" as Nav
+import "../../services/announce.mjs" as Said
 
 FocusScope {
     id: settings
@@ -42,6 +43,7 @@ FocusScope {
     readonly property string query: search.text.trim()
     readonly property var results: query ? SettingsIndex.find(query, 14) : []
     property int pick: 0
+    function resultName(r) { return (r.row ? r.row.label + ", in " : "") + r.section.label; }
     property string target: ""            // the row the search points at
     property string targetGroup: ""       // and its group (Lock is in On power and On battery)
     property string targetKey: ""
@@ -194,7 +196,7 @@ FocusScope {
             name: "Search settings"
             onTextChanged: if (settings.searchText !== text) settings.searchText = text
             description: !settings.query ? "Type to find any setting"
-                : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
+                : [Said.results(settings.results.length), settings.results[settings.pick] ? settings.resultName(settings.results[settings.pick]) + ", " + (settings.pick + 1) + " of " + settings.results.length : ""].filter(Boolean).join(", ")
             onKeyPressed: event => {
                 if (!settings.query && event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier) event.accepted = settings.undo();
                 else if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
@@ -368,7 +370,7 @@ FocusScope {
                     }
                     MouseArea { id: resArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.show(res.index, true) }
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: (res.modelData.row ? res.modelData.row.label + ", in " : "") + res.modelData.section.label
+                    Accessible.name: settings.resultName(res.modelData)
                     Accessible.selected: res.on
                     Accessible.onPressAction: settings.show(res.index, true)
                 }
