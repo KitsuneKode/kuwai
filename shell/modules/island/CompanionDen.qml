@@ -25,7 +25,7 @@ Item {
         authShowing: Island.authShowing,
         actConfirm: !!ActConfirm.prompt
     })
-    property string place: Companion.staged ? Companion.staged.place || "" : ""
+    property string place: ""
     readonly property real mid: frame.x + frame.width / 2
     readonly property real edge: {
         let far = frame.x + frame.width;
@@ -42,7 +42,7 @@ Item {
 
     function windows() {
         const ws = win.monitor ? win.monitor.activeWorkspace : null;
-        if (!ws) return [];
+        if (!ws || !Hyprland.monitors.values.length) return null;
         const ox = win.modelData.x + (win.screenW - win.width) / 2, oy = win.modelData.y;
         return Hyprland.toplevels.values.filter(t => t.workspace === ws).map(t => {
             const o = t.lastIpcObject || {};
@@ -68,7 +68,12 @@ Item {
             else stage.active = true;
             return;
         }
-        if (stage.active) { stage.item.enter(Companion.cue); return; }
+        if (stage.active) {
+            stage.item.enter(Companion.cue);
+            if (Hyprland.monitors.values.length) Hyprland.refreshToplevels();
+            look.restart();
+            return;
+        }
         if (Hyprland.monitors.values.length) Hyprland.refreshToplevels();
         look.restart();
     }
@@ -76,7 +81,14 @@ Item {
         if (!called || (Companion.staged && Companion.staged.place)) return;
         if (busy) { Companion.refuse("busy"); return; }
         const at = seatNow();
-        if (!at || (stage.active && at !== place)) { Companion.refuse("no room"); return; }
+        if (!at || (stage.active && at !== place)) {
+            if (stage.active) {
+                stage.active = false;
+                Companion.activePlace = "";
+            }
+            Companion.refuse("no room");
+            return;
+        }
         if (stage.active) return;
         place = at;
         Companion.activePlace = place;
@@ -123,8 +135,23 @@ Item {
         function onGrownChanged() { if (stage.active && den.busy) { stage.active = false; Companion.activePlace = ""; } }
     }
     Connections {
-        target: stage.active ? Hyprland.toplevels : null
-        function onValuesChanged() { if (!Companion.staged) { Hyprland.refreshToplevels(); look.restart(); } }
+        target: stage.active && !Companion.staged ? Hyprland.toplevels : null
+        function onValuesChanged() { Hyprland.refreshToplevels(); look.restart(); }
+    }
+    Connections {
+        target: stage.active && !Companion.staged ? Hyprland : null
+        function onRawEvent(e) {
+            if (["openwindow", "closewindow", "movewindow", "movewindowv2", "changefloatingmode",
+                 "fullscreen", "pin", "workspace", "workspacev2", "activewindow", "activewindowv2",
+                 "togglegroup", "moveintogroup", "moveoutofgroup"].indexOf(e.name) >= 0) {
+                Hyprland.refreshToplevels();
+                look.restart();
+            }
+        }
+    }
+    Connections {
+        target: stage.active && !Companion.staged ? Hyprland.activeToplevel : null
+        function onLastIpcObjectChanged() { den.check(); }
     }
     Loader {
         id: stage

@@ -142,11 +142,19 @@ describe("event followers", () => {
         expect(s4.news).toEqual([{ kind: "agent_failed", key: "b" }]);
     });
 
-    test("volume: up, down, muted, unmuted, ignores tiny jitter and initial read", () => {
+    test("volume: up, down, muted, unmuted, fine 1% steps accumulate and ignore tiny jitter", () => {
         const v0 = M.followVolume(null, 0.5, false);
         expect(v0.news).toBeNull();
-        expect(M.followVolume(v0.state, 0.505, false).news).toBeNull();
-        const v1 = M.followVolume(v0.state, 0.72, false);
+        const jitter = M.followVolume(v0.state, 0.504, false);
+        expect(jitter.news).toBeNull();
+        expect(jitter.state.volume).toBe(0.5);
+        const fine = M.followVolume(jitter.state, 0.51, false);
+        expect(fine.news).toEqual({ kind: "volume_up", level: 0.51 });
+        const acc1 = M.followVolume(fine.state, 0.515, false);
+        expect(acc1.news).toBeNull();
+        const acc2 = M.followVolume(acc1.state, 0.52, false);
+        expect(acc2.news).toEqual({ kind: "volume_up", level: 0.52 });
+        const v1 = M.followVolume(acc2.state, 0.72, false);
         expect(v1.news).toEqual({ kind: "volume_up", level: 0.72 });
         const v2 = M.followVolume(v1.state, 0.4, false);
         expect(v2.news).toEqual({ kind: "volume_down", level: 0.4 });
@@ -156,6 +164,27 @@ describe("event followers", () => {
         expect(v4.news).toEqual({ kind: "volume_up", level: 0.4 });
         const v5 = M.followVolume(v4.state, 0, false);
         expect(v5.news).toEqual({ kind: "volume_muted", level: 0 });
+    });
+
+    test("idleTimeout stays safely ahead of AC and battery lock defaults", () => {
+        expect(M.idleTimeout(300, 180, false)).toBe(120);
+        expect(M.idleTimeout(300, 180, true)).toBe(108);
+        expect(M.idleTimeout(60, 60, true)).toBe(36);
+        expect(M.idleTimeout(0, 0, false)).toBe(120);
+    });
+
+    test("posed clamps non-finite and oversized timestamps cleanly", () => {
+        const inf = M.posed("agent_waiting", Infinity);
+        expect(inf.pose).toBe("agent_waiting");
+        expect(inf.clock).toBe(0);
+        const hugeWait = M.posed("agent_waiting", 1e9);
+        expect(hugeWait.still).toBe(true);
+        expect(hugeWait.clock).toBeLessThanOrEqual(M.MAX_POSE_S);
+        const hugeMile = M.posed("agent_milestone", 1e9);
+        expect(M.finished(hugeMile)).toBe(true);
+        expect(hugeMile.clock).toBeLessThanOrEqual(M.MAX_POSE_S);
+        const bad = M.posed("agent_done", NaN);
+        expect(bad.pose).toBe("agent_done");
     });
 
     test("battery: plugged in, low, and critical", () => {

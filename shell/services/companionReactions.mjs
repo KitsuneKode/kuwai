@@ -11,7 +11,8 @@ import { KEYS, MOODS, POSES, REACTION_POSES, SPAN, TALL, clamp } from "./compani
 /** @typedef {{ id: string, category: string, label: string, pose: string, hold: number, rank: number, act: string, impulse: number }} ReactionSpec */
 
 export const SILENT_DEFAULT = true;
-export const LONG_IDLE_S = 300;
+export const LONG_IDLE_S = 120;
+export const MAX_POSE_S = 6;
 export const SPRINGS = { drop: [1069, 57.5], quick: [3329, 115] };
 export const HIT_S = 0.46;
 export const FOLD_S = 1.02;
@@ -220,7 +221,8 @@ export function posed(reactionId, at, opts = {}) {
     come(b, cue, { side: opts.side || -1, toward: opts.toward || 0, still: opts.still });
     if (opts.still) { rest(b); return b; }
     if (opts.leaving) { rest(b); leave(b); }
-    for (let t = 0; t < at; t += 0.02) step(b, Math.min(0.02, at - t));
+    const untilT = typeof at === "number" && Number.isFinite(at) ? clamp(at, 0, MAX_POSE_S) : 0;
+    for (let t = 0; t < untilT; t += 0.02) step(b, Math.min(0.02, untilT - t));
     return b;
 }
 
@@ -450,7 +452,18 @@ export function followAgents(before, sessions, now) {
     return { state: { seen, activeCount }, news };
 }
 
-const VOL_STEP = 0.015;
+const VOL_STEP = 0.008;
+
+/**
+ * @param {number} acLockS
+ * @param {number} batLockS
+ * @param {boolean} onBattery
+ */
+export function idleTimeout(acLockS, batLockS, onBattery) {
+    const lock = Number(onBattery ? batLockS : acLockS) || 0;
+    if (lock > 0) return Math.max(30, Math.min(LONG_IDLE_S, Math.floor(lock * 0.6)));
+    return LONG_IDLE_S;
+}
 
 /**
  * @param {{ volume: number, muted: boolean } | null} before
@@ -470,7 +483,7 @@ export function followVolume(before, volume, muted) {
     const delta = v - before.volume;
     if (delta >= VOL_STEP) return { state, news: { kind: "volume_up", level: v } };
     if (delta <= -VOL_STEP) return { state, news: { kind: "volume_down", level: v } };
-    return { state, news: null };
+    return { state: before, news: null };
 }
 
 /**

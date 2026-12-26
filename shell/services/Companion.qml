@@ -20,6 +20,7 @@ Singleton {
     property var undo: null
     property string why: ""
     property var staged: null
+    property var queued: null
     property int activeStages: 0
     property int animatingStages: 0
     property int lingerTimers: 0
@@ -39,22 +40,41 @@ Singleton {
     })
     onBarredChanged: if (barred && !staged) drop()
     onOnChanged: {
-        agentSeen = null;
-        volSeen = null;
-        batSeen = null;
-        if (!on && !staged) drop();
+        queued = null;
+        if (on) {
+            seed();
+        } else {
+            agentSeen = null;
+            volSeen = null;
+            batSeen = null;
+            if (!staged) drop();
+        }
+    }
+    Component.onCompleted: if (on) seed()
+
+    function seed() {
+        agentSeen = M.followAgents(null, Agents.sessions, Date.now()).state;
+        batSeen = M.followBattery(null, Battery.info, "").state;
+        volSeen = sink && sink.audio && Number.isFinite(sink.audio.volume)
+            ? M.followVolume(null, sink.audio.volume, sink.audio.muted).state : null;
     }
 
     function show(next, where) {
         if (!M.takes(cue, next)) return false;
+        if (next.reaction !== "agent_done" && next.reaction !== "agent_milestone") queued = null;
         screen = where || Screens.focusedName;
         seq++;
         cue = next;
         if (next.hold > 0) { until.interval = next.hold; until.restart(); } else until.stop();
         return true;
     }
-    function drop() { until.stop(); cue = null; undo = null; }
-    function clearStage() { staged = null; drop(); }
+    function drop() { until.stop(); staged = null; queued = null; cue = null; undo = null; }
+    function clearStage() { drop(); }
+    function finishDone() {
+        const next = !staged && on && !barred ? queued : null;
+        drop();
+        if (next && (!agentSeen || agentSeen.activeCount === 0)) hear(next, "");
+    }
     function refuse(reason) {
         why = reason;
         if (undo) { memory = undo; save.restart(); }
@@ -115,7 +135,7 @@ Singleton {
         };
     }
 
-    Timer { id: until; onTriggered: root.drop() }
+    Timer { id: until; onTriggered: root.finishDone() }
 
     FileView {
         id: kept
@@ -132,8 +152,17 @@ Singleton {
         function onSessionsChanged() {
             const r = M.followAgents(root.agentSeen, Agents.sessions, Date.now());
             root.agentSeen = r.state;
-            for (const n of r.news) root.hear(n, "");
             if (root.cue && root.cue.reaction === "agent_waiting" && !root.staged && Agents.needN === 0) root.drop();
+            if (r.state.activeCount > 0 || r.news.some(n => n.kind === "agent_waiting" || n.kind === "agent_failed")) root.queued = null;
+            let quiet = false;
+            for (const n of r.news) {
+                if (n.kind === "all_quiet") quiet = true;
+                else root.hear(n, "");
+            }
+            if (quiet) {
+                if (!root.cue) root.hear({ kind: "all_quiet" }, "");
+                else root.queued = { kind: "all_quiet" };
+            }
             if (!r.news.length) root.maybeLateNight();
         }
     }
@@ -164,7 +193,16 @@ Singleton {
     readonly property var sink: root.on ? PwState.defaultSink : null
     PwObjectTracker { objects: root.on && root.sink ? [root.sink] : [] }
     property var volSeen: null
-    onSinkChanged: volSeen = null
+    onSinkChanged: volSeen = root.on && sink && sink.audio && Number.isFinite(sink.audio.volume)
+        ? M.followVolume(null, sink.audio.volume, sink.audio.muted).state : null
+    Connections {
+        target: root.on && root.sink ? root.sink : null
+        function onReadyChanged() {
+            if (!root.volSeen && root.sink && root.sink.ready && root.sink.audio && Number.isFinite(root.sink.audio.volume)) {
+                root.volSeen = M.followVolume(null, root.sink.audio.volume, root.sink.audio.muted).state;
+            }
+        }
+    }
     function checkVolume() {
         if (!root.on || !sink || !sink.audio) return;
         const r = M.followVolume(volSeen, sink.audio.volume, sink.audio.muted);
@@ -195,7 +233,7 @@ Singleton {
     IdleMonitor {
         id: longIdle
         enabled: root.on && !root.barred
-        timeout: M.LONG_IDLE_S
+        timeout: M.idleTimeout(Settings.idleLockAc, Settings.idleLockBattery, Battery.info.kind === "battery")
         respectInhibitors: true
         onIsIdleChanged: {
             if (!root.on) return;

@@ -39,6 +39,30 @@ Item {
         Companion.lingerTimers = Math.max(0, Companion.lingerTimers + (now ? 1 : -1));
     }
     onAnimatingNowChanged: syncAnim()
+    onStillChanged: {
+        if (!still) return;
+        moving = false;
+        if (!body.out) {
+            fade.stop();
+            linger.stop();
+            M.rest(body);
+            publish();
+            home();
+            return;
+        }
+        const finishing = body.act === "finish";
+        if (finishing && Companion.cue && Companion.cue.reaction === "agent_milestone") {
+            M.come(body, Companion.cue, { side: -1, toward: 0, still: true });
+            M.rest(body);
+            publish();
+            opacity = 1;
+            linger.restart();
+            return;
+        }
+        M.rest(body);
+        publish();
+        opacity = 1;
+    }
     Component.onCompleted: {
         Companion.activeStages++;
         syncAnim();
@@ -107,7 +131,7 @@ Item {
         wasV = v;
         M.step(body, dt, push);
         if (body.still || !M.poised(body)) publish();
-        if (M.finished(body)) Companion.drop();
+        if (M.finished(body)) Companion.finishDone();
         if (M.gone(body)) { moving = false; home(); return; }
         if (body.still) moving = false;
     }
@@ -118,7 +142,7 @@ Item {
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
         onFinished: if (to === 0) stage.home()
     }
-    Timer { id: linger; interval: Theme.copiedMs; onRunningChanged: stage.syncLinger(); onTriggered: Companion.drop() }
+    Timer { id: linger; interval: Theme.copiedMs; onRunningChanged: stage.syncLinger(); onTriggered: Companion.finishDone() }
 
     Connections {
         target: stage.host

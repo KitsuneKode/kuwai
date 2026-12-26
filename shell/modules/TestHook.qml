@@ -76,6 +76,10 @@ Scope {
                         const d = JSON.parse(name);
                         name = String(d.reaction || "agent_waiting");
                         opts = Object.assign({ place: "", hold: 0 }, d);
+                        if (opts.at !== undefined) {
+                            if (typeof opts.at !== "number" || !Number.isFinite(opts.at)) delete opts.at;
+                            else opts.at = Math.max(0, Math.min(CompanionLogic.MAX_POSE_S, opts.at));
+                        }
                     } catch (e) { return "bad json"; }
                 }
                 return Companion.stage(name, opts) ? Companion.screen : "unknown";
