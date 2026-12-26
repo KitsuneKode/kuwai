@@ -200,8 +200,13 @@ local function load_spare_keys()
 	hl.on, hl.unbind = function() end, function() end
 	hl.bind = function(keys, action, opts)
 		opts = opts or {}
+		local chord = K.chord(keys)
+		if wanted and wanted[chord] and chord == K.chord("SUPER + CTRL + L")
+			and not opts.release and (opts.description or "") ~= "" and not K.binds[K.bind_id(keys)] then
+			K.unbind(keys)
+		end
 		local taken = K.binds[K.bind_id(keys)] or K.binds[K.bind_id(keys, true)]
-		if taken or (opts.description or "") == "" or (wanted and not wanted[K.chord(keys)]) then
+		if taken or (opts.description or "") == "" or (wanted and not wanted[chord]) then
 			return inert
 		end
 		M.spare[#M.spare + 1] = keys
