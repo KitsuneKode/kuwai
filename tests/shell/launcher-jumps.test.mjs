@@ -61,6 +61,11 @@ describe("where the launcher offers them", () => {
       glyph: section.glyph, page: section.id, control: row
     }]);
     expect(launcher).toContain("Island.openSettings(r.page, r.control)");
+    scope.SettingsIndex.find = () => [
+      { section: { id: "lock", label: "Lock Screen" }, row: { label: "Notifications" } },
+      { section: { id: "notifs", label: "Notifications" }, row: null }
+    ];
+    expect(scope.settingRows("notifications")[0].page).toBe("notifs");
   });
   test("opening a control consumes its target once, without editing it", () => {
     const Island = { settingsRow: { label: "Hover delay", key: "hoverDelay", group: "On hover" }, settingsPage: "island" };

@@ -503,7 +503,10 @@ FocusScope {
         const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
         if (q.length < 3) return jumps;
         const matches = [];
-        for (const hit of SettingsIndex.find(q, 8)) {
+        const hits = SettingsIndex.find(q, 8);
+        const page = hits.find(h => !h.row && h.section.label.toLowerCase() === q);
+        if (page) hits.unshift(page);
+        for (const hit of hits) {
             const s = hit.section, row = hit.row;
             if (matches.some(m => m.page === s.id)) continue;
             const jump = jumps.find(j => j.page === s.id);
