@@ -195,6 +195,7 @@ ShellRoot {
     VoiceCompanion { id: companion }
     KuuPoint {}
     SnapPreview {}
+    DrawGestures {}
     AssistantOverlay {}
     Shortcuts {}
     LauncherRemote {}

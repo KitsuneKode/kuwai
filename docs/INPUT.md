@@ -92,3 +92,27 @@ Every claim below is verified directly against Hyprland 0.57.2 (`v0.57.2`, commi
 | Double-click on gap / title | **Partial (gap + `Super` double-click yes; CSD titlebar no)** | Hyprland has no server-side titlebars (except tabbed `groupbar`), so double-clicking a client-side titlebar is handled by the app itself. A non-consuming `mouse:272` bind (`hl.meta.lua:505-507`) can detect double-clicks on empty workspace gaps (no window under cursor) without stealing clicks from apps. | Opt-in (`gap-double-click`), off by default or configurable (Overview / Launcher / Off). |
 | Hot corners | **Yes (off by default)** | `hl.get_cursor_pos()` + `hl.get_monitors()` + `hl.timer` (`hl.meta.lua:927,933,944`). Zero timer created when all four corners are `"off"` (0 % idle CPU). | Dwell delay (180 ms) + leave-margin hysteresis (32 px) prevents accidental retriggers. |
 | Mac Command-style key set without breaking terminals | **Yes** | `hypr/kuwai/keys.lua` live bind-table layer + `hl.dsp.send_shortcut` (`hl.meta.lua:974`). | `Super+C/V/X/Z/Shift+Z/A/S/F/T/W/R` translate to `Ctrl+...` in normal apps and `Ctrl+Shift+C/V/T/W/F` in terminals (while `Ctrl+C/Z/D/R/A/E/W/U/K` remain untouched for shells/editors). `Super+Tab` switches windows; `Super+Space` opens Launcher; `Super+Ctrl+Q` locks. Single switch (`macKeys`), zero edits to `keys.tsv`, instant clean undo. |
+
+## Draw gestures (opt-in)
+
+In Settings → Mouse & Trackpad, enable Draw gestures. Hold right Ctrl alone
+and move the pointer on one display. Pause for the guide. Go up for Clipboard,
+left or right for the previous or next workspace, down then left for Launcher,
+or down then right for Notifications. Release after the action appears. Return
+to the ring or press Escape to cancel. Normal right-click and right-drag stay
+with the application. This also works with one-finger pointer movement.
+
+Choose Change on a stroke to search keyboard actions or turn that stroke off.
+An action that needs a held key cannot be assigned. Only the five original
+palette entries run immediately. For other actions, release, then hold the
+confirmation button. The prompt expires in six seconds. Changing focus, locking,
+crossing displays or switching submaps cancels a stroke. Games detected by Kuwai
+and fullscreen windows are excluded. Excluded windows matches comma-separated
+parts of window classes without regard to case.
+
+The settings are `drawGestures` (false by default), `drawActions` (palette IDs
+in ↑ ← → ↓← ↓→ order, empty string for off) and `drawIgnore`. The switch also
+works with `kuwai set drawGestures true` and `kuwai set drawGestures false`.
+No input device permissions are required. While drawing, global logical pointer
+positions pass through Hyprland custom events and are visible to local socket
+listeners. The recognizer retains up to 128 points in memory for this stroke.

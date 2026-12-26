@@ -98,6 +98,8 @@ Column {
         return parts.length ? "Detected: " + parts.join(" · ") : "Trackpad and mouse settings stay independent per device";
     }
 
+    DrawSettings {}
+
     SettingsGroup {
         visible: SettingsIndex.hasTrackpad
         title: "Trackpad gestures"

@@ -1,4 +1,6 @@
 module qs.modules.osd
+DrawGestures 1.0 DrawGestures.qml
+DrawGuide 1.0 DrawGuide.qml
 Osd 1.0 Osd.qml
 OsdWindow 1.0 OsdWindow.qml
 SnapPreview 1.0 SnapPreview.qml
