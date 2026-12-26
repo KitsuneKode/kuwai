@@ -84,7 +84,8 @@ counts as a failure, and **one failure is enough**: every later boot shows the g
 |---|---|---|
 | The lock screen crashes | Hyprland stays locked and systemd restarts the shell, which locks again | lab `locker-crash` |
 | It never starts, or is too slow | Locked and black, then the greeter after 30 s | lab `no-locker` |
-| The shell can't load | The greeter, at once | lab `broken-shell` |
+| The shell can't load | The greeter, once the shell has failed five times: 19 s after the kernel's start in the virtual machine. Never the spare lock screen, whose session the watcher would end again | lab `broken-shell`, VM `locked-start-broken`, `locked-start-typed` |
+| The power goes while it is still black | The next boot shows the greeter | VM `locked-start-cut` |
 | Hyprland crashes, at any point | The greeter, never an open session: [below](#if-hyprland-crashes) | lab, seven crash scenarios |
 | greetd can't open the account | Without help greetd would retry until systemd gives up. A drop-in makes the retry show the greeter | `greetd_handoff.sh` |
 | Login keyring | Automatic login leaves it locked. The lock's own PAM file (`/etc/pam.d/kuwai-lock`: `login` plus `pam_gnome_keyring`) opens it with the same password | lab `unlock` |
@@ -180,7 +181,8 @@ It adds `/etc/pam.d/kuwai-lock` and `/etc/systemd/system/greetd.service.d/kuwai-
 - `kuwai greeter locked off --stable` removes all three. The greeter is back from the next boot.
 - After a failure: `kuwai greeter locked` says why, and `kuwai greeter locked retry` tries again at the next boot.
 - **If the screen stays black:** wait 30 s for the greeter. If it doesn't come, press Ctrl+Alt+F3, log in, and run
-  `kuwai greeter locked off --stable`, then restart.
+  `~/.local/bin/kuwai greeter locked off --stable`, then restart. The full path, because a text login may not know
+  the short name.
 - **If no console works either:** in GRUB press `e`, add `systemd.unit=multi-user.target` to the end of the `linux` line
   and press Ctrl+X. Log in on the text console and do the same.
 - By hand, as root: delete `[initial_session]` and the two lines under it in `/etc/greetd/config.toml`.
@@ -218,6 +220,25 @@ If a picture matters more than those points, `system/plymouth/install --dry-run`
 - `tests/lab/greetd_handoff.sh`: the real greetd in a private namespace, with the config `system/locked-start` writes,
   without a screen.
 
+- `tests/vm/lab.py` ([below](#in-a-virtual-machine)): a whole Arch with the real systemd, greetd, PAM password check and
+  keyring. On, a boot, a wrong password, the right one, a second boot, off, a boot: the lock screen came 10 to 16 s after
+  the kernel's start, and `off` left no file different.
+
 **Not proven: anything about real screens.** The two-GPU modeset, how many flashes remain, and the time to the lock
-screen on a cold boot can't be tested without the owner restarting this machine. systemd restarting greetd was
-reproduced by hand, not with systemd.
+screen on a cold boot can't be tested without the owner restarting this machine.
+
+## In a virtual machine
+
+`tests/vm/lab.py` builds a plain Arch from its signed ISO, installs kuwai in it and puts it through what a computer goes
+through: `list` names the scenarios and what each said last, `run all` runs them, `run NAME` one of them, `shell
+installed` starts a machine to look at yourself. A stopped run goes on where it was.
+
+- It needs `/dev/kvm`, `qemu-system-x86`, `edk2-ovmf`, `mtools`, about 15 GB and an hour. No root. `KUWAI_VM_LAB` says
+  where the disks go.
+- One machine at a time, 4 cores, 3 GB, the lowest priority. It waits until 5 GB are free, and it is driven through
+  QEMU's own socket and SSH, so your session never gets a key or the focus.
+- It installs the last **commit** of the checkout, not what is unsaved. Releases inside it are signed by a key made in
+  the machine; the real checks run against that key.
+- Evidence of each scenario (serial log, journal, screenshots, file lists) stays in `evidence/NAME`. `clean` deletes the
+  disks and keeps it.
+- Run it before a release, and after a change to the installer, the updater, the login screen or the locked start.
