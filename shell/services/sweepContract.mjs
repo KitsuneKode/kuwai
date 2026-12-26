@@ -1,4 +1,5 @@
 // @ts-check
+import { hashEtag } from "./controlsRegistry.mjs";
 import { bytes } from "./sizes.mjs";
 import { SCHEMA, MAX_ROWS, MAX_BUCKETS } from "./panelSchema.mjs";
 
@@ -65,8 +66,8 @@ export function widgetArgv(exe, root, cacheOnly) {
  * @param {string} exe
  * @param {string} dir
  */
-export function reviewArgv(term, exe, dir) {
-    return [term, "--title", "sweep", "--dir", dir, "--wait", "--hold", "--", exe, "ui", dir];
+export function reviewArgv(term, exe, dir, project = false) {
+    return [term, "--title", "sweep", "--dir", dir, "--wait", "--hold", "--", exe, "ui", dir, ...(project ? ["--view", "full"] : [])];
 }
 
 /**
@@ -121,6 +122,12 @@ function str(v, max) {
 }
 
 /** @param {unknown} v */
+function pathValue(v) {
+    return typeof v === "string" && v.length <= 4096 && v.startsWith("/") && !CONTROL.test(v)
+        && !/\/\/|\/\.\.?(\/|$)/.test(v) ? v.replace(/\/+$/, "") : "";
+}
+
+/** @param {unknown} v */
 function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
 
 /** @param {unknown} why */
@@ -138,13 +145,13 @@ function legacyError(why) {
  * @typedef {{ name: string, repo: string, path: string, bytes: number, idleDays: number }} Project
  * @typedef {{ source: string, installed: boolean | null, pending: boolean, refreshing: boolean, error: string, checkedAt: number,
  *   root: string, idleBytes: number, idleProjects: number, idleDays: number, reclaimable: number, protectedCount: number,
- *   parts: Part[], projects: Project[], partial: boolean }} Summary
+ *   parts: Part[], projects: Project[], partial: boolean, stale: boolean }} Summary
  */
 
 /** @returns {Summary} */
 function blank() {
     return { source: "none", installed: null, pending: false, refreshing: false, error: "", checkedAt: 0, root: "", idleBytes: 0,
-        idleProjects: 0, idleDays: 30, reclaimable: 0, protectedCount: 0, parts: [], projects: [], partial: false };
+        idleProjects: 0, idleDays: 30, reclaimable: 0, protectedCount: 0, parts: [], projects: [], partial: false, stale: false };
 }
 
 /**
@@ -170,10 +177,10 @@ function fromLegacy(d) {
     if (d.alive === true) s.installed = true;
     s.pending = d.pending === true;
     s.refreshing = d.refreshing === true;
-    s.partial = s.partial || d.stale === true;
+    s.stale = d.stale === true;
     s.error = legacyError(d.error);
     s.checkedAt = when(d.checkedAt);
-    s.root = str(d.root, 4096);
+    s.root = pathValue(d.root);
     const idle = isObj(d.idle) ? d.idle : {};
     s.idleBytes = num(idle.bytes);
     s.idleProjects = Math.round(num(idle.projects));
@@ -185,7 +192,7 @@ function fromLegacy(d) {
         .filter((/** @type {Part} */ k) => k.id && k.bytes > 0);
     s.projects = (Array.isArray(d.projects) ? d.projects : []).filter(isObj).map((/** @type {any} */ p) => {
         const at = where(p.path, p.name);
-        return { name: str(at.name, 120), repo: str(at.repo, 120), path: str(p.path, 4096), bytes: num(p.bytes), idleDays: Math.round(num(p.idleDays)) };
+        return { name: str(at.name, 120), repo: str(at.repo, 120), path: pathValue(p.path), bytes: num(p.bytes), idleDays: Math.floor(num(p.idleDays)) };
     });
     return s;
 }
@@ -215,9 +222,11 @@ function fromWidget(d) {
     s.source = "widget";
     s.installed = true;
     if (d.widgetSchemaVersion !== 1) { s.error = "schema_mismatch"; return s; }
-    s.root = str(d.targetDir, 4096);
+    s.root = pathValue(d.targetDir);
     s.checkedAt = when(d.generatedAt);
-    s.partial = d.partial === true || d.skippedDirs > 0 || d.stale === true;
+    s.partial = !!(d.partial || d.incomplete || d.truncated || d.skippedDirs > 0);
+    s.refreshing = d.refreshing === true;
+    s.stale = d.stale === true;
     if (isObj(d.error)) s.error = ERRORS.indexOf(d.error.code) >= 0 ? d.error.code : "scan_failed";
     const ps = isObj(d.projectsSummary) ? d.projectsSummary : null;
     if (!ps) { s.pending = !s.error && !s.checkedAt; return s; }
@@ -233,8 +242,8 @@ function fromWidget(d) {
     }).filter((/** @type {Part} */ c) => c.bytes > 0);
     s.projects = (Array.isArray(ps.topProjects) ? ps.topProjects : []).filter(isObj).map((/** @type {any} */ p) => {
         const at = where(p.path, p.name);
-        return { name: str(p.name, 120) || str(at.name, 120), repo: str(p.repo, 120) || str(at.repo, 120), path: str(p.path, 4096),
-            bytes: num(p.bytes), idleDays: Math.round(num(p.idleDays)) };
+        return { name: str(p.name, 120) || str(at.name, 120), repo: str(p.repo, 120) || str(at.repo, 120), path: pathValue(p.path),
+            bytes: num(p.bytes), idleDays: Math.floor(num(p.idleDays)) };
     });
     return s;
 }
@@ -250,8 +259,10 @@ export function summarize(data, root) {
     const widget = "widgetSchemaVersion" in d || "entries" in d || d.type === "widget_snapshot";
     const snap = widget ? snapshotOf(d, root || "") : null;
     const s = widget ? (snap ? fromWidget(snap) : blank()) : fromLegacy(d);
-    if (root && s.root && s.root.replace(/\/+$/, "") !== root.replace(/\/+$/, ""))
-        return Object.assign(blank(), { error: "target_missing", root });
+    if (root && ((s.root && s.root !== pathValue(root)) || (counted(s) && !s.root)
+            || (d.cacheVersion === 1 && isObj(d.entries) && !snap && Object.keys(d.entries).length))) {
+        return Object.assign(blank(), { error: "wrong_root", root, installed: s.installed });
+    }
     return s;
 }
 
@@ -296,8 +307,9 @@ export function receipt(raw, nowMs, dismissedId) {
     const done = Math.round(num(r.deletedCount));
     const failed = Math.round(num(r.failedCount));
     const skipped = Math.round(num(r.unattemptedCount));
-    const moved = trash ? num(r.totalBytesMoved) || num(r.totalBytes) : num(r.totalBytesFreed);
+    const moved = trash ? num(r.totalBytesMoved) || num(r.totalBytes) || num(r.totalBytesFreed) : num(r.totalBytesFreed);
     return { id, mode: r.mode === "aside" ? "aside" : trash ? "trash" : "delete", done, failed, skipped, stopped: r.stopped === true, bytes: moved,
+        project: pathValue(r.project || r.targetDir), protectedCount: num(r.protectedCount),
         what: str(r.what, 120), why: r.mode === "aside" ? str(r.why, 24) : "", at };
 }
 
@@ -321,6 +333,7 @@ export function cleanReceipt(job, nowMs) {
     const lost = job.state === "lost";
     const ok = !lost && job.code === 0 && r.ok === true;
     return { receiptVersion: 1, id: "clean-" + str(job.id, 32), completedAt: nowMs, mode: "aside", what: cleanName(job.label),
+        project: pathValue(r.project), protectedCount: num(r.protected),
         deletedCount: num(r.moved), failedCount: num(r.failed), totalBytesMoved: num(r.bytes),
         stopped: lost || r.interrupted === true, why: ok ? "" : lost || r.interrupted === true ? "interrupted" : str(r.why, 24) || "refused" };
 }
@@ -336,31 +349,48 @@ export function cleanName(label) {
     return l.startsWith("clean:") ? l.slice(6) : "";
 }
 
-/**
- * @param {Summary} s
- * @param {string} rowId
- * @returns {{ dir: string, name: string } | null}
- */
+/** @param {Project} p */
+export function projectId(p) {
+    return "p-" + hashEtag(p.path);
+}
+
+/** @param {Summary} s @param {string} id */
+function projectById(s, id) {
+    const matches = s.projects.filter(p => projectId(p) === id);
+    return matches.length === 1 ? matches[0] : null;
+}
+
+/** @param {Summary} s @param {Context} c */
+export function holdable(s, c) {
+    return counted(s) && s.installed !== false && c.installed !== false && !s.stale && !s.pending && !s.partial
+        && !s.error && !s.refreshing && !c.scanning && !c.reviewing && !c.cleaning && !c.apply && !c.staleAfterReview
+        && c.nowMs >= s.checkedAt && c.nowMs - s.checkedAt < STALE_MS;
+}
+
+/** @param {Summary} s @param {Project} p */
+function restriction(s, p) {
+    if (!s.root || !p.path.startsWith(s.root + "/")) return "Protected";
+    const parts = p.path.slice(s.root.length + 1).split("/");
+    if (parts.some(part => part === "worktrees" || part === ".worktrees")) return "Worktree";
+    if (parts.some(part => part === ".git" || part === "refs" || part.startsWith(".sweep-trash"))) return "Protected";
+    return p.idleDays >= Math.max(30, s.idleDays) ? "" : "Review only";
+}
+
+/** @param {Summary} s @param {string} rowId */
 export function cleanTarget(s, rowId) {
-    const m = /^p(\d{1,2})$/.exec(String(rowId || ""));
-    const p = m ? s.projects[Number(m[1])] : null;
-    if (!p || !p.path || !(p.idleDays >= s.idleDays)) return null;
-    const dir = p.path;
-    const root = String(s.root || "").replace(/\/+$/, "");
-    if (!dir.startsWith("/") || CONTROL.test(dir) || /(^|\/)\.\.?(\/|$)/.test(dir)) return null;
-    if (!root || !dir.startsWith(root + "/") || s.error || s.partial || s.pending || s.refreshing) return null;
-    if (dir.split("/").some(part => ["refs", ".git", ".worktrees", "worktrees", ".sweep-trash"].includes(part))) return null;
-    return { dir, name: p.name || dir.slice(dir.lastIndexOf("/") + 1) };
+    const p = projectById(s, rowId);
+    if (!p || restriction(s, p) || s.error || s.partial || s.pending || s.refreshing || s.stale) return null;
+    return { dir: p.path, name: p.name || p.path.slice(p.path.lastIndexOf("/") + 1), seenAt: s.checkedAt };
 }
 
 /**
  * @param {string} bin
  * @param {string} job
  * @param {string} root
- * @param {{ dir: string, name: string }} target
+ * @param {{ dir: string, name: string, seenAt: number }} target
  */
 export function cleanArgv(bin, job, root, target) {
-    return [job, "start", CLEAN_KIND, cleanLabel(target.name), "--", bin, "--root", root, "--clean", target.dir];
+    return [job, "start", CLEAN_KIND, cleanLabel(target.name), "--", bin, "--root", root, "--clean", target.dir, "--seen-at", String(target.seenAt)];
 }
 
 /**
@@ -370,12 +400,12 @@ export function cleanArgv(bin, job, root, target) {
  */
 function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
 
-/** @param {{ mode: string, done: number, failed: number, skipped: number, stopped: boolean, bytes: number }} r */
+/** @param {{ mode: string, done: number, failed: number, skipped: number, stopped: boolean, bytes: number, protectedCount?: number }} r */
 export function receiptNotice(r) {
     if (r.mode === "aside") return asideNotice(r);
     const trash = r.mode === "trash";
     const what = r.bytes > 0 ? bytes(r.bytes) : count(r.done, "item", "items");
-    const head = trash ? "Moved " + what + " to the Trash" : r.bytes > 0 ? "Freed " + what : "Removed " + what;
+    const head = trash ? "Moved " + what + " to project trash" : r.bytes > 0 ? "Freed " + what : "Removed " + what;
     if (r.failed > 0 || r.stopped) {
         const left = r.failed > 0 ? count(r.failed, "item stayed", "items stayed") : count(r.skipped, "item wasn't reached", "items weren't reached");
         return { tone: "warn", title: head + " · " + left,
@@ -383,13 +413,19 @@ export function receiptNotice(r) {
             actionId: "reviewProject", actionLabel: "Look in Sweep" };
     }
     return { tone: "good", title: head,
-        detail: trash ? count(r.done, "item is", "items are") + " in the Trash. The space comes back when you empty it." : count(r.done, "item", "items") + " removed.",
+        detail: trash ? count(r.done, "item is", "items are") + " in project trash. Space stays used until you empty it." : count(r.done, "item", "items") + " removed.",
         actionId: "", actionLabel: "" };
 }
 
-/** @param {{ done: number, failed: number, stopped: boolean, bytes: number, what?: string, why?: string }} r */
+/** @param {{ done: number, failed: number, stopped: boolean, bytes: number, what?: string, why?: string, protectedCount?: number }} r */
 function asideNotice(r) {
     const name = r.what || "the project";
+    const reason = String(r.why || "");
+    const note = { stale: "The count expired. Count again before cleaning.", active: "This project has recent activity.",
+        partial: "Some folders couldn’t be checked.", unverified: "The cleanup plan couldn’t be verified.",
+        nothing: "No eligible idle folders remain." }[reason];
+    if (note) return { tone: reason === "nothing" ? "info" : "warn", title: "Nothing moved", detail: note,
+        actionId: "refresh", actionLabel: "Count again" };
     if (r.why === "missing") return { tone: "bad", title: "Couldn't clean " + name, detail: "Sweep isn't installed any more.", actionId: "", actionLabel: "" };
     if (r.why === "receipt") return { tone: "warn", title: "Moved to project trash", detail: "Recovery record unavailable. Check the project folder.", actionId: "", actionLabel: "" };
     if (r.why === "busy") return { tone: "warn", title: "Project kept", detail: "In use, modified or protected. Review it in Sweep.", actionId: "reviewProject", actionLabel: "Open in Sweep" };
@@ -402,12 +438,13 @@ function asideNotice(r) {
     }
     if (r.failed > 0 || r.stopped) {
         const left = r.failed > 0 ? count(r.failed, "folder stayed", "folders stayed") : "it stopped early";
-        return { tone: "warn", title: "Moved " + what + " out of " + name + " · " + left,
-            detail: "Look at what's left in Sweep.", actionId: "reviewProject", actionLabel: "Open in Sweep" };
+        return { tone: "warn", title: "Moved " + what + " to project trash · " + left,
+            detail: "Space stays used in project trash. Review the remaining folders.", actionId: "reviewProject", actionLabel: "Open in Sweep" };
     }
     if (!r.done) return { tone: "info", title: "Nothing moved", detail: "No eligible idle folders remain.", actionId: "refresh", actionLabel: "Count again" };
-    return { tone: "good", title: "Moved " + what + " out of " + name,
-        detail: "Still in project trash. Check Cleanup → Recovery or the project’s .sweep-trash folder.", actionId: "", actionLabel: "" };
+    const kept = r.protectedCount ? count(r.protectedCount, "protected item left alone", "protected items left alone") + ". " : "";
+    return { tone: "good", title: "Moved " + what + " to project trash",
+        detail: name + " · Space stays used. " + kept + "Restore from Cleanup → Recovery.", actionId: "reviewProject", actionLabel: "Open in Sweep" };
 }
 
 /** @param {string} code */
@@ -415,6 +452,7 @@ export function errorCopy(code) {
     switch (code) {
     case "engine_missing": return { title: "Sweep's scanner is missing", detail: "Reinstalling Sweep brings it back." };
     case "permission_denied": return { title: "Sweep can't read your projects folder", detail: "Check that the folder belongs to you." };
+    case "wrong_root": return { title: "Projects folder changed", detail: "Count the current folder before reviewing projects." };
     case "target_missing": return { title: "Your projects folder isn't there", detail: "Sweep looks in Projects in your home folder." };
     case "timeout": return { title: "Counting took too long", detail: "Large folders can take a while. Try again when the computer is idle." };
     case "schema_mismatch": return { title: "Sweep and kuwai don't match", detail: "Update both so they speak the same version." };
@@ -456,7 +494,7 @@ function buckets(parts) {
 
 /**
  * @typedef {{ nowMs: number, onBattery: boolean, scanning: boolean, installed: boolean | null, apply: ReturnType<typeof activeApply>,
- *   receipt: ReturnType<typeof receipt>, copied: boolean, reviewing: boolean, markOff: boolean, cleaning?: { name: string } | null }} Context
+ *   receipt: ReturnType<typeof receipt>, copied: boolean, reviewing: boolean, markOff: boolean, staleAfterReview?: boolean, cleaning?: { name: string } | null }} Context
  */
 
 /**
@@ -481,7 +519,7 @@ export function toPanel(s, c) {
         const a = c.apply;
         p.state = "busy";
         p.hero = { value: a.total ? "Clearing " + a.done + " of " + a.total : "Clearing", tone: "info",
-            label: a.bytes > 0 ? (a.mode === "trash" ? "About " + bytes(a.bytes) + " moved to the Trash so far" : "About " + bytes(a.bytes) + " freed so far") : "Starting",
+            label: a.bytes > 0 ? (a.mode === "trash" ? "About " + bytes(a.bytes) + " in project trash · space still used" : "About " + bytes(a.bytes) + " freed so far") : "Starting",
             detail: a.failed ? count(a.failed, "item stayed", "items stayed") : "" };
         if (a.total) p.visualization = { type: "meter", total: a.total, label: "Progress", buckets: [{ id: "done", label: "Done", value: Math.min(a.done, a.total), detail: a.done + " of " + a.total, tone: "info" }] };
         p.footnote = "Running in your Sweep terminal. Stop it there if you need to.";
@@ -512,7 +550,7 @@ export function toPanel(s, c) {
         p.notice = { tone: "warn", title: "Not counted yet", detail: "On battery, kuwai waits for you before it counts.", actionId: "refresh", actionLabel: "Count now" };
         return p;
     }
-    const age = band(s.checkedAt, c.nowMs);
+    const age = s.stale || c.staleAfterReview || s.checkedAt > c.nowMs ? "stale" : band(s.checkedAt, c.nowMs);
     const scanning = c.scanning || s.refreshing;
     if (s.idleBytes > 0) {
         p.hero = { value: bytes(s.idleBytes), label: count(s.idleProjects, "idle project", "idle projects"),
@@ -523,24 +561,38 @@ export function toPanel(s, c) {
     const parts = buckets(s.parts);
     if (parts.length) p.visualization = { type: "dotBar", label: "By type", buckets: parts,
         total: parts.reduce((t, b) => t + b.value, 0) };
-    p.rows = s.projects.slice(0, MAX_ROWS).map((pr, i) => {
+    const allow = holdable(s, c);
+    const seen = new Set();
+    p.rows = s.projects.filter(pr => {
+        const key = projectId(pr);
+        if (!pr.path || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    }).slice(0, MAX_ROWS).map(pr => {
         const rawTitle = (pr.repo ? pr.repo + " › " : "") + pr.name;
         const title = rawTitle.length > 120 ? rawTitle.slice(0, 119).trim() + "…" : rawTitle;
-        const row = { id: "p" + i, title, meta: idleText(pr.idleDays) + " · " + bytes(pr.bytes), actionId: "reviewProject" };
-        return !scanning && !c.reviewing && age !== "stale" && s.checkedAt <= c.nowMs && cleanTarget(s, row.id) ? Object.assign(row, { holdId: "trashProject", holdLabel: HOLD_LABEL }) : row;
+        const row = { id: projectId(pr), title, meta: idleText(pr.idleDays) + " · " + bytes(pr.bytes), actionId: "reviewProject" };
+        if (allow && cleanTarget(s, row.id)) return Object.assign(row, { holdId: "trashProject", holdLabel: HOLD_LABEL });
+        return Object.assign(row, { badge: restriction(s, pr) || "Review only" });
     });
     if (p.rows.length) p.rowsLabel = "Largest";
     if (!p.hero && !p.rows.length) {
         p.state = "empty";
         p.empty = { icon: "check-circle", title: "Nothing to clear", detail: "Your projects aren't holding build folders or caches worth clearing." };
     }
-    if (c.receipt) p.notice = receiptNotice(c.receipt);
+    if (c.receipt) {
+        p.notice = receiptNotice(c.receipt);
+        if (p.notice.actionId === "reviewProject" && receiptDir(c.receipt, s.root)) {
+            p.notice.actionId = "reviewReceipt";
+            p.notice.actionLabel = "Open project";
+        }
+    }
     else if (s.error) {
         const e = errorCopy(s.error);
         p.notice = { tone: "warn", title: "Couldn't count again", detail: e.title + ". What's shown is from " + agoText(s.checkedAt, c.nowMs) + ".", actionId: "refresh", actionLabel: "Count again" };
     } else if (age === "stale" && !scanning) {
         if (p.state === "ready") p.state = "stale";
-        p.notice = { tone: "warn", title: "Counted " + agoText(s.checkedAt, c.nowMs), detail: c.onBattery ? "On battery, kuwai waits for you before it counts again." : "This may have changed since.",
+        p.notice = { tone: "warn", title: s.stale || c.staleAfterReview || s.checkedAt > c.nowMs ? "Count needs refreshing" : "Counted " + agoText(s.checkedAt, c.nowMs), detail: c.onBattery ? "On battery, kuwai waits for you before it counts again." : "This may have changed since.",
             actionId: "refresh", actionLabel: "Count again" };
     } else if (s.partial) {
         p.notice = { tone: "info", title: "Some folders couldn't be read", detail: "The totals leave them out." };
@@ -558,10 +610,10 @@ export function toPanel(s, c) {
  * @param {string} home
  */
 export function reviewDir(s, rowId, home) {
-    const m = /^p(\d{1,2})$/.exec(String(rowId || ""));
-    const p = m ? s.projects[Number(m[1])] : null;
-    const dir = p && p.path ? p.path : s.root || String(home || "").replace(/\/+$/, "") + "/Projects";
-    return typeof dir === "string" && dir.startsWith("/") && !CONTROL.test(dir) && !/(^|\/)\.\.(\/|$)/.test(dir) ? dir : "";
+    const root = pathValue(s.root || String(home || "").replace(/\/+$/, "") + "/Projects");
+    if (!rowId) return root;
+    const p = projectById(s, rowId);
+    return root && p && p.path.startsWith(root + "/") ? p.path : "";
 }
 
 /**
@@ -578,4 +630,12 @@ export function parseDismissed(raw) {
 /** @param {string} id */
 export function dismissedText(id) {
     return JSON.stringify({ dismissedReceiptId: id }) + "\n";
+}
+
+
+/** @param {ReturnType<typeof receipt>} r @param {string} root */
+export function receiptDir(r, root) {
+    const base = pathValue(root);
+    const path = pathValue(r?.project);
+    return base && path.startsWith(base + "/") ? path : "";
 }

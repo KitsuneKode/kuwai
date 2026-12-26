@@ -8,7 +8,7 @@ export const MAX_BUCKETS = 8;
 export const CRASH_LIMIT = 2;
 export const STATES = ["ready", "loading", "empty", "error", "stale", "not_installed", "busy"];
 export const TONES = ["neutral", "muted", "info", "good", "warn", "bad"];
-export const INTENTS = ["refresh", "openSettings", "openHelp", "copyInstall", "reviewProject", "openUrl", "trashProject"];
+export const INTENTS = ["refresh", "openSettings", "openHelp", "copyInstall", "reviewProject", "reviewReceipt", "openUrl", "trashProject"];
 export const HOLD_INTENTS = ["trashProject"];
 export const VISUALS = ["dotBar", "meter"];
 
@@ -18,6 +18,7 @@ const LABELS = {
     openHelp: "Learn more",
     copyInstall: "Copy install command",
     reviewProject: "Review",
+    reviewReceipt: "Review",
     openUrl: "Open",
     trashProject: "Hold to clean",
 };

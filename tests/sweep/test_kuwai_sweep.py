@@ -5,6 +5,7 @@ Plans are shaped like `sweep scan --json`; no scan is run and nothing is deleted
 import importlib.machinery
 import importlib.util
 import json
+import time
 import stat
 from pathlib import Path
 
@@ -279,6 +280,7 @@ def test_the_review_opens_in_your_terminal(rs):
     assert rs.open_cmd("/usr/bin/kitty", "/x/sweep", "/p/app")[0] == "kitty"
     assert rs.open_cmd("ghostty", "/x/sweep", "/p/app") == [
         "ghostty", "--working-directory=/p/app", "--title=sweep", "-e", *run]
+    assert rs.open_cmd("kitty", "/x/sweep", "/p/app", full=True)[-3:] == ["/p/app", "--view", "full"]
     assert rs.open_cmd("foot", "/x/sweep", "/p/app") == ["foot", "--working-directory=/p/app", "--title=sweep", *run]
     assert rs.open_cmd("alacritty --class x", "/x/sweep", "/p/app") == ["alacritty", "--class", "x", "-e", *run]
 
@@ -371,7 +373,9 @@ CLEANED = {"protocolVersion": "1", "deletedCount": 3, "failedCount": 0, "totalBy
 
 
 def test_clean_moves_aside_with_a_literal_argv_and_never_deletes(rs):
-    assert rs.clean_argv("/usr/bin/sweep", "/p/old; rm -rf ~") == ["/usr/bin/sweep", "clean", "/p/old; rm -rf ~", "--idle", "30d", "--select", "safe", "--trash", "--yes", "--json"]
+    name = "/p/old; rm -rf ~"
+    assert rs.plan_argv("/x/sweep", name) == ["/x/sweep", "plan", name, "--idle", "30d", "--select", "safe", "--json"]
+    assert rs.apply_argv("/x/sweep", name) == ["/x/sweep", "apply", "--plan", name, "--trash", "--yes", "--json"]
 
 
 def test_clean_summary_reads_sweeps_pretty_json_into_one_line(rs):
@@ -406,9 +410,11 @@ def test_clean_only_runs_inside_the_root(rs, tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("KUWAI_SWEEP_ROOT", str(root))
     monkeypatch.setattr(rs, "busy_paths", lambda paths: set())
     assert rs.main(["--root", str(root), "--clean", str(root / "old")]) == 1
-    report = json.loads(capsys.readouterr().out)
-    assert not report["ok"] and report["why"] == "receipt" and report["moved"] == 3
-    assert ran == [(["/x/sweep", "clean", str(root / "old"), "--idle", "30d", "--select", "safe", "--trash", "--yes", "--json"], str(root / "old"))]
+    assert json.loads(capsys.readouterr().out)["why"] == "stale"
+    assert ran == []
+    assert rs.main(["--root", str(root), "--clean", str(root / "old"), "--seen-at", str(int(time.time()*1000))]) == 1
+    assert json.loads(capsys.readouterr().out)["why"] == "unverified"
+    assert ran == [(rs.plan_argv("/x/sweep", str(root / "old")), str(root / "old"))]
 
 
 def test_clean_without_sweep_says_so(rs, tmp_path, monkeypatch, capsys):
@@ -445,12 +451,12 @@ def test_worktrees_refs_and_busy_projects_do_not_run(rs, tmp_path, monkeypatch):
     monkeypatch.setattr(rs, "busy_paths", lambda paths: set())
     project = tmp_path / "fixture"
     project.mkdir()
-    assert rs.protected_project(str(project / "refs" / "study"))
-    assert rs.protected_project(str(project / ".worktrees" / "feat"))
+    assert rs.protected_project(str(project / "refs" / "study"), str(tmp_path.parent))
+    assert rs.protected_project(str(project / ".worktrees" / "feat"), str(tmp_path.parent))
     (project / ".git").write_text("gitdir: elsewhere")
-    assert rs.protected_project(str(project))
+    assert rs.protected_project(str(project), str(tmp_path.parent))
     monkeypatch.setattr(rs, "busy_paths", lambda paths: set(paths))
-    assert rs.protected_project(str(tmp_path))
+    assert rs.protected_project(str(tmp_path), str(tmp_path.parent))
 
 
 def test_projects_with_downloads_vms_or_models_are_protected(rs, tmp_path, monkeypatch):
@@ -458,6 +464,133 @@ def test_projects_with_downloads_vms_or_models_are_protected(rs, tmp_path, monke
     for name, fname in [("dl", "bundle.tar.gz.part"), ("vm", "lab.qcow2"), ("model", "weights.safetensors")]:
         proj = tmp_path / name
         proj.mkdir()
-        assert not rs.protected_project(str(proj))
+        assert not rs.protected_project(str(proj), str(tmp_path.parent))
         (proj / fname).write_bytes(b"x")
-        assert rs.protected_project(str(proj))
+        assert rs.protected_project(str(proj), str(tmp_path.parent))
+
+
+def identity(p):
+    st = p.lstat()
+    return {"platform": "unix", "device": str(st.st_dev), "inode": str(st.st_ino)}
+
+
+def plan_for(project, now):
+    candidate = project / "node_modules"
+    candidate.mkdir(parents=True)
+    return {
+        "protocolVersion": "1", "targetDir": str(project), "targetIdentity": identity(project),
+        "selectionPolicy": {"mode": "safe", "includeDangerous": False},
+        "candidates": [{"id": "a", "riskTier": "safe", "isSymlink": False, "entryType": "directory",
+                        "path": str(candidate), "identity": identity(candidate), "projectRoot": str(project),
+                        "projectActiveMs": now - 31 * DAY}],
+        "selectedCandidateIds": ["a"],
+        "summary": {"selectedCount": 1, "candidateCount": 1, "riskCounts": {"safe": 1, "dangerous": 0, "blocked": 0}},
+    }
+
+
+@pytest.mark.parametrize("field,value,why", [
+    ("riskTier", "caution", "unverified"), ("riskTier", "blocked", "unverified"),
+    ("identity", None, "unverified"), ("isSymlink", True, "unverified"),
+    ("path", "/tmp", "unverified"), ("projectRoot", "/", "unverified"),
+    ("entryType", "file", "unverified"), ("projectActiveMs", NOW * 1000, "active"),
+    ("projectActiveMs", None, "active"), ("projectActiveMs", True, "active"),
+])
+def test_reject_untrusted_selection(rs, tmp_path, field, value, why):
+    plan = plan_for(tmp_path, NOW * 1000)
+    plan["candidates"][0][field] = value
+    assert rs.validate_plan(plan, str(tmp_path), NOW * 1000) == why
+
+
+def test_plan_rechecks_selection_and_file_identity(rs, tmp_path):
+    now = NOW * 1000
+    p = plan_for(tmp_path, now)
+    check = lambda data: rs.validate_plan(data, str(tmp_path), now)
+    assert check(p) == ""
+    assert check(dict(p, targetDir="/")) == "unverified"
+    assert check(dict(p, targetIdentity={})) == "unverified"
+    assert check(dict(p, protocolVersion="2")) == "unverified"
+    assert check(dict(p, selectionPolicy={"mode": "safe", "includeDangerous": True})) == "unverified"
+    assert check(dict(p, selectedCandidateIds=["b"])) == "unverified"
+    assert check(dict(p, selectedCandidateIds=["a", "a"])) == "unverified"
+    assert check(dict(p, summary=dict(p["summary"], skippedDirs=1))) == "partial"
+    assert check(dict(p, partial=True)) == "partial"
+    assert check(dict(p, selectedCandidateIds=[], summary=dict(p["summary"], selectedCount=0))) == "nothing"
+    d = tmp_path / "node_modules"
+    d.rename(tmp_path / "previous")
+    d.mkdir()
+    assert check(p) == "unverified"
+
+
+def test_exact_plan_passed_privately_and_recorded(rs, tmp_path, monkeypatch, capsys):
+    root = tmp_path / "worktrees" / "projects"
+    project = root / "sample app; literal"
+    now = int(time.time()*1000)
+    plan = plan_for(project, now)
+    plan["summary"]["riskCounts"].update(dangerous=1, blocked=2)
+    data = json.dumps(plan, indent=2).encode()
+    files = []
+    calls = []
+    def fake(cmd, cwd, timeout):
+        assert cwd == str(project)
+        calls.append(cmd[1])
+        if cmd[1] == "plan":
+            assert cmd == rs.plan_argv("sweep", str(project))
+            return rs.subprocess.CompletedProcess(cmd, 0, data)
+        path = Path(cmd[3])
+        files.append(path)
+        assert cmd == rs.apply_argv("sweep", path)
+        assert path.read_bytes() == data
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600
+        assert stat.S_IMODE(path.parent.stat().st_mode) == 0o700
+        src = project / "node_modules"
+        dest = project / ".sweep-trash-fixture" / src.name
+        dest.parent.mkdir()
+        src.rename(dest)
+        result = {"deletedCount": 1, "failedCount": 0, "totalBytesFreed": 24, "interrupted": False,
+                  "trashMoves": [{"path":str(src), "destination":str(dest)}]}
+        return rs.subprocess.CompletedProcess(cmd, 0, json.dumps(result).encode())
+    monkeypatch.setenv("KUWAI_SWEEP_ROOT", str(root))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setattr(rs, "find_sweep", lambda: "sweep")
+    monkeypatch.setattr(rs, "run_sweep", fake)
+    monkeypatch.setattr(rs, "busy_paths", lambda paths:set())
+    for timestamp in ("", "future", str(now+86400000), str(now-3600000)):
+        assert rs.main(["--clean", str(project), "--seen-at", timestamp]) == 1
+        assert json.loads(capsys.readouterr().out)["why"] == "stale"
+    assert not calls
+    assert rs.main(["--clean", str(project), "--seen-at", str(now)]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["moved"] == 1 and result["protected"] == 3 and result["project"] == str(project)
+    assert calls == ["plan","apply"] and not files[0].exists()
+    receipt, = (tmp_path / "state/kuwai/sweep-recovery").glob("*.json")
+    assert json.loads(receipt.read_text())["project"] == str(project)
+
+
+def test_recheck_before_apply_and_refuse_missing_receipt(rs, tmp_path, monkeypatch, capsys):
+    root = tmp_path / "projects"
+    project = root / "old"
+    now = int(time.time()*1000)
+    plan = plan_for(project, now)
+    monkeypatch.setenv("KUWAI_SWEEP_ROOT", str(root))
+    monkeypatch.setattr(rs, "find_sweep", lambda: "sweep")
+    def fake(cmd, cwd, timeout):
+        data = plan if cmd[1] == "plan" else CLEANED
+        return rs.subprocess.CompletedProcess(cmd, 0, json.dumps(data).encode())
+    monkeypatch.setattr(rs, "run_sweep", fake)
+    for answers, reason in [([False,True],"busy"),([False,False],"receipt")]:
+        monkeypatch.setattr(rs,"busy_paths",lambda ps: set(ps) if answers.pop(0) else set())
+        assert rs.clean(str(project),str(root),now) == 1
+        assert json.loads(capsys.readouterr().out)["why"] == reason
+
+
+def test_protect_home_running_checkout_and_worktree_owner(rs, tmp_path, monkeypatch):
+    monkeypatch.setattr(rs, "busy_paths", lambda ps:set())
+    monkeypatch.setenv("HOME", str(tmp_path))
+    project = tmp_path / "projects" / "sample"
+    (project / ".git/worktrees/child").mkdir(parents=True)
+    assert rs.protected_project(str(project), str(tmp_path / "projects"))
+    assert rs.protected_project(str(tmp_path), str(tmp_path.parent))
+    app = tmp_path / "app"
+    app.mkdir()
+    monkeypatch.setenv("KUWAI_ROOT", str(app))
+    assert rs.protected_project(str(app), str(tmp_path))

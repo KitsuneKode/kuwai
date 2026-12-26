@@ -185,7 +185,8 @@ def test_each_agents_row_is_safe_and_moves_only_its_old_versions(cleanup, home, 
     assert row["safe"] and row["label"] == BY[agent]["versions"]["label"]
     assert row["paths"] == [str(p) for p in paths[:2]]
     gone = []
-    monkeypatch.setattr(cleanup, "gio_trash", lambda p: gone.append(p) or True)
+    monkeypatch.setattr(cleanup, "trash_entries", lambda: {f"trash:///{i}": p for i, p in enumerate(gone)})
+    monkeypatch.setattr(cleanup, "gio", lambda op, p: gone.append(p) or True)
     assert cleanup.trash_paths([str(p) for p in paths]) == 1
     assert gone == row["paths"]
     monkeypatch.setattr(cleanup, "busy_paths", lambda ps: {str(paths[0])})
@@ -202,7 +203,7 @@ def test_caches_wait_for_the_agent_to_close(cleanup, home, monkeypatch):
         monkeypatch.setattr(cleanup, "running_agents", lambda: active)
         row = {r["id"]: r for r in cleanup.agent_leftovers()}["claude-caches"]
         assert not row["safe"] and row["detail"].startswith("In use")
-    monkeypatch.setattr(cleanup, "gio_trash", lambda p: pytest.fail("moved a running agent's cache"))
+    monkeypatch.setattr(cleanup, "gio", lambda *args: pytest.fail("moved a running agent's cache"))
     assert cleanup.trash_paths(row["paths"]) == 1
 
 

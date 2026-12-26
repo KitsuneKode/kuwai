@@ -69,7 +69,7 @@ FocusScope {
         askMove("Move " + item.label + " to Trash?", item.detail + ". Space stays used until you empty Trash.", args, item.label);
     }
     property string status: ""
-    property bool canPutBack: false
+    property string undoBatch: ""
     readonly property var rows: report && report.unused ? report.unused : []
     readonly property string phase: error !== "" ? "error" : !report ? "loading" : report.skills === 0 ? "empty" : "content"
 
@@ -121,7 +121,7 @@ FocusScope {
                 if (Jobs.running(cp.job)) { cp.status = Jobs.cleanupBusy(cp.job); again.restart(); return; }
                 if (!Jobs.unseen(cp.job)) return;
                 cp.status = Jobs.cleanupNote(cp.job);
-                cp.canPutBack = Jobs.cleanupPutBack(cp.job);
+                cp.undoBatch = Jobs.cleanupPutBack(cp.job) ? cp.job.result?.batchId || "" : "";
                 cp.marked = ({});
                 acker.command = [Paths.bin + "/kuwai-job", "ack", "cleanup", cp.job.id];
                 acker.running = true;
@@ -425,10 +425,10 @@ FocusScope {
             }
             Ui.Button {
                 id: recover
-                visible: !cp.recovering && cp.canPutBack && !cp.markedCount
+                visible: !cp.recovering && cp.undoBatch !== "" && !cp.markedCount
                 text: "Undo"
                 enabled: !cp.acting
-                onClicked: cp.act(["restore"], true, "")
+                onClicked: cp.act(["restore", cp.undoBatch], true, "")
             }
         }
     }

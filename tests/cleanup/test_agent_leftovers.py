@@ -97,7 +97,8 @@ def test_agent_leftovers_can_be_trashed_through_the_listed_paths(world, monkeypa
     monkeypatch.setattr(m.shutil, "which", lambda name: None)
     put(m.NPX_CACHE / "abc/package.json")
     gone = []
-    monkeypatch.setattr(m, "gio_trash", lambda p: gone.append(p) or True)
+    monkeypatch.setattr(m, "trash_entries", lambda: {f"trash:///{i}": p for i, p in enumerate(gone)})
+    monkeypatch.setattr(m, "gio", lambda op, p: gone.append(p) or True)
     assert m.trash_paths([str(m.NPX_CACHE), str(home / ".ssh")]) == 1
     assert gone == [str(m.NPX_CACHE)]
 
@@ -107,7 +108,7 @@ def test_busy_browsers_and_replaced_paths_are_never_moved(world, monkeypatch):
     monkeypatch.setattr(m, "STATE", home / "state")
     put(m.PLAYWRIGHT / "browser")
     monkeypatch.setattr(m, "busy_paths", lambda paths: {str(m.PLAYWRIGHT)})
-    monkeypatch.setattr(m, "gio_trash", lambda p: pytest.fail("unexpected move"))
+    monkeypatch.setattr(m, "gio", lambda *args: pytest.fail("unexpected move"))
     assert not m.agent_leftovers()[0]["safe"]
     assert m.trash_paths([str(m.PLAYWRIGHT)]) == 1
     monkeypatch.setattr(m, "busy_paths", lambda paths: set())
@@ -132,7 +133,7 @@ def test_pin_survives_rescan_and_keeps_the_helper_from_trashing(world, monkeypat
     m, home = world
     monkeypatch.setattr(m, "STATE", home / "state")
     put(m.NPX_CACHE / "download")
-    monkeypatch.setattr(m, "gio_trash", lambda p: pytest.fail("pinned download moved"))
+    monkeypatch.setattr(m, "gio", lambda *args: pytest.fail("pinned download moved"))
     assert m.main(["keep", "npx-cache"]) == 0
     assert m.trash_paths([str(m.NPX_CACHE)]) == 1
     assert m.main(["unkeep", "npx-cache"]) == 0
@@ -142,7 +143,7 @@ def test_pin_survives_rescan_and_keeps_the_helper_from_trashing(world, monkeypat
 def test_linked_leftover_active_downloads_models_vms_and_alt_runtimes_are_protected(world, monkeypatch):
     m, home = world
     monkeypatch.setattr(m, "STATE", home / "state")
-    monkeypatch.setattr(m, "gio_trash", lambda p: pytest.fail("protected leftover moved"))
+    monkeypatch.setattr(m, "gio", lambda *args: pytest.fail("protected leftover moved"))
 
     depot_npm = home / "Depot/.npm/_npx"
     put(depot_npm / "pkg/index.js")

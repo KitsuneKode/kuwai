@@ -134,18 +134,24 @@ def usage(days):
     for i in range(0, len(files), 400):
         chunk = files[i:i + 400]
         try:
-            r = subprocess.run(["rg", "--no-messages", "-o", "--with-filename", "-r", "$1$2$3", pat, *map(str, chunk)],
-                               capture_output=True, text=True, timeout=45)
+            r = subprocess.run(["rg", "--no-config", "--null", "--no-messages", "-o", "--with-filename", "-r", "$1$2$3", pat, *map(str, chunk)],
+                               capture_output=True, timeout=45)
         except (OSError, subprocess.TimeoutExpired, UnicodeError):
             return None
         if r.returncode not in (0, 1):
             return None
         mt = {}
-        for line in r.stdout.splitlines():
-            f, _, name = line.rpartition(":")
+        start = 0
+        while start < len(r.stdout):
+            sep = r.stdout.find(b"\0", start)
+            end = r.stdout.find(b"\n", sep + 1)
+            if sep < start or end < 0:
+                return None
+            f = os.fsdecode(r.stdout[start:sep])
+            name = os.fsdecode(r.stdout[sep + 1:end]).split(":")[-1]
+            start = end + 1
             if not name:
-                continue
-            name = name.split(":")[-1]
+                return None
             t = mt.get(f)
             if t is None:
                 try:
@@ -217,6 +223,12 @@ def private_save(path, value):
         tmp.flush()
         os.fsync(tmp.fileno())
     os.replace(tmp.name, path)
+    if path == JOURNAL:
+        directory = os.open(path.parent, os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
 
 
 def agent_leftovers():
@@ -326,89 +338,136 @@ def trash_entries():
     return {uri: path for line in r.stdout.splitlines() for uri, tab, path in [line.partition("\t")] if tab}
 
 
-def gio_trash(path):
-    before = trash_entries()
-    if before is None or gio("--", path) is None:
-        return False
-    new = [uri for uri, old in (trash_entries() or {}).items() if uri not in before and old == path]
-    return new[0] if len(new) == 1 else True
+def candidates(move, listing):
+    if move.get("uri"):
+        uri = move["uri"]
+        return [uri] if listing.get(uri) == move["path"] else []
+    return [uri for uri, path in listing.items() if path == move["path"] and uri not in move.get("before", [])
+            and ("allowed" not in move or uri in move["allowed"])]
 
 
-def finish(moved, failed):
-    record(moved)
-    invalidate()
-    print(json.dumps({"moved": [m["path"] for m in moved if m["kind"] == "trash"],
-                      "unlinked": [m["path"] for m in moved if m["kind"] == "unlink"], "failed": failed}))
-    return 0 if moved and not failed else 1
+class MoveBatch:
+    def __init__(self):
+        self.history = batches()
+        self.batch = {"id": uuid.uuid4().hex, "at": int(time.time()), "moved": []}
+        self.moves = self.batch["moved"]
+        self.failures = []
+
+    def save(self):
+        save_batches(self.history + ([self.batch] if self.moves else []))
+
+    def fail(self, path, reason):
+        self.failures.append({"path": path, "reason": reason})
+
+    def protect_against_uri_reuse(self, path, listing):
+        for batch in self.history:
+            for previous in batch["moved"]:
+                if needs_trash(previous) and previous["path"] == path:
+                    previous["allowed"] = candidates(previous, listing)
+                    previous.pop("uri", None)
+
+    def trash(self, path, expected):
+        listing = trash_entries()
+        if listing is None:
+            return self.fail(path, "Couldn’t check Trash")
+        if not expected or identity(path) != expected:
+            return self.fail(path, "Item changed since review")
+        self.protect_against_uri_reuse(path, listing)
+        move = {"kind": "trash", "path": path, "before": [u for u, p in listing.items() if p == path]}
+        self.moves.append(move)
+        self.save()
+        if identity(path) != expected:
+            self.moves.pop()
+            self.save()
+            return self.fail(path, "Item changed since review")
+        ok = gio("--", path) is not None
+        found = candidates(move, trash_entries() or {})
+        if len(found) == 1:
+            move["uri"] = found[0]
+            del move["before"]
+        else:
+            if not ok and identity(path) == expected:
+                self.moves.pop()
+            self.fail(path, "Couldn’t verify the move to Trash")
+        self.save()
+
+    def unlink(self, path, links):
+        targets = {}
+        for link in links:
+            try:
+                if not has_symlink_component(Path(link).parent, stop=HOME) and Path(link).resolve(strict=True) == Path(path):
+                    targets[link] = os.readlink(link)
+                    continue
+            except (OSError, RuntimeError):
+                pass
+            self.fail(link, "Link changed since review")
+        if not targets:
+            return
+        move = {"kind": "unlink", "path": path, "links": list(targets), "targets": targets}
+        self.moves.append(move)
+        self.save()
+        for link, target in targets.items():
+            try:
+                if os.readlink(link) == target and Path(link).resolve(strict=True) == Path(path):
+                    os.unlink(link)
+                    continue
+            except (OSError, RuntimeError):
+                pass
+            move["links"].remove(link)
+            self.fail(link, "Couldn’t remove this link")
+        if not move["links"]:
+            self.moves.pop()
+        self.save()
+
+    def finish(self):
+        invalidate()
+        print(json.dumps({"batchId": self.batch["id"] if self.moves else "",
+                          "moved": [m["path"] for m in self.moves if m["kind"] == "trash" and "uri" in m],
+                          "unlinked": [m["path"] for m in self.moves if m["kind"] == "unlink"],
+                          "failed": [f["path"] for f in self.failures], "failures": self.failures}))
+        return 0 if self.moves and not self.failures else 1
 
 
 def trash_skills(args, checks=None, days=30):
     listed = {s["path"]: s for s in skills()}
     used = usage(days) if checks is not None else None
-    moved, failed = [], []
+    batch = MoveBatch()
     busy = busy_paths(args)
     for p in dict.fromkeys(args):
         s = listed.get(p)
-        if not s or p in kept() or p in busy or (not s["external"] and removal_guard(p)) or (checks is not None and
-                (not checks.get(p) or identity(p) != checks[p] or not eligible_skill(s, used))):
-            failed.append(p)
-            continue
-        if s["external"]:
-            gone = []
-            for link in s["links"]:
-                try:
-                    if Path(link).is_symlink() and Path(link).resolve() == Path(p):
-                        os.unlink(link)
-                        gone.append(link)
-                    else:
-                        failed.append(link)
-                except OSError:
-                    failed.append(link)
-            if gone:
-                moved.append({"kind": "unlink", "path": p, "links": gone})
-            continue
-        if protected(s):
-            failed.append(p)
-            continue
-        uri = gio_trash(p)
-        if not uri:
-            failed.append(p)
-            continue
-        moved.append({"kind": "trash", "path": p, "links": [], "uri": uri if isinstance(uri, str) else ""})
-    return finish(moved, failed)
-
-
-def relink(target, links):
-    back = []
-    for link in links:
-        try:
-            if os.path.islink(link) and os.readlink(link) == target:
-                back.append(link)
-                continue
-            os.symlink(target, link)
-            back.append(link)
-        except OSError:
-            pass
-    return back
+        expected = identity(p) if checks is None else checks.get(p)
+        if not s or not expected or identity(p) != expected:
+            batch.fail(p, "Skill changed since review")
+        elif p in kept() or p in busy:
+            batch.fail(p, "Skill is in use" if p in busy else "Kept by you")
+        elif checks is not None and not eligible_skill(s, used):
+            batch.fail(p, "No longer eligible for cleanup")
+        elif s["external"]:
+            batch.unlink(p, s["links"])
+        elif protected(s) or removal_guard(p):
+            batch.fail(p, "Protected skill")
+        else:
+            batch.trash(p, expected)
+    return batch.finish()
 
 
 def trash_paths(paths, checks=None):
     allowed = {p for row in leftovers() if row["safe"] for p in row["paths"]}
-    moved, failed = [], []
+    batch = MoveBatch()
     busy = busy_paths(paths)
     for path in dict.fromkeys(paths):
-        if (path not in allowed or path in busy
-                or has_symlink_component(path, stop=HOME)
-                or removal_guard(path)
-                or (checks is not None and (not checks.get(path) or identity(path) != checks[path]))):
-            failed.append(path)
-            continue
-        uri = gio_trash(path)
-        if not uri:
-            failed.append(path)
-            continue
-        moved.append({"kind": "trash", "path": path, "links": [], "uri": uri if isinstance(uri, str) else ""})
-    return finish(moved, failed)
+        expected = identity(path) if checks is None else checks.get(path)
+        if path in busy:
+            batch.fail(path, "Still in use")
+        elif path not in allowed or has_symlink_component(path, stop=HOME):
+            batch.fail(path, "No longer eligible for cleanup")
+        elif not expected or identity(path) != expected:
+            batch.fail(path, "Item changed since review")
+        elif reason := removal_guard(path):
+            batch.fail(path, reason_message(reason))
+        else:
+            batch.trash(path, expected)
+    return batch.finish()
 
 
 def invalidate():
@@ -422,8 +481,10 @@ JOURNAL = STATE / "cleanup-undo.json"
 def batches():
     try:
         data = json.loads(JOURNAL.read_text())
-        return data if isinstance(data, list) else []
-    except (OSError, ValueError):
+        if not isinstance(data, list) or not all(isinstance(b, dict) and isinstance(b.get("moved"), list) for b in data):
+            raise ValueError("Invalid cleanup journal")
+        return data
+    except FileNotFoundError:
         return []
 
 
@@ -431,22 +492,87 @@ def save_batches(b):
     private_save(JOURNAL, b)
 
 
-def record(moved):
-    if moved:
-        save_batches(batches() + [{"id": uuid.uuid4().hex, "at": int(time.time()), "moved": moved}])
-
-
 def batch_id(batch):
     return batch.get("id") or str(batch.get("at", 0)) + "-" + Path(batch["moved"][0]["path"]).name
 
 
+def needs_trash(move):
+    return move.get("kind", "trash") == "trash"
+
+
+def listing_for(history):
+    return trash_entries() if any(needs_trash(m) for b in history for m in b["moved"]) else {}
+
+
 def recovery():
-    rows = [{"id": batch_id(b), "at": b.get("at", 0), "count": len(b["moved"]),
-             "label": ", ".join(Path(m["path"]).name for m in b["moved"])[:120]}
-            for b in reversed(batches()) if b.get("moved")]
+    history = batches()
+    listing = listing_for(history)
+    rows = []
+    for batch in reversed(history):
+        live = [m for m in batch["moved"] if not needs_trash(m) or listing is None or candidates(m, listing)]
+        if not live:
+            continue
+        unknown = listing is None and any(needs_trash(m) for m in live)
+        rows.append({"id": batch_id(batch), "at": batch.get("at", 0), "count": None if unknown else len(live),
+                     "label": ", ".join(Path(m["path"]).name for m in live)[:120]})
     rows.extend({"id": "sweep-" + file.stem, "at": entry["at"], "count": len(entry["moves"]),
                  "label": "Sweep · " + Path(entry["project"]).name} for file, entry in receipts(STATE))
     return sorted(rows, key=lambda r: r["at"], reverse=True)
+
+
+def relink(move, link):
+    target = move.get("targets", {}).get(link, move["path"])
+    try:
+        parent = Path(link).parent
+        if has_symlink_component(parent, stop=HOME) or (parent / target).resolve(strict=True) != Path(move["path"]):
+            return False
+        if os.path.islink(link):
+            return os.readlink(link) == target
+        os.symlink(target, link)
+        return True
+    except (OSError, RuntimeError):
+        return False
+
+
+def blocked(move, listing):
+    path = move["path"]
+    if needs_trash(move):
+        if os.path.lexists(path) or has_symlink_component(Path(path).parent, stop=HOME):
+            return "Destination already exists or is linked"
+        if listing is None:
+            return "Couldn’t check Trash"
+        found = candidates(move, listing)
+        if len(found) != 1:
+            return "Multiple copies in Trash" if found else "Item missing from Trash"
+    elif not os.path.exists(path):
+        return "Original folder is missing"
+    return ""
+
+
+def restore_batch(batch, listing):
+    back, left, failures = [], [], []
+    attempted = False
+    for move in batch["moved"]:
+        path = move["path"]
+        reason = blocked(move, listing)
+        if not reason and needs_trash(move):
+            attempted = True
+            uri = candidates(move, listing)[0]
+            if gio("--restore", uri) is None or not os.path.exists(path):
+                reason = "Couldn’t restore from Trash"
+        if reason:
+            failures.append({"path": path, "reason": reason})
+            left.append(move)
+            continue
+        links = move.get("links", [])
+        missing = [link for link in links if not relink(move, link)]
+        if missing:
+            attempted |= len(missing) < len(links)
+            failures.extend({"path": link, "reason": "Couldn’t put the link back safely"} for link in missing)
+            left.append({**move, "kind": "unlink", "links": missing})
+        else:
+            back.append(path)
+    return back, left, failures, attempted
 
 
 def restore(which=None):
@@ -463,36 +589,30 @@ def restore(which=None):
             return 1
         save_batches(b)
         legacy.unlink(missing_ok=True)
-    matches = [i for i, batch in enumerate(b) if batch.get("moved") and batch_id(batch) == which] if which else [len(b)-1]
-    if not b or len(matches) != 1:
+    matches = [i for i in reversed(range(len(b))) if b[i].get("moved") and (not which or batch_id(b[i]) == which)]
+    if not matches or (which and len(matches) != 1):
         return 1
-    index = matches[0]
-    last = b.pop(index)
-    listing = trash_entries() or {}
-    back, left = [], []
-    for m in last["moved"]:
-        path = m["path"]
-        if m.get("kind", "trash") == "trash":
-            found = [uri for uri, old in listing.items() if old == path and (not m.get("uri") or m["uri"] == uri)]
-            if len(found) != 1 or os.path.lexists(path) or gio("--restore", found[0]) is None:
-                left.append(m)
-                continue
-        if not os.path.exists(path):
-            left.append(m)
-            continue
-        links = m.get("links", [])
-        linked = relink(path, links)
-        missing = [link for link in links if link not in linked]
-        if missing:
-            left.append({**m, "kind": "unlink", "links": missing})
-        else:
-            back.append(path)
-    if left:
-        b.insert(index, {**last, "moved": left})
-    save_batches(b)
-    invalidate()
-    print(json.dumps({"restored": back, "notRestored": [m["path"] for m in left]}))
-    return 0 if back and not left else 1
+    listing = listing_for([b[i] for i in matches])
+    first = None
+    for index in matches:
+        batch = b[index]
+        back, left, failures, attempted = restore_batch(batch, listing)
+        if first is None:
+            first = failures
+        if back or attempted:
+            if left:
+                b[index] = {**batch, "id": batch_id(batch), "moved": left}
+            else:
+                b.pop(index)
+            save_batches(b)
+            invalidate()
+            break
+        if listing is None:
+            break
+    else:
+        failures = first
+    print(json.dumps({"restored": back, "notRestored": [f["path"] for f in failures], "failures": failures}))
+    return 0 if back and not failures else 1
 
 
 def main(argv):
@@ -536,4 +656,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except (OSError, ValueError):
+        print("Couldn’t read or save cleanup history. Check Recovery and Trash.", file=sys.stderr)
+        sys.exit(1)
