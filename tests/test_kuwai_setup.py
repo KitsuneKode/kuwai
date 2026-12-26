@@ -1,4 +1,6 @@
 import json
+import os
+import pty
 import stat
 import subprocess
 from pathlib import Path
@@ -65,3 +67,23 @@ def test_cache_link_refused(tmp_path, release_keys):
     (cache / "releases").symlink_to(tmp_path)
     r = setup(tmp_path, release_keys)
     assert r.returncode and "linked release cache" in r.stderr
+
+
+@pytest.mark.parametrize("teed", [True, False])
+def test_the_installers_log_does_not_hide_the_terminal_from_sudo(tmp_path, release_keys, teed):
+    setup(tmp_path, release_keys)
+    fakes = tmp_path / "fakes"
+    fakes.mkdir()
+    (fakes / "sudo").write_text('#!/bin/sh\necho "$@" >"$HOME/sudo"\n')
+    (fakes / "sudo").chmod(0o755)
+    env = {"PATH": f"{fakes}:/usr/bin:/bin", "HOME": str(tmp_path)}
+    if teed:
+        env["KUWAI_LOG_TEED"] = "1"
+    ours, theirs = pty.openpty()
+    r = subprocess.run(["bash", tmp_path / "bin/kuwai-setup", "--system", "--source", tmp_path / "repo"],
+                       env=env, stdin=theirs, text=True, capture_output=True, timeout=30)
+    os.close(ours)
+    os.close(theirs)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "sudo").exists() == teed
+    assert ("needs sudo and a terminal" in r.stdout) != teed

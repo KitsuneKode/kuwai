@@ -78,10 +78,7 @@ relock() {
     [ -e "$RT/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}" ] || return 0
     # shellcheck source=lib/fallback-lock.sh
     . "$KUWAI/lib/fallback-lock.sh"
-    fallback_lock_start && return 0
-    if [ -e "$RT/kuwai/first-lock-${HYPRLAND_INSTANCE_SIGNATURE:-session}" ] && [ -p "$RT/kuwai/locked-start" ]; then
-        printf 'lost\n' 1<>"$RT/kuwai/locked-start"
-    fi
+    first_lock_lost || fallback_lock_start
     return 0
 }
 

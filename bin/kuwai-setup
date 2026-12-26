@@ -176,7 +176,7 @@ root_cmd=(/usr/bin/python3 -I "$checker" install "${install_args[@]}")
 [ -n "${KUWAI_SYSROOT:-}" ] || root_cmd=(sudo "${root_cmd[@]}")
 if [ "$(readlink "$LIB/current" 2>/dev/null)" = "releases/$name" ]; then
     echo "Root's copy is $name already."
-elif [ -n "${KUWAI_SYSROOT:-}" ] || { [ -t 0 ] && [ -t 1 ] && command -v sudo >/dev/null; }; then
+elif [ -n "${KUWAI_SYSROOT:-}" ] || { [ -t 0 ] && { [ -t 1 ] || [ -n "${KUWAI_LOG_TEED:-}" ]; } && command -v sudo >/dev/null; }; then
     echo "Preparing the system copy of $name for an independent check."
     "${root_cmd[@]}" || { echo "kuwai-setup: root didn't take $name (its reason is above), so nothing was installed." >&2; exit 1; }
 else

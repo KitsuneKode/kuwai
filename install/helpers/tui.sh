@@ -3,7 +3,7 @@
 KUWAI_TUI_YES=${KUWAI_TUI_YES:-0}
 
 tui_mode() {
-    if [ "$KUWAI_TUI_YES" = 1 ] || [ ! -t 0 ] || [ ! -t 1 ]; then echo plain-default
+    if [ "$KUWAI_TUI_YES" = 1 ] || [ ! -t 0 ] || [ ! -t 2 ]; then echo plain-default
     elif command -v gum >/dev/null 2>&1 && [ -z "${KUWAI_TUI_NO_GUM:-}" ]; then echo gum
     else echo tty; fi
 }
