@@ -811,8 +811,8 @@ Singleton {
     readonly property var springLand: Feel.tuned({ stiffness: 300, damping: 22.5 }, Settings.motionFeel)
     readonly property var surfaceIn: Feel.tuned({ stiffness: 300, damping: 27.7 }, Settings.motionFeel)
     readonly property var surfaceOut: Feel.tuned({ stiffness: 560, damping: 47.3 }, Settings.motionFeel, true)
-    readonly property var surfaceKeyIn: Feel.tuned({ stiffness: 560, damping: 47.3 }, Settings.motionFeel)
-    readonly property var surfaceKeyOut: Feel.tuned({ stiffness: 900, damping: 60 }, Settings.motionFeel, true)
+    readonly property var surfaceKeyIn: Feel.tuned({ stiffness: 900, damping: 60 }, Settings.motionFeel)
+    readonly property var surfaceKeyOut: Feel.tuned({ stiffness: 1000, damping: 63.2 }, Settings.motionFeel, true)
     readonly property int springWatchMs: 90
     readonly property int springStallMs: 85
     readonly property int springGiveUpMs: 2000

@@ -15,7 +15,7 @@ function play({ from, to, panel, settled, steps = 20 }) {
     const raw = fitIn(shapeW, shapeH, to.w, to.h);
     const gate = panelFit(raw, panel, fitted);
     seen.push(gate);
-    fitted = settledPanel(raw.shown, panel, fitted);
+    fitted = settledPanel(raw.scale, panel, fitted);
   }
   return { seen, fitted };
 }
@@ -25,7 +25,7 @@ describe('a panel growing in place never flashes empty glass', () => {
     const { seen } = play({ from: { w: 640, h: 420 }, to: { w: 640, h: 760 }, panel: 'system', settled: 'system' });
     for (const gate of seen) {
       expect(gate.shown).toBe(1);
-      expect(gate.w).toBe(1);
+      expect(gate.scale).toBe(1);
     }
   });
 
@@ -53,14 +53,14 @@ describe('a panel growing in place never flashes empty glass', () => {
     expect(settledPanel(0.5, 'system', '')).toBe('');
     expect(settledPanel(0.99, 'system', '')).toBe('system');
     expect(settledPanel(1, '', 'system')).toBe('system');
-    expect(panelFit({ w: 0.5, shown: 0 }, '', '')).toEqual({ w: 0.5, shown: 0 });
+    expect(panelFit({ scale: 0.9, shown: 0 }, '', '')).toEqual({ scale: 0.9, shown: 0 });
   });
 
   test('IslandBar gates the panel on panelFit and forgets the fit on every panel change', () => {
     expect(bar).toMatch(/readonly property var fit: Morph\.panelFit\(win\.fitIn\(width, height\), win\.shownPanel, win\.fitPanel\)/);
     expect(bar).toMatch(/onShownPanelChanged: \{[^\n]*fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
     expect(bar).toMatch(/onPanelHereChanged: \{\n\s+if \(panelHere\) pullGesture\.reset\(\); else pullGesture\.settle\(\);\n\s+fitPanel = "";/);
-    expect(bar).toMatch(/onFitShownChanged: win\.settleFit\(\)/);
+    expect(bar).toMatch(/onFitScaleChanged: win\.settleFit\(\)/);
     const body = readFileSync(new URL('../../shell/modules/island/IslandBody.qml', import.meta.url), 'utf8');
     expect(body).toMatch(/^Item \{\n    id: body\n/m);
     expect(body).toMatch(/\n    clip: true\n/);

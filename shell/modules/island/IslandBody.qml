@@ -134,10 +134,9 @@ Item {
         width: item ? Math.min(item.implicitWidth, win.maxWinW - 40) : Math.min(460, win.maxWinW - 40)
         height: item ? Math.min(item.implicitHeight, win.maxWinH - 40) : Theme.sp(52)
         readonly property real k: win.reveal(m.value, win.grown)
-        readonly property real fitW: win.fitIn(width, height).w
         opacity: (win.grown || !win.hoverFull ? 1 : 0) * k * (!win.grown ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - fv.value * 2.5) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        scale: win.grown ? 0.92 + 0.08 * fitW : win.exitScale(width, height)
+        scale: win.grown ? win.fitIn(width, height).scale : win.exitScale(width, height)
         transformOrigin: Item.Top
         visible: opacity > 0.01 || (win.drag.moved && win.grown && !win.hoverFull)
         transform: Translate { x: win.pullGesture.drag.shiftX; y: -win.lift }
@@ -155,7 +154,7 @@ Item {
         readonly property bool arriving: win.grown && win.hoverFull
         opacity: k * (!arriving ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        scale: arriving ? 0.92 + 0.08 * win.fitIn(width, height).w : win.exitScale(width, height)
+        scale: arriving ? win.fitIn(width, height).scale : win.exitScale(width, height)
         transformOrigin: Item.Top
         visible: opacity > 0.01 || (win.drag.moved && win.grown && win.hoverFull)
         onLoaded: if (win.peekKeysHere && item) Qt.callLater(() => { if (win.peekKeysHere && hoverLoader.item) hoverLoader.item.focusFirst(); })
@@ -172,7 +171,7 @@ Item {
         readonly property real k: win.reveal(bv.value, win.bannerHere)
         opacity: k * (win.bannerHere ? win.fitIn(Theme.cardW, win.bannerH).shown : 1) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value) * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        scale: Theme.reduceMotion ? 1 : win.bannerHere ? 0.94 + 0.06 * win.fitIn(Theme.cardW, win.bannerH).w : win.exitScale(Theme.cardW, win.bannerH)
+        scale: Theme.reduceMotion ? 1 : win.bannerHere ? win.fitIn(Theme.cardW, win.bannerH).scale : win.exitScale(Theme.cardW, win.bannerH)
         transformOrigin: Item.Top
         visible: opacity > 0.01
         property var keep: null
@@ -213,7 +212,7 @@ Item {
         opacity: k * (win.deviceHere ? win.fitIn(cardW, win.cardH).shown : 1) * Math.max(0, 1 - win.lift / Math.max(1, win.cardH)) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value, nv.value) * 3)
         transform: Translate { y: -win.lift }
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        scale: Theme.reduceMotion ? 1 : win.deviceHere ? 0.94 + 0.06 * win.fitIn(cardW, win.cardH).w : win.exitScale(cardW, win.cardH)
+        scale: Theme.reduceMotion ? 1 : win.deviceHere ? win.fitIn(cardW, win.cardH).scale : win.exitScale(cardW, win.cardH)
         transformOrigin: Item.Top
         visible: opacity > 0.01
         property var keep: null
@@ -251,14 +250,14 @@ Item {
         Accessible.name: Island.titleOf(win.shownPanel)
         readonly property bool leaving: !win.panelHere
         enabled: !leaving
-        readonly property real k: !leaving ? Math.max(0, Math.min(1, (pv.value - 0.5) / 0.4)) : PanelSwipe.exitReveal(pv.value)
+        readonly property real k: !leaving ? Math.max(0, Math.min(1, (pv.value - 0.4) / 0.4)) : PanelSwipe.exitReveal(pv.value)
         readonly property var fit: Morph.panelFit(win.fitIn(width, height), win.shownPanel, win.fitPanel)
-        readonly property real fitShown: win.fitIn(width, height).shown
-        onFitShownChanged: win.settleFit()
+        readonly property real fitScale: win.fitIn(width, height).scale
+        onFitScaleChanged: win.settleFit()
         opacity: leaving ? k : k * fit.shown
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         readonly property real dragK: Math.min(1, win.lift / Math.max(1, height))
-        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, fit.w)) * (1 - 0.03 * dragK)
+        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : fit.scale) * (1 - 0.03 * dragK)
         transformOrigin: Item.Top
         visible: win.panelHere || opacity > 0.05
         transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? 0 : -8) * (1 - panelScope.k) - win.lift }
@@ -444,7 +443,7 @@ Item {
         opacity: leaving ? k : k * win.fitIn(width, height).shown * Math.max(0, 1 - pv.value * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         readonly property real dragK: Math.min(1, win.lift / Math.max(1, height))
-        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : 0.96 + 0.04 * k * Math.min(1, win.fitIn(width, height).w)) * (1 - 0.03 * dragK)
+        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : win.fitIn(width, height).scale) * (1 - 0.03 * dragK)
         transformOrigin: Item.Top
         visible: win.notchMenuOpen || opacity > 0.05
         transform: Translate { y: Theme.reduceMotion ? 0 : (notchMenuScope.leaving ? 0 : -6) * (1 - notchMenuScope.k) - win.lift }
