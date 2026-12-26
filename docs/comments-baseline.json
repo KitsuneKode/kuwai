@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5207,
+  "total_comment_lines": 5206,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -32,7 +32,7 @@
     "shell/components/ScrollHint.qml": 15,
     "shell/components/Segmented.qml": 22,
     "shell/components/SettingsGroup.qml": 4,
-    "shell/components/SettingsRow.qml": 12,
+    "shell/components/SettingsRow.qml": 11,
     "shell/components/Shimmer.qml": 4,
     "shell/components/Skeleton.qml": 10,
     "shell/components/Slider.qml": 29,
