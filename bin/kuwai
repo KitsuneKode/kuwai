@@ -781,7 +781,7 @@ locked_start_status() {
         echo "    it didn't work: $(head -c 300 "$failed" | tr -d '\000-\037')"
         echo "    the login screen opens instead until you say: kuwai greeter locked retry"
     fi
-    [ "$on" = off ] || tail -n 300 "$STATE_DIR/handoff.log" 2>/dev/null | awk '$3 == "locked-start" { print "    " $1 "  " $4 }' | tail -n 3
+    [ "$on" = off ] || [ ! -f "$STATE_DIR/handoff.log" ] || tail -n 300 "$STATE_DIR/handoff.log" 2>/dev/null | awk '$3 == "locked-start" { print "    " $1 "  " $4 }' | tail -n 3
 }
 
 cmd_locked_start() {
