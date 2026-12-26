@@ -1,6 +1,4 @@
 // @ts-check
-// What people look for in Settings but kuwai keeps in another panel. The
-// Settings search lists these with where they live, and opens them there.
 
 /** @typedef {{ label: string, words: string, asks: string[], go: string[] }} Place */
 /** @type {{ id: string, label: string, glyph: string, places: Place[] }[]} */
@@ -42,4 +40,5 @@ const panels = [
 ];
 
 export const sections = panels.map(p => ({ id: p.id, label: p.label, glyph: p.glyph, keys: "", elsewhere: true }));
-export const rows = panels.flatMap(p => p.places.map(r => ({ page: p.id, key: "", label: r.label, detail: "", group: "", words: r.words, asks: r.asks, go: r.go })));
+export const rows = panels.map(p => p.places.map(r => ({ page: p.id, key: "", label: r.label, detail: "", group: "", words: r.words, asks: r.asks, go: r.go })))
+    .reduce((all, some) => all.concat(some), []);

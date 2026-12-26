@@ -39,7 +39,7 @@ Column {
                     required property var modelData
                     readonly property bool active: kbPage.layouts.includes(modelData.id)
                     height: Theme.sp(30); size: Theme.tSub
-                    kind: active ? "primary" : "quiet"
+                    kind: active ? "secondary" : "quiet"
                     text: modelData.label
                     icon: active ? "check" : ""
                     onClicked: kbPage.toggle(modelData.id)
