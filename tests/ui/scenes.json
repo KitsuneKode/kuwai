@@ -4171,6 +4171,21 @@
    }
   },
   {
+   "id": "launcher/setting-control",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": { "query": "reduce motion" },
+   "set": [["Island", "prefill", "reduce motion"]]
+  },
+  {
+   "id": "settings/from-launcher",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "set": [["Island", "settingsRow", {"label": "Reduce motion", "group": ""}], ["Island", "settingsPage", "motion"]]
+  },
+  {
    "id": "launcher/time",
    "name": "launcher",
    "panel": "LauncherPanel",

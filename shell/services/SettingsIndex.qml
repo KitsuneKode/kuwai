@@ -56,16 +56,17 @@ Singleton {
     readonly property var rows: Contract.rows(Settings.schema)
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
+    readonly property var offered: rows.filter(available)
+    function available(r) {
+        if (r.group === "Trackpad" || r.group === "Trackpad gestures") return hasTrackpad;
+        if (!Battery.present && (r.group === "On battery" || ["powerBattery", "screensaverBattery", "liveOnBattery"].includes(r.key))) return false;
+        if (r.page !== "power") return true;
+        if (r.group === "Performance") return PowerMode.available;
+        if (r.label === "Drawn by") return !!PowerMode.gpu.integrated && !!PowerMode.gpu.nvidiaPci;
+        if (r.label === "NVIDIA GPU") return !!PowerMode.gpu.nvidiaPci;
+        return true;
+    }
     function find(q, limit) {
-        const offered = rows.filter(r => {
-            if (r.group === "Trackpad" || r.group === "Trackpad gestures") return hasTrackpad;
-            if (!Battery.present && (r.group === "On battery" || ["powerBattery", "screensaverBattery", "liveOnBattery"].includes(r.key))) return false;
-            if (r.page !== "power") return true;
-            if (r.group === "Performance") return PowerMode.available;
-            if (r.label === "Drawn by") return !!PowerMode.gpu.integrated && !!PowerMode.gpu.nvidiaPci;
-            if (r.label === "NVIDIA GPU") return !!PowerMode.gpu.nvidiaPci;
-            return true;
-        });
         if (String(q).trim().toLowerCase() !== "changed") return Find.search(sections, offered, q, limit);
         const keys = Settings.changedOn("");
         return offered.filter(r => keys.indexOf(r.key) >= 0).map(r => ({ section: sections.find(s => s.id === r.page), row: r })).filter(r => r.section);

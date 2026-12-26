@@ -362,7 +362,7 @@ FocusScope {
             section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
             const catModes = catalog.sectionsFor(n);
             for (const g of ["Install", "Remove", "Set up", "Update"]) section(g, catModes[g]);
-            section("Settings", Modes.settingsJumps(n).map(launcher.jumpRow));
+            section("Settings", settingRows(n));
             section("Keyboard shortcuts", n ? SM.searchIndex(KeyBinds.index, n).map(x => LK.bindRow(x.e)) : bindRows);
             return out;
         }
@@ -493,16 +493,27 @@ FocusScope {
         }
         if (q.length >= 3 && !Modes.isChord(q)) section("Skills", skills.rows(q, false, 3));
         section("Files", fileRows);
-        if (q.length >= 3) {
-            const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
-            const pages = SettingsIndex.search(q).filter(x => !jumps.some(j => j.page === x.id)).map(x => ({ kind: "setting", name: x.label, sub: "Settings", glyph: x.glyph, page: x.id }));
-            section("Settings", jumps.concat(pages).slice(0, 3));
-        }
+        if (q.length >= 3) section("Settings", settingRows(q).slice(0, 3));
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && !Modes.isChord(q) && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && webHit) section("Web", [{ kind: "web", name: webHit.title, sub: webHit.label, url: webHit.url, glyph: "\u{f059f}" }]);
         return out;
     }
     readonly property var commandBrowser: ({ kind: "mode", name: "Browse commands", sub: "Type > for actions and settings", glyph: ">", prefix: ">" })
+    function settingRows(q) {
+        const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
+        if (q.length < 3) return jumps;
+        const matches = [];
+        for (const hit of SettingsIndex.find(q, 8)) {
+            const s = hit.section, row = hit.row;
+            if (matches.some(m => m.page === s.id)) continue;
+            const jump = jumps.find(j => j.page === s.id);
+            if (!row && jump) { matches.push(jump); continue; }
+            matches.push({ kind: "setting", name: row ? row.label : s.label,
+                sub: row ? ["Settings", s.label, row.group].filter(Boolean).join(" · ") : "Settings",
+                glyph: s.glyph, page: s.id, control: row });
+        }
+        return matches.concat(jumps.filter(j => !matches.some(m => m.page === j.page)));
+    }
     function jumpRow(j) { return { kind: "setting", name: j.name, sub: j.sub, glyph: j.glyph, page: j.page }; }
     function symbolRow(sym) { return { kind: "symbol", name: sym.name, sub: sym.code, ch: sym.ch, glyph: sym.ch }; }
     function pickRow(p) {
@@ -615,7 +626,7 @@ FocusScope {
         } else if (r.kind === "remind") {
             Reminders.add(query);
         } else if (r.kind === "setting") {
-            Qt.callLater(() => Island.openSettings(r.page));
+            Qt.callLater(() => Island.openSettings(r.page, r.control));
             return;
         } else if (r.kind === "alarm") {
             Alarms.add(query);

@@ -549,7 +549,12 @@ Singleton {
     function pinCalc(expr, value) { tapePush(expr, value); calcPin = { expr: expr, value: value }; }
     // Settings opens on this page (a SettingsPanel section id), then forgets it.
     property string settingsPage: ""
-    function openSettings(page) { settingsPage = page || ""; open("settings", "", "key"); }
+    property var settingsRow: null
+    function openSettings(page, row) {
+        settingsRow = row || null;
+        settingsPage = page || "";
+        open("settings", "", "key");
+    }
     property string shortcutsQuery: ""
     function openShortcuts(q) {
         shortcutsQuery = String(q || "");
@@ -602,7 +607,7 @@ Singleton {
         launcherCapsAt = Date.now();
         launcherCapsSoon.restart();
     }
-    Timer { id: launcherCapsSoon; interval: Theme.settleMs; onTriggered: if (!launcherCapsProbe.running) launcherCapsProbe.running = true }
+    Timer { id: launcherCapsSoon; interval: Theme.settleMs; onTriggered: { SettingsIndex.readInputs(); if (!launcherCapsProbe.running) launcherCapsProbe.running = true; } }
     Process {
         id: launcherCapsProbe
         command: ["sh", "-c", 'for c in claude codex devin gemini opencode aider; do command -v "$c" >/dev/null && echo "$c"; done; for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/share/applications; do ls "$d" 2>/dev/null; done | grep -qi "t3" && echo t3; printf "\\036"; command -v qalc >/dev/null && echo y; printf "\\036"; "$1" providers 2>/dev/null; true', "sh", Paths.bin + "/kuwai-ext"]

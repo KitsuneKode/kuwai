@@ -112,9 +112,10 @@ describe("the found row is the setting, not a label that matches", () => {
 test("hardware rows follow the same devices in search as in Settings", () => {
   const Battery = { present: false };
   const PowerMode = { available: false, gpu: { integrated: "amd", nvidiaPci: "" } };
-  const index = functions("shell/services/SettingsIndex.qml", ["find"], {
+  const index = functions("shell/services/SettingsIndex.qml", ["available", "find"], {
     Battery, PowerMode, hasTrackpad: false, sections, rows, Find: { search }
   });
+  Object.defineProperty(index, "offered", { get: () => rows.filter(index.available) });
   const matches = q => index.find(q, 40).filter(r => r.row).map(r => r.row.label);
   expect(matches("tap to click")).not.toContain("Tap to click");
   expect(matches("drawn by")).not.toContain("Drawn by");

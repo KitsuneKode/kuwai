@@ -118,7 +118,17 @@ FocusScope {
     property KeyPath pagePath: KeyPath { scope: page; home: search }
     NumberAnimation { id: scrollTo; target: pageFlick; property: "contentY"; duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     function goTo(page) {
+        if (!page) return;
         const i = sections.findIndex(x => x.id === SettingsIndex.page(page));
+        const row = Island.settingsRow;
+        Island.settingsRow = null;
+        if (row && i >= 0) {
+            target = row.label;
+            targetKey = row.key || "";
+            targetGroup = row.group || "";
+            goPending = true;
+            markLater.restart();
+        }
         const keyed = settings.inPage(settings.Window.window ? settings.Window.window.activeFocusItem : null);
         if (i >= 0) current = i;
         if (keyed) Qt.callLater(() => settings.pagePath.enter(true));
