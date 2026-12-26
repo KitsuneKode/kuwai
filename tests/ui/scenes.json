@@ -1138,18 +1138,7 @@
    "panel": "PowerPanel",
    "props": {"sleepHint":"T3 Code has agents working. Sleep may interrupt their work.", "agentTicket":"42"},
    "set": [["Island","powerChoice","sleep"]],
-   "size": [640, 234],
-   "scales": [1],
-   "open": ["confirmAction", [1]]
-  },
-  {
-   "id": "power/agents-active-large",
-   "name": "power",
-   "panel": "PowerPanel",
-   "props": {"sleepHint":"T3 Code has agents working. Sleep may interrupt their work.", "agentTicket":"42"},
-   "set": [["Island","powerChoice","sleep"]],
-   "size": [640, 356],
-   "scales": [2],
+   "size": [640],
    "open": ["confirmAction", [1]]
   },
   {
@@ -1293,45 +1282,7 @@
      }
     ]
    ],
-   "size": [640, 266],
-   "scales": [1],
-   "open": [
-    "confirmAction",
-    [
-     3
-    ]
-   ]
-  },
-  {
-   "id": "power/updates-confirm-large",
-   "name": "power",
-   "panel": "PowerPanel",
-   "set": [
-    [
-     "Island",
-     "powerChoice",
-     "reboot"
-    ],
-    [
-     "Updates",
-     "bootId",
-     "boot-k"
-    ],
-    [
-     "Updates",
-     "restartSaved",
-     {
-      "boot": "boot-k",
-      "kernel": true,
-      "review": false,
-      "why": [
-       "the kernel"
-      ]
-     }
-    ]
-   ],
-   "size": [640, 416],
-   "scales": [2],
+   "size": [640],
    "open": [
     "confirmAction",
     [

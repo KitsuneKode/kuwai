@@ -269,7 +269,7 @@ export function spokenOf(ctx) {
         const verb = verbOf(row).toLowerCase();
         const how = row.kind === "vault" ? "Enter for password, Alt Enter for username, Control Enter for code"
             : removable(row) ? "Enter to open, hold Control Enter to remove"
-            : row.kind === "mode" && row.prefix ? "or type " + row.prefix.trim()
+            : row.kind === "mode" && row.prefix && row.prefix.trim() !== ">" ? "or type " + row.prefix.trim()
             : commitOf(row) === "hold" && verb ? "hold Enter to " + verb
             : row.kind?.startsWith("todo") && verb ? "Enter to " + verb : "";
         return [row.name, row.sub, how, (choices.indexOf(row) + 1) + " of " + choices.length].filter(Boolean).join(", ");
