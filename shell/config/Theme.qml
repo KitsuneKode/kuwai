@@ -225,6 +225,8 @@ Singleton {
     readonly property int r2: 12
     readonly property int r3: 16
     readonly property int r4: 22
+    readonly property int rNotch: 14
+    readonly property int rIsland: 30
     readonly property color focusRing: inked(Qt.rgba(1, 1, 1, contrast ? 0.92 : 0.6), Qt.rgba(0, 0, 0, contrast ? 0.92 : 0.5))
     readonly property int focusRingW: contrast ? 3 : 2
     readonly property int focusRingGap: 3

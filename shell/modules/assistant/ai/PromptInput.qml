@@ -27,7 +27,7 @@ Rectangle {
     signal pageRequested(int dir)
 
     implicitHeight: mainCol.implicitHeight + 24
-    radius: 18
+    radius: Theme.r3
     color: Theme.sheet(Qt.rgba(0.08, 0.08, 0.10, 0.85), 1)
     border.width: 1
     border.color: inputArea.activeFocus ? Theme.accent : Theme.edge(1)

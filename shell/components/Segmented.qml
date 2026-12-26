@@ -61,7 +61,7 @@ Rectangle {
     Layout.fillWidth: true
     Layout.minimumWidth: 0
     Layout.preferredWidth: implicitWidth
-    radius: 12
+    radius: Theme.r2
     // Given a width, the segments share the spare room evenly on top of
     // their natural widths (so a long label never squeezes a short one).
     implicitWidth: naturalSum + pad * 2

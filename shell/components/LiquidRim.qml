@@ -10,7 +10,7 @@ import qs.config
 
 ShaderEffect {
     id: rim
-    property real radius: 30
+    property real radius: Theme.rIsland
     property point light: Qt.point(width / 2, -40)
     property real strength: 1
     property real full: 0                // 1: a floating card, all four corners

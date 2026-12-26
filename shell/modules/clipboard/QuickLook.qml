@@ -191,7 +191,7 @@ Item {
     // Backdrop: the shelf steps back.
     Rectangle {
         anchors.fill: parent
-        radius: 30
+        radius: Theme.rIsland
         color: Theme.sheet(Qt.rgba(0.05, 0.05, 0.07, 0.78 * Math.min(1, t.value)), 0.9)
         MouseArea { anchors.fill: parent; enabled: ql.open; onClicked: ql.panel.setMode("browse") }
         Accessible.role: Accessible.Button

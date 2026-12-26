@@ -16,7 +16,7 @@ Rectangle {
 
     height: size + 9
     width: Math.max(height, label.implicitWidth + (word ? 10 : 6))
-    radius: 5
+    radius: Theme.innerRadius(Theme.r1, 3)
     color: Theme.wash(2)
     border.width: 1
     border.color: Theme.edge(1)

@@ -12,7 +12,7 @@ Shape {
     id: notch
     property real w: 200
     property real h: 32
-    property real radius: 14
+    property real radius: Theme.rNotch
     property real ear: 9
     property color fill: Theme.cutout
     property color edge: Theme.edge(0)

@@ -218,7 +218,7 @@ FocusScope {
             // rows stayed under "The check didn't finish", promising a list).
             Repeater {
                 model: up.phase === "loading" ? 3 : 0
-                Skeleton { width: listCol.width; height: 48; radius: 14 }
+                Skeleton { width: listCol.width; height: 48; radius: Theme.r2 }
             }
 
             UpdatesConfigReview {}

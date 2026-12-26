@@ -283,7 +283,7 @@ Column {
                 GlassCard {
                     id: faceBg
                     anchors.fill: parent
-                    radius: 20
+                    radius: Theme.r4
                     property real frost: face.hovered ? Theme.wash(4).a : Theme.platter.a
                     Behavior on frost { NumberAnimation { duration: Theme.colorMs } }
                     tint: Theme.plated(stack.plate, frost)
@@ -297,7 +297,7 @@ Column {
                     width: Theme.sp(38); height: width
                     ClippingRectangle {
                         anchors.fill: parent
-                        radius: 10
+                        radius: Theme.innerRadius(Theme.r4, Theme.s3)
                         color: "transparent"
                         visible: icon.status === Image.Ready
                         Image { id: icon; anchors.fill: parent; source: Notifs.lockHidden(card.item) ? NotifAdapters.iconForApp(card.item.app || "") : NotifAdapters.resolveIcon(card.item); sourceSize: Qt.size(76, 76); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true }

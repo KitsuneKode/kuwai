@@ -161,7 +161,7 @@ PanelWindow {
             readonly property var e: panel.toastEntry
             ClippingRectangle {
                 anchors.verticalCenter: parent.verticalCenter
-                width: 24; height: 24; radius: 7
+                width: 24; height: 24; radius: Theme.r1
                 color: toastRow.e && toastRow.e.kind === "color" ? panel.colorOf(toastRow.e.preview) : Theme.wash(2)
                 Image {
                     anchors.fill: parent
@@ -172,7 +172,7 @@ PanelWindow {
                     asynchronous: true
                     cache: false
                 }
-                ImageEdge { radius: 7; visible: toastRow.e && toastRow.e.kind === "image" }
+                ImageEdge { radius: Theme.r1; visible: toastRow.e && toastRow.e.kind === "image" }
                 Icon {
                     anchors.centerIn: parent
                     visible: !(toastRow.e && (toastRow.e.kind === "image" || toastRow.e.kind === "color"))
@@ -213,7 +213,7 @@ PanelWindow {
             ClippingRectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: panel.saved && Clipboard.recSaved.thumb !== ""
-                width: 46; height: 28; radius: 7
+                width: 46; height: 28; radius: Theme.r1
                 color: Theme.wash(2)
                 Image { anchors.fill: parent; source: parent.visible ? "file://" + Clipboard.recSaved.thumb : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false; sourceSize: Qt.size(92, 56) }
             }

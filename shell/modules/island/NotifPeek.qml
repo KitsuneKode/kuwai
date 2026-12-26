@@ -120,7 +120,7 @@ Item {
         width: 42; height: 42
         ClippingRectangle {
             anchors.fill: parent
-            radius: 11
+            radius: Theme.r2
             color: "transparent"
             visible: senderArt.status === Image.Ready
             Image { id: senderArt; anchors.fill: parent; source: NotifAdapters.resolveIcon(peek.item); sourceSize: Qt.size(84, 84); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true }
@@ -135,7 +135,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             visible: senderArt.status !== Image.Ready && peek.loud
-            radius: 21
+            radius: height / 2
             color: peek.loud ? Theme.tint(peek.tone, 0.22) : Theme.platter
             Icon {
                 anchors.centerIn: parent
