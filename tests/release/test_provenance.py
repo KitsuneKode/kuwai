@@ -161,7 +161,12 @@ def setup_dir(tmp_path, keys, *fprs):
 def run_setup(tmp_path, d, *args, sysroot=None):
     env = {**GIT_ENV, "HOME": str(tmp_path / "home"), "XDG_CACHE_HOME": str(tmp_path / "cache"),
            "KUWAI_TEST_MARK": str(tmp_path / "ran"), **({"KUWAI_SYSROOT": str(sysroot)} if sysroot else {})}
-    return subprocess.run([str(d / "bin/kuwai-setup"), *map(str, args)], env=env, capture_output=True, text=True,
+    script = d / "bin/kuwai-setup"
+    text = script.read_text()
+    assert "LIB=${KUWAI_SYSROOT:-}/usr/local/lib/kuwai\n" in text
+    if not sysroot:
+        script.write_text(text.replace("LIB=${KUWAI_SYSROOT:-}/", f"LIB={tmp_path}/no-root-copy/", 1))
+    return subprocess.run([str(script), *map(str, args)], env=env, capture_output=True, text=True,
                           stdin=subprocess.DEVNULL, timeout=120)
 
 
