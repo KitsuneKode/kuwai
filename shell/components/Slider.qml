@@ -5,8 +5,8 @@
 //   └──────────────────────────┃─────────────┘   a 2px handle line at its edge
 //
 // Craft, from the FF spec: the fill is glued to the pointer while dragging
-// (no spring: direct manipulation); a click on the track springs it to the
-// click (moderate spring); outside changes glide there too. The handle line
+// (no spring: direct manipulation); a press on the track springs it to the
+// pointer at once (moderate spring); outside changes glide there too. The handle line
 // grows 2px taller and brightens 45% → 70% → 100% across rest / hover / drag;
 // at the minimum a zero offset keeps it visible. The value brightens on
 // hover. The hit area runs 8px past each edge. Wheel and two-finger scroll
@@ -179,30 +179,37 @@ FocusScope {
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         property bool dragged: false
+        property bool caught: false
+        property real downAt: 0
+        property real downValue: 0
 
         function fractionAt(mx, my) {
             const p = s.vertical ? (s.height + 8 - my) : (mx - 8);
             return Math.max(0, Math.min(1, (p - s.zeroOffset) / Math.max(1, s.length - s.zeroOffset)));
         }
         onPressed: mouse => {
-            dragged = false;
-            if (mouse.button === Qt.RightButton) s.rightClicked();
-        }
-        onPositionChanged: mouse => {
-            if (!pressed || (pressedButtons & Qt.RightButton)) return;
-            dragged = true;
+            dragged = caught = false;
+            if (mouse.button === Qt.RightButton) { s.rightClicked(); return; }
             const f = fractionAt(mouse.x, mouse.y);
-            shown.snap(f);                       // glued to the pointer
-            s.request(s.denorm(f), "drag", "person");
-        }
-        onReleased: mouse => {
-            if (mouse.button === Qt.RightButton) return;
-            if (dragged) { shown.target = s.norm(s.value); return; }
-            // A click: spring there.
-            const f = fractionAt(mouse.x, mouse.y);
+            downAt = s.vertical ? mouse.y : mouse.x;
+            downValue = s.value;
             shown.target = f;
             s.request(s.denorm(f), "press", "person");
         }
+        onPositionChanged: mouse => {
+            if (!pressed || (pressedButtons & Qt.RightButton)) return;
+            if (!dragged && Math.abs((s.vertical ? mouse.y : mouse.x) - downAt) < 2) return;
+            dragged = true;
+            const f = fractionAt(mouse.x, mouse.y);
+            caught = caught || Math.abs(shown.value - f) * s.length < 8;
+            if (caught) shown.snap(f);
+            else shown.target = f;
+            s.request(s.denorm(f), "drag", "person");
+        }
+        onReleased: mouse => {
+            if (mouse.button !== Qt.RightButton && (dragged || s.value !== downValue)) shown.target = s.norm(s.value);
+        }
+        onCanceled: shown.target = s.norm(s.value)
         // Scrolling scrolls the page, not the slider under the pointer on its
         // way past (that set brightness to nothing while you scrolled
         // Controls): while a list it sits in is still moving, or the wheel
