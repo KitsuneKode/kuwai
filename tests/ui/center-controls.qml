@@ -57,8 +57,9 @@ ShellRoot {
                 d.wifiDevice = wifiCard;
                 d.adapter = btCard;
                 scene.picture("controls-home");
-                if (!scene.find(d, c => c.visible && c.label === "Play on Headphones")
-                        || !scene.find(d, c => c.visible && c.label === "Playing on Speakers")) {
+                const picker = scene.find(d, c => c.visible && c.label === "Sound output" && c.options);
+                const segment = name => scene.find(picker, c => c.visible && c.Accessible.role === Accessible.PageTab && c.Accessible.name === name);
+                if (!picker || !segment("Headphones") || !segment("Speakers") || !segment("Speakers").Accessible.selected || segment("Headphones").Accessible.selected) {
                     scene.fail("missing inline output choices"); return;
                 }
                 const more = scene.find(d, c => c.visible && c.activeFocusOnTab && c.Accessible.name === "Wi‑Fi: Show networks");
