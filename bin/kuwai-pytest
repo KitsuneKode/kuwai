@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Zero-dependency parallel pytest runner for kuwai (rice).
 
-Shards all tests/**/test_*.py across worker processes (LPT by file size),
-each with its own private TMPDIR under /var/tmp. Drops zero tests and
-returns non-zero if any worker fails.
+Shards all tests/**/(test_*.py|*_test.py) across worker processes (LPT by file size),
+each with its own private TMPDIR under /var/tmp. If node IDs (::) or custom pytest
+selector flags (-k/-m/--deselect) are given, forwards cleanly without dropping targets.
+Drops zero tests and returns non-zero if any worker fails.
 """
 import concurrent.futures
 import os
@@ -15,7 +16,14 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TESTS_DIR = ROOT / "tests"
+
+# Pytest options that consume the following argv token as a value (not a test path)
+VALUE_OPTS = {
+    "-k", "-m", "-c", "-o", "-p", "-W", "-n", "--maxfail", "--deselect",
+    "--ignore", "--ignore-glob", "--durations", "--durations-min",
+    "--junitxml", "--rootdir", "--basetemp", "--confcutdir", "--log-level",
+    "--tb", "--show-capture", "--capture", "--color",
+}
 
 
 def discover_test_files(paths):
@@ -28,7 +36,9 @@ def discover_test_files(paths):
             files.append(path)
         elif path.is_dir():
             files.extend(path.rglob("test_*.py"))
-    # Longest-processing-time heuristic: largest files first
+            files.extend(path.rglob("*_test.py"))
+        else:
+            return None  # Non-filesystem target (e.g. nodeid or pattern): pass straight to pytest
     unique = sorted(set(files), key=lambda f: f.stat().st_size, reverse=True)
     return [str(f.relative_to(ROOT)) for f in unique]
 
@@ -58,20 +68,42 @@ def run_shard(shard_idx, shard_files, extra_args):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def run_passthrough(raw_args):
+    tmp = tempfile.mkdtemp(prefix="kuwai-pytest-single-", dir="/var/tmp")
+    env = os.environ.copy()
+    env["TMPDIR"] = tmp
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *raw_args]
+    try:
+        return subprocess.run(cmd, cwd=str(ROOT), env=env).returncode
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     args = sys.argv[1:]
     jobs = int(os.environ.get("KUWAI_PYTEST_JOBS", str(max(2, min(6, (os.cpu_count() or 4) // 2)))))
     extra_args = []
     targets = []
+    passthrough_args = []
     i = 0
     while i < len(args):
         a = args[i]
         if a in ("-j", "--jobs") and i + 1 < len(args):
             jobs = max(1, int(args[i + 1]))
             i += 2
+            continue
+        passthrough_args.append(a)
+        if a in VALUE_OPTS and i + 1 < len(args):
+            extra_args.extend([a, args[i + 1]])
+            passthrough_args.append(args[i + 1])
+            i += 2
         elif a.startswith("-"):
             extra_args.append(a)
             i += 1
+        elif "::" in a:
+            # Explicit pytest node ID: run directly without sharding
+            return run_passthrough(passthrough_args + args[i + 1 :])
         else:
             targets.append(a)
             i += 1
@@ -79,8 +111,10 @@ def main():
         targets = ["tests"]
 
     files = discover_test_files(targets)
+    if files is None:
+        return run_passthrough(passthrough_args)
     if not files:
-        print("kuwai-pytest: no test_*.py files found", file=sys.stderr)
+        print("kuwai-pytest: no test_*.py or *_test.py files found", file=sys.stderr)
         return 2
 
     shards = shard_lpt(files, min(jobs, len(files)))
