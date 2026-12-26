@@ -122,8 +122,8 @@ undo() {
             session)
                 if [ $DRY = 1 ]; then act "$REPO/system/session" --undo "${trust[@]}"
                 else KUWAI_SYSROOT=$ROOT "$REPO/system/session" --undo "${trust[@]}" || rc=1; fi ;;
-            plymouth) "$REPO/system/plymouth/install" --undo "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
-            tune) "$REPO/system/tune/install" --undo "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
+            plymouth) "$REPO/system/plymouth/install" --undo "${trust[@]}" "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
+            tune) "$REPO/system/tune/install" --undo "${trust[@]}" "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
         esac
     done
     while IFS=$'\t' read -r kind name was; do

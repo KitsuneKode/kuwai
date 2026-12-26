@@ -174,6 +174,21 @@ def test_a_second_run_leaves_the_receipt_as_it_is(sysroot, fakes, tmp_path):
     assert receipt(sysroot) == first
 
 
+def test_undo_tells_every_part_that_the_clone_is_trusted(tmp_path, fakes):
+    clone, target = tmp_path / "clone", tmp_path / "target"
+    shutil.copytree(ROOT / "install", clone / "install")
+    asked = tmp_path / "asked"
+    for part in ("system/session", "system/plymouth/install", "system/tune/install"):
+        p = write(clone / part, f'#!/bin/sh\necho "{part} $*" >>"{asked}"\n')
+        p.chmod(0o755)
+    write(target / "var/lib/kuwai/installer/original/receipt", "ran\ttune\nran\tplymouth\nran\tsession\n")
+    r = apply(fakes, tmp_path, "--root", target, "--trust-clone", "--undo", script=clone / "install/apply-system.sh")
+    assert r.returncode == 0, r.stdout + r.stderr
+    lines = asked.read_text().splitlines()
+    assert [l.split()[0] for l in lines] == ["system/session", "system/plymouth/install", "system/tune/install"]
+    assert all("--undo" in l and "--trust-clone" in l for l in lines)
+
+
 def test_an_undo_before_the_login_screen_was_reached_still_finishes(sysroot, fakes, tmp_path):
     assert apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-greeter").returncode == 0
     with (sysroot / "var/lib/kuwai/installer/original/receipt").open("a") as f:

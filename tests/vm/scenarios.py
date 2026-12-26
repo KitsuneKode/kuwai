@@ -268,29 +268,42 @@ def resume(lab, facts):
 def undo(lab, facts):
     """--undo gives back the system that was there: files, accounts, services, boot files."""
     lab.need("installed")
+    take_back(lab.machine("installed", "undo"), facts, UNDO)
+
+
+@scenario
+def undo_signed(lab, facts):
+    """The same for an install from a signed release, by root's own copy."""
+    lab.need("installed")
+    lab.need("released")
+    take_back(lab.machine("released", "undo-signed"), facts, UNDO.replace(" --trust-clone", ""))
+
+
+def take_back(m, facts, command):
     before = (LAB / "disks" / "installed.before").read_text().splitlines()
-    m = lab.machine("installed", "undo")
     at_login(m)
     log_in(m)
     started = time.time()
-    rc, said = m.stream(UNDO, "undo.log")
-    facts["undo"] = f"exit {rc} in {time.time() - started:.0f} s"
-    left = compare(m, "undo", before, fingerprint(m, "after"), ignore=(r"^\+ package ", r"\(package\)$") + BOOT_IMAGE)
-    facts["left behind, packages apart"] = len(left)
+    undone, said = m.stream(command, "undo.log")
+    facts["undo"] = f"exit {undone} in {time.time() - started:.0f} s"
+    left = compare(m, "undo", before, fingerprint(m, "after"), ignore=(r"^\+ package ", r"\(package\)$", KEPT_ON_PURPOSE) + PACKAGES_LEAVE + BOOT_IMAGE)
+    facts["left behind, packages and your own files apart"] = len(left)
     m.reboot()
-    facts["login afterwards"] = " ".join(m.ssh("systemctl is-active getty@tty1 greetd display-manager; systemctl is-system-running", check=False).stdout.split())
+    facts["login afterwards"] = " ".join(m.ssh("systemctl is-active getty@tty1 greetd; systemctl is-system-running", check=False).stdout.split())
     time.sleep(3)
     m.picture("after-undo")
+    removed = 0
     names = re.search(r"sudo pacman -Rns ([a-z0-9@._+ -]+)", said)
     if names:
-        rc, _ = m.stream("pacman -Rns --noconfirm " + names.group(1), "remove-packages.log", root=True)
-        facts["removing the packages it names"] = f"exit {rc}"
-        rest = compare(m, "undo-and-packages", before, fingerprint(m, "after-packages"), ignore=BOOT_IMAGE)
-        facts["left behind after that too"] = len(rest)
+        removed, _ = m.stream("pacman -Rns --noconfirm " + names.group(1), "remove-packages.log", root=True)
+        facts["removing the packages it names"] = f"exit {removed}"
+        left = compare(m, "undo-and-packages", before, fingerprint(m, "after-packages"), ignore=(KEPT_ON_PURPOSE,) + PACKAGES_LEAVE + BOOT_IMAGE)
+        facts["left behind after that too"] = len(left)
         m.reboot()
     m.shutdown()
-    expect(rc == 0, f"undo or the removal ended with {rc}")
-    expect(not [x for x in left if not re.search(KEPT_ON_PURPOSE, x)], "left behind: " + "; ".join(left)[:2000])
+    expect(undone == 0, f"--undo ended with {undone}: {said[-600:]}")
+    expect(removed == 0, f"removing the packages ended with {removed}")
+    expect(not left, "left behind: " + "; ".join(left)[:2500])
 
 
 @scenario
@@ -307,7 +320,7 @@ def undo_after_cut(lab, facts):
     facts["the machine after the cut"] = m.ssh("systemctl is-system-running", check=False).stdout.strip()
     rc, said = m.stream(UNDO, "undo.log")
     facts["undo"] = f"exit {rc}"
-    left = compare(m, "undo", before, fingerprint(m, "after"), ignore=(r"^\+ package ", r"\(package\)$") + BOOT_IMAGE)
+    left = compare(m, "undo", before, fingerprint(m, "after"), ignore=(r"^\+ package ", r"\(package\)$") + PACKAGES_LEAVE + BOOT_IMAGE)
     facts["left behind, packages apart"] = len(left)
     m.reboot()
     facts["login afterwards"] = " ".join(m.ssh("systemctl is-active getty@tty1 greetd; systemctl is-system-running", check=False).stdout.split())
@@ -318,7 +331,9 @@ def undo_after_cut(lab, facts):
     expect(not [x for x in left if not re.search(KEPT_ON_PURPOSE, x)], "left behind: " + "; ".join(left)[:2000])
 
 
-KEPT_ON_PURPOSE = r"/home/ada/(\.config/kuwai|\.local/share/kuwai|\.local/state/kuwai|\.config|\.local|\.local/share|\.local/state|\.local/bin|\.config/systemd)(/|$)"
+PACKAGES_LEAVE = (r"^\+ (account|group) (avahi|fwupd|greeter|i2c|passim|rtkit|seat) ", r"/etc/(passwd|group|shadow|gshadow)-? ",
+                  r"^\+ package (python|mpdecimal|openssl-3) ", r"^\+ file /usr/share/(icons/|applications/intent)", r"^\+ file /usr/lib/libvsscript.so ")
+KEPT_ON_PURPOSE = r"/home/ada/(\.config|\.local|\.cache|Pictures)(/| )"
 
 
 def release(m, name, what, *more):
