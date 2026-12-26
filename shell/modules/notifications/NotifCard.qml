@@ -52,6 +52,7 @@ Item {
     readonly property var item: modelData
 
     readonly property string severity: item.severity
+    readonly property int yesAt: Ap.yesAt(item ? item.actions : [])
     readonly property bool critical: severity === "critical"
     readonly property bool warning: severity === "warning"
     readonly property bool low: severity === "low"
@@ -541,7 +542,7 @@ Item {
                     ActionPill {
                         visible: card.canOpen
                         text: "Open"
-                        light: true
+                        light: card.yesAt < 0
                         onClicked: { card.stack.engaged = null; Notifs.activate(card.item) }
                         FocusRing { cursor: card.keyed && card.keyButton === card.buttonAt("open", "") }
                     }
@@ -565,7 +566,7 @@ Item {
                             required property int index
                             maxWidth: parent.width
                             text: card.keyed && index < 3 ? (index + 1) + "  " + modelData.text : modelData.text
-                            tone: Ap.actionTone(modelData.text, index, card.critical)
+                            tone: card.yesAt < 0 ? Ap.actionTone(modelData.text, index, card.critical) : card.yesAt === index ? "go" : "plain"
                             onClicked: Notifs.invokeAction(card.item, modelData.id)
                             FocusRing { cursor: card.keyed && card.keyButton === card.buttonAt("action", modelData.id) }
                         }
