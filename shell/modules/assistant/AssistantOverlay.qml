@@ -613,6 +613,7 @@ Scope {
                                 // there's more to scroll that way, so text never meets a hard cut.
                                 ScrollFade { flickable: scroll; reach: Theme.sp(20) }
                                 ScrollHint { flickable: scroll; inside: true }
+                                ReadAlong { anchors.fill: scroll; scroll: scroll; rows: msgRepeater; z: -1 }
 
                                 // Scrolled up: a way back to the newest message (prompt-kit's scroll button).
                                 Rectangle {
@@ -843,7 +844,7 @@ Scope {
 
                                         Accessible.role: Accessible.EditableText
                                         Accessible.name: "Search apps to launch"
-                                        Accessible.description: appListView.currentItem && appListView.currentItem.Accessible ? String(appListView.currentItem.Accessible.name || "") : ""
+                                        Spoken { id: choice; live: appSearchInput.activeFocus; typed: appSearchInput.text; text: appListView.currentItem && appListView.currentItem.Accessible ? String(appListView.currentItem.Accessible.name || "") + ", " + (appListView.currentIndex + 1) + " of " + appListView.count : appSearchInput.text ? "No results" : "" }
                                     }
 
                                     Rectangle {

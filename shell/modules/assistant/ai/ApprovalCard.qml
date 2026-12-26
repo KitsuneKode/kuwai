@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../../services/announce.mjs" as Said
 import qs.components.ui as Ui
 
 Rectangle {
@@ -14,6 +15,8 @@ Rectangle {
     readonly property string verb: kind === "command" ? "Run" : kind === "write" ? "Save" : kind === "read" ? "Read" : kind === "network" ? "Go online" : kind === "memory" ? "Remember" : kind === "page" ? "Read" : "Open"
 
     implicitHeight: col.implicitHeight + 24
+    readonly property string asks: visible ? Said.sentence([question.text, root.request.detail]) : ""
+    onAsksChanged: if (asks) Announce.say(asks, { key: "asks", wait: Theme.settleMs })
     radius: Theme.r3
     color: Theme.wash(1)
     border.width: 1
@@ -37,6 +40,7 @@ Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
             }
             Label {
+                id: question
                 text: root.kind === "command" ? "Run this command?"
                     : root.kind === "write" ? (root.request.summary || "Change a file") + "?"
                     : root.kind === "launch" ? (root.request.summary || "Open an app") + "?"

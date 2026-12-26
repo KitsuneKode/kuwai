@@ -796,6 +796,18 @@ ShellRoot {
                 }
             }
 
+            readonly property string news: {
+                if (!here) return "";
+                if (root.succeeded) return "Allowed";
+                if (root.busy) return "Checking";
+                if (root.lockedPermanent) return foot.note;
+                if (root.lockLeft > 0) return "Too many tries. Locked for about " + Math.ceil(root.unlockTime / 60) + " minutes.";
+                if (root.wrong) return foot.note;
+                return [root.describe(root.actionId), foot.explain(root.actionId, root.message), "Password for " + root.who, foot.pam || (root.left === 1 ? foot.note : ""), root.caps ? "Caps Lock is on" : "", "Escape cancels"].filter(Boolean).join(". ").replace(/\.\. /g, ". ");
+            }
+            onNewsChanged: if (news) tell.restart(); else tell.stop()
+            Timer { id: tell; interval: Theme.settleMs; onTriggered: field.Accessible.announce(win.news, Accessible.Assertive) }
+
             function submit() {
                 const v = field.text;
                 field.text = "";

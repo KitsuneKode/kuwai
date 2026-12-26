@@ -205,7 +205,7 @@ FocusScope {
     readonly property bool connected: kind === "cider" && !!Media.ciderInfo && !Media.ciderDenied
     property string note: ""
     Timer { id: noteFor; interval: np.note.length > 40 ? 6400 : 3200; onTriggered: np.note = "" }
-    function say(t) { note = t; noteFor.restart(); np.Accessible.announce(t); }
+    function say(t) { note = t; noteFor.restart(); Announce.say(t, { key: "media" }); }
     onTrackKeyChanged: note = ""
     Process {
         id: act

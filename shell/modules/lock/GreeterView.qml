@@ -12,6 +12,7 @@ import QtQuick
 import Quickshell
 import qs.config
 import qs.components
+import qs.services
 import "../../services/powerActions.mjs" as Actions
 import "greeterLook.mjs" as Look
 import "clockPalette.mjs" as ClockPalette
@@ -121,6 +122,7 @@ Item {
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
     }
         Component.onCompleted: {
+        Announce.attach(view);
         if (preview) { tWall = tClock = tHint = tPower = tCorner = 1; }
         else intro.start();
         if (view.lock.password !== "" || view.lock.error !== "" || view.lock.checking) {
@@ -270,7 +272,7 @@ Item {
         id: power
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: 26; bottomMargin: Theme.s5 }
         spacing: Theme.s5
-        opacity: view.shown(view.tPower) * (0.75 + 0.25 * view.f)
+        opacity: view.shown(view.tPower) * (Theme.contrast ? 1 : 0.75 + 0.25 * view.f)
         transform: Translate { y: view.lift(view.tPower) }
         HoldButton { id: sleepBtn; glyph: Actions.ACTIONS.sleep.glyph; label: Actions.ACTIONS.sleep.label; verb: Actions.ACTIONS.sleep.verb; accent: view.accent; onFired: view.lock.power("suspend"); onConfirmRequested: view.confirmPower(sleepBtn, "suspend") }
         HoldButton { id: restartBtn; glyph: Actions.ACTIONS.reboot.glyph; label: Actions.ACTIONS.reboot.label; verb: Actions.ACTIONS.reboot.verb; accent: view.accent; onFired: view.lock.power("reboot"); onConfirmRequested: view.confirmPower(restartBtn, "reboot") }
@@ -308,6 +310,7 @@ Item {
     // Keys a control Tab reached doesn't use: Esc or typing goes back to the field.
     Keys.onPressed: e => { view.wake(); if (entry.routeKey(e)) e.accepted = true; }
     Accessible.role: Accessible.Pane
+    Component.onDestruction: Announce.detach(view)
     Accessible.name: "Log in as " + view.lock.name
     Accessible.onPressAction: view.ask()
 

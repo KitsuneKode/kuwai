@@ -131,7 +131,7 @@ Item {
         Rectangle {
             width: parent.width * Math.max(0, Math.min(1, hud.value)); height: parent.height; radius: 3
             color: hud.muted ? Theme.textTertiary : Theme.textPrimary
-            Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
     }
     TextMetrics { id: pctMetrics; font: pct.font; text: pct.text }

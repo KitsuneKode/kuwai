@@ -48,6 +48,8 @@ const ACTIONS = Object.freeze({
     "Activity": { icon: "activity", tone: "green" },
     "Why is my computer slow?": { icon: "gauge", tone: "orange" },
     "Keyboard Shortcuts": { icon: "keyboard", aid: "SUPER+SLASH" },
+    "Screen reader": { icon: "speaker-high", tone: "indigo", aid: "SUPER+F5" },
+    "Magnifier": { icon: "magnifying-glass", tone: "indigo", aid: "SUPER+ALT+equal" },
     "Calendar": { icon: "calendar-dots", tone: "red", aid: "SUPER+ALT+C" },
     "Timers": { icon: "timer" },
     "Alarms": { icon: "alarm" },

@@ -132,8 +132,8 @@ Item {
         radius: h.radius
         // Surface-relative overlays: hover +6% white, selected +10%.
         color: h.fill
-        border.width: h.ring ? 2 : h.edge.a > 0 ? 1 : 0
-        border.color: h.ring ? Theme.ink(0.6) : h.edge          // = components/FocusRing
+        border.width: h.ring ? Theme.focusRingW : h.edge.a > 0 || Theme.contrast ? 1 : 0
+        border.color: h.ring ? Theme.focusRing : h.edge.a > 0 ? h.edge : Theme.edge(0)          // = components/FocusRing
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
     }
 }

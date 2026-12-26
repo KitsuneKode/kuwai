@@ -19,6 +19,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 import qs.config
 import qs.services
 import "../services/outputs.mjs" as OutputsLogic
@@ -192,6 +193,7 @@ Scope {
         }
         // Memory: run the JS garbage collector now (for measuring what it frees).
         function collect(): void { gc(); }
+        function said(): string { const h = Announce.host(); return JSON.stringify({ log: Announce.log, locked: Announce.locked, hosts: Announce.hosts.length, host: h ? h.Accessible.name : "" }); }
         function mediaStats(): string {
             return JSON.stringify({ requests: MediaFrame.generation, pending: !!MediaFrame.claimant, stored: !!MediaFrame.still, observers: Media.watchers });
         }

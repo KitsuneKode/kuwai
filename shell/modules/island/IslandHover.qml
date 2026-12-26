@@ -682,7 +682,7 @@ FocusScope {
                 anchors.verticalCenter: parent.verticalCenter
                 height: Theme.sp(24); radius: height / 2
                 width: updRow.implicitWidth + Theme.s4
-                Behavior on width { NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 clip: true
                 scale: updArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on scale { NumberAnimation { duration: updArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -707,7 +707,7 @@ FocusScope {
                     radius: parent.radius
                     width: Math.max(parent.height, parent.width * Math.max(0.04, Math.min(1, Updates.progress)))
                     color: Qt.alpha(Theme.accent, 0.30)
-                    Behavior on width { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 }
                 Row {
                     id: updRow

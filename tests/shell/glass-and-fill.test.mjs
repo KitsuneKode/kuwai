@@ -35,14 +35,13 @@ test("4-step ascending glass opacity ladder in Theme.qml", () => {
   expect(elev.hc).toBeLessThanOrEqual(island.hc);
 });
 
-test("blueFill and redFill achieve >= 4.5:1 WCAG AA contrast with white ink", () => {
+test("blueFill and redFill carry white ink at 4.5:1, at 7:1 with increased contrast", () => {
   for (const src of [themeSrc, authThemeSrc]) {
-    const blue = src.match(/property color blueFill:\s*"(#[0-9a-fA-F]{6})"/);
-    const red = src.match(/property color redFill:\s*"(#[0-9a-fA-F]{6})"/);
-    expect(blue).not.toBeNull();
-    expect(red).not.toBeNull();
-    expect(contrast("#ffffff", blue[1])).toBeGreaterThanOrEqual(4.5);
-    expect(contrast("#ffffff", red[1])).toBeGreaterThanOrEqual(4.5);
+    for (const name of ["blueFill", "redFill"]) {
+      const [, strong, plain] = src.match(new RegExp(`property color ${name}: contrast \\? "(#[0-9a-f]{6})" : "(#[0-9a-f]{6})"`));
+      expect(contrast("#ffffff", plain), name).toBeGreaterThanOrEqual(4.5);
+      expect(contrast("#ffffff", strong), name).toBeGreaterThanOrEqual(7);
+    }
     expect(src).toContain("function fillFor(c)");
     expect(src).toMatch(/readonly property color accentFill: fillFor\(accent(Seed)?\)/);
   }

@@ -23,7 +23,7 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 | Mouse & Trackpad | `pointer` | Trackpad gestures, speed, scrolling, clicks, thumb buttons, hot corners (`input` still opens it) |
 | Dictation & Meetings | `dictation` | Listening, cleanup, corrections, meetings in the island |
 | Time & Alarms | `time` | 24-hour clock, seconds, reminders, alarms, breaks and bedtime |
-| Accessibility | `motion` | Reduce motion, contrast, transparency, larger controls, text size |
+| Accessibility | `motion` | Screen reader, magnifier, reduce motion, contrast, transparency, larger controls, text size |
 | Power & Idle | `power` | Dim, lock, screen off and sleep times; performance; Caffeine; graphics |
 | Software Update | `updates` | How often it checks, Flatpak, AUR approvals |
 | About | `about` | Export, import and reset your settings; backups; hardware; health check |

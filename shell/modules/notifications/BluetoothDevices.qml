@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/bluetooth.mjs" as Bt
+import "../../services/announce.mjs" as Said
 import "../../services/outputs.mjs" as OutputModel
 
 Item {
@@ -26,6 +27,7 @@ Item {
     property var localErrors: ({})
     readonly property var wantConnect: stage ? localWantConnect : BluetoothState.wantConnect
     readonly property var errors: stage ? localErrors : BluetoothState.errors
+    onErrorsChanged: { const at = Object.keys(errors).filter(a => errors[a]).pop(), d = at ? devices.find(x => x.address === at) : null; if (d) Announce.say(d.name + ". " + errors[at], { key: "bluetooth" }); }
     readonly property var pairingPrompt: stage ? (stage.pairingPrompt || null) : BluetoothState.pairingPrompt
     function replyPairing(accept, value) {
         if (stage) {
@@ -296,6 +298,10 @@ Item {
             Keys.onEscapePressed: bt.dismissPairing()
             Accessible.role: Accessible.AlertMessage
             Accessible.name: pairingTitle.text + (prompt.code ? ", code " + prompt.code : "")
+            Spoken {
+                live: pairingCard.visible
+                text: Said.sentence([pairingTitle.text, pairingCard.prompt.code ? "Code " + String(pairingCard.prompt.code).split("").join(" ") : "", pairingCard.isDisplay ? "Type it on the device" : pairingAsk.text])
+            }
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.r2
@@ -324,6 +330,7 @@ Item {
                     Tip { text: pairingTitle.text; shown: titleHover.hovered && pairingTitle.truncated; below: true }
                 }
                 Label {
+                    id: pairingAsk
                     width: parent.width
                     wrapMode: Text.Wrap
                     text: pairingCard.prompt.kind === "confirm" ? "Same code on the device?"

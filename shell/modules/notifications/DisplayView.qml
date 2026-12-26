@@ -27,6 +27,7 @@ import qs.services
 import "../island" as Bar
 import "../../services/sizes.mjs" as Sizes
 import "../../services/bluetooth.mjs" as Bt
+import "../../services/announce.mjs" as Said
 import "../../services/outputs.mjs" as OutputModel
 
 Item {
@@ -120,6 +121,12 @@ Item {
         if (Theme.reduceMotion || quietSwap) { swapSpring.settle(); return; }
         swapSpring.value = Math.min(swapSpring.value, 0.4);
         swapSpring.settled = false;
+    }
+    readonly property string spoken: {
+        if (!shown || center.query === "") return "";
+        const names = [...(BluetoothState.testStage ? BluetoothState.testStage.devices : Bluetooth.devices.values).filter(d => center.matchesText(Bt.searchText(d))),
+            ...(wifiDevice ? wifiDevice.networks.values.filter(n => center.matchesText(n.name)) : [])].map(d => d.name).filter(Boolean);
+        return [Said.results(names.length), ...names.slice(0, 3)].join(", ");
     }
     Connections {
         target: view.center

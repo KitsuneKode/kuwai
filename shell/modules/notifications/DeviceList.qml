@@ -169,6 +169,7 @@ Column {
                     Slider {
                         anchors { left: pick.right; leftMargin: 10; right: parent.right; rightMargin: 10; bottom: parent.bottom; bottomMargin: 7 }
                         height: 22
+                        name: devList.view.deviceName(dev.modelData) + " volume"
                         value: dev.audio ? dev.audio.volume : 0
                         dim: muteBtn.muted
                         fillColor: dev.on ? Qt.alpha(Theme.accent, 0.55) : Theme.wash(4)

@@ -57,7 +57,7 @@ Item {
             width: parent.width
             height: track.active ? 8 : 5; radius: height / 2
             color: Theme.wash(3)
-            Behavior on height { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Behavior on height { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Rectangle {
                 width: parent.width * scrub.f
                 height: parent.height; radius: parent.radius

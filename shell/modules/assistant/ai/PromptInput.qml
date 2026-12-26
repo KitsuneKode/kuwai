@@ -34,6 +34,7 @@ Rectangle {
 
     Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
     Behavior on implicitHeight {
+        enabled: !Theme.reduceMotion
         NumberAnimation {
             duration: Theme.reflowMs
             easing.type: Easing.BezierSpline

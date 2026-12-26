@@ -158,6 +158,18 @@ def test_contrast_is_measured_against_the_picture():
     assert "unreadable" in allow(mid)
 
 
+def test_increased_contrast_wants_seven_to_one():
+    PIL = pytest.importorskip("PIL.Image")
+    img = PIL.new("RGB", (440, 300), (28, 28, 30))
+    grey = text("Checked", (40, 120, 60, 16), color="#99ffffff")
+    found = lambda t, strong: {x.rule: x.level for x in gate.judge(frame([t]), img, strong=strong) if '"Checked"' in x.what}
+    assert "not-strong" not in found(grey, False)
+    assert found(grey, True)["not-strong"] == "fail"
+    assert "not-strong" not in found(dict(grey, color="#e0ffffff"), True)
+    assert "not-strong" not in found(dict(grey, size=26), True)
+    assert "not-strong" not in found(dict(grey, on=False), True)
+
+
 def test_a_fault_is_named_the_same_whatever_the_clock_says():
     a = gate.Fault("t3/typical @x2", "shortened", "fail", '"Finished · 57 min ago" is shortened', None)
     b = gate.Fault("t3/typical @x2", "shortened", "fail", '"Finished · 58 min ago" is shortened', None)

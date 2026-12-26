@@ -127,6 +127,7 @@ ScreenTimeView 1.0 ScreenTimeView.qml
 SectionKeys 1.0 SectionKeys.qml
 SecurityView 1.0 SecurityView.qml
 SettingsAgentsPage 1.0 SettingsAgentsPage.qml
+SettingsAids 1.0 SettingsAids.qml
 SettingsAppearancePage 1.0 SettingsAppearancePage.qml
 SettingsAppsFollowSection 1.0 SettingsAppsFollowSection.qml
 SettingsDisplaysPage 1.0 SettingsDisplaysPage.qml

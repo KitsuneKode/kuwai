@@ -545,4 +545,12 @@ hl.on("window.destroy", A.on_gone)
 _G.kuwai = _G.kuwai or {}
 _G.kuwai.actions = A
 
+function _G.kuwai.magnify(times)
+	local n = tonumber(times) or 1
+	if n == 0 then n = (K.get("cursor.zoom_factor") or 1) > 1 and 1 or 2 end
+	local want = math.max(1, math.min(10, n))
+	K.config({ cursor = { zoom_factor = want } })
+	return want
+end
+
 return A

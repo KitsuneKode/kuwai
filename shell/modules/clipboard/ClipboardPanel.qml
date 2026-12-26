@@ -602,7 +602,7 @@ Scope {
     // delete, ⌃Z) or "wipe" (clearing history, ⌃⇧⌫ again).
     property string statusAct: ""
     readonly property int statusMs: 2600
-    function say(msg, ms, act) { status = msg; statusAct = act || ""; statusTimer.interval = typeof ms === "number" && ms > 0 ? ms : statusMs; statusTimer.restart(); }
+    function say(msg, ms, act) { status = msg; Announce.say(msg, { key: "clipboard" }); statusAct = act || ""; statusTimer.interval = typeof ms === "number" && ms > 0 ? ms : statusMs; statusTimer.restart(); }
     Timer { id: statusTimer; interval: root.statusMs; onTriggered: { root.status = ""; root.statusAct = ""; } }
 
     // Deleting is held for Theme.undoMs (Clipboard.hold): ⌃Z brings the

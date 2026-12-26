@@ -60,6 +60,8 @@ Column {
     property Item askingRow: null
     property KeyGroup keyGroup: KeyGroup {}
     property Item hoverRow: null
+    onStatusChanged: if (open && status && status !== "No match") Announce.say(status, { key: "wifi", wait: Theme.stepMs })
+    onFailedChanged: { const why = Object.keys(failed).filter(n => failed[n]).pop(); if (why) Announce.say(why + ". " + failed[why], { key: "wifi" }); }
     property var failed: ({})                  // network name → why it didn't join
     function back() {
         if (asking) { asking = null; if (askingRow) askingRow.forceActiveFocus(Qt.TabFocusReason); return true; }

@@ -49,7 +49,7 @@ FocusScope {
     }
     Connections {
         target: Slow
-        function onReportChanged() { if (Slow.report) sv.Accessible.announce(Slow.report.say); }
+        function onReportChanged() { if (Slow.report) Announce.say(Slow.report.say, { key: "slow" }); }
     }
 
     Flickable {

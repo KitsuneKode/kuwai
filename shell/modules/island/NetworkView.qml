@@ -144,8 +144,7 @@ Item {
                             elide: Text.ElideRight
                             text: nv.failed && !nv.info ? "Couldn't read network"
                                 : !nv.info ? "Checking network…"
-                                : nv.info.ssid ? nv.info.ssid + " · " + nv.info.iface
-                                : nv.info.iface ? nv.info.iface
+                                : nv.info.ssid || nv.info.iface ? [nv.info.ssid, nv.info.iface, nv.info.online ? "" : "No internet"].filter(Boolean).join(" · ")
                                 : "Offline"
                             size: Theme.tHeadline; weight: Theme.wSemibold
                         }
@@ -248,7 +247,7 @@ Item {
                                 height: parent.val >= 0 ? Math.max(Theme.s1, parent.height * nv.barFrac(parent.val, 150)) : Theme.s1
                                 radius: Theme.s1 / 2
                                 color: parent.val >= 0 ? nv.msColor(parent.val) : Theme.wash(1)
-                                Behavior on height { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                                Behavior on height { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             }
                         }
                     }

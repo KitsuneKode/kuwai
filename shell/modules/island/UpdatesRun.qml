@@ -73,7 +73,7 @@ Flickable {
                 Rectangle {
                     width: parent.width * Updates.progress; height: parent.height; radius: 3
                     color: Theme.accent
-                    Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 }
             }
         }

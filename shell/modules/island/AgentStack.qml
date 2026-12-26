@@ -60,7 +60,7 @@ Item {
                         visible: m.modelData.needs || !!m.modelData.failed
                         anchors.fill: parent; radius: width / 2
                         color: "transparent"
-                        border.width: 1.5; border.color: m.modelData.failed ? Theme.red : Theme.orange
+                        border.width: Theme.contrast && m.modelData.failed ? 3 : 1.5; border.color: m.modelData.failed ? Theme.red : Theme.orange
                     }
                     Image {
                         id: markImg

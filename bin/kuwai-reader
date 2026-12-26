@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+usage() {
+cat <<'READER_USAGE'
+kuwai reader — start or stop the screen reader (Orca).
+
+  kuwai reader            on, off or missing
+  kuwai reader on         start it now and at every login
+  kuwai reader off        stop it, and don't start it at login
+  kuwai reader toggle     the other one (Super+F5)
+READER_USAGE
+}
+
+note() {
+    if [ "$notify" = 1 ]; then notify-send -a kuwai -i preferences-desktop-accessibility "$1" "$2"; fi
+    printf '%s. %s\n' "$1" "$2" >&2
+}
+
+state() {
+    if systemctl --user --quiet is-active orca.service 2>/dev/null || pgrep -u "$UID" -x orca >/dev/null 2>&1; then echo on
+    elif ! command -v orca >/dev/null 2>&1; then echo missing
+    else echo off; fi
+}
+
+on() {
+    if ! command -v orca >/dev/null 2>&1; then
+        note "The screen reader isn't installed" "Install orca and espeak-ng, then try again."
+        return 3
+    fi
+    systemctl --user --quiet enable --now orca.service 2>/dev/null && return 0
+    note "The screen reader didn't start" "Run orca in a terminal to see why."
+    return 1
+}
+
+off() {
+    systemctl --user --quiet disable --now orca.service 2>/dev/null
+    pkill -u "$UID" -x orca 2>/dev/null
+    return 0
+}
+
+notify=0 want=
+for arg in "$@"; do
+    case $arg in
+        --notify) notify=1 ;;
+        on|off|toggle|state) want=$arg ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "kuwai reader: unknown word '$arg'" >&2; usage >&2; exit 2 ;;
+    esac
+done
+[ "$want" = toggle ] && { [ "$(state)" = on ] && want=off || want=on; }
+case ${want:-state} in
+    state) state ;;
+    on) on ;;
+    off) off ;;
+esac

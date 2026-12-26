@@ -2183,6 +2183,29 @@
   ],
   "additionalRows": [
     {
+      "page": "motion",
+      "label": "Screen reader",
+      "detail": "Orca reads the screen aloud",
+      "group": "Reader and magnifier",
+      "words": "screen reader orca speech voice read aloud blind voiceover narrator accessibility",
+      "asks": [
+        "read the screen to me",
+        "turn on the screen reader",
+        "turn on voiceover"
+      ]
+    },
+    {
+      "page": "motion",
+      "label": "Magnifier",
+      "detail": "Enlarges the screen around the pointer",
+      "group": "Reader and magnifier",
+      "words": "magnifier zoom enlarge bigger loupe low vision accessibility",
+      "asks": [
+        "zoom the screen",
+        "make the screen bigger"
+      ]
+    },
+    {
       "page": "about",
       "label": "Guided setup",
       "detail": "Sign-in screen, system tuning, feeds and wallpaper",

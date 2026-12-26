@@ -828,7 +828,7 @@ FocusScope {
         keyNavigationEnabled: false
         Accessible.role: Accessible.List
         Accessible.name: ({ themes: "Themes", wallpapers: "Wallpapers", lock: "Lock screens", live: "Live wallpapers", saver: "Screensavers" })[picker.mode] || "Themes"
-        Accessible.description: picker.items[picker.current] ? String(picker.items[picker.current].label || picker.items[picker.current].name || "") : ""
+        Spoken { id: choice; live: grid.activeFocus; text: picker.items[picker.current] ? String(picker.items[picker.current].label || picker.items[picker.current].name || "") + ", " + (picker.current + 1) + " of " + picker.items.length : "" }
 
         delegate: ThemeCard {
             id: card

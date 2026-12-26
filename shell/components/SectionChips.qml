@@ -33,6 +33,8 @@ Row {
             readonly property string said: badge > 0 ? ", " + badge + " " + (modelData.badgeWord || "unread") : ""
             width: Theme.sp(24) + 6; height: Theme.sp(24); radius: Theme.r2
             color: on ? Theme.wash(3) : secArea.containsMouse ? Theme.wash(1) : "transparent"
+            border.width: 1
+            border.color: on ? Theme.chosenEdge : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
             Accessible.role: Accessible.PageTab
             Accessible.name: modelData.label + said

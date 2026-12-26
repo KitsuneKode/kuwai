@@ -428,7 +428,7 @@ Singleton {
     }
     function readInIsland(item, via) {
         if (!item) return;
-        if (centerOpen) setCenter(false, "pointer");
+        if (centerOpen && !Island.hostsCenter) setCenter(false, "pointer");
         if (peek === item) dropPeek();
         if (item.popup && !item.leaving) item.leaving = true;
         reading = item;

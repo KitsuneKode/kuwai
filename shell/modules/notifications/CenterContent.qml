@@ -163,6 +163,7 @@ Item {
         focus: true
         tabbable: !content.searchTucked
         name: "Search " + center.tab
+        description: { const v = content.currentView(); return v && v.spoken !== undefined ? v.spoken : ""; }
         placeholder: ({ notifications: content.inStrip ? "Search" : "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
         onTextChanged: {
             content.center.query = text;
