@@ -1166,7 +1166,7 @@ def upgrade(req, named, conf, security):
         again = resolved(ignore, None, conf)
         if again is not None and security:
             again = [l for l in again if l.split(" ", 1)[0] not in security] + fresh
-        if plan_token(again or ["-"]) != named:
+        if again is None or plan_token(again) != named:
             say(log="kuwai-update-root: refused: the package databases changed while they were put in place; nothing was installed")
             return PLAN_CHANGED
         if any(l.split(" ", 1)[0] == KEYRING for l in plan) and KEYRING not in hold:

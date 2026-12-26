@@ -296,6 +296,18 @@ def test_a_plan_pacman_couldnt_resolve_is_never_an_empty_one(ur, monkeypatch, fa
     assert "nothing was installed" in log
 
 
+def test_an_update_with_no_arch_packages_still_goes_through(ur, monkeypatch):
+    ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token([])}"], [{"op": "upgrade"}], plan=[])
+    assert rcs == [0] and ran == [["-Sy", "staged"], ["adopt", "/staged"], ["-Su", "--noconfirm", "--needed"]], log
+
+
+def test_an_empty_plan_pacman_cant_repeat_after_the_databases_move_is_refused(ur, monkeypatch):
+    plans = iter([[], None])
+    ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token([])}"], [{"op": "upgrade"}],
+                             resolve=lambda *a, **k: next(plans))
+    assert rcs == [ur.PLAN_CHANGED] and ran == [["-Sy", "staged"], ["adopt", "/staged"]], log
+
+
 def test_a_refused_upgrade_leaves_the_live_databases_as_they_were(ur, monkeypatch):
     ran, rcs, log = run_main(ur, monkeypatch, [f"upgrade={ur.plan_token(PLAN)}"], [{"op": "upgrade"}], plan=PLAN[:1])
     assert rcs == [ur.PLAN_CHANGED] and ["adopt", "/staged"] not in ran
