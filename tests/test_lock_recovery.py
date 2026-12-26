@@ -1,4 +1,5 @@
 """Lock screen, greeter, screensaver, and brightness OSD hardening tests."""
+import os
 import shutil
 import subprocess
 import time
@@ -128,6 +129,51 @@ def test_lock_recover_restarts_once_then_falls_back_to_hyprlock(tmp_path):
             break
         time.sleep(0.05)
     assert any(line.startswith("hyprlock ") for line in trace.read_text().splitlines())
+
+
+def first_lock(run):
+    (run / "kuwai/first-lock-sig1").touch()
+    os.mkfifo(run / "kuwai/locked-start")
+    return os.open(run / "kuwai/locked-start", os.O_RDWR | os.O_NONBLOCK)
+
+
+def test_the_first_lock_of_a_locked_start_goes_to_the_login_screen_never_to_hyprlock(tmp_path):
+    repo, run, flag, trace, env = setup_recover_fixture(tmp_path)
+    flag.touch()
+    fifo = first_lock(run)
+    for _ in range(2):
+        subprocess.run([str(repo / "bin/kuwai-lock-recover")], env=env, check=True, timeout=5)
+    time.sleep(0.5)
+    assert os.read(fifo, 64) == b"lost\n"
+    os.close(fifo)
+    assert trace.read_text().splitlines() == ["shell-restart"]
+
+
+def test_a_shell_that_cannot_load_gives_the_first_lock_up_at_once(tmp_path):
+    repo, run, flag, trace, env = setup_recover_fixture(tmp_path)
+    shutil.copy2(ROOT / "bin/kuwai-shell", repo / "bin/kuwai-shell")
+    shutil.copytree(ROOT / "lib", repo / "lib", dirs_exist_ok=True)
+    (repo / "shell").mkdir()
+    shutil.copy2(ROOT / "shell/qml-cache.sh", repo / "shell/qml-cache.sh")
+    make_stub(repo / "bin/kuwai-rescue", "true")
+    for name in ("systemctl", "gdbus", "busctl", "notify-send", "qs", "waybar", "hyprctl", "pkill", "systemd-run"):
+        make_stub(tmp_path / "tools" / name, "exit 1")
+    flag.touch()
+    fifo = first_lock(run)
+    p = subprocess.Popen([str(repo / "bin/kuwai-shell"), "--broken"], env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    said, end = b"", time.monotonic() + 5
+    while not said and time.monotonic() < end:
+        try:
+            said = os.read(fifo, 64)
+        except BlockingIOError:
+            time.sleep(0.05)
+    time.sleep(0.3)
+    os.killpg(p.pid, 9)
+    p.wait()
+    os.close(fifo)
+    assert said == b"lost\n"
+    assert not trace.exists()
 
 
 def test_greeter_keys_writes_output_name_for_internal_and_external(tmp_path):

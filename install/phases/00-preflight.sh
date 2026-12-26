@@ -108,6 +108,7 @@ stage() {
     if [ -n "$KUWAI_TARGET" ]; then ok "inside $KUWAI_TARGET: no release is fetched"; return 0; fi
     if [ "$KUWAI_DRY" = 1 ]; then say "  would: $REPO/bin/kuwai-setup --system (fetch the newest signed release, check it, give root its own copy)"; return 0; fi
     "$REPO/bin/kuwai-setup" --system || die "root's copy wasn't put in place (above), so nothing runs as root"
+    [ -L "$LIB/current" ] || die "root has no copy of kuwai yet: run the command above, then kuwai-installer --resume"
     [ -x "$LIB/current/install/apply-system.sh" ] \
         || die "root's copy ($(readlink "$LIB/current" 2>/dev/null)) is older than this installer; a newer release brings it (developing kuwai: --trust-clone)"
     ok "root's copy: $(basename "$(readlink "$LIB/current")")"

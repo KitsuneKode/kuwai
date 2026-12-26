@@ -45,6 +45,13 @@ fallback_lock_confirmed() {
     grep -qs 'onLockLocked' "$(fallback_lock_dir)/hyprlock.log"
 }
 
+first_lock_lost() {
+    local d
+    d=$(fallback_lock_dir)
+    [ -e "$d/first-lock-${HYPRLAND_INSTANCE_SIGNATURE:-session}" ] && [ -p "$d/locked-start" ] || return 1
+    printf 'lost\n' 1<>"$d/locked-start"
+}
+
 fallback_lock_start() {
     command -v hyprlock >/dev/null || return 1
     local d flag conf=()

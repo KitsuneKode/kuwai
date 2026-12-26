@@ -12,7 +12,6 @@ satty
 tesseract
 tesseract-data-eng
 mpv
-mpvpaper
 socat
 imagemagick
 poppler

@@ -75,6 +75,7 @@ for a in "$@"; do
 done
 
 say()  { printf '%s\n' "$*"; }
+at_keyboard() { [ -t 0 ] && { [ -t 1 ] || [ -n "${KUWAI_LOG_TEED:-}" ]; }; }
 
 COLLECT=$CFG/kuwai/collect.conf
 collect_state() { [ -f "$COLLECT" ] || return 0; sed -n "s/^$1=//p" "$COLLECT" | tail -1; }
@@ -320,7 +321,7 @@ login_session() {
     elif [ $DRY = 1 ]; then say "  would: sudo $r (adds \"kuwai\" to the login screen)"
     elif [ -n "${KUWAI_SYSROOT:-}" ]; then
         "$r" | sed 's/^/  /' || warn "not added; run: $r"
-    elif [ -t 0 ] && [ -t 1 ] && command -v sudo >/dev/null; then
+    elif at_keyboard && command -v sudo >/dev/null; then
         say "  adding \"kuwai\" to the login screen from root's checked copy (sudo, once; nothing else of the system changes)"
         sudo "$r" | sed 's/^/  /' || warn "not added; run: sudo $r"
     else
@@ -333,7 +334,7 @@ pin_prompt() {
     if [ -f /usr/local/share/kuwai/shell-auth/shell.qml ]; then ok "runs from root's copy (/usr/local/share/kuwai/shell-auth)"
     elif [ ! -d "$LIB/current/shell-auth" ]; then warn "the password prompt is pinned from root's checked copy of a signed release, which isn't installed: kuwai setup puts it in place"
     elif [ $DRY = 1 ]; then say "  would: kuwai auth pin (a root-owned copy of the password prompt; sudo, once)"
-    elif [ -t 0 ] && [ -t 1 ] && command -v sudo >/dev/null; then
+    elif at_keyboard && command -v sudo >/dev/null; then
         say "  pinning the password prompt: a root-owned copy, so the code that reads your password isn't code your account can change"
         "$STABLE/bin/kuwai" auth pin | sed 's/^/  /' || warn "not pinned; run: kuwai auth pin"
     else

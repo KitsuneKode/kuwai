@@ -156,6 +156,25 @@ def test_a_virtual_machine_gets_no_microcode_and_no_power_daemon(machine, fakes,
     assert "skipped (--no-greeter)" in out
 
 
+def test_bluetooth_starts_with_the_computer_unless_it_was_set_up_before(machine, fakes, tmp_path):
+    (machine.sys / "class/bluetooth/hci0").mkdir(parents=True)
+    args = ("--root", machine.base, "--trust-clone", "--yes", "--no-tune", "--no-plymouth", "--no-greeter")
+    assert "not run under --root: systemctl enable bluetooth.service" in apply(fakes, tmp_path, *args).stdout
+    (machine.base / "var/lib/pacman/local").mkdir(parents=True)
+    fakes.installed("bluez")
+    assert "systemctl enable bluetooth.service" not in apply(fakes, tmp_path, *args).stdout
+
+
+def test_an_undo_before_the_login_screen_was_reached_still_finishes(sysroot, fakes, tmp_path):
+    assert apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-greeter").returncode == 0
+    with (sysroot / "var/lib/kuwai/installer/original/receipt").open("a") as f:
+        f.write("ran\tgreeter\npkg\tnever-arrived\n")
+    u = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert u.returncode == 0, u.stdout + u.stderr
+    assert "greeter/install" not in u.stdout and "never-arrived" not in u.stdout
+    assert receipt(sysroot) is None
+
+
 def test_an_nvidia_gpu_older_than_turing_is_left_to_nouveau(machine, fakes, tmp_path):
     machine.gpu("0000:01:00.0", "10de", "1c8d").kernel("6.12", "linux")
     r = apply(fakes, tmp_path, "--root", machine.base, "--trust-clone", "--yes", "--no-tune", "--no-plymouth", "--no-greeter")

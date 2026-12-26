@@ -28,7 +28,7 @@ case "$last" in
 esac
 
 if [ "$last" -gt 0 ] && [ "$((now - last))" -ge 0 ] && [ "$((now - last))" -lt "$WINDOW" ]; then
-    fallback_lock_start
+    first_lock_lost || fallback_lock_start
     exit $?
 fi
 
