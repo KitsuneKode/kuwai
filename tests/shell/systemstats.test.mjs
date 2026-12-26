@@ -6,6 +6,7 @@ import * as S from "../../shell/services/systemstats.mjs";
 import { functions } from "../helpers/qml.mjs";
 
 const src = readFileSync(new URL("../../shell/services/SystemStats.qml", import.meta.url), "utf8");
+const Stats = S;
 const loop = S.SENSORS_SH + S.IO_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ Stats\.IO_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
 
 function put(path, text) {
@@ -53,7 +54,7 @@ describe("performance evidence", () => {
   test("sparse CPU IDs keep their type and clock; the cached line expires across a gap", () => {
     const s = functions("shell/services/SystemStats.qml", ["commit", "coreKind", "ranges", "begin"], {
       Stats: S, prev: {}, prevIo: null, historyAt: 0, record() {}, gpuTemp: 0, gpuState: "", gpu: 0,
-      gpuRead: false, gpuMemUsed: 0, gpuMemTotal: 0, gpuPower: 0, cpuTempCrit: 0, cpu: 0, compressedUsed: 0, compressedHeld: 0, ready: false,
+      gpuRead: false, gpuMemUsed: 0, gpuMemTotal: 0, gpuPower: 0, cpuTempCrit: 0, cpu: 0, compressedUsed: 0, compressedHeld: 0, memSpare: 0, _reserve: [0, 0], ready: false,
       performanceLine: "", threadIds: [], coreMHz: [], pThreads: [], eThreads: [],
       cpuHistory: [], memHistory: [], tempHistory: [], netRxHistory: [], netTxHistory: [],
       diskReadHistory: [], diskWriteHistory: [], netRxRate: 0, netTxRate: 0, diskReadRate: 0, diskWriteRate: 0,
@@ -330,5 +331,35 @@ describe("the full monitor", () => {
     expect(pick(["btop", "gnome-system-monitor"])).toBe("gnome-system-monitor");
     expect(pick(["kitty"])).toBe("kitty --class kuwai-monitor -e top");
     expect(pick([])).toBe("");
+  });
+});
+
+describe("memory Linux keeps ready", () => {
+  test("a reading brings the reserve and the caches together", () => {
+    const s = functions("shell/services/SystemStats.qml", ["commit", "coreKind", "ranges"], {
+      Stats: S, prev: {}, record() {}, compressedUsed: 0, compressedHeld: 0, memSpare: 0, _reserve: [0, 0], ready: false, performanceLine: "",
+      threadIds: [], coreMHz: [], pThreads: [], eThreads: [], gpuState: "", gpu: 0, cpuTempCrit: 0, cpu: 0,
+    });
+    s.commit(["reserve 1000 500", "Active(file): 60 kB", "Inactive(file): 140 kB", "KReclaimable: 100 kB"]);
+    expect(s.memSpare).toBe(1150 * 1024);
+  });
+  const run = zones => {
+    const file = mkdtempSync(tmpdir() + "/zones-") + "/zoneinfo";
+    writeFileSync(file, zones);
+    return spawnSync("sh", ["-c", S.RESERVE_SH.replace("/proc/zoneinfo", file)], { encoding: "utf8" }).stdout.trim();
+  };
+  const zone = (name, low, high, managed, protection) => `Node 0, zone ${name}\n  pages free     9\n        boost    0\n        min      1\n        low      ${low}\n        high     ${high}\n        managed  ${managed}\n        protection: (${protection})\n  pagesets\n    cpu: 0\n              count:    7\n              high:     999\n`;
+  const page = Number(spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8" }).stdout) / 1024;
+  test("every zone gives its high mark and its largest protection, never more than it has", () => {
+    const text = zone("DMA32", 20, 30, 1000, "0, 0, 400, 400") + zone("Normal", 200, 300, 90000, "0, 0, 0, 0") + zone("Movable", 5, 50, 40, "0, 0, 0, 0") + zone("Device", 0, 0, 0, "0, 0, 0, 0");
+    expect(run(text)).toBe(`reserve ${(430 + 300 + 40) * page} ${225 * page}`);
+  });
+  test("a kernel without the file gives nothing to subtract", () => {
+    expect(S.heldBack(0, 0, 5e6, 5e5)).toBe(0);
+    expect(S.heldBack(NaN, undefined, NaN, NaN)).toBe(0);
+  });
+  test("half the file cache counts, up to the low mark", () => {
+    expect(S.heldBack(1000, 500, 200, 100)).toBe((1000 + 100 + 50) * 1024);
+    expect(S.heldBack(1000, 500, 9000, 9000)).toBe(2000 * 1024);
   });
 });

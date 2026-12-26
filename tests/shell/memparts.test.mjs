@@ -35,4 +35,11 @@ describe("memory in use, by what holds it", () => {
     expect(parts([], 3e9, 0, 0)).toEqual([{ label: "Everything else", bytes: 3e9, kind: "rest", detail: "the kernel, drivers and the system's services" }]);
     expect(parts(null, 0, 0, 0)).toEqual([]);
   });
+  test("memory Linux only keeps ready is not blamed on the system", () => {
+    const ps = parts([{ app: "A", mb: 1000, count: 3 }], 4e9, 0, 0, 1.5e9);
+    expect(ps.map(p => p.kind)).toEqual(["app", "free", "rest"]);
+    expect(ps[1].bytes).toBe(1.5e9);
+    expect(sum(ps)).toBe(4e9);
+    expect(parts([], 1e9, 0, 0, 5e9).map(p => p.kind)).toEqual(["free"]);
+  });
 });

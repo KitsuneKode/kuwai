@@ -1,0 +1,16 @@
+#!/usr/bin/env -S python3 -I
+"""What starts when you log in, what it uses, and a switch for each (lib/kuwai_startup.py).
+
+  kuwai startup             the list
+  kuwai startup --json      the same for Settings
+  kuwai startup off NAME    don't start it at the next login
+  kuwai startup on NAME     start it again
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import kuwai_startup  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(kuwai_startup.main(sys.argv[1:]))

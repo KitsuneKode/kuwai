@@ -94,6 +94,7 @@ singleton SleepHistory 1.0 SleepHistory.qml
 singleton Slow 1.0 Slow.qml
 singleton Sound 1.0 Sound.qml
 singleton Spend 1.0 Spend.qml
+singleton Startup 1.0 Startup.qml
 StreamWatch 1.0 StreamWatch.qml
 singleton Sun 1.0 Sun.qml
 singleton Sweep 1.0 Sweep.qml
