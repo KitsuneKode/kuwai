@@ -170,3 +170,19 @@ def test_turning_the_locked_start_on_needs_a_source_root_can_trust(tmp_path):
     assert r.returncode == 1 and "signed release" in r.stderr
     assert run_kuwai(["greeter", "locked", "on", "--nonsense"], env=env).returncode == 2
     assert run_kuwai(["greeter", "locked", "sideways"], env=env).returncode == 2
+
+
+def test_locked_status_without_session_history(tmp_path):
+    system = tmp_path / "system"
+    config = system / "etc/greetd/config.toml"
+    config.parent.mkdir(parents=True)
+    config.write_text('command = "/var/lib/kuwai-greeter/session-start --locked"\n')
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_SYSROOT": str(system)}
+    result = run_kuwai(["greeter", "locked", "status"], env=env)
+    assert "locked start: on" in result.stdout
+    assert result.returncode == 0
+    log = tmp_path / ".local/state/kuwai/handoff.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("12:00 user locked-start ready\n")
+    result = run_kuwai(["greeter", "locked", "status"], env=env)
+    assert result.returncode == 0 and "ready" in result.stdout
