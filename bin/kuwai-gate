@@ -185,7 +185,7 @@ def step_start(tree, env):
             return {"ok": False, "error": {"message": out[-300:]}}
     if not ask("doctor").get("qualified"):
         return say(None, "start", "skipped, a test desktop can't run here", time.monotonic() - t)
-    got = ask("start", "--worktree", str(tree), "--ttl", "2m")
+    got = ask("start", "--worktree", str(tree), "--ttl", "3m", wait=150)
     if got.get("id"):
         ask("stop", got["id"])
     error = got.get("error") or {}

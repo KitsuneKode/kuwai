@@ -30,6 +30,7 @@ if str(TOOL_ROOT / "lib") not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT / "lib"))
 
 import kuwai_leftovers as leftovers  # noqa: E402
+from kuwai_patience import patience  # noqa: E402
 import kuwai_scope as scope  # noqa: E402
 import kuwai_vinput as vinput  # noqa: E402
 
@@ -1672,7 +1673,7 @@ def _inner_main(sid, worktree_str):
 
         sig = ""
         wd = ""
-        hypr_deadline = time.monotonic() + 20.0
+        hypr_deadline = time.monotonic() + 20.0 * patience()
         while time.monotonic() < hypr_deadline and not stop_flag[0]:
             if hypr_proc.poll() is not None:
                 tail = hypr_log.read_text(errors="replace")[-600:] if hypr_log.is_file() else ""
@@ -1772,7 +1773,8 @@ def _inner_main(sid, worktree_str):
             shell_proc = spawn(shell_command(worktree, rt), qs_env, shell_log)
             (rt / "kuwai").mkdir(parents=True, exist_ok=True)
             (rt / "kuwai/shell.pid").write_text(f"{shell_proc.pid}\n", encoding="utf-8")
-            qs_deadline = time.monotonic() + 20.0
+            qs_wait = 20.0 * patience()
+            qs_deadline = time.monotonic() + qs_wait
             while time.monotonic() < qs_deadline and not stop_flag[0]:
                 if shell_proc.poll() is not None:
                     shell_fail_reason = f"qs exited with code {shell_proc.returncode}"
@@ -1795,7 +1797,7 @@ def _inner_main(sid, worktree_str):
                 write_ready({
                     "ok": False,
                     "code": "shell_failed_to_load",
-                    "message": shell_fail_reason or "Quickshell did not reach Configuration Loaded within 20s",
+                    "message": shell_fail_reason or f"Quickshell did not reach Configuration Loaded within {qs_wait:.0f}s",
                     "hypr_instance": sig,
                     "wayland_display": wd,
                     "shell_log": shell_qs_log,
@@ -2525,7 +2527,8 @@ def boot_session(base, sid, unit_name, sup_argv, env, hard_ttl_s, limits=None, u
         sup_pid = p.pid
 
     ready_file = rt_dir / "ready.json"
-    deadline = time.monotonic() + 30.0
+    ready_wait = 30.0 * patience()
+    deadline = time.monotonic() + ready_wait
     ready_data = None
     while time.monotonic() < deadline:
         if ready_file.is_file():
@@ -2540,7 +2543,7 @@ def boot_session(base, sid, unit_name, sup_argv, env, hard_ttl_s, limits=None, u
 
     if ready_data is None:
         _force_stop(base, sid, unit_name)
-        raise SandboxError("timeout", "sandbox did not become ready within 30s", f"check: {hint}")
+        raise SandboxError("timeout", f"sandbox did not become ready within {ready_wait:.0f}s", f"check: {hint}")
     if not ready_data.get("ok"):
         code = ready_data.get("code", "start_failed")
         msg = ready_data.get("message", "sandbox failed to start")
