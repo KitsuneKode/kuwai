@@ -5,7 +5,7 @@ set -euo pipefail
 
 if ! compgen -G "${KUWAI_HW_SYSFS:-/sys}/class/bluetooth/hci*" >/dev/null; then
     ok "Bluetooth: none here"
-elif pkg_installed | grep -qx bluez; then
+elif grep -qx bluez <<<"$(pkg_installed)"; then
     ok "Bluetooth: bluez was here already, so its service stays as you have it"
 else
     queue_pkg bluez bluez-utils
