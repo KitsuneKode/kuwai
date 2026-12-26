@@ -282,7 +282,7 @@ Column {
                 y: Theme.sp(38) + (row.why ? whyLabel.height + Theme.s1 : 0) + 4
                 width: parent.width - x - 4
                 height: Theme.sp(34)
-                radius: 10
+                radius: Theme.innerRadius(Theme.r2, 4)
                 color: Theme.wash(2)
                 border.width: 1
                 border.color: psk.activeFocus ? Qt.alpha(Theme.accent, 0.6) : Theme.edge(1)

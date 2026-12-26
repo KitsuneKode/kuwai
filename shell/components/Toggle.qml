@@ -76,7 +76,7 @@ Item {
         Behavior on stretch { NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         width: 22 + stretch
         height: 22
-        radius: 11
+        radius: height / 2
         y: (t.height - height) / 2
         x: 2 + (t.width - 4 - width) * k.value
         color: Theme.white

@@ -78,7 +78,11 @@ function M.pull(o)
 				return
 			end
 			live = false
-			local still = e and e.cancelled or not last or ms(e) - last > 90
+			if e and e.cancelled then
+				o.send('cancel')
+				return
+			end
+			local still = not last or ms(e) - last > 90
 			o.send(string.format("end:%.3f", still and 0 or speed))
 		end,
 	}

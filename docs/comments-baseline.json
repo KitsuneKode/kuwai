@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5192,
+  "total_comment_lines": 5189,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 15,
@@ -74,7 +74,7 @@
     "shell/modules/SettingsPreview.qml": 4,
     "shell/modules/Shortcuts.qml": 13,
     "shell/modules/TestHook.qml": 30,
-    "shell/modules/assistant/AssistantOverlay.qml": 64,
+    "shell/modules/assistant/AssistantOverlay.qml": 63,
     "shell/modules/clipboard/ClipCard.qml": 23,
     "shell/modules/clipboard/ClipboardPanel.qml": 94,
     "shell/modules/clipboard/DatePicker.qml": 22,
@@ -131,7 +131,7 @@
     "shell/modules/notifications/Popups.qml": 26,
     "shell/modules/notifications/RowChip.qml": 2,
     "shell/modules/notifications/ShortcutSheet.qml": 6,
-    "shell/modules/notifications/SoundView.qml": 47,
+    "shell/modules/notifications/SoundView.qml": 45,
     "shell/modules/notifications/WifiList.qml": 21,
     "shell/modules/osd/Osd.qml": 92,
     "shell/modules/overview/Overview.qml": 23,

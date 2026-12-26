@@ -25,11 +25,11 @@ Column {
     Rectangle {
         width: devList.width
         height: devices.implicitHeight + 8
-        radius: 18
+        radius: Theme.r3
         color: Theme.wash(1)
         border.width: 1
         border.color: Theme.edge(0)
-        FluidHighlight { target: devList.hoverRow; radius: 14 }
+        FluidHighlight { target: devList.hoverRow; radius: Theme.innerRadius(Theme.r3, 4) }
         Column {
             id: devices
             x: 4; y: 4

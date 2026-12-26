@@ -11,10 +11,18 @@ import QtQuick.Effects
 import qs.config
 import qs.services
 import qs.modules.island
+import "../../services/lockPlate.mjs" as Plate
 
 Item {
     id: corner
     property real shown: 1
+    property real wallTone: 0
+    property real scrim: 0
+    property real plate: Plate.plateFor(wallTone, {
+        scrim: scrim, frost: 0, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
+        inks: [{ alpha: status.tint.a, want: Theme.lockSmallWant }, { alpha: status.tint.a * 0.6, want: 3 }]
+    })
+    Behavior on plate { enabled: corner.visible; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
     anchors { top: parent.top; right: parent.right; topMargin: 18; rightMargin: 26 }
     width: status.implicitWidth; height: status.implicitHeight
     opacity: shown
@@ -22,6 +30,12 @@ Item {
 
     onVisibleChanged: if (!visible && sweep.running) { sweep.stop(); status.shownPct = -1; }
 
+    Rectangle {
+        anchors { fill: status; leftMargin: -Theme.s3; rightMargin: -Theme.s3; topMargin: -Theme.s2; bottomMargin: -Theme.s2 }
+        visible: corner.plate > 0.005
+        radius: height / 2
+        color: Theme.plate(corner.plate)
+    }
     IslandStatus {
         id: status
         tint: Qt.rgba(1, 1, 1, 0.92)

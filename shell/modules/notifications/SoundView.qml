@@ -256,12 +256,22 @@ Item {
         return deviceName(n) || "No output";
     }
 
-    readonly property real naturalHeight: body.implicitHeight + Theme.s2
+    readonly property int faderMost: 150
+    readonly property int faderLeast: 72
+    property int faderH: faderMost
+    readonly property bool roomy: faderH === faderMost
+    readonly property real naturalHeight: body.implicitHeight + Theme.s2 + faderMost - faderH
+    function fitFaders() {
+        const room = soundFlick.height - mixerSection.y - masterStrip.chrome - Theme.s4 - Theme.s3;
+        faderH = room >= faderMost + Theme.sp(Theme.tHeadline) ? faderMost : Math.max(faderLeast, Math.min(faderMost - 1, Math.floor(room)));
+    }
+    Component.onCompleted: fitFaders()
     ScrollFade { flickable: soundFlick }
     ScrollHint { flickable: soundFlick; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -Theme.s2 } z: 2 }
     Flickable {
         id: soundFlick
         anchors.fill: parent
+        onHeightChanged: Qt.callLater(view.fitFaders)
         clip: true
         contentHeight: body.implicitHeight + Theme.s2
         boundsBehavior: Flickable.DragAndOvershootBounds
@@ -480,6 +490,7 @@ Item {
             Item {
                 id: mixerSection
                 width: parent.width
+                onYChanged: Qt.callLater(view.fitFaders)
                 height: masterStrip.height + Theme.s4
 
                 ScrollFade { flickable: strips; horizontal: true; active: view.shown }
@@ -549,6 +560,7 @@ Item {
                         glyph: view.activeOutput ? Outputs.deviceIcon(view.activeOutput.name) : "speaker-high"
                         tint: Theme.fillPlain
                         caption: view.deviceName(view.activeOutput) || "No output"
+                        onChromeChanged: Qt.callLater(view.fitFaders)
                     }
                 }
             }
@@ -603,7 +615,7 @@ Item {
         readonly property Item muteControl: muteBtn
         readonly property var audio: node && node.audio ? node.audio : null
         // Where an app plays: the sink its links lead to.
-        PwNodeLinkTracker { id: links; node: view.shown && strip.routable ? strip.node : null }
+        PwNodeLinkTracker { id: links; node: view.shown && strip.routable && strip.node?.ready !== undefined ? strip.node : null }
         readonly property var target: {
             const g = (links.linkGroups || []).find(l => l.target && !l.target.isStream);
             return g ? g.target : null;
@@ -614,6 +626,7 @@ Item {
         readonly property real vol: audio ? audio.volume : 0
         readonly property bool muted: audio ? audio.muted : false
 
+        readonly property real chrome: stripHead.height + stripTitle.height + routeChip.height + stripPercent.height + stripCol.spacing * 4 + Theme.s4
         width: Theme.sp(76)
         height: stripCol.implicitHeight + Theme.s4
         Accessible.role: Accessible.Grouping
@@ -625,27 +638,64 @@ Item {
             y: Theme.s2
             spacing: 6
 
-            // Icon tile
-            Rectangle {
+            Row {
+                id: stripHead
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Theme.sp(32); height: width; radius: Theme.r1
-                color: Theme.tint(strip.tint, 0.20)
-                border.width: 1
-                border.color: Theme.tint(strip.tint, 0.28)
-                ClippingRectangle {
-                    anchors.fill: parent
-                    anchors.margins: Theme.s1
-                    radius: Theme.innerRadius(Theme.r1, Theme.s1)
-                    color: "transparent"
-                    visible: strip.icon !== "" && appImg.status === Image.Ready
-                    Image { id: appImg; anchors.fill: parent; source: strip.icon; sourceSize: Qt.size(48, 48); asynchronous: true; smooth: true; mipmap: true }
+                spacing: Theme.s1
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.sp(32); height: width; radius: Theme.r1
+                    color: Theme.tint(strip.tint, 0.20)
+                    border.width: 1
+                    border.color: Theme.tint(strip.tint, 0.28)
+                    ClippingRectangle {
+                        anchors.fill: parent
+                        anchors.margins: Theme.s1
+                        radius: Theme.innerRadius(Theme.r1, Theme.s1)
+                        color: "transparent"
+                        visible: strip.icon !== "" && appImg.status === Image.Ready
+                        Image { id: appImg; anchors.fill: parent; source: strip.icon; sourceSize: Qt.size(48, 48); asynchronous: true; smooth: true; mipmap: true }
+                    }
+                    Icon {
+                        anchors.centerIn: parent
+                        visible: !(strip.icon !== "" && appImg.status === Image.Ready)
+                        color: strip.tint
+                        nerd: strip.glyph
+                        size: Theme.sp(Theme.tCallout)
+                    }
                 }
-                Icon {
-                    anchors.centerIn: parent
-                    visible: !(strip.icon !== "" && appImg.status === Image.Ready)
-                    color: strip.tint
-                    nerd: strip.glyph
-                    size: Theme.sp(Theme.tCallout)
+                Rectangle {
+                    id: muteBtn
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.sp(34); height: Theme.sp(26); radius: height / 2
+                    opacity: strip.audio ? 1 : 0.45
+                    color: strip.muted ? Qt.alpha(Theme.red, 0.85) : strip.audio && muteArea.containsMouse ? Theme.pillHover : Theme.pill
+                    scale: strip.audio && muteArea.pressed ? Theme.pressScaleSmall : 1
+                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                    Behavior on scale { NumberAnimation { duration: muteArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Icon {
+                        anchors.centerIn: parent
+                        readonly property bool input: strip.input || (!!strip.node && !strip.node.isSink && !strip.node.isStream)
+                        color: strip.muted ? Theme.white : Theme.textSecondary
+                        nerd: input ? (strip.muted ? "microphone-slash" : "microphone") : (strip.muted ? "speaker-simple-x" : "speaker-high")
+                        size: Theme.sp(Theme.glyphS)
+                    }
+                    MouseArea {
+                        id: muteArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: strip.audio ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onContainsMouseChanged: view.center.tip(muteBtn, containsMouse && !!strip.audio, strip.muted ? "Unmute " + strip.title : "Mute " + strip.title + "  (or right-click the fader)")
+                        onClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
+                    }
+                    activeFocusOnTab: !!strip.audio
+                    FocusRing { cornerRadius: muteBtn.radius }
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: "Mute " + strip.title
+                    Accessible.checkable: true
+                    Accessible.checked: strip.muted
+                    Accessible.onPressAction: if (strip.audio) strip.audio.muted = !strip.audio.muted
+                    Accessible.onToggleAction: if (strip.audio) strip.audio.muted = !strip.audio.muted
                 }
             }
             Label {
@@ -665,7 +715,7 @@ Item {
             Rectangle {
                 id: routeChip
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: strip.width - 6; height: Math.max(Theme.sp(18), routeLabel.implicitHeight + 2); radius: height / 2
+                width: strip.width - 6; height: Math.max(Theme.sp(24), routeLabel.implicitHeight + 2); radius: height / 2
                 color: strip.canRoute && routeArea.containsMouse ? Theme.pillHover : strip.canRoute ? Theme.pill : "transparent"
                 scale: strip.canRoute && routeArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -677,8 +727,8 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     // No link seen yet (it follows the default output): name that, not "—".
-                    text: strip.routable ? strip.outputName + (strip.canRoute ? " \u25BE" : "")
-                        : strip.caption === "Built-in Speakers" ? "Speakers" : OutputModel.short(strip.caption)
+                    readonly property string device: strip.routable ? strip.outputName : strip.caption
+                    text: (device === "Built-in Speakers" ? "Speakers" : OutputModel.short(device)) + (strip.canRoute ? " \u25BE" : "")
                     size: Theme.tFootnote
                     color: Theme.textTertiary
                 }
@@ -716,6 +766,33 @@ Item {
                 }
             }
 
+            // Level: the percentage people read, the dB engineers do.
+            Column {
+                id: stripLevel
+                anchors.horizontalCenter: parent.horizontalCenter
+                opacity: strip.audio ? 1 : 0
+                spacing: 0
+                HoverHandler { onHoveredChanged: view.center.tip(stripLevel, hovered && !!strip.audio && !view.roomy, view.dB(strip.vol)) }
+                RollingNumber {
+                    id: stripPercent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    value: strip.vol * 100
+                    suffix: "%"
+                    size: Theme.tBody
+                    weight: Theme.wSemibold
+                    color: strip.muted || !strip.audio ? Theme.textTertiary : Theme.textPrimary
+                }
+                Label {
+                    visible: view.roomy
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: strip.audio ? view.dB(strip.vol) : ""
+                    size: Theme.tCaption
+                    rounded: true
+                    tabular: true
+                    color: Theme.textTertiary
+                }
+            }
+
             // Fader + meter
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -724,13 +801,14 @@ Item {
                     node: strip.node
                     active: view.shown && !strip.muted
                     width: 10
-                    height: 150
+                    height: view.faderH
                 }
                 Slider {
                     id: fader
                     vertical: true
+                    enabled: !!strip.audio
                     width: 34
-                    height: 150
+                    height: view.faderH
                     value: strip.vol
                     dim: strip.muted || !strip.audio
                     label: strip.title + " volume"
@@ -744,63 +822,6 @@ Item {
                     }
                     onRightClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
                 }
-            }
-
-            // Level: the percentage people read, the dB engineers do.
-            Column {
-                anchors.horizontalCenter: parent.horizontalCenter
-                spacing: 0
-                RollingNumber {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    value: strip.vol * 100
-                    suffix: "%"
-                    size: Theme.tBody
-                    weight: Theme.wSemibold
-                    color: strip.muted || !strip.audio ? Theme.textTertiary : Theme.textPrimary
-                }
-                Label {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: strip.audio ? view.dB(strip.vol) : ""
-                    size: Theme.tCaption
-                    rounded: true
-                    tabular: true
-                    color: Theme.textTertiary
-                }
-            }
-
-            // Mute
-            Rectangle {
-                id: muteBtn
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Theme.sp(34); height: Theme.sp(26); radius: height / 2
-                opacity: strip.audio ? 1 : 0.45
-                color: strip.muted ? Qt.alpha(Theme.red, 0.85) : strip.audio && muteArea.containsMouse ? Theme.pillHover : Theme.pill
-                scale: strip.audio && muteArea.pressed ? Theme.pressScaleSmall : 1
-                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                Behavior on scale { NumberAnimation { duration: muteArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                Icon {
-                    anchors.centerIn: parent
-                    readonly property bool input: strip.input || (!!strip.node && !strip.node.isSink && !strip.node.isStream)
-                    color: strip.muted ? Theme.white : Theme.textSecondary
-                    nerd: input ? (strip.muted ? "microphone-slash" : "microphone") : (strip.muted ? "speaker-simple-x" : "speaker-high")
-                    size: Theme.sp(Theme.glyphS)
-                }
-                MouseArea {
-                    id: muteArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: strip.audio ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onContainsMouseChanged: view.center.tip(muteBtn, containsMouse && !!strip.audio, strip.muted ? "Unmute " + strip.title : "Mute " + strip.title + "  (or right-click the fader)")
-                    onClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
-                }
-                activeFocusOnTab: !!strip.audio
-                FocusRing { cornerRadius: muteBtn.radius }
-                Accessible.role: Accessible.CheckBox
-                Accessible.name: "Mute " + strip.title
-                Accessible.checkable: true
-                Accessible.checked: strip.muted
-                Accessible.onPressAction: if (strip.audio) strip.audio.muted = !strip.audio.muted
-                Accessible.onToggleAction: if (strip.audio) strip.audio.muted = !strip.audio.muted
             }
         }
     }

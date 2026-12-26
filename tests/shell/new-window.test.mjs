@@ -38,6 +38,7 @@ test('every surface that holds the keyboard yields to such a window, not only wi
   expect(island).toMatch(/if \(to\) \{ root\.closeNotchMenu\(\); root\.giveFocus\(to\); \}/);
   expect(read('shell/modules/Shortcuts.qml')).toMatch(/Island\.closeNotchMenu\(\);/);
   expect(read('shell/modules/overview/Overview.qml')).toMatch(/Island\.yieldsTo\(event\.data\)/);
+  expect(read('shell/services/Assistant.qml')).toMatch(/const to = Island\.yieldsTo\(event\.data\);\s*if \(!to\) return;/);
 });
 
 test('a window follows the keyboard only when it was just launched or would have had focus', () => {

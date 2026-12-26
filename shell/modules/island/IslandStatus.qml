@@ -41,6 +41,7 @@ Row {
     property real shownPct: -1
     property bool batteryAside: false
     property bool overPicture: false
+    readonly property bool offline: overPicture && !wired && !net
     readonly property Item batteryItem: batItem
     readonly property var bt: Bluetooth.defaultAdapter
     readonly property var btConnected: Bluetooth.devices.values.filter(d => d.connected)
@@ -75,18 +76,18 @@ Row {
     }
     Item {
         id: netItem
-        width: status.wired ? 14 : bars.width; height: 14
+        width: status.wired || status.offline ? 14 : bars.width; height: 14
         anchors.verticalCenter: parent.verticalCenter
         Icon {
-            visible: status.wired
+            visible: status.wired || status.offline
             anchors.centerIn: parent
             color: status.tint
-            nerd: "plugs-connected"
+            nerd: status.offline ? "wifi-slash" : "plugs-connected"
             size: Theme.sp(14)
         }
         Row {
             id: bars
-            visible: !status.wired
+            visible: !status.wired && !status.offline
             anchors.bottom: parent.bottom
             spacing: 2
             Repeater {
@@ -96,7 +97,7 @@ Row {
                     anchors.bottom: parent.bottom
                     width: 3; radius: 1
                     height: 4 + index * 3
-                    color: status.net && status.signal > index * 0.25 ? status.tint : Qt.alpha(status.tint, 0.25)
+                    color: status.net && status.signal > index * 0.25 ? status.tint : Qt.alpha(status.tint, status.overPicture ? 0.45 : 0.25)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 }
             }

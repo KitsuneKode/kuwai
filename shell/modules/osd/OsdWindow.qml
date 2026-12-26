@@ -99,7 +99,7 @@ GlassCard {
         w: card.width
         h: card.height
         ear: 9 + 5 * grownT
-        radius: 14 + 16 * grownT
+        radius: Theme.rNotch + (Theme.rIsland - Theme.rNotch) * grownT
         fill: Theme.satelliteFill
         expand: card.reveal
         capH: 34

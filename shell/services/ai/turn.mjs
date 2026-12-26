@@ -11,6 +11,8 @@
 //            startedAt, endedAt }   (ms, from the events' ts; 0 if unknown)
 //   request = null | { id, kind, summary, detail, state: "pending"|"accept"|"decline"|"timeout" }
 
+import { safeLink } from "../links.mjs";
+
 /**
  * @typedef {{
  *   id: string, kind: string, summary: string, detail: string,
@@ -314,10 +316,14 @@ export function healTail(text) {
 // the shell call that host the moment the text arrived. Outside inline code:
 // an image becomes a plain link (nothing is fetched until you click it) and
 // a tag's `<` is escaped, so it shows as the text it is.
-/** @param {unknown} text @returns {string} */
-export function liveMarkdown(text) {
-    return codeSpans(healTail(text)).map((part, i) => (i % 2 ? part
-        : part.replace(/<(?=[A-Za-z\/!?])/g, "\\<")).replace(/!\[/g, "[")).join("");
+/** @param {unknown} text @param {string} [ink] @returns {string} */
+export function liveMarkdown(text, ink) {
+    const tone = /^#[0-9a-fA-F]{6,8}$/.test(ink || "") ? ink : "";
+    return codeSpans(healTail(text)).map((part, i) => {
+        const safe = (i % 2 ? part : part.replace(/<(?=[A-Za-z\/!?])/g, "\\<")).replace(/!\[/g, "[");
+        return i % 2 || !tone ? safe : safe.replace(/(^|[^\\])\[([^\[\]<>&\\`*_\n]+)\]\((https?:\/\/[^\s()<>"'`\\]+)\)/g, (whole, before, label, url) =>
+            safeLink(url) ? `${before}<a href="${url.replace(/&/g, "&amp;")}" style="color:${tone}">${label}</a>` : whole);
+    }).join("");
 }
 
 /** @param {string} t @returns {string[]} */

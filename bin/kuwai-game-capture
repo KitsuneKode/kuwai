@@ -7,6 +7,19 @@ flag="${XDG_RUNTIME_DIR:?}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
 hyprctl -j activewindow | jq -e --arg id "$3" '.stableId == $id and (.tags | index("kuwai-playing") != null)' > /dev/null
 hyprctl -j monitors | jq -e --arg name "$2" 'any(.[]; .name == $name and .focused)' > /dev/null
 [[ ! -e "$flag" ]] || exit 1
+game_sound() {
+    local pid
+    pid=$(hyprctl -j activewindow | jq -r '.pid | select(type == "number" and . > 1)')
+    [[ -n $pid ]] || return 1
+    jq -rn --argjson root "$pid" \
+        --slurpfile streams <(pactl -f json list sink-inputs 2> /dev/null || echo '[]') \
+        --slurpfile parents <(ps -e -o pid=,ppid= | jq -Rn '[inputs | [scan("[0-9]+") | tonumber]] | map({key: (.[0] | tostring), value: .[1]}) | from_entries') '
+        def ours: . as $pid | $pid == $root or (($parents[0][$pid | tostring] // 0) as $up | $up > 1 and ($up | ours));
+        [$streams[0][] | .properties
+            | select([.["pipewire.sec.pid"], .["application.process.id"]] | map(select(. != null) | tonumber? // 0) | any(. > 1 and ours))
+            | .["application.name"] // empty | select(test("^[^|[:cntrl:]]{1,128}$"))]
+        | unique[:4] | map("app:" + .) | join("|")'
+}
 case "$1" in
     shot)
         dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
@@ -15,10 +28,36 @@ case "$1" in
         if ! "$(dirname "$(readlink -f "$0")")/kuwai-uncover" grim -o "$2" "$file" || [[ -e "$flag" ]]; then rm -f -- "$file"; exit 1; fi
         ;;
     clip)
+        command -v gpu-screen-recorder > /dev/null || exit 4
         dir="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
         mkdir -p "$dir"
         file=$(mktemp "$dir/Game_$(date +%Y%m%d_%H%M%S)_XXXXXX.mp4")
-        exec timeout --foreground --signal=INT --kill-after=5 30 setpriv --pdeathsig INT -- gpu-screen-recorder -w "$2" -f 60 -o "$file"
+        audio=() said=saved
+        case "${4:-none}" in
+            none) ;;
+            desktop) audio=(-a default_output) ;;
+            game)
+                heard=$(game_sound || true)
+                if [[ -n $heard ]]; then audio=(-a "$heard"); else said=silent; fi
+                ;;
+            *) rm -f -- "$file"; exit 2 ;;
+        esac
+        recorder="" stopped=""
+        trap 'stopped=1; [[ -z $recorder ]] || kill -INT "$recorder" 2> /dev/null || true' INT TERM HUP
+        setpriv --pdeathsig INT -- timeout --foreground --signal=INT --kill-after=5 30 gpu-screen-recorder -w "$2" -f 60 "${audio[@]}" -o "$file" > /dev/null &
+        recorder=$!
+        [[ -z $stopped ]] || kill -INT "$recorder" 2> /dev/null || true
+        status=0
+        while :; do
+            status=0
+            wait "$recorder" || status=$?
+            kill -0 "$recorder" 2> /dev/null || break
+        done
+        if [[ $status -ne 0 && $status -ne 124 ]] || [[ ! -s $file ]]; then
+            rm -f -- "$file"
+            exit 3
+        fi
+        printf '%s\n' "$said"
         ;;
     *) exit 2 ;;
 esac

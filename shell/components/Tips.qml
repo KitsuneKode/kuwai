@@ -54,7 +54,7 @@ Item {
         y: Math.round(tips.flip ? tips.at.y + tips.at.height + Theme.s2 : tips.at.y - height - Theme.s2)
         width: row.implicitWidth + 18
         height: 26
-        GlassCard { anchors.fill: parent; level: "menu"; radius: Theme.r1; edgeColor: Theme.menuEdge }
+        GlassCard { anchors.fill: parent; level: "solid"; radius: Theme.r1; edgeColor: Theme.menuEdge }
         transformOrigin: tips.flip ? Item.Top : Item.Bottom
         opacity: tips.shown ? 1 : 0
         scale: tips.shown || Theme.reduceMotion ? 1 : 0.97

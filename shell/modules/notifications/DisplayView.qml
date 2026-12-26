@@ -391,7 +391,7 @@ Item {
                     width: 34; height: 16
                     Rectangle {
                         anchors.fill: parent
-                        radius: 5
+                        radius: height / 3
                         color: "transparent"
                         border.width: 1.5
                         border.color: Theme.ink(0.5)

@@ -27,7 +27,7 @@ Rectangle {
     signal pageRequested(int dir)
 
     implicitHeight: mainCol.implicitHeight + 24
-    radius: 18
+    radius: Theme.r3
     color: Theme.sheet(Qt.rgba(0.08, 0.08, 0.10, 0.85), 1)
     border.width: 1
     border.color: inputArea.activeFocus ? Theme.accent : Theme.edge(1)
@@ -491,8 +491,10 @@ Rectangle {
         }
 
         Item {
+            id: tools
             width: parent.width
             height: Theme.sp(24) + 12
+            readonly property real nameRoom: sendBox.x - (meter.visible ? meter.width + 6 : 0) - Theme.s2 - modelPill.x - 22 - modelRow.spacing - modelCaret.width
 
             Row {
                 anchors.left: parent.left
@@ -655,10 +657,11 @@ Rectangle {
                             weight: Theme.wMedium
                             color: Theme.textPrimary
                             elide: Text.ElideRight
-                            width: Math.min(implicitWidth, Theme.sp(130))
+                            width: Math.min(implicitWidth, Theme.sp(260), Math.max(Theme.sp(40), tools.nameRoom))
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Icon {
+                            id: modelCaret
                             name: "caret-down"
                             style: "bold"
                             size: Theme.sp(Theme.tCaption)
@@ -693,6 +696,7 @@ Rectangle {
             }
 
             ContextMeter {
+                id: meter
                 anchors.right: sendBox.left
                 anchors.rightMargin: 6
                 anchors.verticalCenter: parent.verticalCenter

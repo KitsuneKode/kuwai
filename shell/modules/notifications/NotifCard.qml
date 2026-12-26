@@ -334,7 +334,7 @@ Item {
 
                 ClippingRectangle {
                     anchors.fill: parent
-                    radius: 11
+                    radius: Theme.r2
                     color: "transparent"
                     visible: senderArt.status === Image.Ready
                     Image {
@@ -359,7 +359,7 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     visible: senderArt.status !== Image.Ready && (card.critical || card.warning)
-                    radius: 21
+                    radius: height / 2
                     color: card.critical || card.warning ? Theme.tint(card.accent, 0.22) : Theme.platter
                     Icon {
                         anchors.centerIn: parent

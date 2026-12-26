@@ -102,6 +102,7 @@ Scope {
     function swiped(data) {
         const g = Lay.swipeOf(data);
         if (!g || staged) return;
+        if (g.cancelled) { settleAt(pullFrom > 0, 0); return; }
         if (g.speed !== undefined) { letGo(g.speed); return; }
         if (pull < 0) {
             if (open ? g.travel >= 0 : g.travel <= 0 || Island.authShowing) return;
@@ -112,10 +113,10 @@ Scope {
         pull = Lay.pullAt(pullFrom, g.travel);
         fingersGone.restart();
     }
-    function letGo(speed) {
+    function letGo(speed) { settleAt(Lay.staysOpen(pull, speed), speed); }
+    function settleAt(stays, speed) {
         fingersGone.stop();
         if (pull < 0) return;
-        const stays = Lay.staysOpen(pull, speed);
         flung = speed;
         pull = -1;
         flung = 0;

@@ -102,7 +102,7 @@ FocusScope {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
         // Never taller than the panel; scrolls when it has to.
         height: Math.min(body.implicitHeight + 32, sheet.height - 16)
-        radius: 18
+        radius: Theme.r3
         color: Theme.sheet(Qt.rgba(0.11, 0.11, 0.13, 0.97))
         border.width: 1
         border.color: Theme.edge(1)

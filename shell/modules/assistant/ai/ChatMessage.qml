@@ -144,7 +144,7 @@ Item {
             anchors.right: parent.right
             width: root.editing ? col.width * 0.85 : Math.min(col.width * 0.8, userText.implicitWidth + 30)
             implicitHeight: (root.editing ? editor.implicitHeight : userText.implicitHeight) + 22
-            radius: 18
+            radius: Theme.r3
             color: Theme.wash(2)
             border.width: 1
             border.color: root.editing ? Qt.alpha(Theme.accent, 0.6) : Theme.edge(0)
@@ -348,7 +348,7 @@ Item {
                                     TextEdit {
                                         width: seg.width
                                         textFormat: seg.shown ? TextEdit.RichText : TextEdit.MarkdownText
-                                        text: seg.shown ? Theme.markup(seg.shown) : Turn.liveMarkdown(seg.text)
+                                        text: seg.shown ? Theme.markup(seg.shown) : Turn.liveMarkdown(seg.text, String(Theme.accentText))
                                         topPadding: /^#{1,3}\s/.test(seg.text) && seg.index > 0 ? 6 : 0
                                         readOnly: true
                                         selectByMouse: true

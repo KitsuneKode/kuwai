@@ -128,7 +128,7 @@ Item {
     Rectangle {
         x: shot.x - 3; y: shot.y - 3
         width: shot.width + 6; height: shot.height + 6
-        radius: 15
+        radius: shot.radius + 3
         color: "transparent"
         border.width: card.on ? 2 : cardArea.containsMouse ? 1 : 0
         border.color: card.on ? Theme.accent : Theme.edge(3)

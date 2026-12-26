@@ -148,7 +148,8 @@ describe("Mission Control under three fingers", () => {
     expect(L.swipeOf("kuwai:overview:-0.2000")).toEqual({ travel: -0.2 });
     expect(L.swipeOf("kuwai:overview:end:3.250")).toEqual({ speed: 3.25 });
     expect(L.swipeOf("kuwai:overview:end:-400")).toEqual({ speed: -12 });
-    for (const bad of ["", null, "overview:1", "kuwai:overview:", "kuwai:overview:nan", "kuwai:overview:1e9", "kuwai:overview:end:", "kuwai:overview:1;rm"])
+    expect(L.swipeOf("kuwai:overview:cancel")).toEqual({ cancelled: true });
+    for (const bad of ["", null, "kuwai:overview:end:cancel", "overview:1", "kuwai:overview:", "kuwai:overview:nan", "kuwai:overview:1e9", "kuwai:overview:end:", "kuwai:overview:1;rm"])
       expect(L.swipeOf(bad)).toBe(null);
   });
 

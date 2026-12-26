@@ -95,7 +95,10 @@ Singleton {
     function gloss(step) { return Qt.rgba(1, 1, 1, [0.03, 0.06, 0.10, 0.14, 0.20, 0.28][step]); }
     function glossLine(step) { return Qt.rgba(1, 1, 1, [0.06, 0.10, 0.15, 0.22, 0.32, 0.45][step]); }
     function mark(url) { return light ? Appearance.dayMark(String(url || "")) : url || ""; }
-    function markup(html) { return light ? Appearance.dayMarkup(html) : html; }
+    function markup(html) {
+        const h = light ? Appearance.dayMarkup(html) : html;
+        return h.indexOf("<a ") < 0 ? h : "<style>a{color:" + Qt.color(accentText) + "}</style>" + h;
+    }
     readonly property color notchFill: both(Qt.rgba(0, 0, 0, solid ? 1 : 0.94), Qt.rgba(0.97, 0.97, 0.97, solid ? 1 : 0.95))
     readonly property color floatFill: both(Qt.rgba(0, 0, 0, solid ? 1 : 0.9), Qt.rgba(0.97, 0.97, 0.97, solid ? 1 : 0.92))
     readonly property color rimLight: inked("#ffffff", Qt.rgba(0, 0, 0, 0.42))
@@ -222,6 +225,8 @@ Singleton {
     readonly property int r2: 12
     readonly property int r3: 16
     readonly property int r4: 22
+    readonly property int rNotch: 14
+    readonly property int rIsland: 30
     readonly property color focusRing: inked(Qt.rgba(1, 1, 1, contrast ? 0.92 : 0.6), Qt.rgba(0, 0, 0, contrast ? 0.92 : 0.5))
     readonly property int focusRingW: contrast ? 3 : 2
     readonly property int focusRingGap: 3

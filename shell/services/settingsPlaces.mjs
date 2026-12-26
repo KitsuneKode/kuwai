@@ -4,7 +4,7 @@
 /** @type {{ id: string, label: string, glyph: string, places: Place[] }[]} */
 const panels = [
     { id: "@controls", label: "Controls", glyph: "sliders-horizontal", places: [
-        { label: "Wi-Fi", words: "wifi wi-fi internet network wireless connection hotspot", asks: ["wifi", "wi-fi", "wifi password", "wi-fi password", "connect to the internet"], go: ["controls", "wifi"] },
+        { label: "Wi-Fi", words: "wifi wi-fi internet network wireless connection hotspot", asks: ["wifi", "wi-fi", "network", "ethernet", "wifi password", "wi-fi password", "connect to the internet"], go: ["controls", "wifi"] },
         { label: "VPN", words: "vpn tailscale tunnel network", asks: [], go: ["controls", "vpn"] },
         { label: "Bluetooth", words: "bluetooth pair pairing connect wireless device headphones earbuds controller", asks: ["pair headphones", "add a bluetooth device"], go: ["controls", "bluetooth"] },
         { label: "Printers", words: "printer print queue scanner", asks: ["add a printer"], go: ["controls", "printers"] },
@@ -12,7 +12,7 @@ const panels = [
         { label: "Night Shift", words: "night shift light warmth warm blue filter eyes temperature colour", asks: ["blue light", "night light", "night mode"], go: ["controls", ""] },
         { label: "Display mode and HDR", words: "hdr colour accurate movie game display mode", asks: [], go: ["controls", ""] },
         { label: "Do Not Disturb", words: "do not disturb dnd focus silence mute quiet notifications", asks: ["focus mode", "do not disturb", "mute notifications", "silence notifications", "turn off notifications"], go: ["controls", ""] },
-        { label: "Volume and outputs", words: "volume louder quieter mute sound output speaker headphones", asks: ["mute", "sound output"], go: ["controls", "sound"] },
+        { label: "Volume and outputs", words: "volume louder quieter mute sound output speaker headphones", asks: ["mute", "sound output", "loud", "quiet sound"], go: ["controls", "sound"] },
         { label: "Microphone", words: "microphone mic input volume mute gain level", asks: ["mic volume", "microphone"], go: ["controls", "sound"] },
     ] },
     { id: "@power", label: "Power menu", glyph: "power", places: [
@@ -25,9 +25,10 @@ const panels = [
     ] },
     { id: "@launcher", label: "Launcher", glyph: "magnifying-glass", places: [
         { label: "Install and remove apps", words: "install uninstall remove app package software store", asks: ["uninstall apps", "delete an app", "remove an app"], go: ["launcher", "+ "] },
+        { label: "Emoji and symbols", words: "emoji emojis smiley symbol character", asks: ["emoji"], go: ["launcher", ":"] },
     ] },
     { id: "@cleanup", label: "Cleanup", glyph: "broom", places: [
-        { label: "Free up space", words: "disk space storage full clean cleanup cache free delete", asks: ["free space", "disk space", "disk is full", "storage"], go: ["cleanup"] },
+        { label: "Free up space", words: "disk space storage full clean cleanup cache free delete", asks: ["trash", "clean up", "free space", "disk space", "disk is full", "storage"], go: ["cleanup"] },
     ] },
     { id: "@commands", label: "Voice commands", glyph: "microphone", places: [
         { label: "What you can say", words: "voice command speech say speak", asks: ["say a command", "voice commands"], go: ["commands"] },

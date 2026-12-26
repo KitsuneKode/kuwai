@@ -112,7 +112,7 @@ Item {
         grid: ground.sampledGrid
         pixels: ground.sampledPixels
         source: picture.probe
-        zones: [Plate.zoneOf(cards, face.width, face.height), Plate.zoneOf(face.hintZone, face.width, face.height), Plate.zoneOf(agenda, face.width, face.height)]
+        zones: [Plate.zoneOf(cards, face.width, face.height), Plate.zoneOf(face.hintZone, face.width, face.height), Plate.zoneOf(agenda, face.width, face.height), Plate.zoneOf(corner, face.width, face.height)]
     }
     readonly property var plateInks: ({ scrim: dim, frost: Theme.platter.a, tone: Theme.glassBlack.r, most: Theme.glassIsland.a, inks: [{ alpha: 1, want: 4.5 }, { alpha: 0.5, want: 3 }] })
     property real plate: Plate.plateFor(tones.tones[0] || 0, plateInks)
@@ -238,5 +238,5 @@ Item {
         }
     }
     LockHeard { id: heard; sample: face.sample }
-    LockCorner { visible: face.shown && (face.look.status === "on" || Battery.present && !Battery.charging && !Battery.plugged && Battery.pct <= 15); shown: 1 - face.u }
+    LockCorner { id: corner; wallTone: tones.tones[3] || 0; scrim: 1 - (1 - face.dim) * (1 - ground.shade); visible: face.shown && (face.look.status === "on" || Battery.present && !Battery.charging && !Battery.plugged && Battery.pct <= 15); shown: 1 - face.u }
 }

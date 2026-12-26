@@ -651,7 +651,7 @@ Scope {
             // The notch's corners round out as it grows: 14 at rest, 30 from
             // ~24 px taller. (They switched at the first pixel of growth, so
             // the corners jumped as a hover began.)
-            readonly property real shapeRadius: 14 + 16 * Math.max(0, Math.min(1, (frame.height - restH) / 24))
+            readonly property real shapeRadius: Theme.rNotch + (Theme.rIsland - Theme.rNotch) * Math.max(0, Math.min(1, (frame.height - restH) / 24))
             // ── Something waits on you ───────────────────────────────────
             // An agent asking (permission, a question): Claude, Codex, agy,
             // Cursor in kitty (kittymux), a T3 thread, the assistant's own

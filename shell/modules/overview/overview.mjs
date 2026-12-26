@@ -172,8 +172,9 @@ export function lerp(a, b, p) {
     return a + (b - a) * p;
 }
 
-/** @param {unknown} data @returns {{ travel: number } | { speed: number } | null} */
+/** @param {unknown} data @returns {{ travel: number } | { speed: number } | { cancelled: true } | null} */
 export function swipeOf(data) {
+    if (data === "kuwai:overview:cancel") return { cancelled: true };
     const m = /^kuwai:overview:(end:)?(-?\d{1,4}(?:\.\d{1,6})?)$/.exec(String(data || ""));
     if (!m) return null;
     const n = Number(m[2]);

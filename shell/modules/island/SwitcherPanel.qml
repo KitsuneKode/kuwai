@@ -99,7 +99,7 @@ FocusScope {
                 id: frame
                 width: parent.width
                 height: sw.shotH
-                radius: 14
+                radius: Theme.r2
                 color: Theme.wash(1)
                 clip: true
 

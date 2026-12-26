@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { gameInterrupt, gameName, gameState, steamTwin } from "../../shell/services/gamePolicy.mjs";
+import { clipWords, gameInterrupt, gameName, gameState, shotWords, steamTwin } from "../../shell/services/gamePolicy.mjs";
 import { ownsWindow } from "../../shell/services/trayClick.mjs";
 import { hdrDetail } from "../../shell/services/displayPresets.mjs";
 
@@ -41,4 +41,17 @@ test("the bar names the game, never its id", () => {
   expect(gameName({ app: "gamescope", name: "" }, "Hades II")).toBe("Hades II");
   expect(gameState({ on: true, choice: "auto" })).toBe("Turned on by itself");
   expect(gameState({ on: false, choice: "off" })).toBe("Off for this game");
+});
+
+test("a recording always says how it ended, in words without a helper's name or a status", () => {
+  expect(clipWords(0, "saved")).toMatchObject({ line: "Clip saved in Videos, Recordings", notify: false });
+  expect(clipWords(0, "silent")).toMatchObject({ line: "Clip saved without sound", notify: true });
+  for (const code of [1, 3, 4, 137]) {
+    const w = clipWords(code, "");
+    expect(w.notify).toBe(true);
+    expect(w.detail).not.toBe("");
+    expect(w.line + w.detail).not.toMatch(/kuwai-|exit|\d/);
+  }
+  expect(shotWords(0).notify).toBe(false);
+  expect(shotWords(1).notify).toBe(true);
 });

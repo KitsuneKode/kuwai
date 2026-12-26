@@ -20,8 +20,10 @@ Singleton {
         target: Hyprland
         function onRawEvent(event) {
             if (event.name !== "openwindow" || !root.open || root.sniping) return;
+            const to = Island.yieldsTo(event.data);
+            if (!to) return;
             root.yielded = true;
-            Island.giveFocus(String(event.data || "").split(",")[0]);
+            Island.giveFocus(to);
         }
     }
 

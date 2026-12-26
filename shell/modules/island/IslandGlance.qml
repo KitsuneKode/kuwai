@@ -154,7 +154,7 @@ Item {
             id: art
             visible: glance.playing
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.glyphL; height: Theme.glyphL; radius: 6
+            width: Theme.glyphL; height: Theme.glyphL; radius: Theme.innerRadius(Theme.r1, 2)
             color: Theme.wash(2)
             ArtImage { anchors.fill: parent; source: glance.playing ? Media.cover : ""; px: 44; player: glance.player; frame: MediaFrame }
         }

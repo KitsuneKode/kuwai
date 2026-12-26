@@ -65,19 +65,25 @@ Singleton {
         else if (panel === "calendar") Island.openCalendar(where);
         else Island.open(panel, Island.screen, "key");
     }
+    readonly property bool hasBattery: Battery.present
+    readonly property bool hasChargeLimit: Battery.present && Battery.limit.supported
+    readonly property bool hasModes: PowerMode.available
+    readonly property bool hasNvidia: !!PowerMode.gpu.nvidiaPci
+    readonly property bool hasBothGpus: hasNvidia && !!PowerMode.gpu.integrated
+    readonly property bool hasVpns: NetExtras.vpns.length > 0
+    readonly property bool hasPrinters: NetExtras.printers.length > 0
+    readonly property var offered: rows.filter(isHere)
+    readonly property var everything: offered.concat(Places.rows.filter(isHere))
+    function isHere(r) {
+        if (r.group === "Trackpad" || r.group === "Trackpad gestures") return hasTrackpad;
+        if (r.group === "On battery" || ["powerBattery", "screensaverBattery", "liveOnBattery"].includes(r.key)) return hasBattery && (r.group !== "Performance" || hasModes);
+        if (r.group === "Performance") return hasModes;
+        return ({ "Drawn by": hasBothGpus, "NVIDIA GPU": hasNvidia, "VPN": hasVpns, "Printers": hasPrinters, "Stop charging at 80%": hasChargeLimit })[r.label] ?? true;
+    }
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
     function find(q, limit) {
-        const offered = rows.filter(r => {
-            if (r.group === "Trackpad" || r.group === "Trackpad gestures") return hasTrackpad;
-            if (!Battery.present && (r.group === "On battery" || ["powerBattery", "screensaverBattery", "liveOnBattery"].includes(r.key))) return false;
-            if (r.page !== "power") return true;
-            if (r.group === "Performance") return PowerMode.available;
-            if (r.label === "Drawn by") return !!PowerMode.gpu.integrated && !!PowerMode.gpu.nvidiaPci;
-            if (r.label === "NVIDIA GPU") return !!PowerMode.gpu.nvidiaPci;
-            return true;
-        });
-        if (String(q).trim().toLowerCase() !== "changed") return Find.search(searched, offered.concat(Places.rows.filter(r => r.label === "VPN" ? NetExtras.vpns.length > 0 : r.label === "Printers" ? NetExtras.printers.length > 0 : r.page !== "@power" || Battery.present && Battery.limit.supported)), q, limit);
+        if (String(q).trim().toLowerCase() !== "changed") return Find.search(searched, everything, q, limit);
         const keys = Settings.changedOn("");
         return offered.filter(r => keys.indexOf(r.key) >= 0).map(r => ({ section: sections.find(s => s.id === r.page), row: r })).filter(r => r.section);
     }

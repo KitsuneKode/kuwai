@@ -37,10 +37,9 @@ QC.Dialog {
     onScrimChanged: syncScrim()
     Component.onDestruction: if (heldScrim) heldScrim.hold(false)
     QC.Overlay.modal: Item {}
-    background: GlassCard {
-        level: "menu"
+    background: Ui.MenuSurface {
+        within: true
         radius: Theme.r4
-        edgeColor: Theme.menuEdge
     }
     contentItem: Column {
         id: sheet

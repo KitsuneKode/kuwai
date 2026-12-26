@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import qs.config
+import "gamePolicy.mjs" as Games
 
 Singleton {
     id: root
@@ -46,12 +47,28 @@ Singleton {
         onTriggered: {
             if (!root.playing || root.clipToken !== root.game.token || root.clipScreen !== root.game.screen || root.opened) return;
             if (video) {
-                clip.command = ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-game-capture", "clip", root.game.screen, root.game.token];
+                clip.command = ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-game-capture", "clip", root.game.screen, root.game.token, Settings.gameClipSound];
+                root.said = "";
                 clip.running = true;
-            } else Apps.run([Paths.bin + "/kuwai-game-capture", "shot", root.game.screen, root.game.token]);
+            } else if (!shot.running) {
+                root.said = "";
+                shot.command = ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-game-capture", "shot", root.game.screen, root.game.token];
+                shot.running = true;
+            }
         }
     }
-    Process { id: clip }
+    property string said: ""
+    function tell(words) {
+        said = words.line;
+        Announce.say(words.line, { key: "game-capture" });
+        if (words.notify) Quickshell.execDetached([Paths.bin + "/kuwai-notify", "-a", "Game bar", "-i", "applications-games", "--", words.line, words.detail]);
+    }
+    Process {
+        id: clip
+        stdout: StdioCollector { id: clipReply }
+        onExited: code => root.tell(Games.clipWords(code, clipReply.text.trim()))
+    }
+    Process { id: shot; onExited: code => root.tell(Games.shotWords(code)) }
     onGameChanged: if (clipToken !== game.token || clipScreen !== game.screen || !game.on) clip.running = false
     onPlayingChanged: if (!playing) {
         clip.running = false;

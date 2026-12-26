@@ -23,6 +23,7 @@ Item {
     readonly property string battery: fixture ? fixture.battery || "" : Battery.present ? Battery.pct + "%" : ""
     readonly property string steamIcon: /^steam_app_\d+$/.test(game.app || "") ? NotifAdapters.iconSource(game.app.replace("app", "icon")) : ""
     readonly property string art: fixture ? fixture.icon || "" : steamIcon || (game.app ? NotifAdapters.iconForApp(game.app) : "")
+    readonly property string said: fixture ? fixture.said || "" : GameSession.said
     implicitWidth: Theme.sp(Theme.panelS)
     implicitHeight: body.implicitHeight + Theme.s4 * 2
 
@@ -187,6 +188,14 @@ Item {
             Ui.Tile { visible: !!bar.prefs.available; width: tiles.columns > 1 ? tiles.cell : tiles.width; icon: "gauge"; label: bar.prefs.limit ? bar.prefs.limit + " fps at most" : "No frame limit"; on: !!bar.prefs.limit; onClicked: bar.read("limit") }
         }
 
+        Label {
+            visible: bar.ready && !bar.confirming && bar.said !== ""
+            width: parent.width
+            wrapMode: Text.Wrap
+            size: Theme.tSub
+            color: Theme.textSecondary
+            text: bar.said
+        }
         Label {
             visible: bar.ready && !bar.confirming && text !== ""
             width: parent.width
