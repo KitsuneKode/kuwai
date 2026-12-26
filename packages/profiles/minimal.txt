@@ -3,6 +3,7 @@ bluez
 bluez-utils
 pipewire
 wireplumber
+rtkit
 pipewire-pulse
 polkit
 xdg-desktop-portal-hyprland
