@@ -30,7 +30,7 @@ Item {
         radius: height / 2
         opacity: hint.opacity
         visible: hint.visible && box.hintPlate > 0.005
-        color: Qt.alpha(Theme.glassBlack, box.hintPlate)
+        color: Theme.plate(box.hintPlate)
     }
     Label {
         id: hint

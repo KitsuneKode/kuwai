@@ -241,11 +241,11 @@ Item {
     }
     property real hintPlate: Plate.plateFor(face.hintTone, {
         scrim: face.dim, frost: 0, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
-        inks: [{ alpha: 0.85 * view.tint.a, tone: Plate.grey(Theme.luminance(view.tint)), want: 4.5 }]
+        inks: [{ alpha: 0.85 * view.tint.a, tone: Plate.grey(Theme.luminance(view.tint)), want: Theme.lockSmallWant }]
     })
     readonly property real pillPlate: Plate.plateFor(face.hintTone, {
         scrim: face.dim, frost: 0, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
-        inks: [{ alpha: 0.8, want: 4.5 }, { alpha: 1, tone: Plate.grey(Theme.luminance(Theme.redText)), want: 4.5 }]
+        inks: [{ alpha: 0.8, want: Theme.lockSmallWant }, { alpha: 1, tone: Plate.grey(Theme.luminance(Theme.redText)), want: Theme.lockSmallWant }]
     })
     Behavior on hintPlate { enabled: !view.obscured; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
 

@@ -66,7 +66,7 @@ Item {
             startY = H.contentYAt(H.trackFraction(m.y, bar.height, thumb.height), f);
             jump.from = f.contentY;
             jump.to = startY;
-            jump.restart();
+            if (Theme.reduceMotion) f.contentY = startY; else jump.restart();
         }
         onPositionChanged: m => {
             if (!dragging || Math.abs(m.y - fromY) < 1) return;
@@ -87,7 +87,7 @@ Item {
         height: Math.max(24, bar.height * ratio)
         y: (bar.height - height) * Math.max(0, Math.min(1, bar.flickable.visibleArea.yPosition / Math.max(0.0001, 1 - ratio)))
         color: Theme.ink(bar.held ? 0.16 : hover.hovered ? 0.12 : 0.08)
-        Behavior on width { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
 }

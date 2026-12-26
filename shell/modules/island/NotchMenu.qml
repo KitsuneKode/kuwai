@@ -240,7 +240,7 @@ FocusScope {
                             readonly property bool below: modelData.id === "caffeine-stay" || (!!modelData.detail &&
                                 titleLabel.implicitWidth + detailLabel.implicitWidth + leadIcon.width + (isCheck ? togglePill.width : 0) + Theme.s2 * 6 > width)
                             height: sep ? Theme.s2 + 1 : Math.max(Theme.controlMin, below ? Theme.sp(50) : Theme.sp(32))
-                            opacity: isEnabled ? 1 : 0.45
+                            opacity: isEnabled ? 1 : Theme.contrast ? 0.62 : 0.45
 
                             Rectangle {
                                 visible: row.sep
@@ -299,7 +299,7 @@ FocusScope {
                                         width: Theme.sp(28)
                                         height: Theme.sp(16)
                                         radius: height / 2
-                                        color: row.activeOn ? Theme.accent : Theme.switchRest
+                                        color: row.activeOn ? (Theme.contrast ? Theme.switchOn : Theme.accent) : Theme.switchRest
                                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                                         Rectangle {
                                             width: parent.height - Theme.s1
@@ -308,7 +308,7 @@ FocusScope {
                                             y: Theme.s1 / 2
                                             x: row.activeOn ? parent.width - width - Theme.s1 / 2 : Theme.s1 / 2
                                             color: Theme.switchKnob
-                                            Behavior on x { NumberAnimation { duration: Theme.hoverMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                                            Behavior on x { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.hoverMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                         }
                                     }
                                 }

@@ -34,7 +34,7 @@ Item {
         radius: Theme.r2
         color: card.modelData.bg || Theme.pill
         Icon {
-            visible: !!card.modelData.off
+            visible: !!card.modelData.off && (!card.applied || Theme.textScale <= 1.25)
             anchors.centerIn: parent
             color: Theme.textTertiary
             name: "image"
@@ -79,7 +79,7 @@ Item {
             width: followBadgeLbl.implicitWidth + Theme.s3
             height: followBadgeLbl.implicitHeight + Theme.s1
             radius: height / 2
-            color: Qt.alpha(Theme.glassBlack, 0.78)
+            color: Theme.plate(0.78)
             border.width: 1; border.color: Theme.edge(1)
             Label {
                 id: followBadgeLbl
@@ -95,7 +95,7 @@ Item {
             width: pondBadgeLbl.implicitWidth + Theme.s3
             height: pondBadgeLbl.implicitHeight + Theme.s1
             radius: height / 2
-            color: Qt.alpha(Theme.glassBlack, 0.76)
+            color: Theme.plate(0.76)
             border.width: 1
             border.color: card.modelData.interactive ? Qt.alpha(Theme.accent, 0.65) : Theme.edge(1)
             Label {
@@ -149,7 +149,7 @@ Item {
         visible: phase !== ""
         anchors { left: shot.left; top: shot.top; margins: Theme.s2 }
         width: height; height: Theme.sp(22); radius: height / 2
-        color: Qt.alpha(Theme.glassBlack, 0.76)
+        color: Theme.plate(0.76)
         border.width: 1; border.color: Theme.edge(1)
         Accessible.role: Accessible.StaticText
         Accessible.name: phase === "day" ? "Day picture" : "Night picture"
@@ -160,7 +160,7 @@ Item {
         anchors { left: shot.left; bottom: shot.bottom; margins: Theme.s2 }
         width: Math.min(shot.width - Theme.s4, themeTag.implicitWidth + Theme.s4)
         height: Theme.sp(22); radius: height / 2
-        color: Qt.alpha(Theme.glassBlack, 0.76)
+        color: Theme.plate(0.76)
         border.width: 1; border.color: Theme.edge(1)
         Accessible.role: Accessible.StaticText
         Accessible.name: "Paired with the current theme"

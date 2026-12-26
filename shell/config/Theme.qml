@@ -59,7 +59,11 @@ Singleton {
     function well(a) { return Qt.rgba(0, 0, 0, a * (1 - day * 0.86)); }
     function scrim(a) { return Qt.rgba(0, 0, 0, a * (1 - day * 0.6)); }
     function ink(a) { return inked(Qt.rgba(1, 1, 1, a), Qt.rgba(0, 0, 0, a <= 0.32 ? a * 0.7 : a * 0.92)); }
-    function sheet(night, grey) { return both(night, Qt.rgba(grey || 0.98, grey || 0.98, grey || 0.98, Qt.color(night).a)); }
+    function sheet(night, grey) {
+        const c = Qt.color(night), a = solid && c.a > 0.8 ? 1 : c.a;
+        return both(Qt.rgba(c.r, c.g, c.b, a), Qt.rgba(grey || 0.98, grey || 0.98, grey || 0.98, a));
+    }
+    function plate(a) { return Qt.alpha(glassBlack, solid && a > 0 ? 1 : a); }
     function pictureShade(a) { return Qt.rgba(0, 0, 0, a); }
     readonly property color white: "#ffffff"
     readonly property color pictureInk: Qt.rgba(1, 1, 1, 0.96)
@@ -80,7 +84,7 @@ Singleton {
     readonly property color raisedDrop: both(Qt.rgba(0, 0, 0, 0.5), "#d2d2d2")
     readonly property color thumb: inked(Qt.rgba(1, 1, 1, 0.14), "#ffffff")
     readonly property color trough: inked(Qt.rgba(1, 1, 1, 0.06), Qt.rgba(0, 0, 0, 0.065))
-    readonly property color switchRest: inked(Qt.rgba(1, 1, 1, 0.1), Qt.rgba(0, 0, 0, 0.16))
+    readonly property color switchRest: contrast ? track : inked(Qt.rgba(1, 1, 1, 0.1), Qt.rgba(0, 0, 0, 0.16))
     readonly property color switchOn: contrast ? both("#0b9c3f", "#07782f") : lively(green)
     readonly property color switchOff: contrast ? track : wash(3)
     readonly property color chosenEdge: contrast ? focusRing : both(Qt.rgba(1, 1, 1, 0), Qt.rgba(0, 0, 0, 0))
@@ -333,6 +337,7 @@ Singleton {
         return spec(glassTint, edge(0), 0.20, 0.55);
     }
     function plated(plate, frost) {
+        if (solid) return glassSolid;
         const a = frost + plate * (1 - frost);
         if (a <= 0) return Qt.rgba(0, 0, 0, 0);
         const mix = ch => (frost + plate * (1 - frost) * ch) / a;

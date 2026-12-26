@@ -57,7 +57,7 @@ Item {
         source: face.longDark ? "" : face.shown
         ink: clock.ink
         base: 0.15
-        want: 4.5
+        want: Theme.lockSmallWant
         area: Qt.rect(face.width * clock.margin, face.height * clock.margin, face.width * (1 - 2 * clock.margin), face.height * (1 - 2 * clock.margin))
     }
     Rectangle { anchors.fill: parent; color: "black"; opacity: face.still !== "" && !face.longDark ? ground.shade : 0; visible: opacity > 0.005 }

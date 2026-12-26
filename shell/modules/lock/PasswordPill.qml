@@ -204,7 +204,7 @@ Column {
             width: parent.width + Theme.s4; height: parent.height + Theme.s1
             radius: height / 2
             visible: entry.plate > 0.005 && entry.line.trim() !== ""
-            color: Qt.alpha(Theme.glassBlack, entry.plate)
+            color: Theme.plate(entry.plate)
         }
     }
 }

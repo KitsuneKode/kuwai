@@ -60,7 +60,7 @@ describe("wiring", () => {
         expect(pill).toContain("const cue = Cues.keyboardCue(JSON.parse(text));");
         expect(pill).toContain("onAskingChanged: if (asking && !preview) capsAsk.restart()");
         expect(pill).toContain("text: entry.line");
-        expect(pill).toContain("Accessible.description: entry.line.trim()");
+        expect(pill).toMatch(/Spoken \{ [^}]*key: "password"; lock: true; [^}]*text: entry\.line\.trim\(\)/);
     });
 
     test("the lock says a missed touch for a few seconds and only from a finger turn", () => {

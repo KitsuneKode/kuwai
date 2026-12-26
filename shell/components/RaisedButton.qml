@@ -43,7 +43,7 @@ Item {
         visible: b.enabled
         color: Theme.shadow(b.pressed ? 0.18 : 0.34)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Behavior on y { NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Behavior on y { enabled: !Theme.reduceMotion; NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
     Rectangle {
         y: b.depth
