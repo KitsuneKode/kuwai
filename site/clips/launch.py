@@ -18,7 +18,7 @@ SMALL = {"wide": (1920, 1080), "tall": (1080, 1920)}
 SHAPE = {"wide": "16x9", "tall": "9x16"}
 WEB_BYTES = {"film": {"wide": 7_600_000, "tall": 5_600_000}, "start": {"wide": 6_000_000}, "try": {"wide": 3_000_000}, "agents": {"wide": 3_200_000, "tall": 2_600_000}}
 FILM = {"wide": (3840, 2160), "tall": (2160, 3840)}
-POSTER, SLOW = {"start": 8.0, "try": 9.0, "agents": 9.0}, 24
+POSTER, SLOW = {"start": 8.0, "try": 7.6, "agents": 11.6}, 24
 
 
 def shoot(name, shape, view, folder, draft=False, slower=1):

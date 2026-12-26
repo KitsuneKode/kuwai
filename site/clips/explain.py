@@ -190,16 +190,19 @@ def stuck(s):
     s.wait(0.5)
     s.click()
     s.wait(1)
+    s.clock.pace(3)
     s.key("SUPER+CTRL+ALT+BackSpace")
     s.mark("key")
     s.until("the frozen one to go", lambda: not back(s), 20)
     s.mark("gone")
-    s.wait(0.6)
-    s.glide(s.w * 0.62, s.h * 0.62, 500)
     s.until("the new one", lambda: back(s), 60)
-    hush(s)
     s.mark("back")
-    s.wait(5)
+    hush(s)
+    s.clock.pace(s.slow)
+    s.mark("calm")
+    s.wait(0.4)
+    s.glide(s.w * 0.62, s.h * 0.62, 500)
+    s.wait(6)
 
 
 def hush(s):
@@ -447,24 +450,24 @@ FULL = [(0, 640, 0, 1280, 1.2)]
 START = [
     step("notch", "go-0.1", "notch-0.05", [(0, 384, 120, 640, 1.2), ("go+0.2", 384, 60, 340, 1.4)], ("This is the notch.", "go+0.7", LATE),
          hears="A small bell", sounds=[("peek", "go+0.8", 0.8, 0.5)], chord=(CALM, 1000, [(1.6, "D5"), (3.0, "A4")])),
-    step("notch", "notch-0.05", "open+5.3", [(0, 384, 60, 340, 1.2), ("open-0.1", 384, 170, 600, 1.0)], ("Click it to open it.", "notch", LATE),
+    step("notch", "notch-0.05", "open+5.3", [(0, 384, 60, 340, 1.2), ("open-0.1", 384, 210, 750, 1.0)], ("Click it to open it.", "notch", LATE),
          hears="A click", sounds=[("open", "open", 0.9, 0.45)], chord=(CALM, 1100, [(1.4, "F#4")])),
-    step("find", "key-1.0", "enter+4", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 940, 1.2), ("enter+0.3", 640, 0, 1280, 1.0)], ("Find any app.", "key-0.6", LATE), keys=[pressed(("Super", "A"), "key", "typing-0.1"), pressed(("Enter",), "enter", "enter+1.2")],
+    step("find", "key-1.0", "enter+4.6", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 940, 1.2), ("enter+0.3", 640, 0, 1280, 1.0)], ("Find any app.", "key-0.6", LATE), keys=[pressed(("Super", "A"), "key", "typing-0.1"), pressed(("Enter",), "enter", "enter+1.2")],
          hears="Keys, then a window opens", sounds=[("press", "key", 0.7, 0.5), ("open", "key+0.1", 0.7, 0.5), ("press", "enter", 0.7, 0.5)], typed=8, chord=(WARM, 1000, [(1.2, "D5"), (4.2, "F#4")])),
-    step("choose", "key-1.0", "enter+4.8", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 1080, 1.2), ("enter+0.3", 640, 0, 1280, 1.2)], ("Choose a look.", "key-0.6", LATE),
+    step("choose", "key-1.0", "enter+5.5", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 1080, 1.2), ("enter+0.3", 640, 0, 1280, 1.2)], ("Choose a look.", "key-0.6", LATE),
          keys=[pressed(("Super", "Shift", "T"), "key", "next-0.85"), pressed(("→",), "next", "enter-0.8", 0.55), pressed(("Enter",), "enter", "enter+1.2", 0.55)],
          hears="Keys, then a warm chord", sounds=[("press", "key", 0.7, 0.5), ("open", "key+0.1", 0.7, 0.5), ("press", "next", 0.6, 0.55), ("press", "enter", 0.7, 0.5), ("bloom", "enter+0.2", 1, 0.5)],
          chord=(OPEN, 1300, [(1.4, "D5"), (4.8, "F#5")])),
-    step("sheet", "key-1.0", "typed+4", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 1060, 1.2)], ("Forgot a key? Look it up.", "key-0.6", LATE), keys=[pressed(("Super", "/"), "key", "typing-0.1")],
+    step("sheet", "key-1.0", "typed+4.6", [(0, 640, 0, 1280, 1.2), ("key+0.2", 640, 0, 1060, 1.2)], ("Forgot a key? Look it up.", "key-0.6", LATE), keys=[pressed(("Super", "/"), "key", "typing-0.1")],
          hears="Keys", sounds=[("press", "key", 0.7, 0.5), ("open", "key+0.1", 0.7, 0.5)], typed=10, chord=(WARM, 1000, [(1.5, "A4"), (4.0, "D5")])),
     step("order", "key-1.2", "key+3.4", FULL, ("Put your windows in order.", "key-0.9", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "L"), "key", "key+1.4", 0.9)],
          hears="Keys, then windows slide into place", sounds=[("press", "key", 0.7, 0.5), ("back", "key+0.12", 0.8, 0.5)], chord=(OPEN, 1000, [(1.5, "D4"), (2.9, "B4")])),
     step("order", "again-0.9", "again+3.2", FULL, ("Again, and they go back.", "again-0.6", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "L"), "again", "again+1.4", 0.6)],
          hears="Keys, then windows slide back", sounds=[("press", "again", 0.7, 0.5), ("rewind", "again+0.12", 0.8, 0.5)], chord=(WARM, 900, [(1.6, "D5")])),
-    step("stuck", "go-0.1", "gone+0.8", [(0, 640, 0, 1280, 1.2), ("go+0.2", 820, 0, 920, 1.4)], ("Notch stuck? Start it again.", "go+0.5", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "Backspace"), "key", "gone+0.6", 0.9)],
+    step("stuck", "go-0.1", "gone+0.13", [(0, 640, 0, 1280, 1.2), ("go+0.2", 820, 0, 920, 1.4)], ("Notch stuck? Start it again.", "go+0.5", LATE), keys=[pressed(("Super", "Ctrl", "Alt", "Backspace"), "key", "gone+0.6", 0.9)],
          hears="A low tone", sounds=[("press", "key", 0.7, 0.5), ("lost", "gone", 0.9, 0.5)], chord=(LOW, 700, [(1.4, "G4")])),
-    step("stuck", "back-0.5", "back+4.6", [(0, 820, 0, 920, 1.2)], ("A few seconds later, it’s back.", "back-0.4", LATE),
-         hears="Three rising notes", sounds=[("back", "back", 1, 0.5)], chord=(WARM, 1000, [(1.6, "D5")])),
+    step("stuck", "calm+2.35", "calm+6.9", [(0, 820, 0, 920, 1.2), ("calm+2.55", 860, 0, 840, 1.6)], ("A few seconds later, it’s back.", "calm+2.45", LATE),
+         hears="Three rising notes", sounds=[("back", "calm+2.5", 1, 0.5)], chord=(WARM, 1000, [(1.6, "D5")])),
 ]
 TRY = [
     step("look-first", "paste-0.1", "enter+3.2", FULL, ("First, only look.", "paste+0.4", LATE), hears="A key, then text runs past", sounds=[("press", "enter", 0.7, 0.5)], chord=(LOW, 800, [(1.2, "G4"), (3.4, "B4")])),
@@ -479,26 +482,26 @@ TRY = [
 ]
 AGENTS = {
     "wide": [
-        step("connect", "typing-0.2", "enter+3.6", FULL, ("One command connects it.", "typing+0.4", LATE), hears="Typing", typed=len(CONNECT), sounds=[("press", "enter", 0.7, 0.5)],
+        step("connect", "typing-0.2", "enter+3.95", FULL, ("One command connects it.", "typing+0.4", LATE), hears="Typing", typed=len(CONNECT), sounds=[("press", "enter", 0.7, 0.5)],
              chord=(WARM, 900, [(2.4, "D5"), (4.4, "F#4")])),
-        step("answer", "asked-0.2", "read+0.1", [(0, 384, 150, 620, 1.2), ("asked+0.4", 384, 70, 400, 1.3), ("open-0.1", 384, 170, 640, 1.0)], ("Orange means it needs you.", "asked+0.4", LATE),
+        step("answer", "asked-0.2", "read+0.1", [(0, 384, 150, 620, 1.2), ("asked+0.4", 384, 70, 300, 1.3), ("open-0.1", 384, 170, 640, 1.0)], ("Orange means it needs you.", "asked+0.4", "open+0.2"),
              hears="A small bell, then a click", sounds=[("dot", "asked+0.3", 0.8, 0.5), ("open", "open", 0.9, 0.45)], chord=(CALM, 1000, [(1.8, "D5")])),
         step("answer", "read-0.1", "again-0.2", [(0, 400, 158, 560, 1.2)], ("Not this one? Deny.", "read+0.05", LATE), hears="A click", sounds=[("no", "deny", 0.7, 0.55)], chord=(LOW, 900, [(1.7, "G4")])),
-        step("answer", "again+0.4", "done+3.2", [(0, 400, 158, 560, 1.2)], ("Hold to allow.", "again+0.7", LATE), hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
-        step("off", "go-0.1", "off+3.9", [(0, 746, 325, 800, 1.2)], ("Turn it off any time.", "go+0.3", LATE), hears="A click", sounds=[("press", "off", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "D5")])),
+        step("answer", "again+0.4", "done+3.4", [(0, 400, 158, 560, 1.2)], ("Hold to allow.", "again+0.7", LATE), hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
+        step("off", "go-0.1", "off+4.1", [(0, 746, 325, 800, 1.2)], ("Turn it off any time.", "go+0.3", LATE), hears="A click", sounds=[("press", "off", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "D5")])),
     ],
     "tall": [
-        step("connect", "typing-0.2", "enter+3.6", [(0, 360, 0, 720, 1.2)], ("One command", "typing+0.4", LATE), ("connects it.", "typing+0.5", LATE), shape="tall", hears="Typing", typed=len(CONNECT),
+        step("connect", "typing-0.2", "enter+3.95", [(0, 360, 0, 720, 1.2)], ("One command", "typing+0.4", LATE), ("connects it.", "typing+0.5", LATE), shape="tall", hears="Typing", typed=len(CONNECT),
              sounds=[("press", "enter", 0.7, 0.5)], chord=(WARM, 900, [(2.4, "D5"), (4.4, "F#4")])),
-        step("answer", "asked-0.2", "read+0.1", [(0, 270, 0, 540, 1.2), ("asked+0.4", 270, 0, 380, 1.3), ("open-0.1", 270, 0, 540, 1.0)], ("Orange means", "asked+0.4", LATE), ("it needs you.", "asked+0.5", LATE), shape="tall",
+        step("answer", "asked-0.2", "read+0.1", [(0, 270, 0, 540, 1.2), ("asked+0.4", 270, 0, 460, 1.3), ("open-0.1", 270, 0, 540, 1.0)], ("Orange means", "asked+0.4", LATE), ("it needs you.", "asked+0.5", LATE), shape="tall",
              hears="A small bell, then a click", sounds=[("dot", "asked+0.3", 0.8, 0.5), ("open", "open", 0.9, 0.45)], chord=(CALM, 1000, [(1.8, "D5")])),
         step("answer", "read-0.1", "again-0.2", [(0, 270, 0, 520, 1.2)], ("Not this one?", "read+0.05", LATE), ("Deny.", "read+0.15", LATE), shape="tall", hears="A click", sounds=[("no", "deny", 0.7, 0.55)],
              chord=(LOW, 900, [(1.7, "G4")])),
-        step("answer", "again+0.4", "done+3.2", [(0, 270, 0, 520, 1.2)], ("Hold to allow.", "again+0.7", LATE), shape="tall", hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
-        step("off", "go-0.1", "off+3.9", [(0, 400, 60, 600, 1.2)], ("Turn it off", "go+0.3", LATE), ("any time.", "go+0.4", LATE), shape="tall", hears="A click", sounds=[("press", "off", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "D5")])),
+        step("answer", "again+0.4", "done+3.4", [(0, 270, 0, 520, 1.2)], ("Hold to allow.", "again+0.7", LATE), shape="tall", hears="A button is held", sounds=[("hold", "hold", 1, 0.55)], chord=(WARM, 950, [(2.8, "F#4")])),
+        step("off", "go-0.1", "off+4.1", [(0, 400, 60, 600, 1.2)], ("Turn it off", "go+0.3", LATE), ("any time.", "go+0.4", LATE), shape="tall", hears="A click", sounds=[("press", "off", 0.7, 0.5)], chord=(OPEN, 1000, [(1.4, "D5")])),
     ],
 }
-REST = dict(reel.END, hears="A quiet chord", start="rest+0.2", end="wind+1.5", card="rest+0.45", drift=0, words=(), sounds=[("mark", "rest+0.6", 0.9, 0.45)], chord=(CALM, 1200, [(2.6, "A4")]))
+REST = dict(reel.END, hears="A quiet chord", start="rest+0.2", end="wind+2.3", card="rest+0.45", drift=0, words=(), sounds=[("mark", "rest+0.6", 0.9, 0.45)], chord=(CALM, 1200, [(2.6, "A4")]))
 LAST = {"wide": dict(REST, camera=[(0, 320, 180, 640, 1.2)]), "tall": dict(REST, camera=[(0, 180, 0, 360, 1.2)])}
 SHOWN = {"start": {"wide": START}, "try": {"wide": TRY}, "agents": AGENTS}
 GUIDES = {name: {shape: [*steps, LAST[shape]] for shape, steps in shapes.items()} for name, shapes in SHOWN.items()}
