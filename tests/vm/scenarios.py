@@ -178,13 +178,15 @@ def locked_start_cut(lab, facts):
     lab.need("installed")
     m = lab.machine("installed", "locked-start-cut")
     locked_on(m)
-    m.ssh("sync")
+    slow = "~/.config/systemd/user/kuwai-shell.service.d"
+    m.ssh(f"mkdir -p {slow} && printf '[Service]\\nExecStartPre=/bin/sleep 25\\nTimeoutStartSec=60\\n' > {slow}/lab.conf && sync")
     was = m.boot_id()
     m.ssh("systemctl reboot", root=True, check=False, timeout=15)
     m.wait_ssh(other_than=was)
     m.wait("the note a locked start writes first", "test -s ~/.local/state/kuwai/locked-start.failed", 30, every=0.1)
     m.cut()
     m.start().wait_ssh()
+    m.ssh(f"rm -r {slow}")
     at_login(m, facts)
     facts["status says"] = " ".join(m.ssh("~/.local/bin/kuwai greeter locked").stdout.split())[:200]
     log_in(m, facts)
