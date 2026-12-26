@@ -178,7 +178,7 @@ Item {
     readonly property real naturalHeight: column.implicitHeight + 8
     // More that way: the rows fade, and a thumb shows while it scrolls.
     ScrollFade { flickable: flick }
-    ScrollHint { flickable: flick; inside: true }
+    ScrollHint { flickable: flick; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -Theme.s2 } z: 2 }
     Flickable {
         id: flick
         anchors.fill: parent
@@ -455,44 +455,23 @@ Item {
                     }
                     Button {
                         id: outputSwitch
-                        readonly property var nextDevice: {
-                            const list = outputPicker.devices;
-                            if (list.length < 2) return null;
-                            const idx = list.findIndex(d => d.name === Outputs.inUse);
-                            return list[(idx + 1) % list.length];
-                        }
                         visible: outputPicker.devices.length > 0
                         anchors.verticalCenter: parent.verticalCenter
                         kind: "secondary"
                         icon: "caret-right"
-                        label: nextDevice ? "Switch sound output to " + nextDevice.title : "Sound outputs"
-                        onClicked: {
-                            if (nextDevice) Outputs.play(nextDevice.name);
-                            else Notifs.centerTab = "sound";
-                        }
+                        label: "Sound outputs"
+                        onClicked: Notifs.centerTab = "sound"
                     }
                 }
-                Flow {
+                Segmented {
                     id: outputPicker
                     readonly property var devices: view.shown ? Outputs.rows.filter(d => d.present) : []
                     visible: devices.length > 1
                     width: parent.width
-                    spacing: Theme.s1
-                    Repeater {
-                        model: outputPicker.devices
-                        Button {
-                            required property var modelData
-                            readonly property bool selected: Outputs.inUse === modelData.name
-                            width: Math.floor((outputPicker.width - Theme.s1) / 2)
-                            kind: selected ? "primary" : "secondary"
-                            icon: selected ? "check" : (modelData.icon || OutputModel.deviceIcon(modelData.form))
-                            label: (selected ? "Playing on " : "Play on ") + modelData.title
-                            text: modelData.title
-                            elideText: true
-                            size: Theme.tSub
-                            onClicked: if (!selected) Outputs.play(modelData.name)
-                        }
-                    }
+                    label: "Sound output"
+                    options: devices.map(d => ({ id: d.name, label: d.title }))
+                    current: Outputs.inUse
+                    onPicked: id => { if (id !== Outputs.inUse) Outputs.play(id); }
                 }
             }
 
@@ -552,33 +531,20 @@ Item {
                             visible: out.info.error !== ""
                             x: Theme.s1
                             width: parent.width - Theme.s2
-                            height: Math.max(errorText.implicitHeight, retry.visible ? retry.height : 0)
+                            height: errorText.implicitHeight
                             Label {
                                 id: errorText
-                                anchors { left: parent.left; right: retry.visible ? retry.left : parent.right; rightMargin: retry.visible ? Theme.s2 : 0; verticalCenter: parent.verticalCenter }
+                                width: parent.width
                                 wrapMode: Text.Wrap
                                 text: {
-                                    const raw = String(out.info.error || "");
+                                    const raw = String(out.info.error || ""), name = view.modelOf(out.info.name) || out.info.name;
                                     if (!raw) return "";
-                                    if (/permission|denied|access/i.test(raw)) return "Brightness control isn't allowed for this display";
-                                    if (/ddc|i2c|vcp|timeout/i.test(raw)) return "Monitor didn't answer brightness control";
-                                    return "Brightness control unavailable";
+                                    if (/permission|denied|access/i.test(raw)) return name + ": this computer isn't allowed to set its brightness.";
+                                    if (/ddc|i2c|vcp|timeout/i.test(raw)) return name + " doesn't take brightness from a computer. Use its own buttons.";
+                                    return name + ": brightness can't be set right now.";
                                 }
                                 size: Theme.tFootnote
-                                color: Theme.caution
-                            }
-                            Button {
-                                id: retry
-                                visible: !out.info.internal
-                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                                height: Theme.sp(Theme.s5)
-                                kind: "quiet"
-                                size: Theme.tFootnote
-                                enabled: !Display.rescanning
-                                busy: Display.rescanning
-                                text: Display.rescanning ? "Scanning…" : "Scan again"
-                                label: "Scan again for " + (view.modelOf(out.info.name) || out.info.name)
-                                onClicked: Display.rescan()
+                                color: Theme.textSecondary
                             }
                         }
                     }
