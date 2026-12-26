@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import signal
+import subprocess
 import sys
 import termios
 import time
@@ -44,7 +45,7 @@ def cue(name):
         time.sleep(0.02)
 
 
-def play(rows, who):
+def play(rows, who, asking=None):
     """A session from a script: a line to print, a number of seconds to wait, a cue to wait for, or a question with both its endings."""
     for row in rows:
         if isinstance(row, str):
@@ -55,9 +56,9 @@ def play(rows, who):
             cue(row["cue"])
         else:
             show(f"{AMBER}◆{OFF} Wants to run\n  {BOLD}{row['ask']}{OFF}")
-            said = ask(who["key"], who["agent"], row["ask"])
+            said = asking(row["ask"]) if asking else ask(who["key"], who["agent"], row["ask"])
             show(f"{GREEN}✓ Allowed{OFF}\n" if said == "allow" else f"{RED}⊘ Denied{OFF}\n", 0.35)
-            play(row[said], who)
+            play(row[said], who, asking)
 
 
 def session():
@@ -76,6 +77,26 @@ def agent():
           f"{DIM}●{OFF} Edit src/auth/login.tsx   {GREEN}+6{OFF} {RED}-9{OFF}\n", {"cue": "ask"},
           {"ask": COMMAND, "allow": [*build, f"{GREEN}✓{OFF} Build passed"], "deny": []}], {"key": "a1", "agent": "claude"})
     Path("/run/k/answered").touch()
+    time.sleep(600)
+
+
+def hooked():
+    """A pretend Claude Code that runs the real command kuwai wrote into its settings, with the input its maker documents, and does what the answer says."""
+    hide_cursor()
+    tty.setcbreak(0)
+    script = json.loads(Path(sys.argv[2]).read_text())
+    told = json.loads((Path.home() / ".claude/settings.json").read_text())["hooks"]
+    env = dict(os.environ, KUWAI_AGENT_PID=str(os.getpid()))
+
+    def tell(event, **more):
+        said = json.dumps({"session_id": "one", "hook_event_name": event, "cwd": str(Path.home() / "web"), "title": script["title"], **more})
+        command = told[event][0]["hooks"][0]["command"]
+        got = subprocess.run(command, shell=True, input=said, env=env, capture_output=True, text=True).stdout
+        return json.loads(got)["hookSpecificOutput"]["decision"]["behavior"] if got.strip() else ""
+
+    tell("UserPromptSubmit", prompt=script["title"])
+    play(script["rows"], None, lambda command: tell("PermissionRequest", tool_name="Bash", tool_input={"command": command}))
+    tell("Stop")
     time.sleep(600)
 
 
@@ -111,4 +132,4 @@ def still():
 
 
 if __name__ == "__main__":
-    {"agent": agent, "session": session, "paper": paper, "still": still, "chart": chart}[sys.argv[1]]()
+    {"agent": agent, "session": session, "hooked": hooked, "paper": paper, "still": still, "chart": chart}[sys.argv[1]]()

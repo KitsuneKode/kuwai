@@ -9,15 +9,16 @@ from pathlib import Path
 import stage
 from day import SCALE, SHOTS, dress
 from lens import FPS, render
-from reel import CLIPS, clip, entries, heard, length, told
+from explain import GUIDES, entries
+from reel import CLIPS, clip, heard, length, told
 from score import score
 
 SIZE = {"wide": (2560, 1440), "tall": (1440, 2560)}
 SMALL = {"wide": (1920, 1080), "tall": (1080, 1920)}
 SHAPE = {"wide": "16x9", "tall": "9x16"}
-WEB_BYTES = {"wide": 7_600_000, "tall": 5_600_000}
+WEB_BYTES = {"film": {"wide": 7_600_000, "tall": 5_600_000}, "start": {"wide": 6_000_000}, "try": {"wide": 3_000_000}, "agents": {"wide": 3_200_000, "tall": 2_600_000}}
 FILM = {"wide": (3840, 2160), "tall": (2160, 3840)}
-POSTER, SLOW = 2.8, 24
+POSTER, SLOW = {"start": 8.0, "try": 7.6, "agents": 11.6}, 24
 
 
 def shoot(name, shape, view, folder, draft=False, slower=1):
@@ -27,14 +28,19 @@ def shoot(name, shape, view, folder, draft=False, slower=1):
     began, note = time.monotonic(), folder / f"{name}-{shape}{'' if view == 'own' else '-' + view}.json"
     note.unlink(missing_ok=True)
     with stage.Stage(wide // part, tall // part, scale=scale / part, share_privacy=len(shot["views"]) > 1, bare=view == "own", hour=shot["hour"], day=shot["day"],
-                     slow=1 if draft else round(SLOW * slower)) as s:
-        dress(s, shot["look"])
+                     slow=1 if draft else round((shot.get("slow") or SLOW) * slower), apps=shot.get("apps", ())) as s:
+        dress(s, shot["look"], shot.get("fox", "lively"))
         s.take = note.with_suffix(".mkv")
         shot["act"](s)
         report = s.cut()
     report.update(scale=scale / part, took=round(time.monotonic() - began))
     note.write_text(json.dumps(report))
     return report
+
+
+def called(name, shape):
+    """The film is the film, an explainer is a guide, and everything else is a clip."""
+    return f"kuwai-{'film' if name == 'film' else ('guide-' if name in GUIDES else 'clip-') + name}-{SHAPE[shape]}"
 
 
 def edit(name, shape, folder, size, only=None):
@@ -83,17 +89,17 @@ def finish(name, shape, folder, clips, out):
     listed, sound = clips[0][0].with_name("list.txt"), clips[0][0].with_name("sound.wav")
     listed.write_text("".join(f"file '{path}'\n" for path, _ in clips))
     score(long, *heard(entries(name, shape), shape, folder, starts), sound)
-    stem = out / f"kuwai-{'film' if name == 'film' else 'clip-' + name}-{SHAPE[shape]}"
+    stem, whole = out / called(name, shape), name in WEB_BYTES
     joined = ("-f", "concat", "-safe", "0", "-i", listed, "-i", sound)
     melt = (f"[2:v]trim=end_frame=1,loop=loop=60:size=1,setpts=N/{FPS}/TB,format=yuva444p,fade=in:st=0:d=0.45:alpha=1,setpts=PTS+{long - 0.5:.4f}/TB[first];"
             f"[0:v][first]overlay=eof_action=pass:format=yuv444,{YUV}[v]")
-    look = (*joined, "-vf", YUV, "-map", "0:v") if name == "film" else (*joined, "-i", clips[0][0], "-filter_complex", melt, "-map", "[v]")
-    run(*look, "-map", "1:a", "-t", f"{long:.4f}", *BT709, "-c:v", "libx264", "-preset", "slow", "-crf", "15" if name == "film" else "17", "-c:a", "aac", "-b:a", "256k", f"{stem}.mp4")
+    look = (*joined, "-vf", YUV, "-map", "0:v") if whole else (*joined, "-i", clips[0][0], "-filter_complex", melt, "-map", "[v]")
+    run(*look, "-map", "1:a", "-t", f"{long:.4f}", *BT709, "-c:v", "libx264", "-preset", "slow", "-crf", "15" if whole else "17", "-c:a", "aac", "-b:a", "256k", f"{stem}.mp4")
     run("-i", f"{stem}.mp4", "-c", "copy", "-an", "-movflags", "+faststart", f"{stem}-silent.mp4")
-    run("-ss", str(POSTER), "-i", f"{stem}.mp4", "-frames:v", "1", "-q:v", "2", f"{stem}-poster.jpg")
+    run("-ss", str(POSTER.get(name, 2.8)), "-i", f"{stem}.mp4", "-frames:v", "1", "-q:v", "2", f"{stem}-poster.jpg")
     captions(told(entries(name, shape), shape, folder, starts), Path(f"{stem}.vtt"))
-    if name == "film":
-        web(f"{stem}.mp4", Path(f"{stem}-web.mp4"), shape, long, WEB_BYTES[shape])
+    if whole:
+        web(f"{stem}.mp4", Path(f"{stem}-web.mp4"), shape, long, WEB_BYTES[name][shape])
     return dict(name=name, shape=shape, seconds=round(long, 2), cuts=[round(s, 2) for s in starts[1:]])
 
 
@@ -111,7 +117,7 @@ def main():
     parser.add_argument("--draft", action="store_true", help="small takes in real time, to try a story out")
     parser.add_argument("--shoot", action="store_true", help="only record")
     parser.add_argument("--edit", action="store_true", help="only cut what is already recorded")
-    parser.add_argument("--make", nargs="+", default=["film"], choices=["film", *CLIPS], metavar="WHAT", help="the film, or short clips: " + ", ".join(CLIPS))
+    parser.add_argument("--make", nargs="+", default=["film"], choices=["film", *CLIPS, *GUIDES], metavar="WHAT", help="the film, or short clips: " + ", ".join([*CLIPS, *GUIDES]))
     parser.add_argument("--parts", type=int, nargs="+", metavar="N", help="with --edit: render only these parts again, the first is 0")
     parser.add_argument("--slower", type=float, default=1, metavar="TIMES", help="give a busy machine more time for each frame")
     parser.add_argument("--out", type=Path, default=Path("/var/tmp/kw-next/film"))
@@ -126,10 +132,10 @@ def main():
             print(name, shape, view, got["took"], "s;", got["drawn"], "frames;", got["marks"], flush=True)
     if not args.shoot:
         for name in args.make:
-            for shape in shapes:
+            for shape in shapes if name not in GUIDES else [x for x in shapes if x in GUIDES[name]]:
                 size = SIZE[shape] if not args.draft else tuple(n // 2 for n in SIZE[shape])
                 print(json.dumps(finish(name, shape, folder, edit(name, shape, folder, size, args.parts), args.out)), flush=True)
-                made = f"kuwai-{'film' if name == 'film' else 'clip-' + name}-{SHAPE[shape]}"
+                made = called(name, shape)
                 sheet(args.out / f"{made}.mp4", args.out / f"{made}-sheet.jpg", across=8 if shape == "wide" else 12, wide=400 if shape == "wide" else 220)
     return 0
 
