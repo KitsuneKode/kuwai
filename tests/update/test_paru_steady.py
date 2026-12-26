@@ -445,24 +445,28 @@ def test_the_prompt_for_steady_terms_is_strict(ur):
         assert ur.prompt_terms(bad) is None, bad
 
 
+def passed_open(ur, monkeypatch):
+    monkeypatch.setattr(ur, "fd_manifest", lambda req: [("p.pkg.tar.zst", "0" * 64)])
+    monkeypatch.setattr(ur, "receive_fds", lambda sock, count, uid: [None] * count)
+    monkeypatch.setattr(ur, "taken_fds", lambda items, d, uid: [os.path.join(d, items[0][1])])
+
+
 def test_root_installs_a_chain_one_named_package_at_a_time(ur, monkeypatch):
     names = iter([["aur-lib"], ["app"], ["app"]])
-    monkeypatch.setattr(ur, "files", lambda req, home, uid: [("/home/x/p.pkg.tar.zst", "0" * 64)])
-    monkeypatch.setattr(ur, "taken", lambda wanted, d, uid: [os.path.join(d, "p.pkg.tar.zst")])
+    passed_open(ur, monkeypatch)
     monkeypatch.setattr(ur, "package_names", lambda paths: next(names))
     ran, rcs, log = root_main(ur, monkeypatch, ["install=app,aur-lib", "aurdeps=aur-lib"],
-                              [{"op": "install", "files": [], "asdeps": True}, {"op": "install", "files": []},
-                               {"op": "install", "files": []}], [])
+                              [{"op": "install", "fd_sock": "s", "asdeps": True}, {"op": "install", "fd_sock": "s"},
+                               {"op": "install", "fd_sock": "s"}], [])
     assert rcs == [0, 0, 2] and "wasn't named at the password prompt" in log, "each named package installs once"
     assert [a[:4] for a, _ in ran] == [["-U", "--noconfirm", "--needed", "--asdeps"], ["-U", "--noconfirm", "--needed", "--"]]
 
 
 def test_root_never_installs_a_dependency_as_explicit_or_the_reverse(ur, monkeypatch):
-    monkeypatch.setattr(ur, "files", lambda req, home, uid: [("/home/x/p.pkg.tar.zst", "0" * 64)])
-    monkeypatch.setattr(ur, "taken", lambda wanted, d, uid: [os.path.join(d, "p.pkg.tar.zst")])
+    passed_open(ur, monkeypatch)
     monkeypatch.setattr(ur, "package_names", lambda paths: ["app"])
     ran, rcs, log = root_main(ur, monkeypatch, ["install=app,aur-lib", "aurdeps=aur-lib"],
-                              [{"op": "install", "files": [], "asdeps": True}], [])
+                              [{"op": "install", "fd_sock": "s", "asdeps": True}], [])
     assert rcs == [2] and ran == [] and "not named as AUR dependencies" in log
 
 

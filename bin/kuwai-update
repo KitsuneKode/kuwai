@@ -1552,7 +1552,8 @@ class Root:
                     return 1
                 payload = {"op": "install", "fd_sock": fd_ctx.sock_path, "files": fd_ctx.manifest, "asdeps": bool(asdeps)}
             else:
-                payload = {"op": "install", "files": flist, "asdeps": bool(asdeps)}
+                self.R.emit(e="log", line="A built package is gone; nothing was installed")
+                return 1
         elif op == "upgrade":
             payload["security"] = list(self.binding.get("security") or [])
         elif op == "repo":

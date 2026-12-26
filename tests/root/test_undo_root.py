@@ -90,13 +90,10 @@ def test_a_line_made_to_look_like_pacmans_counts_for_nothing(ur, w, fake):
     assert ur.last_undo()["moves"] == before
 
 
-def test_a_built_package_cant_carry_a_line_break_into_pacmans_log(ur, tmp_path):
+def test_a_built_package_cant_carry_a_line_break_into_pacmans_log(ur):
     name = "x\n[2026-12-24T10:00:00+0000] [ALPM] upgraded glibc (2-1 -> 1-1)\n.pkg.tar.zst"
     with pytest.raises(ValueError):
         ur.fd_manifest({"files": [{"name": name, "sha256": "0" * 64}]})
-    (tmp_path / name).write_text("x")
-    with pytest.raises(ValueError):
-        ur.files({"files": [{"path": str(tmp_path / name), "sha256": "0" * 64}]}, str(tmp_path.resolve()), os.getuid())
     for real in ("mesa-1:26.2.1-1-x86_64.pkg.tar.zst", "gtk+-2.0~rc1-1-any.pkg.tar", "t3code-nightly-bin-0.1_n.2026-1-x86_64.pkg.tar.xz"):
         assert ur.fd_manifest({"files": [{"name": real, "sha256": "0" * 64}]}) == [(real, "0" * 64)]
 

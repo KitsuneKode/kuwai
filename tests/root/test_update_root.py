@@ -52,8 +52,9 @@ def test_pacnew_needs_items(ur):
 def etc(ur, tmp_path, monkeypatch):
     """A stand-in /etc (resolved, so its own path has no link in it)."""
     d = tmp_path.resolve() / "etc"
-    d.mkdir()
+    d.mkdir(mode=0o755)
     monkeypatch.setattr(ur, "ETC", str(d) + "/")
+    monkeypatch.setattr(ur, "ROOT_UID", os.getuid())
     elsewhere = tmp_path.resolve() / "elsewhere"
     elsewhere.mkdir()
     (elsewhere / "shadow").write_text("target")
@@ -77,11 +78,10 @@ def test_pacnew_refuses_a_symlink_in_the_way(ur, etc, plant):
     assert (elsewhere / "shadow.pacnew").read_text() == "planted"
 
 
-def test_pacnew_refuses_a_linked_target(ur, etc, monkeypatch):
+def test_pacnew_refuses_a_linked_target(ur, etc):
     d, elsewhere = etc
     (d / "app.conf").symlink_to(elsewhere / "shadow")
     (d / "app.conf.pacnew").write_text("new default")
-    monkeypatch.setattr(ur.os, "lstat", lambda p, _real=os.lstat: _as_root(_real(p)) if str(p).endswith(".pacnew") else _real(p))
     with pytest.raises(ValueError, match="not a regular file"):
         ur.pacnew_one(str(d / "app.conf"), "take")
     assert (elsewhere / "shadow").read_text() == "target"
@@ -92,8 +92,6 @@ def test_pacnew_batch_reports_each_file_and_backs_up_uniquely(ur, etc, monkeypat
     saved = tmp_path / "backups"
     saved.mkdir(mode=0o700)
     monkeypatch.setattr(ur, "backup_dir", lambda: str(saved))
-    monkeypatch.setattr(ur.os, "lstat", lambda p, _real=os.lstat: _as_root(_real(p)) if str(p).endswith(".pacnew") else _real(p))
-    monkeypatch.setattr(ur.os, "chown", lambda *a: None)
     said = []
     monkeypatch.setattr(ur, "say", lambda **m: said.append(m))
     for name in ("a.conf", "b.conf"):
@@ -114,10 +112,46 @@ def test_pacnew_batch_reports_each_file_and_backs_up_uniquely(ur, etc, monkeypat
     assert len(list(saved.iterdir())) == 3, "a second take never overwrites the first backup"
 
 
-def _as_root(st):
-    """An lstat result as if root owned the file (the tests don't run as root)."""
-    return os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, 0, 0, st.st_size,
-                           int(st.st_atime), int(st.st_mtime), int(st.st_ctime)))
+@pytest.mark.parametrize("loose", ["app.conf.pacnew", "app.d"])
+def test_pacnew_refuses_what_others_can_change(ur, etc, loose):
+    d, _ = etc
+    folder = d / "app.d"
+    folder.mkdir()
+    for base in (d, folder):
+        (base / "app.conf").write_text("yours")
+        (base / "app.conf.pacnew").write_text("planted")
+    (d / loose).chmod(0o775 if loose == "app.d" else 0o664)
+    path = (folder if loose == "app.d" else d) / "app.conf"
+    for action in ("take", "keep"):
+        with pytest.raises(ValueError, match="can change"):
+            ur.pacnew_one(str(path), action)
+    assert path.read_text() == "yours" and Path(str(path) + ".pacnew").exists()
+
+
+def test_a_folder_swapped_for_a_link_halfway_never_moves_the_write(ur, etc, monkeypatch, tmp_path):
+    d, elsewhere = etc
+    folder = d / "app.d"
+    folder.mkdir()
+    (folder / "shadow").write_text("yours")
+    (folder / "shadow.pacnew").write_text("new default")
+    monkeypatch.setattr(ur, "backup", lambda path, opened: (folder.rename(d / "moved"), folder.symlink_to(elsewhere)) and "saved")
+    ur.pacnew_one(str(folder / "shadow"), "take")
+    assert (elsewhere / "shadow").read_text() == "target" and (elsewhere / "shadow.pacnew").exists()
+    assert (d / "moved/shadow").read_text() == "new default"
+
+
+def test_pacman_conf_others_can_write_is_refused(ur, tmp_path, monkeypatch):
+    conf = tmp_path / "pacman.conf"
+    conf.write_text("[options]\n")
+    monkeypatch.setattr(ur, "PACMAN_CONF", str(conf))
+    monkeypatch.setattr(ur, "ROOT_UID", os.getuid())
+    conf.chmod(0o644)
+    assert ur.pacman_conf()[0] == "[options]\n"
+    conf.chmod(0o664)
+    for use in (ur.pacman_conf, ur.signed_conf, lambda: ur.steady_conf("2026/12/01"),
+                lambda: ur.add_repo("mine", "https://example.org/repo", "A" * 40)):
+        with pytest.raises(ValueError, match="pacman.conf"):
+            use()
 
 
 @pytest.mark.parametrize("deps", [["linux; rm -rf /"], ["-Syu"], ["../x"], [""], "linux", [1]])
@@ -135,28 +169,6 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def entry(path, data=b"x"):
-    return {"path": str(path), "sha256": sha(data)}
-
-
-def test_files_only_your_package_files_with_their_digest(ur, tmp_path):
-    home = str(tmp_path)
-    uid = os.getuid()
-    pkg = tmp_path / "foo-1.0-1-x86_64.pkg.tar.zst"
-    pkg.write_bytes(b"x")
-    assert ur.files({"files": [entry(pkg)]}, home, uid) == [(str(pkg), sha(b"x"))]
-    other = tmp_path / "notes.txt"
-    other.write_text("x")
-    link = tmp_path / "bar-1.0-1-x86_64.pkg.tar.zst"
-    link.symlink_to(pkg)
-    for bad in ([entry(other)], [entry(link)], [entry("/etc/passwd")], [entry(str(pkg) + "/../notes.txt")], [],
-                [str(pkg)], [{"path": str(pkg)}], [{"path": str(pkg), "sha256": "nothex"}]):
-        with pytest.raises((ValueError, FileNotFoundError, NotADirectoryError)):
-            ur.files({"files": bad}, home, uid)
-    with pytest.raises(ValueError):
-        ur.files({"files": [entry(pkg)]}, home, uid + 1)
-
-
 @pytest.mark.parametrize("keep", [-1, 6, "2", True, False, None, 1.5])
 def test_clean_cache_refuses_invalid_keep(ur, keep):
     with pytest.raises(ValueError):
@@ -172,27 +184,9 @@ def test_clean_cache_runs_paccache_with_bounded_keep(ur, monkeypatch):
     assert ran == [[ur.PACCACHE, "-rk2"], [ur.PACCACHE, "-ruk0"]]
 
 
-def test_taken_copies_what_was_checked_and_refuses_a_link(ur, tmp_path):
-    uid = os.getuid()
-    pkg = tmp_path / "foo-1.0-1-x86_64.pkg.tar.zst"
-    pkg.write_bytes(b"the real package")
-    into = tmp_path / "root-only"
-    into.mkdir(mode=0o700)
-    (copy,) = ur.taken([(str(pkg), sha(b"the real package"))], str(into), uid)
-    pkg.write_bytes(b"swapped afterwards")
-    assert open(copy, "rb").read() == b"the real package"
-    again = tmp_path / "again"
-    again.mkdir(mode=0o700)
-    with pytest.raises(ValueError):
-        ur.taken([(str(pkg), sha(b"the real package"))], str(again), uid)
-    assert list(again.iterdir()) == []
-    assert os.stat(copy).st_mode & 0o777 == 0o600
-    link = tmp_path / "bar-1.0-1-x86_64.pkg.tar.zst"
-    link.symlink_to(pkg)
-    with pytest.raises(OSError):
-        ur.taken([(str(link), sha(b"x"))], str(into), uid)
-    with pytest.raises(ValueError):
-        ur.taken([(str(pkg), sha(b"swapped afterwards"))], str(tmp_path / "other"), uid + 1)
+def test_package_files_come_open_or_not_at_all(ur, tmp_path):
+    with pytest.raises(ValueError, match="passed open"):
+        ur.install({"files": [{"path": str(tmp_path / "foo-1-1-any.pkg.tar.zst"), "sha256": "0" * 64}]}, {"install": ["foo"]}, os.getuid())
 
 
 @pytest.mark.parametrize("hold", [["-Syu"], ["linux,glibc"], ["a b"], "linux"])
@@ -258,8 +252,9 @@ def run_main(ur, monkeypatch, argv, requests, plan=PLAN, names=("foo",), resolve
     monkeypatch.setattr(ur, "adopt", lambda d: ran.append(["adopt", d]))
     monkeypatch.setattr(ur, "discard", lambda d: None)
     monkeypatch.setattr(ur, "resolved", resolve or (lambda ignore=(), dbpath=None, conf=None: list(plan)))
-    monkeypatch.setattr(ur, "files", lambda req, home, uid: [("/home/x/foo-1-1-any.pkg.tar.zst", "0" * 64)])
-    monkeypatch.setattr(ur, "taken", lambda wanted, d, uid: [os.path.join(d, "foo-1-1-any.pkg.tar.zst")])
+    monkeypatch.setattr(ur, "fd_manifest", lambda req: [("foo-1-1-any.pkg.tar.zst", "0" * 64)])
+    monkeypatch.setattr(ur, "receive_fds", lambda sock, count, uid: [None] * count)
+    monkeypatch.setattr(ur, "taken_fds", lambda items, d, uid: [os.path.join(d, items[0][1])])
     monkeypatch.setattr(ur, "package_names", lambda paths: list(names))
     monkeypatch.setattr(ur, "say", lambda **m: said.append(m))
     monkeypatch.setattr(ur.sys, "argv", ["kuwai-update-root", *argv])
@@ -349,6 +344,69 @@ def test_the_sync_writes_only_a_copy(ur, dbs, monkeypatch):
     assert not stage.exists() and (live / "local").is_dir(), "discarding the copy never follows its link to the live local database"
 
 
+def two_new(live, stage):
+    (live / "sync" / "core.files").write_text("files")
+    (stage / "sync").mkdir()
+    for name in ("core", "extra"):
+        (stage / "sync" / f"{name}.db").write_text(f"new {name}")
+    return lambda: [(live / "sync" / f"{name}.db").read_text().split()[0] for name in ("core", "extra")]
+
+
+@pytest.mark.parametrize("moment", ["before", "after"])
+def test_a_cut_leaves_one_whole_set_and_the_next_update_clears_up(ur, dbs, monkeypatch, moment):
+    live, stage = dbs
+    ages = two_new(live, stage)
+    real, seen = ur.exchange, []
+
+    class Cut(BaseException):
+        pass
+
+    def exchange(a, b):
+        seen.append(ages())
+        if moment == "after":
+            real(a, b)
+        raise Cut
+
+    monkeypatch.setattr(ur, "exchange", exchange)
+    unlink = ur.os.unlink
+    monkeypatch.setattr(ur.os, "unlink", lambda p, **kw: None if str(p).endswith("db.lck") else unlink(p, **kw))
+    with pytest.raises(Cut):
+        ur.adopt(str(stage))
+    assert seen == [["old", "old"]]
+    assert ages() == (["new", "new"] if moment == "after" else ["old", "old"])
+    monkeypatch.setattr(ur.os, "unlink", unlink)
+    monkeypatch.setattr(ur, "exchange", real)
+    assert (live / "db.lck").exists() and (live / "sync.kuwai").exists()
+    with monkeypatch.context() as later:
+        booted = live.parent / "boot_id"
+        booted.write_text("another-boot\n")
+        later.setattr(ur, "BOOT_ID", str(booted))
+        ur.adopt(str(stage))
+    assert ages() == ["new", "new"] and (live / "sync/core.files").read_text() == "files"
+    assert sorted(p.name for p in live.iterdir()) == ["local", "sync"]
+
+
+def test_a_disk_that_cant_exchange_folders_still_gets_the_databases(ur, dbs, monkeypatch):
+    live, stage = dbs
+    ages = two_new(live, stage)
+
+    def refuse(a, b):
+        raise OSError(ur.errno.EINVAL, "no")
+    monkeypatch.setattr(ur, "exchange", refuse)
+    ur.adopt(str(stage))
+    assert ages() == ["new", "new"] and sorted(p.name for p in live.iterdir()) == ["local", "sync"]
+
+
+def test_only_its_own_dead_lock_is_removed(ur, dbs):
+    live, _ = dbs
+    lock = live / "db.lck"
+    for text, stays in (("", True), (ur.lock_line(), True), ("kuwai-update-root other-boot 1\n", False),
+                        (ur.lock_line().rsplit(" ", 1)[0] + " 4999999\n", False)):
+        lock.write_text(text)
+        ur.drop_own_lock()
+        assert lock.exists() == stays, text
+
+
 def test_nothing_is_put_in_place_while_another_pacman_runs(ur, dbs):
     live, stage = dbs
     (stage / "sync").mkdir()
@@ -375,9 +433,9 @@ def test_anything_but_what_the_prompt_named_is_refused(ur, monkeypatch, argv, re
 
 
 def test_only_the_aur_packages_the_prompt_named_are_installed(ur, monkeypatch):
-    ran, rcs, log = run_main(ur, monkeypatch, ["install=foo"], [{"op": "install", "files": []}], names=("evil",))
+    ran, rcs, log = run_main(ur, monkeypatch, ["install=foo"], [{"op": "install", "fd_sock": "s"}], names=("evil",))
     assert rcs == [2] and "not named at the password prompt: evil" in log and ran == []
-    ran, rcs, _ = run_main(ur, monkeypatch, ["install=foo,bar"], [{"op": "install", "files": []}], names=("foo",))
+    ran, rcs, _ = run_main(ur, monkeypatch, ["install=foo,bar"], [{"op": "install", "fd_sock": "s"}], names=("foo",))
     assert rcs == [0] and ran[0][:4] == ["-U", "--noconfirm", "--needed", "--"]
 
 
@@ -435,8 +493,7 @@ def conf(ur, tmp_path, monkeypatch):
     c.write_text("[options]\nHoldPkg = pacman glibc\n\n[core]\nInclude = /etc/pacman.d/mirrorlist\n")
     c.chmod(0o644)
     monkeypatch.setattr(ur, "PACMAN_CONF", str(c))
-    real_fstat = os.fstat
-    monkeypatch.setattr(ur.os, "fstat", lambda fd: _as_root(real_fstat(fd)))
+    monkeypatch.setattr(ur, "ROOT_UID", os.getuid())
     keys = []
     monkeypatch.setattr(ur, "run_tool", lambda cmd: keys.append(cmd[1:]) or 0)
     monkeypatch.setattr(ur, "backup", lambda path: str(tmp_path / "saved"))
