@@ -240,7 +240,7 @@ FocusScope {
                             readonly property bool below: modelData.id === "caffeine-stay" || (!!modelData.detail &&
                                 titleLabel.implicitWidth + detailLabel.implicitWidth + leadIcon.width + (isCheck ? togglePill.width : 0) + Theme.s2 * 6 > width)
                             height: sep ? Theme.s2 + 1 : Math.max(Theme.controlMin, below ? Theme.sp(50) : Theme.sp(32))
-                            opacity: isEnabled ? 1 : Theme.contrast ? 0.62 : 0.45
+                            opacity: isEnabled ? 1 : Theme.contrast ? 0.68 : 0.45
 
                             Rectangle {
                                 visible: row.sep

@@ -21,7 +21,7 @@ Item {
         scroll.contentY = parts.length > 1 ? spare * i / (parts.length - 1) : 0;
         readOut((i + 1) + " of " + parts.length + ". " + parts[i]);
     }
-    onOpeningChanged: { at = -1; if (visible) Qt.callLater(() => stop.readOut(stop.opening)); }
+    onOpeningChanged: { at = -1; if (visible) readOut(opening); }
 
     visible: whole.trim() !== ""
     activeFocusOnTab: visible

@@ -213,7 +213,7 @@ FocusScope {
                                         anchors.centerIn: parent
                                         text: mcard.who.slice(0, 1).toUpperCase()
                                         size: Theme.tFootnote; weight: Theme.wSemibold
-                                        color: mcard.modelData.me ? Theme.accentText : Theme.textSecondary
+                                        color: Theme.contrast ? Theme.textPrimary : mcard.modelData.me ? Theme.accentText : Theme.textSecondary
                                     }
                                 }
                                 Label {
@@ -276,7 +276,7 @@ FocusScope {
                 }
             }
             ReadStop {
-                anchors.fill: msgFlick
+                anchors { fill: msgFlick; margins: -Theme.s2 }
                 z: -1
                 focus: !rp.canReply
                 scroll: msgFlick

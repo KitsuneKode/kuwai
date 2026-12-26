@@ -144,8 +144,7 @@ Item {
                             elide: Text.ElideRight
                             text: nv.failed && !nv.info ? "Couldn't read network"
                                 : !nv.info ? "Checking network…"
-                                : nv.info.ssid ? nv.info.ssid + " · " + nv.info.iface
-                                : nv.info.iface ? nv.info.iface
+                                : nv.info.ssid || nv.info.iface ? [nv.info.ssid, nv.info.iface, nv.info.online ? "" : "No internet"].filter(Boolean).join(" · ")
                                 : "Offline"
                             size: Theme.tHeadline; weight: Theme.wSemibold
                         }

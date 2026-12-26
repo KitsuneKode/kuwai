@@ -271,7 +271,7 @@ Item {
         id: power
         anchors { right: parent.right; bottom: parent.bottom; rightMargin: 26; bottomMargin: Theme.s5 }
         spacing: Theme.s5
-        opacity: view.shown(view.tPower) * (0.75 + 0.25 * view.f)
+        opacity: view.shown(view.tPower) * (Theme.contrast ? 1 : 0.75 + 0.25 * view.f)
         transform: Translate { y: view.lift(view.tPower) }
         HoldButton { id: sleepBtn; glyph: Actions.ACTIONS.sleep.glyph; label: Actions.ACTIONS.sleep.label; verb: Actions.ACTIONS.sleep.verb; accent: view.accent; onFired: view.lock.power("suspend"); onConfirmRequested: view.confirmPower(sleepBtn, "suspend") }
         HoldButton { id: restartBtn; glyph: Actions.ACTIONS.reboot.glyph; label: Actions.ACTIONS.reboot.label; verb: Actions.ACTIONS.reboot.verb; accent: view.accent; onFired: view.lock.power("reboot"); onConfirmRequested: view.confirmPower(restartBtn, "reboot") }
