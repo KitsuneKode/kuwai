@@ -449,7 +449,7 @@ install_all() {
 
     step "The kuwai command"
     local kbin=$HOME/.local/bin/kuwai
-    if [ "$(readlink -f "$kbin" 2>/dev/null)" = "$(readlink -f "$STABLE/bin/kuwai")" ]; then ok "kuwai on your PATH"
+    if [ "$(readlink -f "$kbin" 2>/dev/null)" = "$(readlink -f "$STABLE/bin/kuwai")" ]; then ok "kuwai → $STABLE/bin/kuwai"
     elif [ -e "$kbin" ] && ! { [ -L "$kbin" ] && [ -f "$(dirname "$(readlink -f "$kbin")")/kuwai-ctl" ]; }; then ok "$kbin is your own: left as it is"
     elif place -s "$STABLE/bin/kuwai" "$kbin"; then ok "kuwai → $STABLE/bin/kuwai"; fi
     case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) warn "$HOME/.local/bin isn't on your PATH: add it to run kuwai by name" ;; esac
