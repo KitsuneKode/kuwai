@@ -46,15 +46,13 @@ Item {
         return tasks.join(" · ") || (caps.includes("completion") ? "Text chat" : caps.join(" · "));
     }
     function tokens(n) {
-        return n % 1000 === 0 ? n / 1000 + "k" : String(n);
+        return n < 1000 ? String(n) : Math.round(n / (n % 1024 === 0 ? 1024 : 1000)) + "k";
     }
     function describe(name) {
         const i = OllamaService.modelInfo[name] || {};
         const facts = [];
-        if (i.params) facts.push(i.params);
         if (i.sizeGb) facts.push(i.sizeGb + " GB");
-        facts.push(tokens(OllamaService.contextFor(name)) + " context requested");
-        if (i.contextLength) facts.push(tokens(i.contextLength) + " max");
+        facts.push(tokens(OllamaService.contextFor(name)) + (i.contextLength ? " of " + tokens(i.contextLength) : "") + " context");
         return facts.join(" · ");
     }
     readonly property string here: A.whoLine("", null)
@@ -309,7 +307,7 @@ Item {
                                 name: "check"
                                 style: "bold"
                                 size: 14
-                                color: Theme.accent
+                                color: Theme.textPrimary
                                 anchors.verticalCenter: parent.verticalCenter
                             }
                         }
