@@ -856,6 +856,7 @@ Scope {
                 win: win
             }
             FoxDen { win: win; hoverX: surface.frameHover.point.position.x; anchors.fill: parent }
+            CompanionDen { win: win; anchors.fill: parent }
             DropShelf {
                 id: dropShelf
                 screenName: win.screenName

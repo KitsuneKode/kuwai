@@ -126,9 +126,19 @@ Column {
     SettingsGroup {
         title: "Fox"
         SettingsRow {
+            key: "desktopCompanion"
+            label: "Desktop companion"
+            detail: Settings.desktopCompanion
+                ? "Reacts silently to agents, volume, battery, idle and late night"
+                : "Off · reactions for agents, volume, battery, idle and late night"
+            Toggle { on: Settings.desktopCompanion; label: "Desktop companion"; onToggled: Settings.set("desktopCompanion", !Settings.desktopCompanion) }
+        }
+        SettingsRow {
             key: "notchFox"
+            enabled: !Settings.desktopCompanion
             label: "Fox in the notch"
-            detail: Settings.notchFox === "off" ? "Never shows"
+            detail: Settings.desktopCompanion ? "Replaced while Desktop companion is on"
+                  : Settings.notchFox === "off" ? "Never shows"
                   : Settings.notchFox === "lively" ? "Says hello at the notch, and shows up for shorter jobs too"
                   : "Says hello at the notch, and when something needs you or a long job is done"
             Segmented {

@@ -22,6 +22,7 @@ import Quickshell.Io
 import qs.config
 import qs.services
 import "../services/outputs.mjs" as OutputsLogic
+import "../services/companionReactions.mjs" as CompanionLogic
 
 Scope {
     id: hook
@@ -58,6 +59,28 @@ Scope {
             if (pose === "why") return JSON.stringify({ why: Fox.why, barred: Fox.barred, cue: Fox.cue, on: Fox.on });
             Fox.show({ pose: ({ finish: "done", turn: "look" })[pose] || pose, act: pose === "finish" ? "finish" : "", hold: 0, rank: 9 }, "");
             return Fox.screen;
+        }
+        function companion(action: string, arg: string): string {
+            if (action === "off") { Companion.clearStage(); return "gone"; }
+            if (action === "list") return JSON.stringify(CompanionLogic.REACTIONS);
+            if (action === "stats") return JSON.stringify(Companion.stats());
+            if (action === "fire") {
+                const ok = Companion.hear({ kind: arg || "agent_waiting", key: "test:" + Date.now(), seconds: 600, verified: true }, "");
+                return JSON.stringify({ ok: ok, why: Companion.why, reaction: Companion.cue ? Companion.cue.reaction : "" });
+            }
+            if (action === "show") {
+                let opts = { place: "under", hold: 0 };
+                let name = arg || "agent_waiting";
+                if (name.startsWith("{")) {
+                    try {
+                        const d = JSON.parse(name);
+                        name = String(d.reaction || "agent_waiting");
+                        opts = Object.assign({ place: "", hold: 0 }, d);
+                    } catch (e) { return "bad json"; }
+                }
+                return Companion.stage(name, opts) ? Companion.screen : "unknown";
+            }
+            return "unknown";
         }
         function moment(kind: string, label: string, value: string): void {
             const tone = { focus: Theme.focus, battery: Theme.red, timer: Theme.green, agent: Theme.orange }[kind] || Theme.textPrimary;
@@ -247,6 +270,7 @@ Scope {
             if (Meeting.staged) Meeting.stage("off");
             if (hook.voxWas !== null) { Activities.voxState = hook.voxWas; hook.voxWas = null; }
             BluetoothState.testStage = null;
+            Companion.clearStage();
             Alerts.quiet = false;
         }
     }

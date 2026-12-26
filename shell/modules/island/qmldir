@@ -27,6 +27,8 @@ CleanupPanel 1.0 CleanupPanel.qml
 CleanupReview 1.0 CleanupReview.qml
 CommandMark 1.0 CommandMark.qml
 CommandsPanel 1.0 CommandsPanel.qml
+CompanionDen 1.0 CompanionDen.qml
+CompanionStage 1.0 CompanionStage.qml
 ComputerRow 1.0 ComputerRow.qml
 ComputerSend 1.0 ComputerSend.qml
 ComputersView 1.0 ComputersView.qml

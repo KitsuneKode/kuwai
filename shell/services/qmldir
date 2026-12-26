@@ -22,6 +22,7 @@ singleton Calendar 1.0 Calendar.qml
 singleton Clipboard 1.0 Clipboard.qml
 ClipboardRecorder 1.0 ClipboardRecorder.qml
 singleton CommandDone 1.0 CommandDone.qml
+singleton Companion 1.0 Companion.qml
 singleton Computers 1.0 Computers.qml
 singleton Controls 1.0 Controls.qml
 singleton Crashes 1.0 Crashes.qml

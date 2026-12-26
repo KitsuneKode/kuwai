@@ -44,7 +44,8 @@ export const REACTIONS = [
 export const REACTION_IDS = /** @type {string[]} */ (Array.from(REACTION_POSES));
 
 /** @type {Record<string, ReactionSpec>} */
-export const BY_ID = Object.fromEntries(REACTIONS.map(r => [r.id, r]));
+export const BY_ID = {};
+for (const r of REACTIONS) BY_ID[r.id] = r;
 
 /** @param {string} k */
 function near(k) { return ANGLES.includes(k) ? 0.3 : LENGTHS.includes(k) ? 0.06 : REST_AT; }

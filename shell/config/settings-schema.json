@@ -150,6 +150,18 @@
       "restartScope": "live"
     },
     {
+      "key": "desktopCompanion",
+      "type": "boolean",
+      "default": false,
+      "section": "island",
+      "label": "Desktop companion",
+      "detail": "The notch fox reacts silently to agents, volume, battery, idle and late night",
+      "group": "Fox",
+      "searchTerms": "desktop companion fox kitsune mascot reactions agents volume battery idle late night silent",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "islandSplit",
       "type": "boolean",
       "default": true,

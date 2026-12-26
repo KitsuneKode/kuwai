@@ -6,6 +6,7 @@ BatteryBolt 1.0 BatteryBolt.qml
 BatteryIcon 1.0 BatteryIcon.qml
 BellIcon 1.0 BellIcon.qml
 ClockChip 1.0 ClockChip.qml
+CompanionFigure 1.0 CompanionFigure.qml
 ConfirmationDialog 1.0 ConfirmationDialog.qml
 DiffView 1.0 DiffView.qml
 Dismissable 1.0 Dismissable.qml

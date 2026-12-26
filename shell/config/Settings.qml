@@ -37,6 +37,7 @@ Singleton {
     readonly property int hoverDelay: value("hoverDelay")
     readonly property string hoverView: value("hoverView")
     readonly property string notchFox: value("notchFox")
+    readonly property bool desktopCompanion: value("desktopCompanion")
     readonly property bool islandSplit: value("islandSplit")
     readonly property string pillRotation: value("pillRotation")
     readonly property bool quietPills: value("quietPills")
