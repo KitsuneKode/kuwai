@@ -146,7 +146,8 @@ A scene is not limited to an island panel. `panel` may name any component as
 `../lock/LockView`: a full-screen face takes `size` (`[1920, 1080]`) and, for
 the lock and login screens, `props: {"lock": "@lock", "preview": true}` with
 `fake` overrides for the stand-in session (`password`, `error`, `checking`,
-`name`). `window: true` stages a surface that lives in its own window (the
+`name`). A dialog scene may give only a width (`[640]`): the panel then keeps its
+own height, so a question that doesn't fit shows. `window: true` stages a surface that lives in its own window (the
 clipboard shelf, the assistant, the volume and brightness HUD, the toasts): the
 sandbox copy of the shell is made mappable without a compositor, the scope is
 created, `set` puts services in state (`["Notifs", "at", "items.0.popup", true]`

@@ -12,9 +12,9 @@ describe("utility panel UX & consistency polish", () => {
         expect(bt).toContain("onClicked: bt.act(row.dev)");
         expect(bt).toContain("Accessible.onPressAction: bt.act(row.dev)");
         expect(bt).toContain("if (!d || busy(d)) return;");
-        expect(read("shell/modules/notifications/DisplayView.qml")).toContain("Outputs.play(modelData.name)");
+        expect(read("shell/modules/notifications/DisplayView.qml")).toContain("if (id !== Outputs.inUse) Outputs.play(id)");
         expect(read("shell/modules/notifications/DisplayView.qml")).toContain("id: outputSwitch");
-        expect(read("shell/modules/notifications/DisplayView.qml")).toContain("Outputs.play(nextDevice.name)");
+        expect(read("shell/modules/notifications/DisplayView.qml")).toContain('Notifs.centerTab = "sound"');
         expect(bt).toContain('tip: "Disconnect"');
     });
 
@@ -32,7 +32,7 @@ describe("utility panel UX & consistency polish", () => {
         const wifi = read("shell/modules/notifications/WifiList.qml");
         expect(wifi).toContain("scale: joinArea.pressed ? Theme.pressScale : 1");
         const disp = read("shell/modules/notifications/DisplayView.qml");
-        expect(disp).toContain("Monitor didn't answer brightness control");
+        expect(disp).toContain("doesn't take brightness from a computer. Use its own buttons.");
         const media = read("shell/modules/island/MediaPanel.qml");
         expect(media).toMatch(/id: artArea[\s\S]{0,160}hoverEnabled: true/);
     });

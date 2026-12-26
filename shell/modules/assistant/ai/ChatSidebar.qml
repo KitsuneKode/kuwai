@@ -87,7 +87,7 @@ Rectangle {
 
             Item {
                 width: parent.width
-                height: 30
+                height: Theme.sp(22) + 8
                 Label {
                     x: 6
                     anchors.verticalCenter: parent.verticalCenter
@@ -99,7 +99,7 @@ Rectangle {
                 MessageAction {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 30; height: 30
+                    width: Theme.sp(22) + 8; height: Theme.sp(22) + 8
                     icon: "note-pencil"
                     tip: "New chat"
                     onClicked: { OllamaService.newChat(); root.newChatRequested(); }
@@ -108,19 +108,19 @@ Rectangle {
 
             Rectangle {
                 width: parent.width
-                height: 32
-                radius: 9
+                height: Theme.sp(24) + 8
+                radius: Theme.r1
                 color: Theme.ink(search.activeFocus ? 0.08 : 0.05)
                 border.width: 1
                 border.color: search.activeFocus ? Qt.alpha(Theme.accent, 0.5) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                Icon { x: 9; anchors.verticalCenter: parent.verticalCenter; name: "magnifying-glass"; size: 13; color: Theme.textTertiary }
+                Icon { x: 9; anchors.verticalCenter: parent.verticalCenter; name: "magnifying-glass"; size: Theme.sp(Theme.tSub); color: Theme.textTertiary }
                 TextInput {
                     id: search
                     anchors { left: parent.left; leftMargin: 30; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     color: Theme.textPrimary
                     font.family: Theme.fontText
-                    font.pixelSize: 13
+                    font.pixelSize: Theme.sp(Theme.tSub)
                     selectionColor: Qt.alpha(Theme.accent, 0.5)
                     clip: true
                     onTextChanged: root.query = text
@@ -220,7 +220,7 @@ Rectangle {
                         anchors { left: parent.left; leftMargin: 8; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         color: Theme.textPrimary
                         font.family: Theme.fontText
-                        font.pixelSize: 13
+                        font.pixelSize: Theme.sp(Theme.tSub)
                         selectionColor: Qt.alpha(Theme.accent, 0.5)
                         clip: true
                         onVisibleChanged: if (visible) { text = row.chat ? row.chat.title : ""; selectAll(); forceActiveFocus(); }
@@ -300,7 +300,7 @@ Rectangle {
                         anchors.right: parent.right
                         anchors.rightMargin: 2
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 28; height: 28
+                        width: Theme.sp(20) + 8; height: Theme.sp(20) + 8
                         icon: "trash"
                         tip: "Delete"
                         activeFocusOnTab: false

@@ -64,7 +64,7 @@ Column {
                     Rectangle {
                         id: pick
                         x: 12; y: 12
-                        width: 22; height: 22; radius: 11
+                        width: 22; height: 22; radius: height / 2
                         color: dev.on ? Theme.accent : "transparent"
                         border.width: dev.on ? 0 : 1.5
                         border.color: pickArea.containsMouse ? Theme.textSecondary : Theme.textTertiary
@@ -104,7 +104,7 @@ Column {
                     Rectangle {
                         id: muteBtn
                         anchors { right: parent.right; rightMargin: 10; verticalCenter: pick.verticalCenter }
-                        width: 26; height: 22; radius: 11
+                        width: 26; height: 22; radius: height / 2
                         readonly property bool muted: dev.audio ? dev.audio.muted : false
                         color: muted ? Qt.alpha(Theme.red, 0.85) : muteDevArea.containsMouse ? Theme.pillHover : Theme.pill
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }

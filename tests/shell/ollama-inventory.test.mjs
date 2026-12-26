@@ -30,7 +30,7 @@ test("picker separates requested context from model limit and unknown capabiliti
   s.applyInventory(ready);
   const menu = functions("shell/modules/assistant/ai/ModelPickerMenu.qml", ["guidance", "tokens", "describe"], { OllamaService: s });
   expect(s.contextFor("plain")).toBe(2048);
-  expect(menu.describe("agent")).toContain("4096 context requested · 32768 max");
+  expect(menu.describe("agent")).toContain("4k of 32k context");
   expect(menu.guidance("agent")).toMatch(/Tools.*Vision/);
   expect(menu.guidance("plain")).toContain("unknown");
 });

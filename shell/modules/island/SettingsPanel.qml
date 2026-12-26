@@ -59,6 +59,12 @@ FocusScope {
         const r = results[i];
         if (!r) return;
         pick = i;
+        if (r.section.elsewhere) {
+            target = targetKey = "";
+            markLater.restart();
+            if (go) SettingsIndex.openPlace(Array.from(r.row.go));
+            return;
+        }
         target = r.row ? r.row.label : "";
         targetKey = r.row ? (r.row.key || "") : "";
         targetGroup = r.row ? r.row.group : "";
@@ -183,7 +189,7 @@ FocusScope {
     // ── Sidebar ──────────────────────────────────────────────────────────
     Rectangle {
         id: side
-        width: Math.min(Theme.sp(212), Math.round(settings.width * 0.38))
+        width: Math.min(Theme.sp(240), Math.round(settings.width * 0.38))
         height: parent.height
         color: Theme.wash(0)
         // The search sits where the title was (System Settings): the panel
@@ -297,7 +303,7 @@ FocusScope {
                         readonly property int at: entry.index + 1
                         readonly property bool on: settings.current === at
                         width: parent.width
-                        height: Math.max(36, sideLabel.implicitHeight + 10)
+                        height: Math.max(36, sideLabel.implicitHeight + 10, chip.height + Theme.s2)
                         radius: Theme.r2
                         color: !on && itemArea.containsMouse ? Theme.rowHover : "transparent"
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -365,7 +371,7 @@ FocusScope {
                         }
                         Label {
                             width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
-                            text: res.modelData.row ? res.modelData.section.label + (res.modelData.row.group ? " · " + res.modelData.row.group : "") : "Page"
+                            text: res.modelData.section.elsewhere ? "Opens " + res.modelData.section.label : res.modelData.row ? res.modelData.section.label + (res.modelData.row.group ? " · " + res.modelData.row.group : "") : "Page"
                             size: Theme.tFootnote; color: Theme.textTertiary
                         }
                     }
@@ -383,7 +389,7 @@ FocusScope {
                 width: parent.width - 24
                 spacing: 4
                 Label { text: "No Results"; size: Theme.tBody; weight: Theme.wMedium; color: Theme.textSecondary }
-                Label { width: parent.width; wrapMode: Text.Wrap; text: "Nothing in Settings matches “" + settings.query + "”. Try a shorter word."; size: Theme.tFootnote; color: Theme.textTertiary }
+                Label { width: parent.width; wrapMode: Text.Wrap; text: "Nothing matches “" + settings.query + "”. Try one shorter word."; size: Theme.tFootnote; color: Theme.textTertiary }
             }
         }
         }

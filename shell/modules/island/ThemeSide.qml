@@ -225,7 +225,7 @@ Flickable {
                 width: parent.width
                 Skeleton { width: big.width; height: big.height; radius: big.radius; phase: picker.sheen }
                 Skeleton { y: big.height + 14 + 3; width: 170; height: 16; phase: picker.sheen }
-                Skeleton { y: big.height + 14 + 22 + 6 + 4; width: parent.width; height: 14; radius: 7; phase: picker.sheen }
+                Skeleton { y: big.height + 14 + 22 + 6 + 4; width: parent.width; height: 14; radius: height / 2; phase: picker.sheen }
             }
             Column {
                 id: details
@@ -244,7 +244,7 @@ Flickable {
                     width: parent.width; height: 22 + palCaption.implicitHeight
                     visible: !!(preview.it && preview.it.palette && preview.it.palette.length)
                     ClippingRectangle {
-                        y: 4; width: parent.width; height: 14; radius: 7
+                        y: 4; width: parent.width; height: 14; radius: height / 2
                         color: "transparent"
                         Row {
                             anchors.fill: parent

@@ -24,6 +24,20 @@ is listed here.
 - **Reduce motion** and **Reduce transparency** reach the last places that ignored them.
 - How it was tested, and what doesn't work yet: [Accessibility](docs/design/ACCESSIBILITY.md).
 
+### Quicker and calmer
+- A panel opened with a key can be read about a third sooner. Its content grows with the
+  island. It used to come after it.
+- Confirming **Sleep**, **Restart** or **Shut Down** while an agent or an update is working
+  does it. The button did nothing before, and the question didn't say why it asked.
+- Sliders answer the press. They used to wait for the release.
+- A row or card you are swiping goes back if the drag is interrupted, and Escape lets go of it.
+- Every menu looks and moves the same. A check marks the choice in force.
+- The Settings search understands more everyday words ("wifi", "shut down", "clear
+  history") and opens things that live outside Settings.
+- "Answer" and "Allow" on a notification are never red, and only one button is filled.
+- The sound button in Controls opens the list of outputs. It used to switch to the next one.
+- The assistant's buttons grow with **Text size**.
+
 ## 0.5.0 — 2026-12-26
 
 ### One lock screen, one login, one screensaver

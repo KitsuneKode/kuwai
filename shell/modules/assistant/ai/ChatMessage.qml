@@ -89,7 +89,7 @@ Item {
                 model: root.isUser && root.msg.context ? (root.msg.context.files || []) : []
                 Rectangle {
                     required property var modelData
-                    height: 26
+                    height: Theme.sp(18) + 8
                     width: fRow.implicitWidth + 16
                     radius: Theme.r1
                     color: Theme.wash(1)
@@ -97,7 +97,7 @@ Item {
                         id: fRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Icon { name: /\.pdf$/i.test(parent.parent.modelData.name) ? "file-pdf" : "file-text"; size: 13; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                        Icon { name: /\.pdf$/i.test(parent.parent.modelData.name) ? "file-pdf" : "file-text"; size: Theme.sp(Theme.tSub); color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                         Label { text: parent.parent.modelData.name; size: Theme.tSub; color: Theme.textSecondary; anchors.verticalCenter: parent.verticalCenter }
                     }
                 }
@@ -108,7 +108,7 @@ Item {
             visible: root.isUser && !!root.msg.context && !!root.msg.context.app
             anchors.right: parent.right
             spacing: 6
-            Icon { name: "app-window"; size: 12; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+            Icon { name: "app-window"; size: Theme.sp(Theme.tFootnote); color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
             Label {
                 text: root.msg.context ? [root.msg.context.app, root.msg.context.title].filter(s => !!s).join(" · ") : ""
                 size: Theme.tSub
@@ -205,7 +205,7 @@ Item {
             id: waiting
             visible: !root.isUser && root.isStreaming && (root.parts.length === 0 || root.parts[root.parts.length - 1].kind === "steer")
             width: parent.width
-            height: 22
+            height: Theme.sp(18) + 4
             property int secs: 0
             TickListener {
                 every: "second"
@@ -367,7 +367,7 @@ Item {
                                         id: codeBox
                                         width: seg.width
                                         height: codeHead.height + codeFlick.height + 12
-                                        radius: 10
+                                        radius: Theme.r1
                                         color: Theme.well(0.30)
                                         border.width: 1
                                         border.color: Theme.edge(0)
@@ -377,7 +377,7 @@ Item {
                                         Item {
                                             id: codeHead
                                             width: parent.width
-                                            height: 30
+                                            height: Theme.sp(22) + 8
                                             Label {
                                                 x: 12
                                                 anchors.verticalCenter: parent.verticalCenter
@@ -391,7 +391,7 @@ Item {
                                                 anchors.rightMargin: 10
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 spacing: 5
-                                                Icon { name: codeBox.copied ? "check" : "copy"; size: 12; color: codeBox.copied ? Theme.green : Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                                                Icon { name: codeBox.copied ? "check" : "copy"; size: Theme.sp(Theme.tFootnote); color: codeBox.copied ? Theme.green : Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                                                 Label { text: codeBox.copied ? "Copied" : "Copy"; size: Theme.tFootnote; color: codeBox.copied ? Theme.green : Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                                             }
                                             MouseArea {
@@ -464,7 +464,7 @@ Item {
                     required property string modelData
                     readonly property string uri: FileChip.chipUri(modelData, OllamaService.sandboxDir(), Apps.home)
                     function openFile() { if (uri) Apps.open(uri); }
-                    height: 28
+                    height: Theme.sp(20) + 8
                     width: fileRow.implicitWidth + 18
                     radius: Theme.r1
                     color: Theme.ink(fileArea.containsMouse ? 0.09 : 0.05)
@@ -473,7 +473,7 @@ Item {
                         id: fileRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Icon { name: "file-code"; size: 13; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                        Icon { name: "file-code"; size: Theme.sp(Theme.tSub); color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                         Label { text: fileChip.modelData; size: Theme.tSub; color: Theme.textSecondary; anchors.verticalCenter: parent.verticalCenter
                                 elide: Text.ElideMiddle; width: Math.min(implicitWidth, Math.max(80, col.width - 64)) }
                     }
@@ -492,7 +492,7 @@ Item {
                 }
             }
             Rectangle {
-                height: 28
+                height: Theme.sp(20) + 8
                 width: folderRow.implicitWidth + 18
                 radius: Theme.r1
                 color: Theme.ink(folderArea.containsMouse ? 0.09 : 0)
@@ -501,7 +501,7 @@ Item {
                     id: folderRow
                     anchors.centerIn: parent
                     spacing: 6
-                    Icon { name: "folder-open"; size: 13; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                    Icon { name: "folder-open"; size: Theme.sp(Theme.tSub); color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                     Label { text: "Sandbox folder"; size: Theme.tSub; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                 }
                 MouseArea { id: folderArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Apps.open(FileChip.fileUri(OllamaService.sandboxDir())) }
@@ -523,7 +523,7 @@ Item {
                 Rectangle {
                     id: src
                     required property var modelData
-                    height: 26
+                    height: Theme.sp(18) + 8
                     width: srcRow.implicitWidth + 16
                     radius: Theme.r1
                     color: Theme.ink(srcArea.containsMouse ? 0.09 : 0.05)
@@ -534,7 +534,7 @@ Item {
                         id: srcRow
                         anchors.centerIn: parent
                         spacing: 6
-                        Icon { name: src.modelData.read ? "file-text" : "globe-simple"; size: 12; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                        Icon { name: src.modelData.read ? "file-text" : "globe-simple"; size: Theme.sp(Theme.tFootnote); color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
                         Label {
                             text: src.modelData.domain
                             size: Theme.tSub

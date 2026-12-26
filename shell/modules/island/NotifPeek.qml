@@ -141,7 +141,7 @@ Item {
                 anchors.centerIn: parent
                 color: peek.loud ? peek.tone : Theme.textPrimary
                 name: !peek.item ? "" : peek.item.severity === "critical" ? "warning" : peek.item.severity === "warning" ? "warning-octagon" : "bell"
-                size: 20
+                size: Theme.glyphL
             }
         }
     }
@@ -261,7 +261,7 @@ Item {
         id: dismissBtn
         visible: !peek.expanded
         anchors { right: go.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-        width: 22; height: 22; radius: 11
+        width: 22; height: 22; radius: height / 2
         color: dismissArea.containsMouse ? Theme.pillHover : Theme.wash(1)
         Icon { anchors.centerIn: parent; color: Theme.textSecondary; nerd: "x"; size: Theme.sp(12) }
         MouseArea {
@@ -281,7 +281,7 @@ Item {
         id: go
         visible: !peek.expanded
         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-        height: 28; radius: 14
+        height: 28; radius: height / 2
         width: goLabel.implicitWidth + 22
         readonly property color c: peek.otp !== "" ? Theme.accent : peek.loud ? peek.tone : Theme.textPrimary
         color: goArea.containsMouse ? Theme.tint(c, peek.otp !== "" ? 0.36 : 0.3) : Theme.tint(c, peek.otp !== "" ? 0.24 : 0.16)
@@ -309,7 +309,7 @@ Item {
             delegate: Rectangle {
                 required property var modelData
                 required property int index
-                height: 28; radius: 14
+                height: 28; radius: height / 2
                 width: actLbl.implicitWidth + 22
                 activeFocusOnTab: visible && Island.cardKeys
                 FocusRing {}
@@ -329,7 +329,7 @@ Item {
         Rectangle {
             id: openBtn
             visible: !peek.acts.length
-            height: 28; radius: 14
+            height: 28; radius: height / 2
             width: openLbl.implicitWidth + 22
             activeFocusOnTab: visible && Island.cardKeys
             FocusRing {}
@@ -349,7 +349,7 @@ Item {
             visible: peek.otp !== ""
             activeFocusOnTab: visible && Island.cardKeys
             FocusRing {}
-            height: 28; radius: 14
+            height: 28; radius: height / 2
             width: copyLbl.implicitWidth + 22
             color: copyArea.containsMouse ? Theme.tint(Theme.accent, 0.4) : Theme.tint(Theme.accent, 0.25)
             Label { id: copyLbl; anchors.centerIn: parent; text: "Copy code"; size: Theme.tSub; weight: Theme.wMedium }
@@ -367,7 +367,7 @@ Item {
             visible: peek.canReply
             activeFocusOnTab: visible && Island.cardKeys
             FocusRing {}
-            height: 28; radius: 14
+            height: 28; radius: height / 2
             width: replyLbl.implicitWidth + 22
             color: replyArea.containsMouse ? Theme.pillHover : Theme.pill
             Label { id: replyLbl; anchors.centerIn: parent; text: "Reply"; size: Theme.tSub; weight: Theme.wMedium }

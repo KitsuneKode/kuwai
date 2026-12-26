@@ -35,7 +35,7 @@ Rectangle {
             Icon {
                 name: root.kind === "command" ? "terminal-window" : root.kind === "launch" ? "app-window"
                     : root.kind === "write" || root.kind === "read" ? "file-text" : root.kind === "network" || root.kind === "page" ? "globe" : root.kind === "memory" ? "brain" : "link"
-                size: 15
+                size: Theme.sp(Theme.tCallout)
                 color: Theme.accent
                 anchors.verticalCenter: parent.verticalCenter
             }

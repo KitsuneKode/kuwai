@@ -15,6 +15,7 @@
     "shell/services/calls.mjs",
     "shell/services/gpuTrip.mjs",
     "shell/services/mailReply.mjs",
+    "shell/services/settingsPlaces.mjs",
     "shell/services/skills.mjs",
     "shell/services/fox.mjs",
     "shell/services/foxShape.mjs",

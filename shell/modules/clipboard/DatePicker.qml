@@ -265,7 +265,7 @@ Item {
                             height: 34
                             Rectangle {
                                 anchors.centerIn: parent
-                                width: 30; height: 30; radius: 15
+                                width: 30; height: 30; radius: height / 2
                                 color: cell.inRange ? Theme.accentFill : ca.containsMouse ? Theme.pillHover : "transparent"
                                 border.width: cell.today ? 1 : 0
                                 border.color: Theme.accent

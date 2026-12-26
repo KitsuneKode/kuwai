@@ -42,7 +42,7 @@ describe('Settings panel craft', () => {
     expect(s).toContain('edge: Qt.alpha(Theme.accent, 0.38)');
     expect(s).toContain('width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1');
     expect(s).toContain('width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1');
-    expect(s).toContain('kind: active ? "primary" : "quiet"');
+    expect(s).toContain('kind: active ? "secondary" : "quiet"');
   });
 
   test('sidebar and content flickables end clear of the panel foot (gap below plus bottom margin) and keep holdOpen', () => {

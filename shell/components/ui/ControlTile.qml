@@ -53,14 +53,14 @@ Rectangle {
         id: disc
         x: 10
         anchors.verticalCenter: parent.verticalCenter
-        width: 34; height: 34; radius: Theme.r2
+        width: Theme.sp(20) + 14; height: width; radius: Theme.r2
         color: tile.on ? tile.tone : Theme.wash(2)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Icon {
             anchors.centerIn: parent
             name: tile.icon
             nerd: tile.glyph
-            size: Theme.glyphS
+            size: Theme.sp(Theme.glyphS)
             active: tile.on
             color: tile.on ? Theme.inkOnFill(tile.tone) : Theme.textPrimary
         }
@@ -83,7 +83,7 @@ Rectangle {
         Accessible.onPressAction: tile.opened()
         FocusRing { cornerRadius: Theme.r1 }
         name: "caret-right"
-        size: Theme.glyphS
+        size: Theme.sp(Theme.glyphS)
         color: Theme.textTertiary
         rotation: tile.expanded ? 90 : 0
         Behavior on rotation { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

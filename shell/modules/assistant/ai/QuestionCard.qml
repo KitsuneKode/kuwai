@@ -35,7 +35,7 @@ Rectangle {
             Icon {
                 id: qIcon
                 name: "question"
-                size: 15
+                size: Theme.sp(Theme.tCallout)
                 color: Theme.accent
                 y: 1
             }
@@ -111,7 +111,7 @@ Rectangle {
 
         Item {
             width: parent.width
-            height: 18
+            height: Theme.sp(18)
             Label {
                 text: root.options.length ? "Or type your own answer below" : "Type your answer below"
                 size: Theme.tSub

@@ -92,7 +92,7 @@ test("the expanded island breathes (76-80 %) yet keeps 4.5:1 on white; the resti
 });
 
 test("floating containers are G2 glass; nothing paints the old opaque menu fill", () => {
-  for (const p of ["shell/components/ui/MenuSurface.qml", "shell/components/ActionMenu.qml", "shell/components/Tips.qml", "shell/components/ConfirmationDialog.qml", "shell/modules/assistant/ai/ModelPickerMenu.qml"]) {
+  for (const p of ["shell/components/ui/MenuSurface.qml", "shell/components/Tips.qml", "shell/components/ConfirmationDialog.qml", "shell/modules/assistant/ai/ModelPickerMenu.qml"]) {
     const src = read(p);
     expect(src, p).toMatch(/GlassCard \{[^}]*level: "menu"[^}]*edgeColor: Theme\.menuEdge/);
     expect(src, p).not.toContain("Theme.menuSurface");
@@ -102,6 +102,15 @@ test("floating containers are G2 glass; nothing paints the old opaque menu fill"
     expect(read(p), p).toMatch(/GlassCard \{[\s\S]*?tint: Theme\.plated\(/);
     expect(read(p), p).not.toMatch(/color: Qt\.alpha\(Theme\.glassBlack, \w+\.plate\)/);
   }
+});
+
+test("every menu is the same card, light and row", () => {
+  for (const p of ["shell/components/ActionMenu.qml", "shell/components/TrayMenu.qml", "shell/components/ui/ContextMenu.qml"]) {
+    const src = read(p);
+    for (const part of ["MenuCard {", "MenuHighlight {", "MenuRow {", "ScrollFade {"]) expect(src, p).toContain(part);
+    expect(src, p).not.toMatch(/GlassCard \{|MenuSurface \{|FluidHighlight \{|NumberAnimation \{[^}]*menuInMs/);
+  }
+  expect(read("shell/components/ui/MenuCard.qml")).toContain("MenuSurface { anchors.fill: parent; within: card.within }");
 });
 
 test("the glass shader takes colours premultiplied (as Qt hands them over) and draws an optional crisp edge", () => {

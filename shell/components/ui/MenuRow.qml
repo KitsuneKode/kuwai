@@ -15,6 +15,7 @@ Item {
     property string shortcut: ""
     property var keys: []
     property bool submenu: false
+    property bool chosen: false
     property bool danger: false
     property bool can: true
     property bool lead: true
@@ -95,19 +96,12 @@ Item {
         }
         Icon {
             id: chev
-            visible: row.submenu
+            visible: row.submenu || row.chosen
             anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-            name: "caret-right"
+            name: row.submenu ? "caret-right" : "check"
             size: Theme.sp(Theme.glyphS)
-            color: Theme.textTertiary
+            color: row.submenu ? Theme.textTertiary : Theme.textPrimary
         }
-    }
-    Rectangle {
-        z: -1
-        anchors.fill: parent
-        visible: area.containsMouse && !row.selected
-        color: Theme.rowHover
-        radius: Theme.r2
     }
     MouseArea {
         id: area
@@ -124,8 +118,8 @@ Item {
     Accessible.role: sep ? Accessible.Separator : heading ? Accessible.StaticText : Accessible.MenuItem
     Accessible.name: text + (submenu ? ", submenu" : "")
     Accessible.description: shortcut || (keys || []).join("+")
-    Accessible.checkable: kind === "check" || kind === "radio"
-    Accessible.checked: checked
+    Accessible.checkable: kind === "check" || kind === "radio" || chosen
+    Accessible.checked: checked || chosen
     Accessible.selected: selected
     Accessible.ignored: sep
     Accessible.onPressAction: if (can && !sep && !heading) activated()

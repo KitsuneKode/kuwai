@@ -32,9 +32,9 @@ Column {
         title: "Idle"
         SettingsRow {
             key: "idleOwner"
-            label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Kuwai dims, locks and sleeps" : "Your own setup; the times here are off")
+            label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Dims, locks and sleeps at the times below" : "Your own setup does it. The times below are off.")
             Segmented {
-                options: [{ id: "shell", label: "Kuwai" }, { id: "hypridle", label: "External" }]
+                options: [{ id: "shell", label: "kuwai" }, { id: "hypridle", label: "My own setup" }]
                 current: Settings.idleOwner
                 onPicked: id => Settings.set("idleOwner", id)
             }
@@ -104,7 +104,7 @@ Column {
             label: "Pause automatic lock"
             detail: Settings.idleJobHold === "awake" ? "Locks as usual. On power, agents and other work keep running behind the lock"
                 : Settings.idleJobHold === "manual" ? "Only when requested"
-                : (Settings.idleJobHold === "work" ? "Tests and releases, plus agents and updates on AC" : "Kuwai tests and releases") + " · Up to 2 hours. Lock manually to end."
+                : (Settings.idleJobHold === "work" ? "Tests and releases, plus agents and updates on power" : "Tests and releases") + " · Up to 2 hours. Lock manually to end."
             Segmented {
                 options: [{ id: "manual", label: "Manual" }, { id: "tests", label: "Tests" }, { id: "work", label: "All work" }, { id: "awake", label: "Lock, stay awake" }]
                 current: Settings.idleJobHold

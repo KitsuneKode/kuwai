@@ -101,7 +101,7 @@ function meanings(w, vocabulary) {
 // What matches q, best first: every word that says something (or its synonym,
 // or what it was a typo for) is in the row or its page, one of them in the row.
 // A long sentence may leave one word unmatched.
-//   → [{ section, row: { key, label, detail, group } | null }]
+//   → [{ section, row: { key, label, detail, group, go } | null }]
 function search(sections, rows, q, limit) {
     const typed = split(q);
     if (!typed.length || typed.length === 1 && typed[0].length < 2) return [];
@@ -126,9 +126,10 @@ function search(sections, rows, q, limit) {
         score += 4 * named / Math.max(1, it.size);
         if (asked) score += 12 + 4 * asked;
         if (split(it.r.label).join(" ") === phrase) score += 12;
-        out.push({ section: it.page.section, row: { key: it.r.key || "", label: it.r.label, detail: it.r.detail, group: it.r.group }, score: score });
+        out.push({ section: it.page.section, row: { key: it.r.key || "", label: it.r.label, detail: it.r.detail, group: it.r.group, go: it.r.go }, score: score });
     }
     for (const p of ix.pages) {
+        if (p.section.elsewhere) continue;
         let score = 0, ok = true;
         for (const s of senses) {
             const n = Math.max(best(s, w => hit(p.name, w, 8, 5)), best(s, w => hit(p.keys, w, 4.5, 1)));

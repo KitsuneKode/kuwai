@@ -31,7 +31,7 @@ FocusScope {
     Accessible.role: Accessible.List
     Accessible.name: "Power"
     Spoken {
-        id: choice
+        id: said
         live: power.activeFocus
         text: {
             const a = power.actions[power.current];
@@ -243,7 +243,7 @@ FocusScope {
         width: parent.width - Theme.s4 * 2; height: 40
         ClippingRectangle {
             id: face
-            width: 40; height: 40; radius: 20
+            width: 40; height: 40; radius: height / 2
             color: Theme.pill
             Image { id: faceImg; anchors.fill: parent; source: "file://" + Quickshell.env("HOME") + "/.face"; sourceSize: Qt.size(80, 80); fillMode: Image.PreserveAspectCrop; asynchronous: true }
             Label { visible: faceImg.status !== Image.Ready; anchors.centerIn: parent; text: power.user.charAt(0); size: Theme.tTitle3; weight: Theme.wSemibold }

@@ -27,16 +27,18 @@ export function restIn(v) {
 }
 
 /**
- * How much of content w×h the shape holds right now: w (width share, for
- * its scale) and shown (0 below ~80 % either way, 1 when it all fits, for
- * an arriving opacity). Held in the hand on its way, it shows as it is.
+ * How content w×h sits in the shape right now: shown (its arriving opacity,
+ * 0 below 55 % of its size either way, 1 from 90 %) and scale (it rides the
+ * shape's edges from 86 %, so no side of it is cut on the way). Held in the
+ * hand on its way, it shows as it is.
  * @param {number} shapeW @param {number} shapeH @param {number} cw @param {number} ch @param {number} [held]
  */
 export function fitIn(shapeW, shapeH, cw, ch, held = 0) {
     const fw = Math.min(1, shapeW / Math.max(1, cw));
     const fh = Math.min(1, shapeH / Math.max(1, ch));
-    const t = clamp01((Math.min(fw, fh) - 0.8) / 0.2);
-    return { w: fw, shown: Math.max(held, t * t * (3 - 2 * t)) };
+    const share = Math.min(fw, fh);
+    const t = clamp01((share - 0.55) / 0.35);
+    return { scale: Math.max(0.86, share), shown: Math.max(held, t * t * (3 - 2 * t)) };
 }
 
 /**
@@ -52,11 +54,11 @@ export function exitScale(shapeW, shapeH, cw, ch) {
 
 /**
  * The panel whose content has once fit the shape whole: the shown panel
- * as soon as its fit reaches 0.99, otherwise whichever panel had it before.
- * @param {number} shown @param {string} panel @param {string} settled
+ * as soon as its scale reaches 0.99, otherwise whichever panel had it before.
+ * @param {number} scale @param {string} panel @param {string} settled
  */
-export function settledPanel(shown, panel, settled) {
-    return panel !== "" && shown >= 0.99 ? panel : settled;
+export function settledPanel(scale, panel, settled) {
+    return panel !== "" && scale >= 0.99 ? panel : settled;
 }
 
 /**
@@ -64,8 +66,8 @@ export function settledPanel(shown, panel, settled) {
  * fit whole keeps full opacity and scale while it grows (the shape clips
  * it); a panel that has not (opening, or another panel arriving) fades in
  * with fitIn.
- * @param {{ w: number, shown: number }} fit @param {string} panel @param {string} settled
+ * @param {{ scale: number, shown: number }} fit @param {string} panel @param {string} settled
  */
 export function panelFit(fit, panel, settled) {
-    return panel !== "" && panel === settled ? { w: 1, shown: 1 } : fit;
+    return panel !== "" && panel === settled ? { scale: 1, shown: 1 } : fit;
 }
