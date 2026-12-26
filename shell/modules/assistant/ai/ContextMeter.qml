@@ -40,14 +40,14 @@ Item {
                 strokeColor: Theme.wash(3)
                 strokeWidth: 2
                 fillColor: "transparent"
-                PathAngleArc { centerX: 8; centerY: 8; radiusX: 6; radiusY: 6; startAngle: -90; sweepAngle: 360 }
+                PathAngleArc { centerX: ring.width / 2; centerY: ring.height / 2; radiusX: Theme.sp(6); radiusY: Theme.sp(6); startAngle: -90; sweepAngle: 360 }
             }
             ShapePath {
                 strokeColor: root.tone
                 strokeWidth: 2
                 fillColor: "transparent"
                 capStyle: ShapePath.RoundCap
-                PathAngleArc { centerX: 8; centerY: 8; radiusX: 6; radiusY: 6; startAngle: -90; sweepAngle: 360 * Math.max(0.02, Math.min(1, ring.shown)) }
+                PathAngleArc { centerX: ring.width / 2; centerY: ring.height / 2; radiusX: Theme.sp(6); radiusY: Theme.sp(6); startAngle: -90; sweepAngle: 360 * Math.max(0.02, Math.min(1, ring.shown)) }
             }
         }
         Label {

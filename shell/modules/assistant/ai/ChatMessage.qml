@@ -348,7 +348,7 @@ Item {
                                     TextEdit {
                                         width: seg.width
                                         textFormat: seg.shown ? TextEdit.RichText : TextEdit.MarkdownText
-                                        text: seg.shown ? Theme.markup(seg.shown) : Turn.liveMarkdown(seg.text)
+                                        text: seg.shown ? Theme.markup(seg.shown) : Turn.liveMarkdown(seg.text, String(Theme.accentText))
                                         topPadding: /^#{1,3}\s/.test(seg.text) && seg.index > 0 ? 6 : 0
                                         readOnly: true
                                         selectByMouse: true

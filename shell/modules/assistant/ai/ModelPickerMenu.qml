@@ -125,11 +125,12 @@ Item {
         return true;
     }
 
+    property real floor: height
     property rect from: Qt.rect(0, 0, 120, 30)
     readonly property real toW: menuW
-    readonly property real toH: Math.min(height - Theme.s4, Theme.sp(460), head.height + list.contentHeight + foot.height + 14)
-    readonly property real toX: Math.max(8, Math.min(width - toW - 8, from.x))
-    readonly property real toY: Math.max(8, from.y - toH - 8)
+    readonly property real toH: Math.min(floor - 2 * Theme.s3, Theme.sp(460), head.height + list.contentHeight + foot.height + 14)
+    readonly property real toX: Math.max(Theme.s2, Math.min(width - toW - Theme.s2, from.x))
+    readonly property real toY: Math.max(Theme.s3, from.y - toH - Theme.s2)
     property bool arriving: false
     Spring {
         id: t
@@ -145,6 +146,7 @@ Item {
         onClicked: menu.open = false
     }
 
+    Elevation { target: frame; radius: frame.radius; strength: 0.7 * frame.opacity }
     Item {
         id: frame
         x: menu.lerp(menu.from.x, menu.toX, t.value)
@@ -156,7 +158,7 @@ Item {
         opacity: Math.min(1, t.value * 4)
         clip: true
 
-        GlassCard { anchors.fill: parent; level: "menu"; tint: Qt.alpha(spec.tint, 1); radius: frame.radius; edgeColor: Theme.menuEdge }
+        GlassCard { anchors.fill: parent; level: "solid"; radius: frame.radius; edgeColor: Theme.menuEdge }
 
         MouseArea { anchors.fill: parent }
 

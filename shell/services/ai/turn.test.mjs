@@ -284,6 +284,14 @@ describe("toolSummary", () => {
 });
 
 describe("liveMarkdown (what the streaming block may render)", () => {
+  test("a web link carries the ink it is given, and nothing else becomes HTML", () => {
+    const ink = "#7db4ff";
+    expect(liveMarkdown("The [manual](https://a.example/?x=1&y=2).", ink)).toBe('The <a href="https://a.example/?x=1&amp;y=2" style="color:#7db4ff">manual</a>.');
+    for (const plain of ["[a](file:///etc/passwd)", "[a](javascript:alert(1))", "[x &lt;img src=y&gt;](https://a.example)", "[`c`](https://a.example)", "`[a](https://a.example)`", "\\[a](https://a.example)"])
+      expect(liveMarkdown(plain, ink)).not.toContain("<a ");
+    expect(liveMarkdown('[<img src=x>](https://a.example/"onclick)', ink)).toBe('[\\<img src=x>](https://a.example/"onclick)');
+    expect(liveMarkdown("[a](https://a.example)", 'red" x="')).toBe("[a](https://a.example)");
+  });
   test("an image is a link, never fetched on arrival", () => {
     expect(liveMarkdown("see ![chart](https://evil.example/?q=secret)")).toBe("see [chart](https://evil.example/?q=secret)");
     for (const s of ["\\`![x](https://e.example/?q)\\`", "```![x](https://e.example/?q)`", "`a\n![x](https://e.example/?q)`", "`![x](https://e.example/?q)`"])

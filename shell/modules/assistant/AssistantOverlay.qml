@@ -104,10 +104,11 @@ Scope {
             // Dimensions: Spacious HUD matching desktop kuwai scale with proportional expansion
             readonly property real scrW: Theme.screenSize(modelData, "width", 1920)
             readonly property real scrH: Theme.screenSize(modelData, "height", 1080)
-            readonly property int compactW: Math.min(920, Math.round(scrW * 0.52))
-            readonly property int compactH: Math.min(640, Math.round(scrH * 0.60))
-            readonly property int studioW: Math.min(1240, Math.round(scrW * 0.75))
-            readonly property int studioH: Math.min(880, Math.round(scrH * 0.82))
+            function span(px, screen, part, most) { return Math.round(Math.min(Theme.sp(px), screen * Math.min(most, part * Theme.textScale))); }
+            readonly property int compactW: span(920, scrW, 0.52, 0.9)
+            readonly property int compactH: span(640, scrH, 0.60, 0.8)
+            readonly property int studioW: span(1240, scrW, 0.75, 0.94)
+            readonly property int studioH: span(880, scrH, 0.82, 0.88)
 
             readonly property int fullW: scrW - 48
             readonly property int fullH: scrH - 36
@@ -117,7 +118,7 @@ Scope {
             // and scrolls from there. Studio stays full height.
             readonly property real chatNeed: OllamaService.messages.length === 0 && !OllamaService.busyHere
                                              ? Math.max(260, greeting.implicitHeight + Theme.s4 * 2) : scroll.contentHeight + 12
-            readonly property real headH: Theme.sp(38)
+            readonly property real headH: Math.max(Theme.sp(38), headWords.implicitHeight)
             readonly property real fitH: chatNeed + headH + 1 + 12 + promptInput.implicitHeight + 12 + 32
             readonly property real targetH: root.fullMode ? fullH : root.studioMode ? studioH : Math.max(300, Math.min(compactH, fitH))
 
@@ -390,11 +391,15 @@ Scope {
                                 height: win.headH
 
                                 Row {
+                                    id: headLeft
                                     anchors.left: parent.left
+                                    anchors.right: headButtons.left
+                                    anchors.rightMargin: Theme.s3
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 8
 
                                     MessageAction {
+                                        id: chatsButton
                                         visible: root.studioMode
                                         width: Theme.sp(22) + 8; height: Theme.sp(22) + 8
                                         icon: "sidebar-simple"
@@ -404,29 +409,39 @@ Scope {
                                     }
 
                                     Column {
+                                        id: headWords
                                         anchors.verticalCenter: parent.verticalCenter
+                                        width: Math.max(0, headLeft.width - (chatsButton.visible ? chatsButton.width + headLeft.spacing : 0))
                                         spacing: 1
                                         Label {
+                                            id: chatTitle
                                             readonly property var sess: OllamaService.sessions.find(x => x.id === OllamaService.activeSessionId)
                                             text: sess && sess.title && sess.title !== "New Chat" && OllamaService.messages.length > 0 ? sess.title : "New chat"
                                             size: Theme.tCallout
                                             weight: Theme.wSemibold
                                             color: Theme.textPrimary
                                             elide: Text.ElideRight
-                                            width: Math.min(implicitWidth, Math.max(120, parent.parent.parent.width - 240))   // the header, not the Row (that would loop)
+                                            width: Math.min(implicitWidth, parent.width)
+                                            HoverHandler { id: titleHover }
+                                            Tip { text: chatTitle.text; shown: chatTitle.truncated && titleHover.hovered; below: true }
                                         }
                                         Row {
                                             spacing: 6
-                                            Rectangle { visible: !OllamaService.canAnswer; width: 6; height: 6; radius: 3; color: Theme.red; anchors.verticalCenter: parent.verticalCenter }
+                                            Rectangle { id: downMark; visible: !OllamaService.canAnswer; width: 6; height: 6; radius: 3; color: Theme.red; anchors.verticalCenter: parent.verticalCenter }
                                             Label {
                                                 text: OllamaService.canAnswer || OllamaService.agent ? AssistantAgents.whoLine(OllamaService.agent, OllamaService.model) : "Ollama isn't running"
                                                 size: Theme.tSub; color: Theme.textTertiary
+                                                width: Math.min(implicitWidth, headWords.width - (downMark.visible ? downMark.width + 6 : 0))
+                                                wrapMode: Text.Wrap
+                                                maximumLineCount: 2
+                                                elide: Text.ElideRight
                                             }
                                         }
                                     }
                                 }
 
                                 Row {
+                                    id: headButtons
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 2
@@ -705,6 +720,7 @@ Scope {
                 // ── Model picker: grows out of the model pill (⌃K) ────────
                 ModelPickerMenu {
                     id: modelPicker
+                    floor: frame.y + frame.height
                     anchorItem: promptInput.modelPill
                     onClosed: promptInput.focusInput()
                     onMoveAsked: row => moveChat.ask(row)
