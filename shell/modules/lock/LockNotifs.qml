@@ -482,7 +482,7 @@ Column {
 
     component Chip: Pressable {
         id: chip
-        property alias text: chipText.text
+        property string text
         cornerRadius: height / 2
         width: chipText.width + Theme.s5; height: chipText.height + Theme.s3
         onKeyPressed: e => {
@@ -494,6 +494,7 @@ Column {
         Label {
             id: chipText
             anchors.centerIn: parent
+            text: chip.text
             tabular: true
             size: Theme.tBody; weight: Theme.wMedium
             color: Theme.textPrimary

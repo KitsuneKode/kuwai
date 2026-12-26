@@ -13,10 +13,7 @@ Item {
     property bool dark: false
     property real level: 0
     property bool locked: false
-    property alias look: stand.look
-    property alias ink: stand.ink
-    readonly property alias now: stand.now
-    readonly property alias digits: stand.digits
+    property color ink: "white"
     readonly property bool aside: stand.aside
     readonly property int lineSize: Theme.tLockLine
 
@@ -61,6 +58,7 @@ Item {
         areaW: face.areaW
         areaH: face.areaH
         running: face.showing
+        ink: face.ink
     }
     Column {
         id: lines
@@ -90,7 +88,7 @@ Item {
             visible: !!nextEvent.event && !face.dark
             anchors.horizontalCenter: face.aside ? undefined : parent.horizontalCenter
             opacity: face.dim
-            now: face.now.getTime()
+            now: stand.now.getTime()
             locked: face.locked
             size: face.lineSize; color: face.soft; maxWidth: face.lineWidth
         }
