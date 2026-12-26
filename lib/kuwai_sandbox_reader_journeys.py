@@ -12,6 +12,7 @@ import re
 import time
 
 import kuwai_sandbox_reader as reader
+from kuwai_sandbox_session import slowness
 
 QUIET_S = 0.5
 PATIENCE_S = 14.0
@@ -32,6 +33,7 @@ class Ear:
         self.sb = sb
         self.folder = folder
         self.fail = fail
+        self.slow = slowness(os.getloadavg()[0], os.cpu_count() or 1)
 
     def said(self, since, kinds=("say",)):
         return [next(line[k] for k in kinds if k in line) for line in reader.heard(self.folder, since) if any(k in line for k in kinds)]
@@ -54,7 +56,7 @@ class Ear:
             else:
                 self.sb.input("key", act)
         missing = list(hears)
-        end = time.monotonic() + patience
+        end = time.monotonic() + patience * self.slow
         while missing and time.monotonic() < end:
             said = " ¶ ".join(self.said(since))
             missing = [m for m in hears if not re.search(m, said, re.I)]
@@ -118,10 +120,12 @@ def everyday(sb, scn):
         return {"stops": stops}
 
     def leaves(check, most=4):
+        since = time.time()
         for n in range(1, most + 1):
             sb.input("key", "Escape")
             try:
                 sb.wait("Escape to go back", lambda: not check(), timeout=1.5)
+                ear.settle(since)
                 return {"escapes": n}
             except scn.ScenarioFailed:
                 continue
@@ -130,15 +134,29 @@ def everyday(sb, scn):
     def shell(*argv, timeout=1):
         sb.call("launch", sb.sid, "--timeout", str(timeout), "--", *argv)
 
+    answers = []
+
     def notify(app, title, body, actions=()):
         import gi
         gi.require_version("Gio", "2.0")
         from gi.repository import Gio, GLib
         bus = Gio.DBusConnection.new_for_address_sync(f"unix:path={folder / 'bus'}",
             Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
-        bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify",
-                      GLib.Variant("(susssasa{sv}i)", (app, 0, "", title, body, list(actions), {}, 9000)), None, Gio.DBusCallFlags.NONE, 5000, None)
-        bus.close_sync(None)
+        where = "org.freedesktop.Notifications"
+        if actions:
+            bus.signal_subscribe(None, where, "ActionInvoked", None, None, Gio.DBusSignalFlags.NONE, lambda *got: answers.append(got[5].unpack()[1]))
+            kept.append(bus)
+        bus.call_sync(where, "/org/freedesktop/Notifications", where, "Notify",
+                      GLib.Variant("(susssasa{sv}i)", (app, 0, "", title, body, list(actions), {}, 0 if actions else 9000)), None, Gio.DBusCallFlags.NONE, 5000, None)
+        if not actions:
+            bus.close_sync(None)
+    kept = []
+
+    def answered_with(name):
+        from gi.repository import GLib
+        while GLib.MainContext.default().iteration(False):
+            pass
+        return name in answers
 
     def launcher():
         sb.step("launcher-opens", lambda: do("SUPER+A", hears=[r"Search apps, windows, actions", r"\d+ of \d+"]))
@@ -180,9 +198,27 @@ def everyday(sb, scn):
         sb.step("notifications-walk", lambda: walk("notifications", ["Tab", "Tab"]))
         sb.step("notifications-escape", lambda: leaves(panel("notifications")))
 
+        def read():
+            do("SUPER+N", hears=[r"Search notifications", r"\d notifications?"])
+            do("Down", hears=[r"Lunch on Friday.*Right for .*Yes"])
+            return do("SHIFT+Return", hears=[r"(^|¶ )Does one o'clock work"])
+        sb.step("notification-read", read)
+        sb.step("notification-read-escape", lambda: do("Escape", hears=[r"Search notifications"]))
+
+        def answered():
+            do("Down", hears=[r"Lunch on Friday.*1 of \d"])
+            do("Right", hears=[r"Open"])
+            do("Right", hears=[r"Read"])
+            do("Right", hears=[r"Yes"])
+            sb.input("key", "Return")
+            sb.wait("Mail to be told", lambda: answered_with("yes"), timeout=8)
+            return {"answered": answers[-1]}
+        sb.step("notification-answered", answered)
+
         def cleared():
-            sb.input("key", "SUPER+N")
-            sb.wait("the notifications", panel("notifications"), timeout=6)
+            sb.ipc("island", "close")
+            notify("Mail", "One more thing", "Bring the plans")
+            do("SUPER+N", hears=[r"Search notifications", r"\d notifications?"])
             do("Down", hears=[r"1 of \d"])
             return do("Delete", hears=[r"No notifications|all caught up|\d of \d"])
         sb.step("notification-cleared", cleared)
@@ -198,6 +234,9 @@ def everyday(sb, scn):
             sb.step(f"settings-back-to-search-{slug}", lambda: do("CTRL+F", hears=[r"Search settings"]))
         sb.step("settings-escape", lambda: leaves(panel("settings"), 4))
 
+    def shelf():
+        return bool(json.loads(sb.ipc("clipshelf", "keys")).get("active"))
+
     def clipboard():
         def stage():
             shell(kuwai, "collect", "clipboard", "on")
@@ -207,7 +246,18 @@ def everyday(sb, scn):
         sb.step("clipboard-older", lambda: do("Right", hears=[r"second thing copied.*2 of 3"]))
         sb.step("clipboard-search", lambda: do("type:first", hears=[r"first thing copied.*1 of 1"]))
         sb.step("clipboard-nothing", lambda: do("type:zzz", hears=[r"No results"]))
-        sb.step("clipboard-escape", lambda: leaves(lambda: bool(json.loads(sb.ipc("clipshelf", "keys")).get("active")), 3))
+        def pasted():
+            shell("kitty", "--title", "paste-here", "sh", "-c", "read -r line; printf %s \"$line\" > \"$XDG_RUNTIME_DIR/pasted\"; sleep 30", timeout=12)
+            do("SUPER+V", hears=[r"1 of 3"])
+            do("Right", hears=[r"second thing copied.*2 of 3"])
+            sb.input("key", "Return")
+            sb.wait("the clipboard to go", lambda: not shelf(), timeout=5)
+            time.sleep(1.0)
+            sb.input("key", "Return")
+            sb.wait("the pasted words", lambda: (folder / "pasted").is_file() and (folder / "pasted").read_text() == "second thing copied", timeout=8)
+            return {"pasted": "second thing copied"}
+        sb.step("clipboard-escape", lambda: leaves(shelf, 3))
+        sb.step("clipboard-paste-an-older-one", pasted)
 
     def assistant():
         def turned_on():
@@ -237,6 +287,30 @@ def everyday(sb, scn):
             return do("SUPER+CTRL+ALT+P", hears=[r"Screenshot"])
         sb.step("screenshot-of-the-window", taken)
 
+    def aids():
+        def magnified():
+            got = do("Right", hears=[r"1\.5"])
+            sb.wait("the magnifier", lambda: (sb.call("hypr", sb.sid, "getoption", "cursor:zoom_factor").get("data") or {}).get("float") == 1.5, timeout=5)
+            return got
+        sb.step("aids-open-settings", lambda: do("SUPER+CTRL+I", hears=[r"Search settings"]))
+        sb.step("aids-find-the-magnifier", lambda: do("type:magnifier", hears=[r"Magnifier.*1 of \d"]))
+        sb.step("aids-go-to-it", lambda: do("Return", hears=[r"Magnifier", r"Off"]))
+        sb.step("aids-magnify", magnified)
+        sb.step("aids-back-to-normal", lambda: do("Left", hears=[r"Off"]))
+        sb.step("aids-screen-reader", lambda: do("SHIFT+Tab", hears=[r"Screen reader check box checked"]))
+        sb.step("aids-escape", lambda: leaves(panel("settings"), 4))
+
+    def setup():
+        def opened():
+            sb.input("key", "SUPER+A")
+            sb.wait("the launcher", panel("launcher"), timeout=6)
+            do("type:welcome", hears=[r"Welcome.*1 of"])
+            return do("Return", hears=[r"Welcome"])
+        sb.step("setup-opens", opened)
+        sb.step("setup-walk", lambda: walk("setup", ["Tab", "Tab", "Tab"]))
+        sb.step("setup-turn-one-on", lambda: do("space", hears=[r"checked"]))
+        sb.step("setup-escape", lambda: leaves(lambda: sb.ipc("island", "state").split(" ")[0] in ("welcome", "launcher")))
+
     def welcome():
         sb.step("welcome-opens", lambda: do(lambda: sb.ipc("island", "open", "welcome"), hears=[r"Welcome"]))
         sb.step("welcome-walk", lambda: walk("welcome", ["Tab", "Tab", "Tab"]))
@@ -257,7 +331,7 @@ def everyday(sb, scn):
             return got
         sb.step("lock-opens", opens)
 
-    return {f.__name__: f for f in (launcher, controls, notifications, settings, clipboard, assistant, power, approval, screenshot, welcome, lock)}
+    return {f.__name__: f for f in (launcher, controls, notifications, settings, clipboard, assistant, power, approval, screenshot, setup, welcome, aids, lock)}
 
 
 def scenario_reader(sb):
