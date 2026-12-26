@@ -206,6 +206,25 @@ net_git() {
         GIT_SSH_COMMAND="ssh -o ConnectTimeout=5 -o ConnectionAttempts=6 -o ServerAliveInterval=15" git -C "$STABLE" "$@"
     fi
 }
+on_disk() { sync -f -- "$STABLE" 2>/dev/null || sync; }
+drop_empty_objects() {
+    local objects found
+    objects=$(git -C "$STABLE" rev-parse --path-format=absolute --git-common-dir)/objects
+    found=$(find "$objects" -type f -empty -regextype posix-extended -regex '.*/[0-9a-f]{2}/[0-9a-f]{38}' -print -delete 2>/dev/null)
+    [ -n "$found" ]
+}
+half_written() {
+    local from to _
+    [ -f "$1" ] && [ ! -L "$1" ] && read -r from to _ <"$1" || return 1
+    case $(git -C "$STABLE" rev-parse HEAD) in "$from"|"$to") ;; *) return 1 ;; esac
+}
+fetch_release() {
+    local spec="+refs/tags/$1:refs/kuwai/release/$1"
+    net_git fetch --quiet --no-tags origin "$spec" && return 0
+    drop_empty_objects || return 1
+    echo "kuwai: an earlier download was cut off; fetching $1 again" >&2
+    net_git fetch --quiet --no-tags --refetch origin "$spec"
+}
 dev_root() {
     local d
     d=$(cat "$STATE_DIR/dev-root" 2>/dev/null)
@@ -470,6 +489,7 @@ case ${1:-} in
         git -C "$STABLE" fetch --quiet "$dev" HEAD 2>/dev/null
         hold_config
         git -C "$STABLE" merge --ff-only --quiet "$head" || { echo "kuwai: stable can't fast-forward to $(git -C "$dev" log --oneline -1)" >&2; exit 1; }
+        on_disk
         git -C "$STABLE" branch -f stable-prev "$prev" 2>/dev/null || true
         echo "stable is now $(git -C "$STABLE" log --oneline -1)"
         if ! "$STABLE/bin/kuwai-migrations"; then
@@ -695,6 +715,11 @@ PY
         flock -n "$update_lock" || { echo "kuwai: another update is running" >&2; exit 1; }
         pending="$git_dir/kuwai-update-pending"
         dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null) || exit 1
+        if [ -n "$dirty" ] && half_written "$pending"; then
+            echo "kuwai: the last update was cut off while it wrote its files; setting those aside" >&2
+            git -C "$STABLE" -c user.name=kuwai -c user.email=kuwai@localhost stash push --quiet --include-untracked -m "kuwai: files of an update that was cut off"
+            dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null) || exit 1
+        fi
         [ -z "$dirty" ] || { echo "kuwai: stable has uncommitted changes; refusing update-self" >&2; exit 1; }
         git -C "$STABLE" remote get-url origin >/dev/null 2>&1 || { echo "kuwai: no origin remote configured in $STABLE" >&2; exit 1; }
         prev=$(git -C "$STABLE" rev-parse HEAD) || exit 1
@@ -729,7 +754,7 @@ PY
             ref=$(printf '%s\n' "$remote" | awk 'NF == 2 { sub("^refs/tags/", "", $2); if ($2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/) print $2 }' | sort -V | tail -n1)
             [ -n "$ref" ] || { echo "kuwai: origin has no release tag (v*); to follow a branch on purpose: kuwai update-self --ref origin/main" >&2; exit 1; }
             want=$(printf '%s\n' "$remote" | awk -v t="refs/tags/$ref" '$2 == t { print $1 }')
-            net_git fetch --quiet --no-tags origin "+refs/tags/$ref:refs/kuwai/release/$ref" || { echo "kuwai: git fetch of $ref failed. Your desktop is unchanged. Retry when the connection returns." >&2; exit 1; }
+            fetch_release "$ref" || { echo "kuwai: git fetch of $ref failed. Your desktop is unchanged. Retry when the connection returns." >&2; exit 1; }
             [ "$(git -C "$STABLE" rev-parse "refs/kuwai/release/$ref")" = "$want" ] || { echo "kuwai: $ref changed while it was fetched; staying on $prev" >&2; exit 1; }
             pins="$STATE_DIR/release-pins"
             pinned=""
@@ -775,13 +800,14 @@ PY
         old_prev=$(git -C "$STABLE" rev-parse --verify -q refs/heads/stable-prev)
         git -C "$STABLE" merge-base --is-ancestor "$prev" "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
         receipt=$(mktemp "$pending.XXXXXXXX") || exit 1
-        if ! printf '%s %s %s\n' "$prev" "$target" "${old_prev:--}" > "$receipt" || ! mv -fT -- "$receipt" "$pending"; then
+        if ! printf '%s %s %s\n' "$prev" "$target" "${old_prev:--}" > "$receipt" || ! on_disk || ! mv -fT -- "$receipt" "$pending"; then
             rm -f -- "$receipt"
             echo "kuwai: couldn't save the rollback point. The update hasn't started." >&2
             exit 1
         fi
         hold_config
         git -C "$STABLE" merge --ff-only --quiet "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
+        on_disk
         finish_update ;;
     look)          shift; exec "$KUWAI/bin/kuwai-look" "$@" ;;
     webapp)        shift; exec "$KUWAI/bin/kuwai-webapp" "$@" ;;

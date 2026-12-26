@@ -12,7 +12,7 @@ printf '%s\n' "${name#v}" >VERSION
 case $what in
     good) printf '\nlab: release %s\n' "$name" >>CHANGELOG.md ;;
     migration-fails)
-        printf '#!/usr/bin/env bash\n# what: a step that breaks (lab)\n# touches: nothing\necho "half done" >~/.config/kuwai/lab-half\nexit 1\n' >migrations/9001-lab.sh
+        printf '#!/usr/bin/env bash\n# what: a step that breaks (lab)\n# touches: $XDG_CONFIG_HOME/kuwai/lab-half\necho "half done" >~/.config/kuwai/lab-half\nexit 1\n' >migrations/9001-lab.sh
         chmod +x migrations/9001-lab.sh ;;
     shell-dies) python3 -I - <<'PY'
 import re
@@ -22,7 +22,7 @@ s = re.sub(r"^ShellRoot \{", "ShellRoot {\n    Timer { interval: 1; running: tru
 open(p, "w").write(s)
 PY
         ;;
-    repair) git checkout -q "$3" -- shell migrations && git ls-files -z migrations | xargs -0 -n1 | grep -q 9001 && git rm -qf migrations/9001-lab.sh; true ;;
+    repair) git checkout -q "$3" -- shell migrations && git rm -qf --ignore-unmatch migrations/9001-lab.sh ;;
 esac
 git add -A
 git commit -qm "Lab release $name ($what)"

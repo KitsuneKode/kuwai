@@ -549,6 +549,57 @@ def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_ke
     assert git(stable, "rev-parse", "HEAD") == a
 
 
+def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys):
+    env, dev, stable, a, _ = make_world(tmp_path)
+    git(dev, "worktree", "remove", "--force", str(stable))
+    git(tmp_path, "clone", "-q", str(dev), str(stable))
+    git(stable, "checkout", "-q", "-B", "stable", a)
+    git(stable, "remote", "set-url", "origin", str(with_origin(tmp_path, dev)))
+    trust(env, release_keys)
+    (dev / "hypr/extra.lua").write_text("return 2\n")
+    git(dev, "commit", "-qam", "C")
+    release_keys.release(dev, "v0.2.0")
+    git(dev, "push", "-q", "origin", "--tags")
+    git(stable, "-c", "fetch.unpackLimit=1000", "fetch", "-q", "--no-tags", "origin", "+refs/tags/v0.2.0:refs/kuwai/release/v0.2.0")
+    objects = stable / ".git/objects"
+    want = git(dev, "rev-parse", "v0.2.0^{commit}")
+    for name in (want, git(dev, "rev-parse", "v0.2.0^{tree}"), git(dev, "rev-parse", "v0.2.0:hypr/extra.lua")):
+        path = objects / name[:2] / name[2:]
+        path.chmod(0o644)
+        path.write_bytes(b"")
+    r = ctl(env, "update-self")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "cut off" in r.stderr
+    assert git(stable, "rev-parse", "HEAD") == want and (stable / "hypr/extra.lua").read_text() == "return 2\n"
+
+
+def test_files_half_written_by_a_cut_update_do_not_block_the_next(tmp_path):
+    env, dev, stable, a, b = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    git_dir = Path(git(stable, "rev-parse", "--absolute-git-dir"))
+    (stable / "hypr/init.lua").write_text("")
+    (stable / "hypr/extra.lua").write_text("")
+    r = ctl(env, "update-self", "--ref", "origin/main")
+    assert r.returncode and "uncommitted changes" in r.stderr, "without the note of an update they are yours"
+    (git_dir / "kuwai-update-pending").write_text(f"{a} {b} -\n")
+    r = ctl(env, "update-self", "--ref", "origin/main")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert git(stable, "rev-parse", "HEAD") == b and not git(stable, "status", "--porcelain")
+    assert (stable / "hypr/init.lua").read_text() == "return {}\n"
+    assert "cut off" in git(stable, "stash", "list")
+
+
+def test_an_update_is_on_the_disk_before_its_note_and_before_it_goes_on(tmp_path):
+    env, dev, stable, a, b = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    calls, pending = tmp_path / "syncs", Path(git(stable, "rev-parse", "--absolute-git-dir")) / "kuwai-update-pending"
+    shim = tmp_path / "stubs/sync"
+    shim.write_text(f'#!/bin/sh\n[ -e "{pending}" ] && p=noted || p=before\necho "$p $(git -C "{stable}" rev-parse HEAD)" >>"{calls}"\n')
+    shim.chmod(0o755)
+    assert ctl(env, "update-self", "--ref", "origin/main").returncode == 0
+    assert calls.read_text().splitlines() == [f"before {a}", f"noted {b}"]
+
+
 def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
     env, _dev, stable, a, b = make_world(tmp_path)
     (Path(env["XDG_STATE_HOME"]) / "kuwai").mkdir(parents=True, exist_ok=True)

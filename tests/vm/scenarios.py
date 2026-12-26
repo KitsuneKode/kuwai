@@ -361,7 +361,7 @@ def by_the_manual(lab, facts):
     lab_module.source(m)
     release(m, "v90.0.0", "good")
     started = time.time()
-    rc, said = m.stream("yes y | script -qefc 'cd ~ && kuwai/bin/kuwai-setup --deps' /dev/null", "install.log")
+    rc, said = m.stream("while sleep 0.5; do echo y; done | script -qefc 'cd ~ && kuwai/bin/kuwai-setup --deps' /dev/null", "install.log")
     facts["install"] = f"exit {rc} in {time.time() - started:.0f} s"
     facts["root's copy"] = m.ssh("readlink /usr/local/lib/kuwai/current", check=False).stdout.strip()
     facts["session entry"] = m.ssh("ls /usr/share/wayland-sessions /usr/local/share/wayland-sessions 2>/dev/null | grep -i kuwai", check=False).stdout.strip() or "none"
