@@ -25,7 +25,7 @@ Item {
     property color ink: "white"
     property real base: 0.22            // the scrim already over the whole wallpaper
     property real want: 3.5             // large text needs 3:1; over it, for the blur's unevenness
-    readonly property real most: 0.62   // never darker than this: past it the wallpaper is gone
+    readonly property real most: Theme.contrast ? 0.72 : 0.62   // never darker than this: past it the wallpaper is gone
     property int edge: Qt.TopEdge
     property rect area: Qt.rect(0, 0, 0, 0)
     readonly property real below: ground.edge === Qt.BottomEdge ? 1 - zone.y : zone.y + zone.height
