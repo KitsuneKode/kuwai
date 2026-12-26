@@ -7,6 +7,23 @@ is listed here.
 
 ## Unreleased
 
+### kuwai can be used without seeing it, and without a mouse
+- kuwai now speaks to the screen reader Orca. Search results, notifications, the assistant's
+  answers, errors and progress are read out, once each. We tried 13 everyday tasks with Orca
+  and the keyboard only, from starting an app to unlocking the screen.
+- `Super+F5` turns the screen reader on or off, also on the lock screen. So do **Settings →
+  Accessibility**, the launcher and `kuwai reader on`. When Orca is missing, kuwai says what
+  to install.
+- The magnifier has a place in **Settings → Accessibility** and in the launcher.
+- **Increase contrast** is much stronger: brighter text, clear edges round every control, a
+  thicker ring where the keyboard is, and no see-through glass.
+- The lock screen, the login screen and the password prompt say that they are checking and
+  what went wrong. What you type is never spoken.
+- Escape from a message you are reading goes back to your notifications. It used to close
+  everything.
+- **Reduce motion** and **Reduce transparency** reach the last places that ignored them.
+- How it was tested, and what doesn't work yet: [Accessibility](docs/design/ACCESSIBILITY.md).
+
 ### One lock screen, one login, one screensaver
 - The login screen and the screensaver use the clock you chose for the lock
   screen, the same size and in the same place, so nothing jumps between them.

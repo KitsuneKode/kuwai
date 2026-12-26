@@ -52,6 +52,9 @@ kuwai-sandbox-session scenario lock-over
 kuwai-sandbox-session scenario share-cover
 kuwai-sandbox-session scenario live-no-answer
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
+kuwai-sandbox-session scenario reader                     # Orca, real keys; needs KUWAI_READER_DIR
+kuwai-sandbox-session start --reader DIR --id k7q2        # a sandbox with Orca listening
+kuwai-sandbox-session said k7q2                           # what it said
 ```
 
 `stop --all` stops every sandbox of this user, other agents' too; stop yours by id.
