@@ -491,9 +491,9 @@ FocusScope {
                 unit: " GB"
                 parts: {
                     const pal = [Theme.blue, Theme.green, Theme.indigo, Theme.cyan, Theme.mint];
-                    return MemParts.parts(sys.memApps, SystemStats.memUsed, SystemStats.compressedUsed, SystemStats.compressedHeld)
+                    return MemParts.parts(sys.memApps, SystemStats.memUsed, SystemStats.compressedUsed, SystemStats.compressedHeld, SystemStats.memSpare)
                         .map((p, i) => ({ label: p.label, value: Sizes.inGB(p.bytes), detail: p.detail,
-                            color: p.kind === "compressed" ? Theme.brown : p.kind === "rest" ? Theme.gray : pal[i % pal.length] }));
+                            color: p.kind === "compressed" ? Theme.brown : p.kind === "free" ? Theme.fillDim : p.kind === "rest" ? Theme.gray : pal[i % pal.length] }));
                 }
             }
         }

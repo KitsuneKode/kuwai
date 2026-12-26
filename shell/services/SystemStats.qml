@@ -51,6 +51,7 @@ Singleton {
     property var igpuPrev: null
     property real compressedUsed: 0
     property real compressedHeld: 0
+    property real memSpare: 0
     function coreKind(i) { return pThreads.includes(i) ? "Performance core" : eThreads.includes(i) ? "Efficiency core" : ""; }
     function ranges(text) { const out = []; for (const part of text.split(",")) { const [a, b] = part.split("-").map(Number); for (let i = a; i <= (isNaN(b) ? a : b); i++) out.push(i); } return out; }
     readonly property int updates: Updates.total   // pending updates (-1: not checked yet); services/Updates owns them
@@ -116,7 +117,7 @@ Singleton {
         const mhz = [];
         let p = [], e = [], temp = 0, memory = NaN, graphics = NaN;
         const zram = [];
-        let pool = 0, packed = 0, cpuRead = false;
+        let pool = 0, packed = 0, files = 0, slab = 0, cpuRead = false;
         const io = { net: null, disk: null };
         for (const l of lines) {
             const f = l.trim().split(/\s+/);
@@ -138,6 +139,9 @@ Singleton {
             else if (f[0] === "SwapFree:") swapUsed = root._swapTotal - Number(f[1]) * 1024;
             else if (f[0] === "Zswap:") pool = Number(f[1]) || 0;
             else if (f[0] === "Zswapped:") packed = Number(f[1]) || 0;
+            else if (f[0] === "Active(file):" || f[0] === "Inactive(file):") files += Number(f[1]) || 0;
+            else if (f[0] === "KReclaimable:") slab = Number(f[1]) || 0;
+            else if (f[0] === "reserve") root._reserve = [Number(f[1]) || 0, Number(f[2]) || 0];
             else if (f[0] === "zram") zram.push({ stored: Number(f[1]) || 0, used: Number(f[2]) || 0 });
             else if (f[0] === "temps") {
                 temp = Math.round(Number(f[1] || 0) / 1000);
@@ -177,6 +181,7 @@ Singleton {
         const c = Stats.compressed(zram, pool, packed);
         compressedUsed = c.used;
         compressedHeld = c.held;
+        memSpare = Stats.heldBack(root._reserve[0], root._reserve[1], files, slab);
         prev = next;
         threadIds = ids;
         coreMHz = mhz;
@@ -191,11 +196,13 @@ Singleton {
         ready = true;
     }
     property real _swapTotal: 0
+    property var _reserve: [0, 0]
 
     Process {
         running: root.watchers > 0
         // Dies with the shell (a kill -9 while a panel showed left it looping).
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c", Stats.SENSORS_SH + Stats.IO_SH + `
+            reserve=$(${Stats.RESERVE_SH})
             gs=; for d in /sys/bus/pci/drivers/nvidia/0000:*; do [ -e "$d/power/runtime_status" ] && gs=$d; done
             pci=\${gs##*/}
             nvpower=/proc/driver/nvidia/gpus/$pci/power
@@ -203,8 +210,9 @@ Singleton {
             pause=0.5
             while :; do
                 echo @
+                echo "$reserve"
                 grep '^cpu' /proc/stat
-                grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree|Zswap|Zswapped):' /proc/meminfo
+                grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree|Zswap|Zswapped|Active\\(file\\)|Inactive\\(file\\)|KReclaimable):' /proc/meminfo
                 for z in /sys/block/zram*; do [ -r "$z/mm_stat" ] && { read -r o _ u _ < "$z/mm_stat"; echo "zram $o $u"; }; done
                 [ -n "$cpu_in$fan_dir" ] && echo "temps $(cat "$cpu_in" 2>/dev/null || echo 0) $(cat "$gpu_in" 2>/dev/null || echo 0) \${cpu_crit:-0} $([ -n "$fan_dir" ] && cat "$fan_dir"/fan*_input 2>/dev/null | tr '\\n' ' ')"
                 if [ -n "$gs" ]; then
