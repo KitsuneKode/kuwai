@@ -39,6 +39,17 @@ describe("the words", () => {
         expect(cleanupPutBack(t)).toBe(true);
         expect(cleanupNote(done({ label: l, state: "lost" }))).toBe("Moving 3 skills stopped before it finished");
     });
+    test("a partial move keeps undo tied to its own batch and explains a conflict without paths", () => {
+        const partial = done({ label: cleanupLabel(false, "two"), code: 1, result: { batchId: "first", moved: ["a"], failed: ["b"], failures: [{ path: "/home/me/b", reason: "Still in use" }] } });
+        expect(cleanupNote(partial)).toBe("1 moved · 1 skipped · Still in use");
+        expect(cleanupPutBack(partial)).toBe(true);
+        const panel = readFileSync(new URL("../../shell/modules/island/CleanupPanel.qml", import.meta.url), "utf8");
+        expect(panel).toContain("cp.job.result?.batchId");
+        expect(panel).toContain('cp.act(["restore", cp.undoBatch]');
+        expect(panel).not.toContain('cp.act(["restore"],');
+        const conflict = done({ label: cleanupLabel(true, "item"), code: 1, result: { notRestored: ["a"], failures: [{ path: "/home/me/a", reason: "Destination already exists" }] } });
+        expect(cleanupNote(conflict)).toBe("0 restored · 1 skipped · Destination already exists");
+    });
     test("put back is its own kind of run, even for a skill called restore", () => {
         const back = done({ label: cleanupLabel(true, "") });
         expect(cleanupBusy(back)).toBe("Putting back…");

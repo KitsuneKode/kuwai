@@ -7,6 +7,8 @@ FocusScope {
     id: h
     property string text: "Hold to allow"
     property string settledText: ""
+    property string targetKey: ""
+    onTargetKeyChanged: if (prompt && prompt.active) prompt.active = false
     property bool enabled: true
     property int size: Theme.tBody
     property color fillTone: Theme.redFill

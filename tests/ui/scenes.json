@@ -2086,6 +2086,8 @@
   {"id": "usage/agent-off", "name": "usage", "panel": "UsagePanel", "kind": "typical", "set": [["Limits", "loaded", true], ["Limits", "source", "t3"], ["Limits", "checkedAt", "@now-240000ms"], ["Limits", "providers", [{"driver": "claude", "label": "Claude", "color": "#d97757", "accounts": [{"key": "claude:Work", "driver": "claude", "name": "Work", "email": "ada@example.com", "plan": "Max 20x", "accent": null, "note": null, "credits": 0, "checkedAt": "@now-240000ms", "windows": [{"id": "session", "kind": "session", "label": "Session", "used": 38, "resetsAt": "@now+10800000ms", "durationMins": 300}, {"id": "weekly", "kind": "weekly", "label": "Weekly", "used": 61, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "codex", "label": "Codex", "color": "#10a37f", "accounts": [{"key": "codex:Personal", "driver": "codex", "name": "Personal", "email": "ada@example.com", "plan": "Pro", "accent": null, "note": null, "credits": 0, "checkedAt": "@now-240000ms", "windows": [{"id": "session", "kind": "session", "label": "Session", "used": 12, "resetsAt": "@now+14400000ms", "durationMins": 300}, {"id": "weekly", "kind": "weekly", "label": "Weekly", "used": 27, "resetsAt": "@now+432000000ms", "durationMins": 10080}]}]}]], ["Limits", "fails", 0], ["@setting", "agentsHidden", ["claude"]]]},
   {"id": "cleanup/agents-review", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "claude-versions", "label": "Older Claude Code versions", "detail": "Keep 2.1.355 and 2.1.354 for rollback", "paths": ["/home/test/.claude-versions"], "bytes": 324009984, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "grok-versions", "label": "Older Grok Build versions", "detail": "Keep 2.0.25 and 2.0.21 for rollback", "paths": ["/home/test/.grok-versions"], "bytes": 218103808, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "grok-caches", "label": "Grok Build caches and logs", "detail": "Made again when needed \u00b7 sessions and sign-in stay", "paths": ["/home/test/.grok-caches"], "bytes": 97517568, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "devin-caches", "label": "Devin caches and logs", "detail": "Made again when needed \u00b7 sessions and sign-in stay", "paths": ["/home/test/.devin-caches"], "bytes": 41943040, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "cursor-caches", "label": "Cursor caches and logs", "detail": "Made again when needed \u00b7 sessions and sign-in stay", "paths": ["/home/test/.cursor-caches"], "bytes": 16777216, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "codex-caches-linked", "label": "Codex caches in a linked folder", "detail": "Linked to another location \u00b7 check before clearing", "paths": ["/home/test/.codex-caches-linked"], "bytes": 2902458368, "safe": false}, {"id": "antigravity-caches", "label": "Antigravity caches and logs", "detail": "In use \u00b7 close the app before cleaning", "paths": ["/home/test/.antigravity-caches"], "bytes": 8388608, "safe": false}], "recovery": []}}, "kind": "typical"},
   {"id": "cleanup/safe-review", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
+  {"id": "cleanup/undo-partial", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "undoBatch": "example", "status": "1 moved · 1 skipped · Still in use", "report": {"skills": 2, "unused": [], "leftovers": [{"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use · close the app before cleaning", "safe": false, "bytes": 753016945}]}}},
+  {"id": "cleanup/recovery-conflict", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "recovery", "status": "1 restored · 1 skipped · Destination already exists or is linked", "report": {"skills": 2, "unused": [], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
   {"id": "cleanup/safe-recovery", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "recovery", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
   {"id": "cleanup/safe-confirm", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}, "size": [640, 520], "open": ["reviewMove", [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}]]},
   {"id": "cleanup/safe-skills", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "skills", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
@@ -17744,7 +17746,131 @@
    ]
   },
   {
+   "id": "sweep/stale-count",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "root": "/home/ada/Projects",
+      "alive": true,
+      "checkedAt": "@now-90s",
+      "stale": true,
+      "idle": {
+       "days": 30,
+       "projects": 3,
+       "bytes": 4900000000
+      },
+      "projects": [
+       {
+        "path": "/home/ada/Projects/app",
+        "idleDays": 40,
+        "bytes": 1600000000
+       },
+       {
+        "path": "/home/ada/Projects/demo/.worktrees/api",
+        "idleDays": 40,
+        "bytes": 1600000000
+       },
+       {
+        "path": "/home/ada/Projects/refs/study",
+        "idleDays": 40,
+        "bytes": 1600000000
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/changed-root",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "root": "/home/ada/Previous",
+      "alive": true,
+      "checkedAt": "@now-90s",
+      "stale": false,
+      "idle": {
+       "days": 30,
+       "projects": 3,
+       "bytes": 4900000000
+      },
+      "projects": [
+       {
+        "path": "/home/ada/Previous/app",
+        "idleDays": 40,
+        "bytes": 1600000000
+       },
+       {
+        "path": "/home/ada/Previous/demo/.worktrees/api",
+        "idleDays": 40,
+        "bytes": 1600000000
+       },
+       {
+        "path": "/home/ada/Previous/refs/study",
+        "idleDays": 40,
+        "bytes": 1600000000
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "sweep/protected",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
+   "name": "sweep",
+   "panel": "SweepPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Sweep",
+     "data",
+     {
+      "root": "/home/ada/Projects",
+      "alive": true,
+      "checkedAt": "@now-90s",
+      "stale": false,
+      "idle": {
+       "days": 30,
+       "projects": 3,
+       "bytes": 4900000000
+      },
+      "projects": [
+       {
+        "path": "/home/ada/Projects/app",
+        "idleDays": 40,
+        "bytes": 1600000000
+       },
+       {
+        "path": "/home/ada/Projects/demo/.worktrees/api",
+        "idleDays": 40,
+        "bytes": 1600000000
+       },
+       {
+        "path": "/home/ada/Projects/refs/study",
+        "idleDays": 40,
+        "bytes": 1600000000
+       }
+      ]
+     }
+    ]
+   ]
+  },
+  {
    "id": "sweep/typical",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
    "name": "sweep",
    "panel": "SweepPanel",
    "kind": "typical",
@@ -17992,6 +18118,7 @@
   },
   {
    "id": "sweep/worst",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
    "name": "sweep",
    "panel": "SweepPanel",
    "kind": "worst",
@@ -64169,6 +64296,7 @@
   },
   {
    "id": "sweep/receipt-trash",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
    "name": "sweep",
    "panel": "SweepPanel",
    "kind": "typical",
@@ -64451,6 +64579,7 @@
   },
   {
    "id": "sweep/cleaned",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
    "name": "sweep",
    "panel": "SweepPanel",
    "kind": "typical",
@@ -64567,6 +64696,8 @@
       "receiptVersion": 1,
       "id": "clean-rehearsal",
       "completedAt": "@now-60iso",
+      "project": "/home/ada/Projects/old-shop",
+      "protectedCount": 3,
       "mode": "aside",
       "what": "old-shop",
       "deletedCount": 3,
@@ -64580,6 +64711,7 @@
   },
   {
    "id": "sweep/clean-refused",
+   "steps": [{"set": [["Sweep", "installed", true]]}],
    "name": "sweep",
    "panel": "SweepPanel",
    "kind": "worst",
@@ -64696,6 +64828,8 @@
       "receiptVersion": 1,
       "id": "clean-rehearsal-refused",
       "completedAt": "@now-60iso",
+      "project": "/home/ada/Projects/hackathon-2025-with-a-much-longer-folder-name-than-usual",
+      "protectedCount": 0,
       "mode": "aside",
       "what": "hackathon-2025-with-a-much-longer-folder-name-than-usual",
       "deletedCount": 0,

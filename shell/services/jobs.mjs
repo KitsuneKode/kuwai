@@ -67,8 +67,10 @@ export function cleanupNote(job) {
     if (job.state === "lost") return p.putBack ? "Putting back stopped before it finished" : "Moving " + p.what + " stopped before it finished";
     const result = job.result || {};
     if (typeof result.kept === "boolean") return result.kept ? "Kept until you change it" : "Available for review";
-    if (result.notRestored?.length) return (result.restored?.length || 0) + " restored · " + result.notRestored.length + " need review";
-    if (result.failed?.length) return (result.moved?.length || 0) + " moved · " + result.failed.length + " skipped";
+    const reason = result.failures?.[0]?.reason;
+    const detail = typeof reason === "string" && reason ? " · " + reason : "";
+    if (result.notRestored?.length) return (result.restored?.length || 0) + " restored · " + result.notRestored.length + " skipped" + detail;
+    if (result.failed?.length) return (result.moved?.length || 0) + " moved · " + result.failed.length + " skipped" + detail;
     if (p.putBack) return job.code === 0 ? "Put back" : "Nothing to put back";
     if (job.code !== 0) return "Couldn't move all of " + p.what;
     const kept = job.result && Array.isArray(job.result.unlinked) ? job.result.unlinked.length : 0;

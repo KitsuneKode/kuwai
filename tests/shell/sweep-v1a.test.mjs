@@ -118,7 +118,7 @@ describe("sizes are decimal, through Sizes.bytes", () => {
 describe("receipts tell the truth about the Trash", () => {
     test("trash never claims to have freed anything", () => {
         const n = STATES["receipt-trash"]().notice;
-        expect(n?.title).toBe("Moved 3.8 GB to the Trash");
+        expect(n?.title).toBe("Moved 3.8 GB to project trash");
         expect(words(STATES["receipt-trash"]())).not.toMatch(/freed/i);
         expect(n?.detail).toContain("empty it");
     });
@@ -128,7 +128,7 @@ describe("receipts tell the truth about the Trash", () => {
     });
     test("a trash receipt without a size counts items instead", () => {
         const r = C.receipt({ id: "x", completedAt: iso(NOW), mode: "trash", deletedCount: 1 }, NOW, "");
-        expect(C.receiptNotice(r).title).toBe("Moved 1 item to the Trash");
+        expect(C.receiptNotice(r).title).toBe("Moved 1 item to project trash");
     });
     test("a receipt expires after a day, once dismissed, or from another version", () => {
         const r = { id: "r1", completedAt: iso(NOW - 25 * 3600000), mode: "delete", deletedCount: 1 };
@@ -162,7 +162,7 @@ describe("a clear in progress is believed only while it is alive", () => {
     });
     test("trash mode says moved, not freed", () => {
         const p = panelOf(widget(), { apply: C.activeApply({ ...a, mode: "trash" }, NOW) });
-        expect(p.hero?.label).toBe("About 2 GB moved to the Trash so far");
+        expect(p.hero?.label).toBe("About 2 GB in project trash · space still used");
     });
 });
 
@@ -228,9 +228,9 @@ describe("the binary and the commands", () => {
     test("review opens sweep ui in a terminal as plain arguments", () => {
         expect(C.reviewArgv("/k/bin/kuwai-term", "/usr/bin/sweep", "/p/a b")).toEqual(["/k/bin/kuwai-term", "--title", "sweep", "--dir", "/p/a b", "--wait", "--hold", "--", "/usr/bin/sweep", "ui", "/p/a b"]);
         const s = C.summarize(legacy());
-        expect(C.reviewDir(s, "p1", HOME)).toBe(HOME + "/Projects/kuwai/.worktrees/sweep-ui");
+        expect(C.reviewDir(s, C.projectId(s.projects[1]), HOME)).toBe(HOME + "/Projects/kuwai/.worktrees/sweep-ui");
         expect(C.reviewDir(s, "", HOME)).toBe(HOME + "/Projects");
-        expect(C.reviewDir(s, "p99", HOME)).toBe(HOME + "/Projects");
+        expect(C.reviewDir(s, "p99", HOME)).toBe("");
         expect(C.reviewDir(C.summarize({ alive: true, projects: [{ path: "/p/../etc" }] }), "p0", HOME)).toBe("");
     });
     test("the install line is the published one and the button checks only after the copy worked", () => {
@@ -344,17 +344,17 @@ describe("cleaning an idle project from the island", () => {
         const young = legacy({ projects: [{ name: "fresh", path: HOME + "/Projects/fresh", bytes: GB, idleDays: 3 }] });
         expect(panelOf(young).rows[0].holdId).toBe("");
         const out = C.summarize(legacy({ projects: [{ name: "etc", path: "/etc", bytes: GB, idleDays: 300 }] }), HOME + "/Projects");
-        expect(C.cleanTarget(out, "p0")).toBeNull();
+        expect(C.cleanTarget(out, C.projectId(out.projects[0]))).toBeNull();
         const dots = C.summarize(legacy({ projects: [{ name: "up", path: HOME + "/Projects/../x", bytes: GB, idleDays: 300 }] }), HOME + "/Projects");
-        expect(C.cleanTarget(dots, "p0")).toBeNull();
+        expect(C.cleanTarget(dots, C.projectId(dots.projects[0]))).toBeNull();
         expect(C.cleanTarget(s(), "p9")).toBeNull();
         expect(C.cleanTarget(s(), "root")).toBeNull();
     });
     test("the clean is argv through kuwai-job, the folder an argument", () => {
-        const t = C.cleanTarget(s(), "p0");
-        expect(t).toEqual({ dir: HOME + "/Projects/old-shop", name: "old-shop" });
+        const t = C.cleanTarget(s(), C.projectId(s().projects[0]));
+        expect(t).toEqual({ dir: HOME + "/Projects/old-shop", name: "old-shop", seenAt: NOW - 45 * 60000 });
         expect(C.cleanArgv("/b/kuwai-sweep", "/b/kuwai-job", HOME + "/Projects", t)).toEqual(
-            ["/b/kuwai-job", "start", "sweep-clean", "clean:old-shop", "--", "/b/kuwai-sweep", "--root", HOME + "/Projects", "--clean", HOME + "/Projects/old-shop"]);
+            ["/b/kuwai-job", "start", "sweep-clean", "clean:old-shop", "--", "/b/kuwai-sweep", "--root", HOME + "/Projects", "--clean", HOME + "/Projects/old-shop", "--seen-at", String(NOW - 45 * 60000)]);
         expect(C.cleanName("clean:old-shop")).toBe("old-shop");
         expect(C.cleanName("review")).toBe("");
     });
@@ -368,14 +368,14 @@ describe("cleaning an idle project from the island", () => {
         result: { ok: true, moved: 3, failed: 0, bytes: 9.4 * GB, interrupted: false, why: "" }, ...over });
     test("a finished clean becomes a receipt that tells the truth", () => {
         const r = C.receipt(C.cleanReceipt(job(), NOW), NOW, "");
-        expect(C.receiptNotice(r)).toMatchObject({ tone: "good", title: "Moved 9.4 GB out of old-shop" });
+        expect(C.receiptNotice(r)).toMatchObject({ tone: "good", title: "Moved 9.4 GB to project trash" });
         expect(C.receiptNotice(r).detail).not.toMatch(/freed|the Trash/i);
         const refused = C.receipt(C.cleanReceipt(job({ code: 1, result: { ok: false, moved: 0, failed: 0, bytes: 0, why: "refused" } }), NOW), NOW, "");
         expect(C.receiptNotice(refused)).toMatchObject({ tone: "warn", title: "Couldn't clean old-shop", actionId: "reviewProject", actionLabel: "Open in Sweep" });
         const lost = C.receipt(C.cleanReceipt(job({ state: "lost", code: -1, result: null }), NOW), NOW, "");
         expect(C.receiptNotice(lost).detail).toMatch(/stopped/);
         const part = C.receipt(C.cleanReceipt(job({ code: 1, result: { ok: false, moved: 2, failed: 1, bytes: 2 * GB, why: "failed" } }), NOW), NOW, "");
-        expect(C.receiptNotice(part).title).toBe("Moved 2 GB out of old-shop · 1 folder stayed");
+        expect(C.receiptNotice(part).title).toBe("Moved 2 GB to project trash · 1 folder stayed");
         const gone = C.receipt(C.cleanReceipt(job({ code: 1, result: { ok: false, why: "outside" } }), NOW), NOW, "");
         expect(C.receiptNotice(gone)).toMatchObject({ actionId: "refresh" });
         for (const n of [r, refused, lost, part, gone].map(C.receiptNotice)) expect([n.title, n.detail].join(" ")).not.toMatch(INSIDES);
@@ -413,4 +413,58 @@ test("unsafe snapshots are review only and a changed root cannot retarget cleanu
         expect(panelOf(legacy(), state).rows.some(r=>!!r.holdId)).toBe(false);
     expect(C.summarize(legacy(), "/different").projects).toEqual([]);
     expect(panelOf(legacy()).rows[1].holdId).toBe("");
+});
+
+describe("project identity and revalidation", () => {
+    test("a reordered list never redirects a hold or review to another project", () => {
+        const data = legacy();
+        const id = panelOf(data).rows[0].id;
+        const path = data.projects[0].path;
+        const after = C.summarize(legacy({ projects: [...data.projects].reverse() }));
+        expect(C.cleanTarget(after, id).dir).toBe(path);
+        expect(C.reviewDir(after, id, HOME)).toBe(path);
+        expect(C.cleanTarget(after, "p0")).toBeNull();
+        after.projects.pop();
+        expect(C.cleanTarget(after, id)).toBeNull();
+        expect(C.reviewDir(after, id, HOME)).toBe("");
+    });
+    test("the same rules guard the affordance and submission", () => {
+        const s = C.summarize(legacy());
+        expect(C.holdable(s, ctx())).toBe(true);
+        for (const c of [{staleAfterReview:true}, {cleaning:{}}, {scanning:true}, {reviewing:true}, {apply:{}},
+                         {nowMs:s.checkedAt-1}, {nowMs:s.checkedAt+C.STALE_MS}])
+            expect(C.holdable(s, ctx(c))).toBe(false);
+        expect(read("shell/services/Sweep.qml")).toContain("Contract.holdable(summary, context(Date.now()))");
+        expect(panelOf(legacy({stale:true})).state).toBe("stale");
+        expect(panelOf(legacy({stale:true})).notice.title).not.toMatch(/read/);
+        expect(panelOf(legacy({root:"/wrong"})).notice.title).toMatch(/changed/);
+        expect(panelOf(legacy()).rows[1].badge).toBe("Worktree");
+    });
+    test("paths remain literal and reserved names apply below the configured root", () => {
+        const root = HOME + "/worktrees/Projects";
+        for (const [suffix, safe] of [["old app",true], ["a/refs/source",false], [".sweep-trash-123/p",false],
+                                        ["../other",false], ["bad\nname",false], ["a//b",false], ["a".repeat(4096),false]]) {
+            const s = C.summarize(legacy({root,projects:[{path:root+"/"+suffix,idleDays:30}]}),root);
+            expect(!!C.cleanTarget(s,C.projectId(s.projects[0]))).toBe(safe);
+        }
+    });
+    test("a receipt can open the right project even if it left the idle list", () => {
+        const root = HOME + "/Projects", project = root + "/old app";
+        const b = C.cleanReceipt({state:"done", id:"b", label:"clean:old app", code:0,
+            result:{ok:true,project,moved:2,bytes:GB,protected:3}}, NOW);
+        const r = C.receipt(b,NOW,"");
+        const notice = panelOf(legacy(),{receipt:r}).notice;
+        expect(notice.actionId).toBe("reviewReceipt");
+        expect(notice.detail).toContain("3 protected items left alone");
+        expect(C.receiptDir(r,root)).toBe(project);
+        expect(C.receiptDir(r,root+"/else")).toBe("");
+        expect(C.reviewArgv("term","sweep",project,true).slice(-4)).toEqual(["ui",project,"--view","full"]);
+    });
+    test("a refused plan never reports a successful move", () => {
+        for (const why of ["stale","active","partial","unverified","nothing"]) {
+            const notice = C.receiptNotice({mode:"aside",why,done:0,bytes:0,failed:0,stopped:false});
+            expect(notice.title).toBe("Nothing moved");
+            expect(notice.actionId).toBe("refresh");
+        }
+    });
 });

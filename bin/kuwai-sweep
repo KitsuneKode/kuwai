@@ -32,7 +32,7 @@ project names and paths, kept on this machine).
                               the window stays open only if sweep exits with an error
   kuwai-sweep --open DIR --wait  the same, returning when the window closes (the shell runs
                               it as a `kuwai-job`, so what you delete there survives the shell)
-  kuwai-sweep --clean DIR      `sweep clean DIR --trash --yes --json`: moves DIR's build folders
+  kuwai-sweep --clean DIR --seen-at MS  verifies a fresh 30-day safe plan, then moves build folders
                               into its own .sweep-trash-<ts>/ (nothing is deleted), printing one
                               line {"ok","moved","failed","bytes","interrupted","why"}. DIR must be
                               a folder under the root; the shell runs it as a `kuwai-job`.
@@ -317,15 +317,17 @@ def answer(cache: Path, root: str, now: float, ttl: int = TTL_S) -> tuple[dict, 
     return {**data, "alive": True, "stale": stale, "refreshing": busy or go}, go
 
 
-REVIEW_SH = ('"$1" ui "$2"; s=$?; '
+REVIEW_SH = ('exe=$1; shift; "$exe" ui "$@"; s=$?; '
              'if [ "$s" -ne 0 ]; then printf "\\nsweep exited with %s. Press Enter to close." "$s"; read -r _; fi; '
              'exit "$s"')
 
 
-def open_cmd(term: str, exe: str, d: str, wait: bool = False) -> list[str]:
+def open_cmd(term: str, exe: str, d: str, wait: bool = False, full: bool = False) -> list[str]:
     """The command that opens sweep's review of `d` in `term` (bin/kuwai-term's
     choice of terminal). Pure."""
     run = ["sh", "-c", REVIEW_SH, "sh", exe, d]
+    if full:
+        run.extend(["--view", "full"])
     term = term or "kitty"
     if "kitty" in term:
         return ["kitty", "--single-instance", "--instance-group=local", *(["--wait-for-single-instance-window-close"] if wait else []),
@@ -350,7 +352,7 @@ def start_refresh(root: str) -> str:
     return launch_detached(unit, "kuwai: sweep scan (outlives the shell)", refresh_argv(root))
 
 
-def open_review(d: str, wait: bool = False) -> int:
+def open_review(d: str, wait: bool = False, full: bool = False) -> int:
     exe = find_sweep()
     if not exe:
         print("kuwai-sweep: sweep isn't installed", file=sys.stderr)
@@ -358,7 +360,7 @@ def open_review(d: str, wait: bool = False) -> int:
     if not os.path.isdir(d):
         print(f"kuwai-sweep: no folder {d}", file=sys.stderr)
         return 1
-    cmd = open_cmd(os.environ.get("KUWAI_TERMINAL", ""), exe, d, wait)
+    cmd = open_cmd(os.environ.get("KUWAI_TERMINAL", ""), exe, d, wait, full)
     try:
         if wait:
             subprocess.run(cmd, cwd=d, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
@@ -384,8 +386,12 @@ def inside(root: str, d: str) -> bool:
         return False
 
 
-def clean_argv(exe: str, d: str) -> list[str]:
-    return [exe, "clean", d, "--idle", "30d", "--select", "safe", "--trash", "--yes", "--json"]
+def plan_argv(exe, target):
+    return [exe, "plan", target, "--idle", f"{IDLE_DAYS}d", "--select", "safe", "--json"]
+
+
+def apply_argv(exe, path):
+    return [exe, "apply", "--plan", str(path), "--trash", "--yes", "--json"]
 
 
 def clean_summary(out: bytes | str | None, code: int) -> dict:
@@ -397,7 +403,7 @@ def clean_summary(out: bytes | str | None, code: int) -> dict:
         return {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "refused" if code else "unreadable"}
     def count(k: str) -> int:
         v = o.get(k)
-        return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else 0
+        return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < 2**63 else 0
     moved, failed = count("deletedCount"), count("failedCount")
     interrupted = o.get("interrupted") is True
     ok = code == 0 and failed == 0 and not interrupted
@@ -405,22 +411,32 @@ def clean_summary(out: bytes | str | None, code: int) -> dict:
             "why": "" if ok else "interrupted" if interrupted else "failed" if failed else "refused"}
 
 
+def reserved(relative):
+    return any(part in {"refs", ".git", ".worktrees", "worktrees"} or part.startswith(".sweep-trash")
+               for part in relative.parts)
 
 
-def protected_project(target):
+def protected_project(target, root):
     p = Path(target)
-    if any(part in {"refs", ".git", ".worktrees", "worktrees"} or part.startswith(".sweep-trash") for part in p.parts):
+    home = Path.home().resolve()
+    running = [Path(__file__).resolve().parents[1], Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share") / "kuwai"]
+    if os.environ.get("KUWAI_ROOT"):
+        running.append(Path(os.environ["KUWAI_ROOT"]))
+    if (p == home or p == Path(root) or not p.is_relative_to(root) or reserved(p.relative_to(root))
+            or any(tree.resolve().is_relative_to(p) or p.is_relative_to(tree.resolve()) for tree in running)):
         return True
-    if has_symlink_component(target, stop=str(Path.home())) or protected_path_reason(target):
+    if has_symlink_component(target, stop=str(home)) or protected_path_reason(target):
         return True
-    if busy_paths([target]) or (p / ".git").is_file() or (p / ".git").is_symlink():
+    git = p / ".git"
+    if busy_paths([target]) or git.is_file() or git.is_symlink() or removal_guard(target, skip_dirs=(".git",)):
         return True
-    if removal_guard(target, skip_dirs=(".git",)):
-        return True
-    if (p / ".git").is_dir():
+    if git.is_dir():
         try:
+            linked = git / "worktrees"
+            if linked.is_symlink() or (linked.exists() and any(linked.iterdir())):
+                return True
             status = subprocess.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "status",
-                                     "--porcelain", "--untracked-files=normal", "--ignore-submodules=all"],
+                                     "--porcelain", "--untracked-files=normal", "--ignore-submodules=none"],
                                     cwd=target, stdin=subprocess.DEVNULL, capture_output=True, timeout=8)
             return bool(status.returncode or status.stdout)
         except (OSError, subprocess.TimeoutExpired):
@@ -428,39 +444,132 @@ def protected_project(target):
     return False
 
 
-def clean(d: str, root: str) -> int:
+def same_directory(path, identity):
+    if not isinstance(identity, dict) or identity.get("platform") != "unix":
+        return False
+    try:
+        st = path.lstat()
+        return (path.is_dir() and path.resolve(strict=True) == path
+                and str(st.st_dev) == identity.get("device") and str(st.st_ino) == identity.get("inode"))
+    except (OSError, RuntimeError):
+        return False
+
+
+def validate_plan(plan, target, now):
+    if not isinstance(plan, dict) or plan.get("protocolVersion") != "1" or plan.get("targetDir") != target:
+        return "unverified"
+    base = Path(target)
+    policy, summary = plan.get("selectionPolicy"), plan.get("summary")
+    if (not same_directory(base, plan.get("targetIdentity")) or not isinstance(summary, dict)
+            or not isinstance(policy, dict) or policy.get("mode") != "safe" or policy.get("includeDangerous") is not False):
+        return "unverified"
+    if any(obj.get(k) for obj in (plan, summary) for k in
+           ("error", "errors", "partial", "incomplete", "truncated", "skippedDirs", "skippedDirectories",
+            "skippedCount", "interrupted", "stale")):
+        return "partial"
+    ids, items = plan.get("selectedCandidateIds"), plan.get("candidates")
+    if (not isinstance(ids, list) or not isinstance(items, list) or summary.get("selectedCount") != len(ids)
+            or summary.get("candidateCount") != len(items) or not all(isinstance(k, str) and k for k in ids)
+            or len(set(ids)) != len(ids)):
+        return "unverified"
+    if not isinstance(summary.get("riskCounts", {}), dict):
+        return "unverified"
+    selected, seen, paths = set(ids), set(), set()
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] in seen:
+            return "unverified"
+        seen.add(item["id"])
+        if item["id"] not in selected:
+            continue
+        if not isinstance(item.get("path"), str) or not item["path"] or "\x00" in item["path"]:
+            return "unverified"
+        path = Path(item["path"])
+        if (item.get("riskTier") != "safe" or item.get("isSymlink") is not False
+                or item.get("entryType") != "directory" or item.get("projectRoot") != target
+                or path == base or not path.is_relative_to(base) or reserved(path.relative_to(base))
+                or path in paths or not same_directory(path, item.get("identity"))
+                or protected_path_reason(path) or removal_guard(path)):
+            return "unverified"
+        paths.add(path)
+        active = item.get("projectActiveMs")
+        if type(active) not in (int, float) or not (0 < active <= now - IDLE_DAYS * DAY_MS):
+            return "active"
+    if selected - seen:
+        return "unverified"
+    return "" if selected else "nothing"
+
+
+def fresh(seen, now):
+    return type(seen) is int and seen > 0 and 0 <= now - seen < 3600000
+
+
+def clean(d: str, root: str, seen_at=None) -> int:
     exe = find_sweep()
     target = os.path.realpath(os.path.expanduser(d))
+    root = os.path.realpath(root)
+    res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "unverified"}
     if not exe:
-        res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "missing"}
+        res["why"] = "missing"
     elif (not os.path.isdir(target) or not inside(root, target)
           or os.path.abspath(os.path.expanduser(d)) != target
-          or os.path.realpath(os.environ.get("KUWAI_SWEEP_ROOT") or str(Path.home() / "Projects")) != os.path.realpath(root)):
-        res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "outside"}
-    elif protected_project(target):
-        res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "busy"}
+          or os.path.realpath(os.environ.get("KUWAI_SWEEP_ROOT") or str(Path.home() / "Projects")) != root):
+        res["why"] = "outside"
+    elif not fresh(seen_at, time.time() * 1000):
+        res["why"] = "stale"
+    elif protected_project(target, root):
+        res.update(why="busy", project=target)
     else:
-        cmd = clean_argv(exe, target)
-        if shutil.which("ionice"):
-            cmd = ["ionice", "-c3", *cmd]
+        res["project"] = target
         try:
-            p = subprocess.run(cmd, cwd=target, stdin=subprocess.DEVNULL, capture_output=True, timeout=CLEAN_TIMEOUT_S,
-                               check=False, preexec_fn=lambda: os.nice(10))
-            res = clean_summary(p.stdout, p.returncode)
-            if res["moved"]:
-                try:
-                    report = json.loads(p.stdout)
-                    recorded = record_moves(state_dir(), Path(target), report, write_cache)
-                    if recorded != res["moved"] or recorded != len(report["trashMoves"]):
-                        res.update(ok=False, why="receipt")
-                except (ValueError, OSError):
-                    res.update(ok=False, why="receipt")
+            planned = run_sweep(plan_argv(exe, target), target, SCAN_TIMEOUT_S)
+            plan = json.loads(planned.stdout)
+            if planned.returncode == 0:
+                reason = validate_plan(plan, target, time.time() * 1000)
+                if reason:
+                    res["why"] = reason
+                else:
+                    apply_plan(exe, target, root, seen_at, plan, planned.stdout, res)
         except subprocess.TimeoutExpired:
-            res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": True, "why": "interrupted"}
-        except (OSError, subprocess.SubprocessError):
-            res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "missing"}
+            res.update(interrupted=True, why="interrupted")
+        except (ValueError, TypeError, OSError, RuntimeError, subprocess.SubprocessError):
+            res.update(ok=False, why="unverified")
     print(json.dumps(res, separators=(",", ":")))
     return 0 if res["ok"] else 1
+
+
+def run_sweep(cmd, target, timeout):
+    if shutil.which("ionice"):
+        cmd = ["ionice", "-c3", *cmd]
+    return subprocess.run(cmd, cwd=target, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout,
+                          check=False, preexec_fn=lambda: os.nice(10))
+
+
+def apply_plan(exe, target, root, seen_at, plan, data, res):
+    counts = plan["summary"].get("riskCounts", {})
+    res["protected"] = sum(v for key, v in counts.items() if key in ("dangerous", "blocked") and type(v) is int and v > 0)
+    with tempfile.TemporaryDirectory(prefix="kuwai-sweep-") as temp:
+        path = Path(temp) / "plan.json"
+        with path.open("xb") as f:
+            os.fchmod(f.fileno(), 0o600)
+            f.write(data)
+        if protected_project(target, root):
+            res["why"] = "busy"
+            return
+        if not fresh(seen_at, time.time() * 1000):
+            res["why"] = "stale"
+            return
+        applied = run_sweep(apply_argv(exe, path), target, CLEAN_TIMEOUT_S)
+        res.update(clean_summary(applied.stdout, applied.returncode))
+        if res["ok"] and res["moved"] != len(plan["selectedCandidateIds"]):
+            res.update(ok=False, why="unverified")
+        if res["moved"]:
+            try:
+                report = json.loads(applied.stdout)
+                recorded = record_moves(state_dir(), Path(target), report, write_cache)
+                if recorded != res["moved"] or recorded != len(report["trashMoves"]):
+                    res.update(ok=False, why="receipt")
+            except (ValueError, OSError, KeyError, TypeError):
+                res.update(ok=False, why="receipt")
 
 
 def main(argv: list[str]) -> int:
@@ -482,14 +591,17 @@ def main(argv: list[str]) -> int:
     if "--open" in args:
         i = args.index("--open")
         target = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith("--") else root
-        return open_review(os.path.realpath(os.path.expanduser(target)), "--wait" in args)
+        return open_review(os.path.realpath(os.path.expanduser(target)), "--wait" in args, "--full" in args)
     root = os.path.realpath(os.path.expanduser(root))
     if "--clean" in args:
         i = args.index("--clean")
         if i + 1 >= len(args) or args[i + 1].startswith("--"):
             print("kuwai-sweep: --clean takes a folder", file=sys.stderr)
             return 2
-        return clean(args[i + 1], root)
+        at = args.index("--seen-at") + 1 if args.count("--seen-at") == 1 else len(args)
+        seen = args[at] if at < len(args) else ""
+        stamp = int(seen) if seen.isascii() and seen.isdigit() and len(seen) <= 16 else None
+        return clean(args[i + 1], root, stamp)
     cache = state_dir() / "sweep-status.json"
     if "--refresh" in args:
         data = refresh(root, cache) or read_cache(cache) or {"alive": find_sweep() is not None, "pending": True}

@@ -53,10 +53,13 @@ Singleton {
     readonly property var apply: Contract.activeApply(applyRaw, now, bootId)
     property var cleanRaw: null
     readonly property var receipt: Contract.newer(Contract.receipt(receiptRaw, now, dismissedId), Contract.receipt(cleanRaw, now, dismissedId))
-    readonly property string panelJson: JSON.stringify(Contract.toPanel(summary, {
-        nowMs: now, onBattery: onBattery, scanning: scanning, installed: installed, apply: apply,
-        receipt: receipt, copied: copied, reviewing: reviewing, markOff: !Settings.sweepMark,
-        cleaning: cleaning ? { name: cleaningName } : null }))
+    function context(at) {
+        return { nowMs: at, onBattery: onBattery, scanning: scanning || legacy.running || manualNext,
+            installed: installed, apply: apply, staleAfterReview: staleAfterReview,
+            receipt: receipt, copied: copied, reviewing: reviewing, markOff: !Settings.sweepMark,
+            cleaning: cleaning ? { name: cleaningName } : null };
+    }
+    readonly property string panelJson: JSON.stringify(Contract.toPanel(summary, context(now)))
     readonly property var panel: JSON.parse(panelJson)
     readonly property real minBytes: Settings.sweepMinGB * Sizes.GB
     readonly property bool worth: enabled && counted && Model.worthMark(idleBytes, minBytes)
@@ -77,7 +80,7 @@ Singleton {
         if (!o || typeof o !== "object") return;
         if (source === "widget") {
             const snap = Contract.snapshotOf(o, configuredRoot);
-            if (snap && upstream !== false) data = snap;
+            if (upstream !== false && (snap || o.entries)) data = snap || o;
         } else if (upstream !== true && !(data && data.widgetSchemaVersion !== undefined)) {
             data = o;
         }
@@ -211,7 +214,7 @@ Singleton {
         }
         const manual = manualNext;
         manualNext = false;
-        const p = Contract.plan({ band: staleAfterReview ? "stale" : Contract.band(summary.checkedAt, now), onBattery: onBattery,
+        const p = Contract.plan({ band: staleAfterReview || summary.stale || summary.checkedAt > now ? "stale" : Contract.band(summary.checkedAt, now), onBattery: onBattery,
             deliberate: deliberate && shown, manual: manual, scanning: scanning || summary.refreshing, installed: installed });
         if (p === "scan") scan(manual);
     }
@@ -219,6 +222,7 @@ Singleton {
         staleAfterReview = false;
         if (upstream === true && exe !== "") {
             if (widget.running) return;
+            widget.gotSnap = false;
             widget.cacheOnly = false;
             widget.command = Contract.widgetArgv(exe, configuredRoot, false);
             scanning = true;
@@ -250,8 +254,9 @@ Singleton {
         onExited: code => {
             if (!cacheOnly) {
                 root.scanning = false;
-                if ((code !== 0 || !gotSnap) && !Contract.counted(root.summary)) {
-                    root.data = { widgetSchemaVersion: 1, targetDir: root.configuredRoot, error: { code: "scan_failed" } };
+                if (code !== 0 || !gotSnap) {
+                    if (Contract.counted(root.summary)) root.data = Object.assign({}, root.data, { error: { code: "scan_failed" } });
+                    else root.data = { widgetSchemaVersion: 1, targetDir: root.configuredRoot, error: { code: "scan_failed" } };
                 }
                 gotSnap = false;
             }
@@ -283,8 +288,11 @@ Singleton {
         if (it.intent === "openHelp") { Apps.open(Contract.HELP_URL); return true; }
         if (it.intent === "openUrl") { if (Links.safeLink(it.url)) Apps.open(it.url); return true; }
         if (it.intent === "trashProject") { clean(rowId); return false; }
+        const dir = it.intent === "reviewReceipt" ? Contract.receiptDir(receipt, scanRoot)
+            : rowId ? Contract.reviewDir(summary, rowId, home) : scanRoot;
+        if (!dir) { refresh(); return false; }
         dismissReceipt();
-        openUi(Contract.reviewDir(summary, rowId, home));
+        openUi(dir);
         return true;
     }
 
@@ -298,7 +306,7 @@ Singleton {
         const dir = path || scanRoot;
         if (!dir) return;
         opening = true;
-        const cmd = exe !== "" ? Contract.reviewArgv(Paths.bin + "/kuwai-term", exe, dir) : [bin, "--open", dir, "--wait"];
+        const cmd = exe !== "" ? Contract.reviewArgv(Paths.bin + "/kuwai-term", exe, dir, dir !== scanRoot) : [bin, "--open", dir, "--wait"].concat(dir === scanRoot ? [] : ["--full"]);
         reviewStart.command = [Paths.bin + "/kuwai-job", "start", "sweep", "review", "--"].concat(cmd);
         reviewStart.running = true;
     }
@@ -312,8 +320,7 @@ Singleton {
     function watchClean() { if (!cleanProbe.running) cleanProbe.running = true; }
     function clean(rowId) {
         markViewed();
-        if (cleaning || reviewing || scanning || apply || staleAfterReview || !counted || summary.checkedAt > Date.now()
-                || Contract.band(summary.checkedAt, Date.now()) === "stale") return;
+        if (!counted || !Contract.holdable(summary, context(Date.now()))) return;
         const target = Contract.cleanTarget(summary, rowId);
         if (!target) return;
         dismissReceipt();

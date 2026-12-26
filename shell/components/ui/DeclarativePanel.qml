@@ -359,6 +359,7 @@ FocusScope {
                             y: row.pillBelow ? rowTitle.y + row.textH + Theme.s1 : Math.round((row.height - height) / 2)
                             height: Theme.sp(28)
                             size: Theme.tSub
+                            targetKey: row.modelData.id
                             text: row.modelData.holdLabel
                             Accessible.name: text + " " + row.modelData.title
                             settledText: "Started"
