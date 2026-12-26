@@ -1134,7 +1134,6 @@
   },
   {
    "id": "power/agents-active",
-   "size": [640, 510],
    "name": "power",
    "panel": "PowerPanel",
    "props": {"sleepHint":"T3 Code has agents working. Sleep may interrupt their work.", "agentTicket":"42"},
@@ -1256,7 +1255,6 @@
   },
   {
    "id": "power/updates-confirm",
-   "size": [640, 510],
    "name": "power",
    "panel": "PowerPanel",
    "set": [

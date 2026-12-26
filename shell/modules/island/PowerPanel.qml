@@ -31,7 +31,7 @@ FocusScope {
     Accessible.role: Accessible.List
     Accessible.name: "Power"
     Spoken {
-        id: choice
+        id: said
         live: power.activeFocus
         text: {
             const a = power.actions[power.current];
