@@ -222,7 +222,7 @@
   "walls/peaks-front.png": "copy:tests/ui/fixtures/wall-peaks-front.png",
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
- "light": ["updates/log-missing", "updates/log-saved",
+ "light": ["island/moment-password", "settings/account-wrong-password", "updates/updater-password", "auth/layout", "auth/two", "auth/permanent", "auth/update", "auth/source", "updates/log-missing", "updates/log-saved",
   "updates/mixed-behind", "updates/mixed-equal",
   "updates/password-denied", "updates/password-timeout", "updates/password-unavailable", "updates/agent-no-network", "updates/flatpak-check", "updates/flatpak-result", "updates/flatpak-failed", "updates/security-later", "updates/config-unreadable", "updates/arch-allowed", "updates/partial-choice", "updates/password-wait", "updates/recipe-saving", "updates/new-kernel",
   "updates/mixed-ahead", "updates/checking", "updates/arch-only", "updates/aur-only", "updates/signed-ready", "updates/signed-setup", "updates/signed-steady", "updates/package-lock", "updates/flatpak-lock", "updates/database", "updates/power", "updates/boot-full", "updates/all-held", "updates/interrupted", "updates/password", "updates/in-use", "updates/local-voice", "updates/host-open", "updates/agent-offline", "updates/agent-failed", "updates/firmware-battery", "updates/firmware-failed", "updates/recipe-unreadable", "updates/build-failed", "updates/recipe-changed", "updates/flatpak-done", "updates/unknown-outcome", "updates/undo-locked", "updates/updater-ahead",
@@ -336,7 +336,7 @@
   "draw/compact", "draw/up", "draw/prefix", "draw/miss", "draw/edge-worst", "settings/drawing-thumb-taken", "settings/drawing-pick", "settings/drawing-unavailable",
    "wifi/connected-share", "wifi/sharing-code", "wifi/hotspot-start", "wifi/hotspot-busy", "wifi/enterprise", "launcher/file-share",
    "wifi/sharing", "wifi/sharing-blocked", "wifi/sharing-loading", "wifi/sharing-empty", "wifi/sharing-error", "wifi/hotspot-active", "wifi/hotspot-stop", "wifi/hotspot-starting", "wifi/hotspot-stopping", "wifi/hotspot-unavailable", "dropshelf/phone-networks", "dropshelf/phone-switch",
-   "bluetooth/devices", "bluetooth/new-machine", "bluetooth/pairing-confirm", "bluetooth/forget-dialog", "wifi/forget-dialog", "commands/list", "commands/loading", "commands/unavailable", "read/new-machine", "sweep/typical", "sweep/failed", "sweep/empty", "welcome/whats-new", "sound/ask", "sound/island-ask", "record/here-private", "record/keystrokes", "record/paused", "record/saving", "focus/calendar-day", "settings/aids-contrast", "read/message-contrast", "focus/theme-card", "auth/idle", "auth/error", "auth/details", "auth/unknown", "strip/agents", "strip/notifications", "strip/system", "desktops/none", "desktops/watching", "desktops/not-shown", "fullscreen/alarm-card", "fullscreen/critical-notification", "companion/light", "wifi/networks", "wifi/refused", "bluetooth/off", "read/conversation", "read/reply",
+   "bluetooth/devices", "bluetooth/new-machine", "bluetooth/pairing-confirm", "bluetooth/forget-dialog", "wifi/forget-dialog", "commands/list", "commands/loading", "commands/unavailable", "read/new-machine", "sweep/typical", "sweep/failed", "sweep/empty", "welcome/whats-new", "sound/ask", "sound/island-ask", "record/here-private", "record/keystrokes", "record/paused", "record/saving", "focus/calendar-day", "settings/aids-contrast", "read/message-contrast", "focus/theme-card", "auth/idle", "auth/typed", "auth/hover", "auth/focus", "auth/pressed", "auth/error", "auth/last", "auth/checking", "auth/done", "auth/details", "auth/caps", "auth/locked", "auth/replaced", "auth/sharing", "auth/unknown", "auth/program", "auth/long", "auth/hostile", "auth/install", "auth/files", "strip/agents", "strip/notifications", "strip/system", "desktops/none", "desktops/watching", "desktops/not-shown", "fullscreen/alarm-card", "fullscreen/critical-notification", "companion/light", "wifi/networks", "wifi/refused", "bluetooth/off", "read/conversation", "read/reply",
    {"id": "lock/notifications", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]}, {"id": "lock/media-bright", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]},
    "settings/pointer", "settings/pointer-next-screen", "settings/displays-stacked",
    "system/activity-ask", "system/ports", "system/activity-stuck", "system/activity-server",
@@ -56562,8 +56562,8 @@
      {
       "kind": "agent",
       "glyph": "key",
-      "label": "Password",
-      "value": "claude in kitty",
+      "label": "Password needed",
+      "value": "sudo in kitty",
       "ring": -1,
       "tone": "#ff9f0a"
      }
@@ -89527,98 +89527,32 @@
     ]
    ]
   },
-  {
-   "id": "auth/idle",
-   "name": "",
-   "panel": "../../../shell-auth/components/AuthFoot",
-   "kind": "typical",
-   "props": {
-    "actionId": "org.freedesktop.systemd1.manage-units",
-    "padding": 20,
-    "canSubmit": false,
-    "note": "3 tries left \u00b7 cancelling counts as one"
-   }
-  },
-  {
-   "id": "auth/typed",
-   "name": "",
-   "panel": "../../../shell-auth/components/AuthFoot",
-   "kind": "typical",
-   "props": {
-    "actionId": "org.freedesktop.systemd1.manage-units",
-    "padding": 20,
-    "canSubmit": true,
-    "note": "3 tries left \u00b7 cancelling counts as one"
-   }
-  },
-  {
-   "id": "auth/hover",
-   "name": "",
-   "panel": "../../../shell-auth/components/AuthFoot",
-   "kind": "typical",
-   "props": {
-    "actionId": "org.freedesktop.systemd1.manage-units",
-    "padding": 20,
-    "canSubmit": true,
-    "note": "3 tries left \u00b7 cancelling counts as one",
-    "look": "hover"
-   }
-  },
-  {
-   "id": "auth/focus",
-   "name": "",
-   "panel": "../../../shell-auth/components/AuthFoot",
-   "kind": "typical",
-   "props": {
-    "actionId": "org.freedesktop.systemd1.manage-units",
-    "padding": 20,
-    "canSubmit": true,
-    "note": "3 tries left \u00b7 cancelling counts as one",
-    "look": "focus"
-   }
-  },
-  {
-   "id": "auth/pressed",
-   "name": "",
-   "panel": "../../../shell-auth/components/AuthFoot",
-   "kind": "typical",
-   "props": {
-    "actionId": "org.freedesktop.systemd1.manage-units",
-    "padding": 20,
-    "canSubmit": true,
-    "note": "3 tries left \u00b7 cancelling counts as one",
-    "look": "press"
-   }
-  },
-  {
-   "id": "auth/error",
-   "name": "",
-   "panel": "../../../shell-auth/components/AuthFoot",
-   "kind": "typical",
-   "props": {
-    "actionId": "org.freedesktop.systemd1.manage-units",
-    "padding": 20,
-    "canSubmit": false,
-    "note": "Wrong password \u00b7 2 tries left",
-    "tone": "error"
-   }
-  },
-  {"id": "auth/program", "name": "", "panel": "../../../shell-auth/components/AuthFoot", "kind": "typical", "props": {"actionId": "org.freedesktop.policykit.exec", "message": "Authentication is needed to run `/usr/bin/pacman -Syu' as the super user", "padding": 20, "canSubmit": true, "note": "3 tries left \u00b7 cancelling counts as one"}},
-  {"id": "auth/details", "name": "", "panel": "../../../shell-auth/components/AuthFoot", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "details": true, "padding": 20, "canSubmit": true, "note": "3 tries left \u00b7 cancelling counts as one"}},
-  {"id": "auth/unknown", "name": "", "panel": "../../../shell-auth/components/AuthFoot", "kind": "worst", "props": {"actionId": "com.example.Photobooth.calibrate-camera", "details": true, "padding": 20, "canSubmit": true, "note": "3 tries left \u00b7 cancelling counts as one"}},
-  {
-   "id": "auth/checking",
-   "name": "",
-   "panel": "../../../shell-auth/components/AuthFoot",
-   "kind": "typical",
-   "props": {
-    "actionId": "org.freedesktop.systemd1.manage-units",
-    "padding": 20,
-    "canSubmit": false,
-    "note": "3 tries left \u00b7 cancelling counts as one",
-    "busy": true
-   }
-  },
+  {"id": "updates/updater-password", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "example", "old": "1", "new": "2", "repo": "extra"}]}], ["Updates", "checkError", ""], ["Updates", "pendingStart", true], ["Updates", "helperState", "working"], ["Updates", "helperSeen", {"state": "stale", "trust": "release"}], ["Updates", "running", false]], "kind": "typical"},
+  {"id": "auth/source", "name": "", "panel": "../../../shell-auth/components/AuthCard", "props": {"actionId": "org.kuwai.update.repo", "who": "Ada", "message": "Authentication is required to trust a signing key and add a package repository"}},
+  {"id": "auth/idle", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada"}},
+  {"id": "auth/layout", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "caps": true, "layoutName": "English (US)"}},
+  {"id": "auth/two", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "tries": 2}},
+  {"id": "auth/permanent", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "wrong": true, "locked": true}},
+  {"id": "auth/update", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.policykit.exec", "who": "Ada", "message": "Authentication is needed to run `/usr/local/lib/kuwai/kuwai-update-root upgrade' as the super user", "details": true}},
+  {"id": "auth/typed", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada"}, "typeSample": true},
+  {"id": "auth/hover", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "look": "hover"}, "typeSample": true},
+  {"id": "auth/focus", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "look": "focus"}, "typeSample": true},
+  {"id": "auth/pressed", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "look": "press"}, "typeSample": true},
+  {"id": "auth/error", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "wrong": true, "tries": 2}},
+  {"id": "auth/last", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "tries": 1, "wrong": true}},
+  {"id": "auth/checking", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "busy": true}},
+  {"id": "auth/done", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "done": true}},
+  {"id": "auth/details", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "details": true, "message": "Authentication is required to manage system services."}, "typeSample": true},
+  {"id": "auth/caps", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "caps": true}, "typeSample": true},
+  {"id": "auth/locked", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "seconds": 125, "wrong": true, "tries": 0}},
+  {"id": "auth/replaced", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "changing": true, "changedRequest": true}},
+  {"id": "auth/sharing", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "who": "Ada", "sharing": true}, "typeSample": true},
+  {"id": "auth/unknown", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "com.example.Photobooth.calibrate-camera", "who": "Ada", "details": true}},
+  {"id": "auth/program", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.policykit.exec", "who": "Ada", "details": true, "message": "Authentication is needed to run `/usr/bin/pacman -Syu' as the super user"}, "typeSample": true},
+  {"id": "auth/long", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.policykit.exec", "who": "Ada", "details": true, "message": "Authentication is needed to run `/usr/bin/pacman -S sample-package-00 sample-package-01 sample-package-02 sample-package-03 sample-package-04 sample-package-05 sample-package-06 sample-package-07 sample-package-08 sample-package-09 sample-package-10 sample-package-11 sample-package-12 sample-package-13 sample-package-14 sample-package-15 sample-package-16 sample-package-17 sample-package-18 sample-package-19 sample-package-20 sample-package-21 sample-package-22 sample-package-23 sample-package-24 sample-package-25 sample-package-26 sample-package-27 sample-package-28 sample-package-29 sample-package-30 sample-package-31 sample-package-32 sample-package-33 sample-package-34 sample-package-35 sample-package-36 sample-package-37 sample-package-38 sample-package-39 sample-package-40 sample-package-41 sample-package-42 sample-package-43 sample-package-44 sample-package-45 sample-package-46 sample-package-47 sample-package-48 sample-package-49 sample-package-50 sample-package-51 sample-package-52 sample-package-53 sample-package-54 sample-package-55 sample-package-56 sample-package-57 sample-package-58 sample-package-59 sample-package-60 sample-package-61 sample-package-62 sample-package-63 sample-package-64 sample-package-65 sample-package-66 sample-package-67 sample-package-68 sample-package-69 sample-package-70 sample-package-71 sample-package-72 sample-package-73 sample-package-74 sample-package-75 sample-package-76 sample-package-77 sample-package-78 sample-package-79 sample-package-80 sample-package-81 sample-package-82 sample-package-83 sample-package-84 sample-package-85 sample-package-86 sample-package-87 sample-package-88 sample-package-89 sample-package-90 sample-package-91 sample-package-92 sample-package-93 sample-package-94 sample-package-95 sample-package-96 sample-package-97 sample-package-98 sample-package-99' as the super user example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example example"}, "typeSample": true},
+  {"id": "auth/hostile", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.policykit.exec", "who": "Ada", "message": "Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000Software Update\u202e says\n<img src='bad'>\u0000", "details": true}},
+  {"id": "auth/install", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.kuwai.update.upgrade", "who": "Ada"}, "typeSample": true},
+  {"id": "auth/files", "name": "", "panel": "../../../shell-auth/components/AuthCard", "kind": "typical", "props": {"actionId": "org.freedesktop.udisks2.filesystem-mount-system", "who": "Ada"}},
   {
    "id": "calendar/month-events",
    "name": "calendar",

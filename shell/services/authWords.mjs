@@ -13,6 +13,7 @@ export const WORDS = [
     "Undo the last update",
     "Run a command as administrator",
     "Install software",
+    "Remove software",
     "Update the system",
     "Mount a drive",
     "Unlock an encrypted drive",

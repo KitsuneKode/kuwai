@@ -56,7 +56,8 @@ not a public issue. Say what you did, what happened, and the commit you ran.
   (ownership of every folder and file, signature, digest). From a clone they refuse unless
   given `--trust-clone`, which says that it trusts every file in the clone.
 - **Updates.** `kuwai update-self` checks a release the same way before stable moves.
-  The root update helper's password prompt names the whole transaction: the number of Arch
+  The root update helper receives the whole transaction in its arguments. The [prompt](docs/manual/security.md#when-an-app-asks-for-administrator-access)
+  shows only what polkit reports, which may be incomplete. The arguments include the number of Arch
   packages and the digest of exactly which versions, the held packages, the build
   dependencies and the AUR packages. Root runs that and nothing else; if pacman resolves a
   different set after it syncs, nothing is installed.

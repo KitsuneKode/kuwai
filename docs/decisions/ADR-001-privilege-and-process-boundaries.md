@@ -59,9 +59,10 @@ permissions with the main user shell (`shell/`):
      by `kuwai doctor` (`auth_audit`).
    - Renders in software mode using plain rectangles (no Canvas, no GPU circle
      clipping — `~/.face` is pre-cropped once by ImageMagick).
-   - Password input uses `TextInput.NoEcho` (no per-character dots that leak
-     length to onlookers or recordings), displaying a fixed 5-dot pulse wave on
-     keystrokes and wiping `field.text` on submit, cancel, and close.
+   - Password input uses `TextInput.Password` for native selection. Its own
+     dots and cursor are hidden. A five-dot mask stays the same length until
+     you choose Show password. The field clears on submit, cancel, hide and
+     request changes. Only Quickshell’s polkit flow receives the answer.
    - Automatically selects the current user when polkit lists multiple admins
      (swallowing the expected PAM-restart failure signal) and queries
      `pam_faillock` read-only for remaining tries.

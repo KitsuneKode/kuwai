@@ -726,7 +726,9 @@ Singleton {
         // A tool asking for a password in a pane (sudo, ssh, git, pacman…)
         // isn't an agent: say what it is, with a key, not a robot.
         if (item.agentTool || (ev && ev.source === "tool")) {
-            root.show({ kind: "agent", glyph: "key", label: "Password", value: name.toLowerCase() + " in kitty", ring: -1, tone: Theme.orange,
+            const tool = name.toLowerCase();
+            const where = ["sudo", "ssh", "git", "pacman"].includes(tool) ? tool + " in kitty" : "In your terminal";
+            root.show({ kind: "agent", glyph: "key", label: "Password needed", value: where, ring: -1, tone: Theme.orange,
                         asks: true, go: () => Notifs.jumpTo(pane), list: root.openRecent }, 6000);
             return;
         }

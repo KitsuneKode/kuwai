@@ -119,7 +119,7 @@ Column {
     }
     function whyNot(reason) {
         switch (reason) {
-        case ConnectionFailReason.NoSecrets: return "Check the password and try again";
+        case ConnectionFailReason.NoSecrets: return "Check the Wi-Fi password and join again";
         case ConnectionFailReason.WifiAuthTimeout: return "The network took too long to answer";
         case ConnectionFailReason.WifiNetworkLost: return "The network went out of range";
         default: return "The network didn't let this computer in";
@@ -361,6 +361,8 @@ Column {
                     id: psk
                     anchors { left: parent.left; right: joinBtn.left; leftMargin: 10; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     echoMode: TextInput.Password
+                    passwordMaskDelay: 0
+                    inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhHiddenText | Qt.ImhNoAutoUppercase
                     selectByMouse: false
                     activeFocusOnTab: true
                     Accessible.role: Accessible.EditableText
@@ -372,7 +374,7 @@ Column {
                     renderType: Text.NativeRendering
                     clip: true
                     onVisibleChanged: { text = ""; if (visible) forceActiveFocus(); }
-                    Label { visible: psk.text === ""; anchors.verticalCenter: parent.verticalCenter; text: "Password"; size: Theme.tBody; color: Theme.textTertiary }
+                    Label { visible: psk.text === ""; anchors.verticalCenter: parent.verticalCenter; text: "Wi-Fi password"; size: Theme.tBody; color: Theme.textSecondary }
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { joinBtn.join(); event.accepted = true; }
                         else Readline.handleKey(psk, event);

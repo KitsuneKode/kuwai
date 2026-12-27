@@ -392,6 +392,7 @@ ShellRoot {
                 return;
             }
             panel.setSource(stage.panelUrl(s), props);
+            if (s.typeSample) ofKind(panel.item, "TextInput").text = "sample";
             if (panel.status === Loader.Error) { sceneFault("scene " + s.id + ": " + s.panel + " did not load"); return; }
             settle.interval = s.settle || 700;
             settle.restart();

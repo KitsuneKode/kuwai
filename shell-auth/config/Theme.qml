@@ -7,18 +7,29 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    property bool sharing: true
+    property string appearance: "dark"
+    readonly property bool light: appearance === "light" || (appearance === "auto" && daylight.text().trim() === "light")
+    FileView {
+        id: daylight
+        path: (Quickshell.env("XDG_STATE_HOME") || root.home + "/.local/state") + "/kuwai/look/appearance"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    readonly property color redText: light ? (contrast ? "#980f16" : "#c02b2c") : (contrast ? red : "#ff6961")
     readonly property bool contrast: prefsContrast
-    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 1 : 0.74)
-    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 1 : 0.86)
-    readonly property color notchFill: Qt.rgba(0, 0, 0, contrast ? 1 : 0.94)
-    readonly property color pill: Qt.rgba(1, 1, 1, 0.12)
-    readonly property color pillHover: Qt.rgba(1, 1, 1, 0.22)
-    readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
-    readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.94 : 0.72)
-    readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.56)
+    readonly property color glassTint: Qt.rgba(light ? 0.97 : 0.067, light ? 0.97 : 0.067, light ? 0.97 : 0.078, contrast ? 1 : light ? 0.96 : 0.74)
+    readonly property color glassIsland: Qt.rgba(light ? 0.97 : 0.02, light ? 0.97 : 0.02, light ? 0.97 : 0.027, contrast ? 1 : light ? 0.96 : 0.86)
+    readonly property color notchFill: Qt.rgba(light ? 0.97 : 0, light ? 0.97 : 0, light ? 0.97 : 0, contrast ? 1 : light ? 0.96 : 0.94)
+    readonly property color pill: Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, 0.12)
+    readonly property color pillHover: Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, 0.22)
+    readonly property color textPrimary: Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, 0.96)
+    readonly property color textSecondary: Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, contrast ? 0.94 : 0.72)
+    readonly property color textTertiary: Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, contrast ? 0.88 : 0.56)
     readonly property color red: contrast ? "#ff9e91" : "#ff453a"
-    readonly property color orange: contrast ? "#ffa42a" : "#ff9f0a"
-    readonly property color green: contrast ? "#32d359" : "#30d158"
+    readonly property color orange: light ? "#804000" : contrast ? "#ffa42a" : "#ff9f0a"
+    readonly property color green: light ? "#006b32" : contrast ? "#32d359" : "#30d158"
     readonly property color blue: "#0a84ff"
     readonly property color blueFill: contrast ? "#0055ab" : "#0071e3"
     readonly property color redFill: contrast ? "#a8100c" : "#d72621"
@@ -28,9 +39,10 @@ Singleton {
     readonly property color glassRim2: Qt.rgba(1, 1, 1, 0.03)
     readonly property color glassRim3: Qt.rgba(1, 1, 1, 0.0)
     readonly property color glassBorder: Qt.rgba(1, 1, 1, 0.07)
-    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 1 : 0.80)
-    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 1 : 0.79)
+    readonly property color notchGlassMid: Qt.rgba(light ? 0.97 : 0.024, light ? 0.97 : 0.024, light ? 0.97 : 0.031, contrast ? 1 : light ? 0.96 : 0.80)
+    readonly property color notchGlassBottom: Qt.rgba(light ? 0.97 : 0.035, light ? 0.97 : 0.035, light ? 0.97 : 0.045, contrast ? 1 : light ? 0.96 : 0.79)
 
+    readonly property int panelMaxH: 600
     readonly property int s1: 4
     readonly property int s2: 8
     readonly property int s3: 12
@@ -42,7 +54,7 @@ Singleton {
     readonly property int r3: 18
     readonly property int r4: 26
     readonly property int rNotch: 14
-    readonly property color focusRing: Qt.rgba(1, 1, 1, contrast ? 0.92 : 0.6)
+    readonly property color focusRing: Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, contrast ? 0.92 : 0.6)
     readonly property int focusRingW: contrast ? 3 : 2
     readonly property int focusRingGap: 3
 
@@ -57,12 +69,12 @@ Singleton {
     function wash(step) {
         const table = [0.03, 0.06, 0.10, 0.14, 0.20, 0.28];
         const i = Math.max(0, Math.min(table.length - 1, Math.round(step)));
-        return Qt.rgba(1, 1, 1, table[i]);
+        return Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, table[i]);
     }
     function edge(step) {
         const table = contrast ? [0.46, 0.5, 0.54, 0.6, 0.7, 0.8] : [0.06, 0.10, 0.15, 0.22, 0.32, 0.45];
         const i = Math.max(0, Math.min(table.length - 1, Math.round(step)));
-        return Qt.rgba(1, 1, 1, table[i]);
+        return Qt.rgba(light ? 0 : 1, light ? 0 : 1, light ? 0 : 1, table[i]);
     }
 
     property color accent: blue
@@ -322,6 +334,7 @@ Singleton {
         onLoaded: {
             try {
                 const d = JSON.parse(text());
+                root.appearance = d.appearance || "dark";
                 root.prefsReduce = !!d.reduceMotion;
                 root.prefsContrast = !!d.highContrast;
                 root.prefsFontProfile = typeof d.fontProfile === "string" ? d.fontProfile.toLowerCase() : "";
@@ -336,7 +349,9 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
+        onLoadFailed: root.sharing = true
         onLoaded: {
+            root.sharing = !/^sharing=0$/m.test(text());
             let nat = "on", mnat = "off";
             for (const line of text().split("\n")) {
                 if (line.startsWith("ptr.trackpad-natural=")) nat = line.slice("ptr.trackpad-natural=".length).trim();

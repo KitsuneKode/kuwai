@@ -41,9 +41,9 @@ test("the password prompt can be pulled back on the same screen and refreshes li
   expect(authQml).toContain("(root.tucked || n !== root.screenName)");
   expect(authQml).toContain("root.tucked = false;");
   expect(authQml).toContain("id: tuckGrabber");
-  expect(authQml).toContain("id: tuckBtn");
+  expect(readFileSync(resolve(root, "shell-auth/components/AuthCard.qml"), "utf8")).toContain("id: tuckBtn");
   expect(authQml).toContain("mask: Region { item: win.here ? backdrop : null }");
-  expect(authQml).toContain("activeFocusOnTab: visible");
+  expect(readFileSync(resolve(root, "shell-auth/components/PromptControl.qml"), "utf8")).toContain("activeFocusOnTab: visible");
   expect(authQml).toContain('ev.event === "summon"');
   expect(authTheme).toContain("function reloadColors()");
   expect(authTheme).toContain("kuwai/look/state.json");
@@ -52,4 +52,55 @@ test("the password prompt can be pulled back on the same screen and refreshes li
   expect(authNotch).toContain("PathCubic");
   expect(islandQml).toContain('root.authTucked = String(d.state || "").trim() === "tucked"');
   expect(islandQml).toContain('Paths.bin + "/kuwai-auth-ctl", "summon"');
+});
+
+test("a swap briefly blocks submission, never reuses the old flow and ignores repeated starts", () => {
+  const received = [];
+  const later = { isResponseRequired:true, submit: value => received.push(value), actionId:"org.freedesktop.policykit.exec", message:"a".repeat(9000000) };
+  const timer = () => ({running:false, restart(){this.running=true;}, stop(){this.running=false;}});
+  const scope = {
+    open:true, tucked:false, sessionLocked:false, succeeded:false, busy:false, wrong:false, used:true, openedAt:0,
+    currentFlow:{}, agent:{flow:later}, generation:1, actionId:"", message:"", replaced:false,
+    recent:timer(), pauseInput:timer(), changeNotice:timer(), hold:timer(), refreshKeys:timer(),
+    fails:2, lockedPermanent:false, lockedUntil:0, lockLeft:0, where:{}, Theme:{reloadColors(){}},
+    syncPrompt(){}, selectMe(){}, refreshFailures(){}, syncPending(){}
+  };
+  const fns = functions("shell-auth/shell.qml", ["begin","guardReplacement","submit"], scope);
+  expect(fns.submit("sample")).toBeFalse();
+  fns.begin();
+  fns.begin();
+  expect(scope.generation).toBe(2);
+  expect(scope.message.length).toBe(2049);
+  expect(scope.changeNotice.running).toBeTrue();
+  expect(fns.submit("sample")).toBeFalse();
+  expect(received).toHaveLength(0);
+  scope.pauseInput.stop();
+  expect(fns.submit("sample")).toBeTrue();
+  expect(received).toEqual(["sample"]);
+});
+
+test("a third failure keeps the card open even if the flow ends while checking the tally", () => {
+  const scope = { now:0, fails:0, deny:3, failInterval:900, unlockTime:600,
+    lockedUntil:0, lockedPermanent:false, wrong:true, open:true, faillock:{running:true},
+    get lockLeft(){return Math.max(0, (this.lockedUntil-this.now)/1000);}, finish(){scope.open=false;} };
+  const fns = functions("shell-auth/shell.qml", ["applyFailures","ended"],scope);
+  const now = new Date("2026-12-27T12:03:00").getTime();
+  const misses = [1,2,3].map(n => "2026-12-27 12:0"+n+":00 RHOST   V").join("\n");
+  fns.ended();
+  expect(scope.open).toBeTrue();
+  scope.faillock.running = false;
+  fns.applyFailures(misses, now);
+  fns.ended();
+  expect(scope.open).toBeTrue();
+  expect(scope.lockLeft).toBe(600);
+  fns.applyFailures(misses, now + 601000);
+  expect(scope.fails).toBe(0);
+  scope.unlockTime = 0;
+  fns.applyFailures(misses, now + 1600000);
+  expect(scope.lockedPermanent).toBeTrue();
+  fns.ended();
+  expect(scope.open).toBeTrue();
+  scope.deny = 0;
+  fns.applyFailures(misses, now);
+  expect(scope.lockedPermanent).toBeFalse();
 });
