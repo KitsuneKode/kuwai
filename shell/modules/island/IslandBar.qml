@@ -587,6 +587,7 @@ Scope {
             onPanelSizeChanged: if (panelHere && shownPanel === Island.panel && !!panelLoader.item && panelLoader.item.implicitHeight > 0 && panelLoader.item.implicitWidth > 0) panelSizes[shownPanel] = Qt.size(panelSize.width, panelSize.height)
             function knownPanelSize(name) {
                 if (panelSizes[name]) return panelSizes[name];
+                if (name === "power") return Qt.size(PanelSize.fit(Theme.panelM, maxWinW), panelSize.height);
                 if (name === "launcher") return Qt.size(PanelSize.fit(Theme.panelM, maxWinW), PanelSize.fit(PanelSize.launcherHeight(Theme.sp(50), Theme.sp(52)), maxWinH));
                 return null;
             }

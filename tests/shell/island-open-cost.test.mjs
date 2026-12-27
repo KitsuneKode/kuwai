@@ -97,11 +97,18 @@ describe('a panel opens at its own size on the first frame', () => {
     expect(PanelSize.fit(442, 420)).toBe(380);
   });
 
+  test('Power wraps its hint at the fitted width before measuring its height', () => {
+    const panelSize = size(460, 330);
+    expect(sizes({ panelSize }).knownPanelSize('power')).toEqual(size(640, 330));
+    expect(sizes({ panelSize, maxWinW: 600 }).knownPanelSize('power')).toEqual(size(560, 330));
+    expect(sizes({ panelSizes: { power: size(640, 292) } }).knownPanelSize('power')).toEqual(size(640, 292));
+  });
+
   test('a panel seen before starts at its last size; one never seen keeps the old behaviour', () => {
     const s = sizes({ panelSizes: { settings: size(800, 580), launcher: size(640, 500) } });
     expect(s.knownPanelSize('settings')).toEqual(size(800, 580));
     expect(s.knownPanelSize('launcher')).toEqual(size(640, 500));
-    expect(s.knownPanelSize('power')).toBe(null);
+    expect(s.knownPanelSize('calendar')).toBe(null);
   });
 
   test('IslandBar applies it before the panel is chosen, and remembers each panel by name', () => {
