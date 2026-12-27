@@ -108,7 +108,7 @@ describe("every surface reads the one list", () => {
   const src = f => readFileSync(new URL("../../shell/" + f, import.meta.url), "utf8");
   test("the panel expands the requests in the shared sessions", () => {
     const p = src("modules/island/AgentsPanel.qml");
-    expect(p).toContain("for (const x of Agents.inbox)");
+    expect(p).toContain("for (const x of Agents.inbox.concat(saved))");
     expect(src("services/Agents.qml")).toContain("Inbox.requests(sessions, T3Code.liveItems)");
     expect(p).not.toMatch(/for \(const (r|i|d) of (Kittymux\.running|T3Code\.liveItems|Agents\.desktop)\)/);
   });

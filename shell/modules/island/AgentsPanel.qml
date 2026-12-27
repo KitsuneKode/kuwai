@@ -110,7 +110,8 @@ FocusScope {
     readonly property var every: {
         const out = [];
         if (hidden) return [];
-        for (const x of Agents.inbox) {
+        const saved = T3Code.stale ? Inbox.requests(Inbox.unread(Ag.sessions([], T3Code.items, []), Agents.doneKeys), T3Code.items) : [];
+        for (const x of Agents.inbox.concat(saved)) {
             const r = x.pane && x.pane.raw ? x.pane.raw : null, i = x.t3, d = x.hook;
             const ev = x.event ? Kittymux.eventById(x.event) : null;
             const m = r ? ap.models[r.agent + ":" + r.where] || {} : {};
@@ -133,8 +134,8 @@ FocusScope {
                 cost: i ? ap.costOf(i.thread) : "",
                 room: i && !i.workspaceCredits && x.state === "limited" ? Providers.roomFor(i.provider) : "", reply: Inbox.lastWords(i?.reply), evidence: Inbox.evidence(i),
                 question: x.question || (ev && ev.severity === "needs-you" ? Notifs.readable(ev.body || "") : ""),
-                request: i ? i.request || null : null, own: AgentAnswers.askFor(x),
-                answerable: x.state === "needs" && (AgentAnswers.askFor(x) ? true : r ? Kittymux.canAnswer(r) : !!(i && i.request)),
+                request: i && T3Code.current ? i.request || null : null, own: AgentAnswers.askFor(x),
+                answerable: x.state === "needs" && (AgentAnswers.askFor(x) ? true : r ? Kittymux.canAnswer(r) : !!(i && T3Code.current && i.request)),
                 t: x.t, thread: x.thread, item: i, raw: r || d
             });
         }
@@ -280,6 +281,14 @@ FocusScope {
                     onClicked: ap.regroup()
                 }
             }
+        }
+        Label {
+            visible: !ap.hidden && T3Code.stale
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: "T3 Code last checked " + Qt.formatDateTime(new Date(T3Code.lastGoodAt), "MMM d, HH:mm") + " · Answers paused"
+            color: Theme.orange
+            size: Theme.tSub
         }
         Label {
             id: saveNote
