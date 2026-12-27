@@ -320,7 +320,12 @@ pin_release() {
 }
 
 finish_update() {
-    git -C "$STABLE" branch -f stable-prev "$prev" || {
+    local saved
+    saved=$(git -C "$STABLE" rev-parse --path-format=absolute --git-path refs/heads/stable-prev) || exit 1
+    if [ "$interrupted" = 1 ] && [ -f "$saved" ] && [ ! -L "$saved" ] && [ ! -s "$saved" ]; then
+        find "$saved" -maxdepth 0 -type f -empty -delete || exit 1
+    fi
+    git -C "$STABLE" -c core.fsync=reference branch -f stable-prev "$prev" || {
         echo "kuwai: couldn't save the rollback point. Run the update again." >&2
         exit 1
     }

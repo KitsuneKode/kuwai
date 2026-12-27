@@ -726,3 +726,18 @@ def test_a_damaged_update_note_does_not_stash_local_changes(tmp_path):
     assert ctl(env, "update-self").returncode
     assert path.read_text() == "owner's edit"
     assert not git(stable, "stash", "list")
+
+
+def test_cut_while_saving_rollback_point_can_finish(tmp_path):
+    env, dev, stable, prior, target = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    git(stable, "merge", "--ff-only", "-q", target)
+    gd = Path(git(stable, "rev-parse", "--absolute-git-dir"))
+    marker = gd / "kuwai-update-pending"
+    marker.write_text(f"{prior} {target} -\n")
+    ref = Path(git(stable, "rev-parse", "--path-format=absolute", "--git-path", "refs/heads/stable-prev"))
+    ref.write_bytes(b"")
+    result = ctl(env, "update-self")
+    assert result.returncode == 0, result.stderr
+    assert prev_of(stable) == prior and git(stable, "rev-parse", "HEAD") == target
+    assert not marker.exists()
