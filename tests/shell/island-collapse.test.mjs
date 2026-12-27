@@ -43,14 +43,14 @@ const PATHS = [
   { name: 'notification peek', w: 460, h: 76 },
 ];
 
-function collapse(path, t, hz) {
+function collapse(path, t, hz, keyed) {
   const v = spring(1, 0, 0.001, t), sw = spring(path.w, REST.w, 0.3, t), sh = spring(path.h, REST.h, 0.3, t);
   const frames = [];
   for (let i = 0; i < hz * 2 && !(v.settled && sw.settled && sh.settled); i++) {
     for (const s of [v, sw, sh]) s.step(1 / hz);
-    const k = path.panel ? exitReveal(v.value) : reveal(v.value, false);
+    const k = keyed ? v.value : path.panel ? exitReveal(v.value) : reveal(v.value, false);
     const scale = exitScale(sw.value, sh.value, path.w, path.h);
-    const restOp = restIn(v.value) * Math.max(0, Math.min(1, (sh.value / REST.h - 0.5) / 0.4));
+    const restOp = restIn(keyed ? v.value * 2 : v.value) * Math.max(0, Math.min(1, (sh.value / REST.h - 0.5) / 0.4));
     frames.push({ out: k, scale, restOp, shapeW: sw.value, shapeH: sh.value });
   }
   return frames;
@@ -61,13 +61,15 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
     for (const hz of [60, 144]) {
       for (const path of PATHS) {
         test(`${path.name}, ${tierName} at ${hz} Hz: the content fades over several frames, the resting row overlaps it, nothing is sheared`, () => {
-          const frames = collapse(path, tier(tierName), hz);
+          const keyed = path.panel && tierName === 'surfaceKeyOut';
+          const frames = collapse(path, tier(tierName), hz, keyed);
           let last = 1;
           const maxDrop = 60 / hz * (tierName === 'surfaceKeyOut' ? 0.45 : 0.35);
           let restArrived = false;
           for (const f of frames) {
             expect(last - f.out).toBeLessThanOrEqual(maxDrop);
             last = f.out;
+            if (keyed && f.out >= 0.3) expect(f.restOp).toBe(0);
             if (!restArrived) expect(f.out + f.restOp).toBeGreaterThanOrEqual(0.2);
             if (f.restOp >= 0.95) restArrived = true;
             if (f.out > 0.01) {
@@ -106,7 +108,7 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
   test('IslandBar uses these for every surface that grows out of the island', () => {
     expect(bar).toMatch(/import "islandMorph\.mjs" as Morph/);
     expect(bar).toMatch(/function reveal\(v, arriving\) \{ return Morph\.reveal\(v, arriving\); \}/);
-    expect(bar).toMatch(/opacity: Morph\.restIn\(Math\.max\(m\.value, pv\.value, mv\.value, bv\.value, nv\.value, dv\.value\)\)/);
+    expect(bar).toMatch(/opacity: Morph\.restIn\(Math\.max\(m\.value, win\.keyed \? pv\.value \* 2 : pv\.value, mv\.value, bv\.value, nv\.value, dv\.value\)\)/);
     expect(bar).not.toMatch(/exitOpacity/);
     for (const leave of ['win.exitScale(width, height)', 'win.exitScale(Theme.cardW, win.bannerH)', 'win.exitScale(width, win.peekH)', 'win.exitScale(cardW, win.cardH)'])
       expect(bar).toContain(leave);
