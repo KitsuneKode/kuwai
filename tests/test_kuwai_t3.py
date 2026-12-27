@@ -130,7 +130,7 @@ def test_every_unseen_finished_thread_is_counted(tmp_path):
     db.close()
     d = read(tmp_path)
     assert d["finished"] == 33                                  # the three of build() and thirty more
-    assert len([i for i in d["items"] if i["status"] in ("completed", "failed")]) == 24   # the newest, as rows
+    assert len([i for i in d["items"] if i["status"] in ("completed", "failed")]) == 33
 
 
 def test_not_running_without_the_server(tmp_path):
@@ -261,3 +261,59 @@ def test_workspace_credit_error_stays_private_and_distinct_from_timed_limits(tmp
     item = next(t for t in result["items"] if t["thread"] == "t-limit-at")
     assert item["limited"] and item["workspaceCredits"] and not item["resetAt"]
     assert item["retryAt"] == failure["resetAt"]
+
+
+def test_all_requests_reachable_even_with_a_busy_thread(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        for i in range(41):
+            db.execute("insert into orchestration_v2_projection_runtime_requests values (?,?,?,?,?)",
+                       ("t-ask", "pending", "user_input" if i == 0 else "command", f"more-{i}", NOW))
+        db.execute("insert into orchestration_v2_projection_turn_items values (?,?,?,?,?,?)",
+                   ("t-ask", "r-ask", "user_input_request", "waiting",
+                    json.dumps({"requestId": "more-0", "questions": [{"question": "Which format?"}]}), NOW))
+    rows = read(tmp_path)
+    assert rows["waiting"] == 44
+    asks = [r for r in rows["items"] if r["thread"] == "t-ask"]
+    assert len({r["askId"] for r in asks}) == 42
+    q = next(r for r in asks if r["ask"] == "question")
+    assert q["question"] == "Which format?" and not q.get("request")
+
+
+def test_evidence_is_scoped_to_run_and_root(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        db.execute("create table orchestration_v2_projection_checkpoints (thread_id,run_id,status,payload_json)")
+        db.execute("update orchestration_v2_projection_runs set payload_json=? where run_id='r-done'",
+                   (json.dumps({"rootNodeId": "root"}),))
+        for rid, adds in (("r-done", 4), ("earlier", 999)):
+            db.execute("insert into orchestration_v2_projection_checkpoints values (?,?,?,?)",
+                       ("t-done", rid, "ready", json.dumps({"files": [{"path": "src/x.ts", "additions": adds, "deletions": 2}]})))
+        for rid, kind, record in [
+            ("r-done", "assistant_message", {"phase": "final_answer", "text": "Tests passed. <b>Result</b>."}),
+            ("r-done", "assistant_message", {"phase": "commentary", "text": "Comment."}),
+            ("r-done", "assistant_message", {"nodeId": "child", "text": "Other."}),
+            ("r-done", "command_execution", {"input": "bun test", "exitCode": 1}),
+            ("r-done", "command_execution", {"input": "pytest || true", "exitCode": 0}),
+            ("earlier", "command_execution", {"input": "bun test", "exitCode": 0}),
+            ("earlier", "assistant_message", {"text": "Earlier."}),
+        ]:
+            db.execute("insert into orchestration_v2_projection_turn_items values (?,?,?,?,?,?)",
+                       ("t-done", rid, kind, "completed", json.dumps({"nodeId": "root", **record}), LATER))
+    row = next(i for i in read(tmp_path)["items"] if i["thread"] == "t-done")
+    assert row["run"] == "r-done" and row["reply"] == "Tests passed. <b>Result</b>."
+    assert row["files"] == {"count": 1, "additions": 4, "deletions": 2, "names": ["x.ts"]}
+    assert row["testExit"] == 1
+
+
+def test_stopped_deleted_follow_up_and_clock_jump(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        run(db, "new", "t-done", "interrupted", NOW, 2)
+        db.execute("update orchestration_v2_projection_threads set payload_json='{}' where thread_id='t-done'")
+        db.execute("update orchestration_v2_projection_threads set deleted_at=? where thread_id='t-limit'", (NOW,))
+        run(db, "follow", "t-limit-at", "queued", ordinal=2)
+    items = {r["thread"]: r for r in read(tmp_path)["items"]}
+    assert items["t-done"]["status"] == "stopped" and items["t-done"]["run"] == "new"
+    assert "t-limit" not in items and "t-limit-at" not in items
+    assert "testExit" not in items["t-done"] and not items["t-done"].get("reply")

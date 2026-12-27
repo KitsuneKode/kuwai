@@ -1,174 +1,261 @@
-#!/usr/bin/env bash
-set -u
-DIR="${T3_USERDATA:-$HOME/.t3/userdata}"
-DB="$DIR/statev2.sqlite"
-none() { printf '{"alive":false,"running":0,"waiting":0,"finished":0,"items":[]}\n'; exit 0; }
-busy() { printf '{"alive":true,"error":"query"}\n'; exit 0; }
-is_server() {
-  local pid=$1 started btime ticks hz
-  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null || return 1
-  started=$(jq -r '.startedAt // empty' "$DIR/server-runtime.json" 2>/dev/null)
-  [ -n "$started" ] || return 0
-  started=$(date -d "$started" +%s 2>/dev/null) || return 0
-  btime=$(awk '/^btime/ {print $2}' /proc/stat 2>/dev/null)
-  ticks=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null | awk '{print $20}')
-  hz=$(getconf CLK_TCK 2>/dev/null)
-  [[ "$btime$ticks$hz" =~ ^[0-9]+$ ]] || return 0
-  [ $((btime + ticks / hz)) -le $((started + 120)) ]
-}
+#!/usr/bin/env -S python3 -S
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
 
-if [ "${1:-}" = "reply" ]; then
-  id="${2:-}"
-  case "$id" in ''|*[!A-Za-z0-9:_.-]*) echo '{}'; exit 0 ;; esac
-  [ -r "$DB" ] || { echo '{}'; exit 0; }
-  out=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro" "
-    select substr(json_extract(payload_json, '\$.text'), 1, 4000) as text, updated_at as at
-    from orchestration_v2_projection_messages
-    where thread_id = '$id' and role = 'assistant' and coalesce(json_extract(payload_json, '\$.text'), '') != ''
-    order by updated_at desc limit 1;" 2>/dev/null) || out=""
-  [ -n "$out" ] || out="[]"
-  jq -c '.[0] // {}' <<<"$out" 2>/dev/null || echo '{}'
-  exit 0
-fi
+DIRECTORY = os.environ.get("T3_USERDATA") or os.path.expanduser("~/.t3/userdata")
+DB = os.path.join(DIRECTORY, "statev2.sqlite")
+OFFLINE = dict(alive=False, running=0, waiting=0, finished=0, items=[])
+PREFIX = "orchestration_v2_projection_"
+TEST = re.compile(r"(?:bun (?:run )?test|(?:npm|pnpm|yarn) (?:run )?test|(?:python3? -m )?pytest|cargo test|go test|vitest|jest)(?: [\w@.:/+=,-]+)*")
 
-pid=$(jq -r '.pid // empty' "$DIR/server-runtime.json" 2>/dev/null) || none
-is_server "$pid" || none
-[ -r "$DB" ] || none
 
-HOLDING=0
-if [ "$(timeout 3 sqlite3 -readonly -cmd ".timeout 2000" "file:$DB?mode=ro" "select count(*) from sqlite_master where name = 'orchestration_v2_projection_provider_threads';" 2>/dev/null)" = 1 ]; then
-  HOLDING="(select count(*) from orchestration_v2_projection_provider_threads pt, json_each(pt.payload_json, '\$.pendingBackgroundTasks') bt
+def read_text(name):
+    with open(os.path.join(DIRECTORY, name)) as f:
+        return f.read(16384)
+
+
+def alive():
+    try:
+        info = json.loads(read_text("server-runtime.json"))
+        pid = int(info["pid"])
+        if pid <= 0:
+            return False
+        os.kill(pid, 0)
+        if info.get("startedAt"):
+            import datetime
+            stamp = datetime.datetime.fromisoformat(info["startedAt"]).timestamp()
+            with open(f"/proc/{pid}/stat") as proc, open("/proc/stat") as system:
+                ticks = int(proc.read().rsplit(")", 1)[1].split()[19])
+                boot = next(int(x.split()[1]) for x in system if x.startswith("btime "))
+            return boot + ticks / os.sysconf("SC_CLK_TCK") <= stamp + 120
+        return True
+    except (OSError, ValueError, KeyError, TypeError, OverflowError, StopIteration):
+        return False
+
+
+def reply(db, thread):
+    if not re.fullmatch(r"[a-zA-Z0-9:_.-]{1,400}", thread):
+        return {}
+    row = db.execute("""
+        select substr(json_extract(payload_json,'$.text'),1,4000) text, updated_at at
+        from orchestration_v2_projection_messages
+        where thread_id=? and role='assistant' and json_extract(payload_json,'$.text') != ''
+        order by updated_at desc limit 1""", (thread,)).fetchone()
+    return dict(row) if row else {}
+
+
+def file_summary(raw):
+    if not raw:
+        return None
+    checkpoint = json.loads(raw)
+    files = checkpoint.get("files")
+    if not isinstance(files, list):
+        return None
+    totals = checkpoint.get("filesTotal")
+    if not totals and len(files) > 256:
+        return None
+    counts = {}
+    for k in ("count", "additions", "deletions"):
+        values = [totals.get(k)] if totals else [len(files)] if k == "count" else [f.get(k) for f in files]
+        if not all(type(n) is int and n >= 0 for n in values):
+            return None
+        counts[k] = sum(values)
+    counts["names"] = [os.path.basename(f["path"])[:80] for f in files[:3] if isinstance(f.get("path"), str)]
+    return counts
+
+
+def evidence(db, row, item, tables, order):
+    args = (row["thread"], row["run"])
+    if "checkpoints" in tables:
+        ck = db.execute("""
+            select case when status='ready' and length(cast(payload_json as blob))<=131072 then payload_json end
+            from orchestration_v2_projection_checkpoints where thread_id=? and run_id=?
+            order by rowid desc limit 1""", args).fetchone()
+        files = file_summary(ck[0]) if ck else None
+        if files:
+            item["files"] = files
+    items = db.execute(f"""
+        select type,status,
+            case when length(cast(payload_json as blob))<=131072 then payload_json end
+        from orchestration_v2_projection_turn_items
+        where thread_id=? and run_id=? and type in ('assistant_message','command_execution')
+        order by {order} desc limit 32""", args)
+    for kind, status, raw in items:
+        if not raw:
+            continue
+        data = json.loads(raw)
+        if row["root"] and data.get("nodeId") != row["root"]:
+            continue
+        if kind == "assistant_message" and "reply" not in item and status == "completed" and not data.get("streaming"):
+            if data.get("phase") == "final_answer" or (not data.get("phase") and item["status"] == "completed"):
+                item["reply"] = str(data.get("text") or "")[-1600:]
+        if kind == "command_execution" and "testExit" not in item and TEST.fullmatch(str(data.get("input") or "").strip()):
+            item["testExit"] = data.get("exitCode") if type(data.get("exitCode")) is int else None
+        if "reply" in item and "testExit" in item:
+            break
+
+
+def requests(db, thread, guests):
+    for rid, kind, at in db.execute("""
+            select runtime_request_id,kind,created_at from orchestration_v2_projection_runtime_requests
+            where thread_id=? and status='pending' order by created_at,runtime_request_id""", (thread,)):
+        question = kind == "user_input"
+        prompt = db.execute("""
+            select substr(coalesce(json_extract(payload_json,'$.prompt'),json_extract(payload_json,'$.questions[0].question'),''),1,2000)
+            from orchestration_v2_projection_turn_items
+            where thread_id=? and type=? and json_extract(payload_json,'$.requestId')=? limit 1""",
+            (thread, "user_input_request" if question else "approval_request", rid)).fetchone()
+        text = prompt[0] if prompt else ""
+        yield dict(askId=rid, at=at, ask="question" if question else "approval",
+                   question=text if question else "", request=None if question else dict(id=rid, kind=kind, prompt=text))
+    for guest in json.loads(guests or "[]"):
+        yield dict(askId="guest:" + str(guest["id"]), at=guest["at"], ask="request", request=None)
+
+
+def snapshot(db):
+    tables = {x[0][len(PREFIX):] for x in db.execute("select name from sqlite_master where type='table'")}
+    columns = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_turn_items)")}
+    order = "ordinal" if "ordinal" in columns else "rowid"
+    holding, ctx, win, cache = "0", "null", "null", "null"
+    if "provider_threads" in tables:
+        holding = """exists (select 1 from orchestration_v2_projection_provider_threads pt, json_each(pt.payload_json, '$.pendingBackgroundTasks') bt
            where pt.thread_id = th.thread
-             and (json_extract(bt.value, '\$.awaited') = 1 or json_extract(bt.value, '\$.kind') in ('subagent', 'background_task')))"
-fi
-CTX=null; WIN=null; CACHE=null
-if [ "$HOLDING" != 0 ]; then
-  CTX="(select json_extract(pt.payload_json, '\$.contextUsage.usedTokens') from orchestration_v2_projection_provider_threads pt
-        where pt.thread_id = th.thread order by pt.rowid desc limit 1)"
-  WIN="(select json_extract(pt.payload_json, '\$.contextUsage.maxTokens') from orchestration_v2_projection_provider_threads pt
-        where pt.thread_id = th.thread order by pt.rowid desc limit 1)"
-fi
-if [ "$(timeout 3 sqlite3 -readonly -cmd ".timeout 2000" "file:$DB?mode=ro" "select count(*) from sqlite_master where name = 'orchestration_v2_projection_provider_turns';" 2>/dev/null)" = 1 ]; then
-  CACHE="(select json_extract(pt.payload_json, '\$.tokenUsage.promptCacheExpiresAt') from orchestration_v2_projection_provider_turns pt
-          where pt.thread_id = th.thread order by pt.started_at desc limit 1)"
-fi
-rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro" "
-  with th as materialized (
+           and (json_extract(bt.value,'$.awaited')=1 or json_extract(bt.value,'$.kind') in ('subagent','background_task')))"""
+        ctx = """(select json_extract(pt.payload_json,'$.contextUsage.usedTokens') from orchestration_v2_projection_provider_threads pt
+                 where pt.thread_id=th.thread order by pt.rowid desc limit 1)"""
+        win = ctx.replace("usedTokens", "maxTokens")
+    if "provider_turns" in tables:
+        cache = """(select json_extract(pt.payload_json,'$.tokenUsage.promptCacheExpiresAt') from orchestration_v2_projection_provider_turns pt
+                    where pt.thread_id=th.thread order by pt.started_at desc limit 1)"""
+    sql = f"""
+  with th as not materialized (
     select t.thread_id as thread, coalesce(t.title, '') as title, t.payload_json as pj
     from orchestration_v2_projection_threads t
     where t.thread_id not like 'thread:%' and t.deleted_at is null and t.archived_at is null
-      and json_extract(t.payload_json, '\$.settledAt') is null
-      and coalesce(json_extract(t.payload_json, '\$.settledOverride'), '') != 'settled'
-      and json_extract(t.payload_json, '\$.delegatedFrom') is null
-      and coalesce(json_extract(t.payload_json, '\$.lineage.sideChat'), 0) != 1
-      and coalesce(json_extract(t.payload_json, '\$.lineage.relationshipToParent'), '') != 'subagent'
-      and coalesce(json_extract(t.payload_json, '\$.snoozedUntil'), '') <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  select th.thread, th.title,
-         json_extract(th.pj, '\$.branch') as branch, json_extract(th.pj, '\$.worktreePath') as worktree,
-         a.status as active, coalesce(json_extract(a.payload_json, '\$.workStartedAt'), json_extract(a.payload_json, '\$.startedAt'), a.requested_at) as active_at, coalesce(a.provider, l.provider) as provider,
+      and json_extract(t.payload_json, '$.settledAt') is null
+      and coalesce(json_extract(t.payload_json, '$.settledOverride'), '') != 'settled'
+      and json_extract(t.payload_json, '$.delegatedFrom') is null
+      and coalesce(json_extract(t.payload_json, '$.lineage.sideChat'), 0) != 1
+      and coalesce(json_extract(t.payload_json, '$.lineage.relationshipToParent'), '') != 'subagent'
+      and coalesce(json_extract(t.payload_json, '$.snoozedUntil'), '') <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  select th.thread, substr(th.title,1,180) title,
+         json_extract(th.pj, '$.branch') as branch, json_extract(th.pj, '$.worktreePath') as worktree,
+         a.status as active, coalesce(json_extract(a.payload_json, '$.workStartedAt'), json_extract(a.payload_json, '$.startedAt'), a.requested_at) as active_at, coalesce(a.provider, l.provider) as provider,
          l.status as latest, l.completed_at as latest_at,
-         json_extract(th.pj, '\$.lastVisitedAt') as visited,
-         (select count(*) from orchestration_v2_projection_runtime_requests q
-           where q.thread_id = th.thread and q.status = 'pending') as asks,
-         (select count(*) from orchestration_v2_projection_runtime_requests q
-           where q.thread_id = th.thread and q.status = 'pending' and q.kind = 'user_input') as questions,
-         (select count(*) from json_each(th.pj, '\$.guestShare.messages') g
-           where json_extract(g.value, '\$.status') = 'pending') as guests,
-         (select json_object('id', q.runtime_request_id, 'kind', q.kind,
-                  'prompt', substr(coalesce((select json_extract(ti.payload_json, '\$.prompt') from orchestration_v2_projection_turn_items ti
-                                              where ti.thread_id = th.thread and ti.type = 'approval_request'
-                                                and json_extract(ti.payload_json, '\$.requestId') = q.runtime_request_id limit 1), ''), 1, 2000))
-           from orchestration_v2_projection_runtime_requests q
-           where q.thread_id = th.thread and q.status = 'pending' and q.kind != 'user_input'
-           order by q.created_at limit 1) as req,
+         exists(select 1 from orchestration_v2_projection_runtime_requests q where q.thread_id=th.thread and q.status='pending') asks,
+         (select json_group_array(json_object('id',coalesce(json_extract(g.value,'$.id'),g.key),'at',json_extract(g.value,'$.createdAt')))
+          from json_each(th.pj,'$.guestShare.messages') g where json_extract(g.value,'$.status')='pending') as guests,
+         l.run_id as run, json_extract(l.payload_json,'$.rootNodeId') as root,
+         json_extract(th.pj,'$.projectId') as project_id,
          case when a.status = 'running'
            and exists (select 1 from orchestration_v2_projection_turn_items ti
                         where ti.thread_id = a.thread_id and ti.run_id = a.run_id and ti.status in ('running','waiting')
                           and ti.type = 'dynamic_tool'
-                          and (json_extract(ti.payload_json, '\$.toolName') glob '*t3_thread_wait'
-                               or (json_extract(ti.payload_json, '\$.toolName') glob '*delegate_task'
-                                   and json_extract(ti.payload_json, '\$.input.mode') = 'wait')))
+                          and (json_extract(ti.payload_json, '$.toolName') glob '*t3_thread_wait'
+                               or (json_extract(ti.payload_json, '$.toolName') glob '*delegate_task'
+                                   and json_extract(ti.payload_json, '$.input.mode') = 'wait')))
            and not exists (select 1 from orchestration_v2_projection_turn_items ti
                         where ti.thread_id = a.thread_id and ti.run_id = a.run_id and ti.status in ('running','waiting')
                           and ti.type in ('command_execution','dynamic_tool','subagent','file_change','file_search','web_search','compaction')
-                          and not (ti.type = 'subagent' and json_extract(ti.payload_json, '\$.origin') = 'app_owned')
+                          and not (ti.type = 'subagent' and json_extract(ti.payload_json, '$.origin') = 'app_owned')
                           and not (ti.type = 'dynamic_tool'
-                                   and (json_extract(ti.payload_json, '\$.toolName') glob '*t3_thread_wait'
-                                        or (json_extract(ti.payload_json, '\$.toolName') glob '*delegate_task'
-                                            and json_extract(ti.payload_json, '\$.input.mode') = 'wait'))))
+                                   and (json_extract(ti.payload_json, '$.toolName') glob '*t3_thread_wait'
+                                        or (json_extract(ti.payload_json, '$.toolName') glob '*delegate_task'
+                                            and json_extract(ti.payload_json, '$.input.mode') = 'wait'))))
            then 1 else 0 end as blocked,
-         (select case when json_extract(ti.payload_json, '\$.failure.class') = 'usage_limit'
-                    and instr(lower(coalesce(json_extract(ti.payload_json, '\$.failure.message'), json_extract(ti.payload_json, '\$.message'), '')), 'workspace is out of credits') > 0
-                then 'workspace_credits' else json_extract(ti.payload_json, '\$.failure.class') end from orchestration_v2_projection_turn_items ti
+         (select case when json_extract(ti.payload_json, '$.failure.class') = 'usage_limit'
+                    and instr(lower(coalesce(json_extract(ti.payload_json, '$.failure.message'), json_extract(ti.payload_json, '$.message'), '')), 'workspace is out of credits') > 0
+                then 'workspace_credits' else json_extract(ti.payload_json, '$.failure.class') end from orchestration_v2_projection_turn_items ti
            where l.status = 'failed' and ti.thread_id = l.thread_id and ti.run_id = l.run_id
              and ti.type = 'error' and ti.status = 'failed'
            order by ti.updated_at desc limit 1) as failure,
-         (select json_extract(ti.payload_json, '\$.failure.resetAt') from orchestration_v2_projection_turn_items ti
+         (select json_extract(ti.payload_json, '$.failure.resetAt') from orchestration_v2_projection_turn_items ti
            where l.status = 'failed' and ti.thread_id = l.thread_id and ti.run_id = l.run_id
              and ti.type = 'error' and ti.status = 'failed'
            order by ti.updated_at desc limit 1) as failure_reset,
-         $HOLDING as holding,
-         json_extract(th.pj, '\$.modelSelection.model') as model,
-         (select json_extract(o.value, '\$.value') from json_each(th.pj, '\$.modelSelection.options') o
-           where json_extract(o.value, '\$.id') = 'reasoningEffort') as effort,
-         (select pp.title from projection_projects pp where pp.project_id = json_extract(th.pj, '\$.projectId')) as project,
-         $CTX as ctx, $WIN as win, $CACHE as cache_until
+         {holding} as holding,
+         json_extract(th.pj, '$.modelSelection.model') as model,
+         (select json_extract(o.value, '$.value') from json_each(th.pj, '$.modelSelection.options') o
+           where json_extract(o.value, '$.id') = 'reasoningEffort') as effort,
+         (select substr(pp.title,1,120) from projection_projects pp where pp.project_id = json_extract(th.pj, '$.projectId')) as project,
+         {ctx} as ctx, {win} as win, {cache} as cache_until
   from th
   left join orchestration_v2_projection_runs a on a.run_id = (
     select r.run_id from orchestration_v2_projection_runs r
     where r.thread_id = th.thread and r.status in ('preparing','starting','running','waiting')
-      and coalesce(json_extract(r.payload_json, '\$.silent'), 0) != 1
+      and coalesce(json_extract(r.payload_json, '$.silent'), 0) != 1
     order by r.ordinal desc, r.run_id desc limit 1)
   left join orchestration_v2_projection_runs l on l.run_id = (
     select r.run_id from orchestration_v2_projection_runs r
     where r.thread_id = th.thread and r.status != 'queued'
-      and not (r.status = 'cancelled' and json_extract(r.payload_json, '\$.startedAt') is null)
-      and coalesce(json_extract(r.payload_json, '\$.silent'), 0) != 1
-    order by r.completed_at is null desc, r.completed_at desc, r.ordinal desc limit 1)
+      and not (r.status = 'cancelled' and json_extract(r.payload_json, '$.startedAt') is null)
+      and coalesce(json_extract(r.payload_json, '$.silent'), 0) != 1
+    order by r.ordinal desc limit 1)
   where a.status is not null
-     or $HOLDING > 0
+     or {holding} > 0
      or exists (select 1 from orchestration_v2_projection_runtime_requests q
                  where q.thread_id = th.thread and q.status = 'pending')
-     or exists (select 1 from json_each(th.pj, '\$.guestShare.messages') g
-                 where json_extract(g.value, '\$.status') = 'pending')
-     or (l.status in ('completed','failed') and l.completed_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'));" 2>/dev/null) || busy
-[ -n "$rows" ] || rows="[]"
-env_id=$(tr -cd 'A-Za-z0-9-' < "$DIR/environment-id" 2>/dev/null)
-jq -cn --argjson rows "$rows" --arg env "$env_id" '
-  def state:
-    if (.asks // 0) > 0 or (.guests // 0) > 0 then "waiting"
-    elif .active == "running" and .blocked == 1 then "blocked"
-    elif .active != null then "running"
-    elif (.holding // 0) > 0 then "held"
-    elif .latest == "failed" and ((.visited == null) or (.latest_at > .visited)) then
-      (if .failure == "usage_limit" or .failure == "workspace_credits" then "limited" else "failed" end)
-    elif .latest == "completed" and ((.visited == null) or (.latest_at > .visited)) then "completed"
-    else null end;
-  [$rows[] | . + {s: state} | select(.s != null)] as $all
-  | ($all | map(select(.s == "waiting"))) as $wait
-  | ($all | map(select(.s == "running" or .s == "blocked" or .s == "held"))) as $run
-  # Every finished thread not yet opened is counted (the pill shows ✓N);
-  # the newest 24 come as rows (the panel list scrolls). The count was
-  # the length of the rows, capped at 8: past eight the pill said ✓8 for good.
-  | ($all | map(select(.s == "completed" or .s == "failed" or .s == "limited")) | sort_by(.latest_at) | reverse) as $ended
-  | ($ended | .[0:24]) as $done
-  | {alive: true, env: $env,
-     running: ($run | map(select(.s == "running")) | length),
-     waiting: ($wait | length),
-     finished: ($ended | length),
-     byProvider: ((($run | map(select(.s == "running")) | map({p: .provider, k: "running"})) + ($ended | map({p: .provider, k: "finished"})))
-       | reduce .[] as $x ({}; .[$x.p // ""][$x.k] += 1)),
-     items: ([($wait + ($run | sort_by(.active_at // .latest_at) | reverse))[0:16][]
-              | {status: (if .s == "blocked" or .s == "held" then "running" else .s end), blocked: (.s == "blocked" or .s == "held"), held: (.s == "held"),
-                 # Why it needs you: something to approve, a question to answer, or a message from a guest.
-                 ask: (if .s != "waiting" then null elif ((.asks // 0) - (.questions // 0)) > 0 then "approval"
-                       elif (.questions // 0) > 0 then "question" else "request" end),
-                 request: (if .s == "waiting" and .req != null then (.req | fromjson? // null) else null end),
-                 provider, title: (.title | .[0:80]), thread, at: (.active_at // .latest_at), model, effort, project, branch, worktree,
-                 ctx: (.ctx // 0), win: (.win // 0), cacheUntil: (.cache_until // "")}]
-            + [$done[] | {status: (if .s == "limited" then "failed" else .s end), limited: (.s == "limited"),
-                 workspaceCredits: (.s == "limited" and .failure == "workspace_credits"),
-                 retryAt: (if .s == "limited" and .failure == "workspace_credits" and (.failure_reset | type) == "string" then .failure_reset else "" end),
-                 resetAt: (if .s == "limited" and .failure != "workspace_credits" and (.failure_reset | type) == "string" then .failure_reset else "" end),
-                 provider, title: (.title | .[0:80]), thread, at: .latest_at, model, effort, project, branch, worktree,
-                 ctx: (.ctx // 0), win: (.win // 0), cacheUntil: (.cache_until // "")}])}' 2>/dev/null || none
+     or exists (select 1 from json_each(th.pj, '$.guestShare.messages') g
+                 where json_extract(g.value, '$.status') = 'pending')
+     or (l.status in ('completed','failed','interrupted','cancelled')
+         and coalesce(json_extract(th.pj,'$.lastVisitedAt'),'') < l.completed_at
+         and not exists (select 1 from orchestration_v2_projection_runs n where n.thread_id=th.thread and n.ordinal>l.ordinal and n.status='queued' and coalesce(json_extract(n.payload_json,'$.silent'),0)!=1) and l.completed_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'))"""
+    wait, running, ended, providers = [], [], [], {}
+    for r in db.execute(sql):
+        active = r["active"]
+        item = {k: r[k] for k in ("thread", "title", "provider", "model", "effort", "project", "branch", "worktree")}
+        item.update(projectId=r["project_id"], ctx=r["ctx"] or 0, win=r["win"] or 0, cacheUntil=r["cache_until"] or "")
+        if r["asks"] or r["guests"] != "[]":
+            wait.extend(dict(item, status="waiting", **ask) for ask in requests(db, r["thread"], r["guests"]))
+            continue
+        if active or r["holding"]:
+            item.update(status="running", blocked=bool(r["blocked"] or not active), held=not active, at=r["active_at"] or r["latest_at"])
+            running.append(item)
+            if item["blocked"]:
+                continue
+            key = "running"
+        else:
+            credits = r["failure"] == "workspace_credits"
+            limited = credits or r["failure"] == "usage_limit"
+            status = "stopped" if r["latest"] in ("interrupted", "cancelled") else r["latest"]
+            item.update(status=status, run=r["run"], at=r["latest_at"], limited=limited, workspaceCredits=credits,
+                        retryAt=(r["failure_reset"] or "") if credits else "",
+                        resetAt=(r["failure_reset"] or "") if limited and not credits else "")
+            evidence(db, r, item, tables, order)
+            ended.append(item)
+            key = "finished"
+        counts = providers.setdefault(r["provider"] or "", {})
+        counts[key] = counts.get(key, 0) + 1
+    try:
+        env = re.sub("[^A-Za-z0-9-]", "", read_text("environment-id"))
+    except OSError:
+        env = ""
+    wait.sort(key=lambda i: (not i["request"], i["at"] or ""))
+    running.sort(key=lambda i: i["at"] or "", reverse=True)
+    ended.sort(key=lambda i: i["at"], reverse=True)
+    return dict(alive=True, env=env, running=sum(not i["blocked"] for i in running), waiting=len(wait),
+                finished=len(ended), byProvider=providers, items=wait + running + ended)
+
+
+def main():
+    preview = sys.argv[1:2] == ["reply"]
+    if not os.path.isfile(DB) or (not preview and not alive()):
+        return {} if preview else OFFLINE
+    try:
+        path = os.path.abspath(DB).replace("%", "%25").replace("?", "%3F").replace("#", "%23")
+        with sqlite3.connect("file:" + path + "?mode=ro", uri=True, timeout=1) as db:
+            db.row_factory = sqlite3.Row
+            deadline = time.monotonic() + 2
+            db.set_progress_handler(lambda: time.monotonic() > deadline, 10000)
+            db.execute("begin")
+            return reply(db, sys.argv[2] if len(sys.argv) > 2 else "") if preview else snapshot(db)
+    except (sqlite3.Error, ValueError, TypeError, KeyError):
+        return {} if preview else dict(alive=True, error="query")
+
+
+if __name__ == "__main__":
+    print(json.dumps(main(), separators=(",", ":")))
