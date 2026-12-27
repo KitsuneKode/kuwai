@@ -659,3 +659,30 @@ def test_take_never_transfers_loose_permissions_to_package_defaults(ur, etc, mon
     with pytest.raises(ValueError):
         ur.pacnew_one(str(path), "take")
     assert path.read_text() == "old"
+
+
+def test_a_cut_on_a_disk_without_exchange_keeps_pacman_locked_until_complete(ur, dbs, monkeypatch):
+    live, stage = dbs
+    ages = two_new(live, stage)
+    replace = ur.os.replace
+
+    def refuse(a, b):
+        raise OSError(ur.errno.EOPNOTSUPP, "no exchange")
+
+    def cut(a, b):
+        if Path(b) == live / "sync/extra.db":
+            raise OSError("cut")
+        replace(a, b)
+
+    monkeypatch.setattr(ur, "exchange", refuse)
+    with monkeypatch.context() as stopped:
+        stopped.setattr(ur.os, "replace", cut)
+        with pytest.raises(OSError, match="cut"):
+            ur.adopt(str(stage))
+    assert ages() == ["new", "old"] and (live / "db.lck").exists()
+    boot = live.parent / "reboot"
+    boot.write_text("another-boot")
+    monkeypatch.setattr(ur, "BOOT_ID", str(boot))
+    ur.drop_own_lock()
+    assert ages() == ["new", "new"]
+    assert sorted(p.name for p in live.iterdir()) == ["local", "sync"]

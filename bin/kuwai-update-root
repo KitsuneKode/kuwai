@@ -268,6 +268,11 @@ def drop_own_lock():
             words = f.read(200).split()
             boot, pid = lock_line().split()[1:]
             if len(words) == 3 and words[0] == LOCK_OURS and (words[1] != boot or words[2] != pid and not os.path.exists(f"/proc/{words[2]}")):
+                marker = os.path.join(DBPATH, ".kuwai-publishing")
+                if os.path.lexists(marker):
+                    if not os.path.samestat(os.fstat(f.fileno()), os.lstat(marker)):
+                        return
+                    finish_publication(live_sync(), marker)
                 os.unlink(path)
     except OSError:
         return
@@ -288,12 +293,26 @@ def exchange(a, b):
         raise OSError(ctypes.get_errno(), "couldn't exchange the package databases", b)
 
 
+def finish_publication(live, marker):
+    spare = live + ".kuwai"
+    if not private_to_root(spare, folder=True):
+        raise ValueError("Cannot finish replacing the package databases safely")
+    for name, path in db_files(spare):
+        os.replace(path, os.path.join(live, name))
+    synced(live)
+    synced(spare)
+    os.unlink(marker)
+    synced(DBPATH)
+    shutil.rmtree(spare, ignore_errors=True)
+
+
 def adopt(d):
-    """The checked databases replace the live ones, all of them at once, under pacman's own lock: a
-    complete folder is made beside the live one, written out, and the two trade names. A cut leaves
-    the whole old set or the whole new one, and a spare folder the next update removes."""
+    """Exchange directories when possible. Otherwise hold pacman's lock across recovery."""
     lock = os.path.join(DBPATH, "db.lck")
     drop_own_lock()
+    marker = os.path.join(DBPATH, ".kuwai-publishing")
+    if os.path.lexists(marker):
+        raise ValueError("The previous database replacement needs attention")
     fd, named = tempfile.mkstemp(prefix=".lock-", dir=DBPATH)
     with os.fdopen(fd, "w") as f:
         f.write(lock_line())
@@ -310,7 +329,6 @@ def adopt(d):
         spare = live + ".kuwai"
         shutil.rmtree(spare, ignore_errors=True)
         shutil.copytree(live, spare, symlinks=True, copy_function=os.link)
-        fresh = []
         for name, path in db_files(os.path.join(d, "sync")):
             fd, tmp = tempfile.mkstemp(dir=spare)
             os.close(fd)
@@ -318,19 +336,21 @@ def adopt(d):
             shutil.copy2(path, tmp)
             synced(tmp)
             os.replace(tmp, dest)
-            fresh.append(name)
         synced(spare)
         try:
             exchange(spare, live)
         except OSError as ex:
             if ex.errno not in NO_EXCHANGE:
                 raise
-            for name in fresh:
-                os.replace(os.path.join(spare, name), os.path.join(live, name))
+            os.link(lock, marker)
+            synced(DBPATH)
+            finish_publication(live, marker)
+            return
         synced(os.path.dirname(live))
         shutil.rmtree(spare, ignore_errors=True)
     finally:
-        os.unlink(lock)
+        if not os.path.lexists(marker):
+            os.unlink(lock)
 
 
 def discard(d):
