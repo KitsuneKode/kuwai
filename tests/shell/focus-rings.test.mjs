@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { blankCode } from "../helpers/qmlsource.mjs";
 
 const ROOT = join(import.meta.dir, "..", "..");
-const CARET_IS_THE_RING = /^(TextInput|TextField|TextEdit|TextArea)$/;
+const CARET_IS_THE_RING = /^(TextInput|LineInput|TextField|TextEdit|TextArea)$/;
 
 function objectAround(code, at) {
     let depth = 0;

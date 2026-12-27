@@ -27,6 +27,7 @@ MenuRow 1.0 MenuRow.qml
 MenuSurface 1.0 MenuSurface.qml
 Meter 1.0 Meter.qml
 Notice 1.0 Notice.qml
+PasswordTools 1.0 PasswordTools.qml
 SearchField 1.0 SearchField.qml
 SecondsChoice 1.0 SecondsChoice.qml
 SectionLabel 1.0 SectionLabel.qml

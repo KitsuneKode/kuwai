@@ -144,8 +144,9 @@ export function handleKey(input, event, opts) {
     const chord = event.modifiers & CHORD;
     if (!(chord & (CTRL | ALT)) && !(chord === SHIFT && event.key === KEY_DELETE)) return false;
     const secret = o.secret === undefined ? (Number(input.echoMode) || 0) !== 0 : !!o.secret;
-    if (secret && (((chord === CTRL || chord === (CTRL | SHIFT)) && (event.key === KEY_INSERT || ["c", "x", "y", "z"].includes(nameOf(event.key))))
-        || chord === SHIFT && event.key === KEY_DELETE)) {
+    const control = chord === CTRL || chord === (CTRL | SHIFT);
+    const protectedShortcut = control && (event.key === KEY_INSERT || ["c", "x", "y", "z"].includes(nameOf(event.key)));
+    if (secret && (protectedShortcut || chord === SHIFT && event.key === KEY_DELETE)) {
         event.accepted = true;
         return true;
     }

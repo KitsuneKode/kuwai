@@ -209,8 +209,8 @@ Item {
         radius: ql.lerp(Theme.r2, Theme.r3, Math.min(1, t.value))
         color: ql.isColor && ql.entry ? ql.panel.colorOf(ql.entry.preview)
              : ql.isImage ? Theme.well(0.3) : Theme.sheet(Qt.rgba(0.13, 0.13, 0.16, 0.97))
-        border.width: 1
-        border.color: ql.editing ? Qt.alpha(Theme.accent, 0.65) : Theme.ink(0.10 * Math.min(1, t.value))
+        border.width: ql.editing ? Theme.focusRingW : 1
+        border.color: ql.editing ? Theme.focusRing : Theme.ink(0.10 * Math.min(1, t.value))
 
         Image {
             visible: ql.visible && ql.isImage
@@ -481,7 +481,7 @@ Item {
                 Accessible.onPressAction: if (!ql.editing && !ql.masked) ql.panel.run("edit")
                 Keys.forwardTo: ql.open ? [ql.panel.searchKeys] : []
                 Keys.onPressed: event => {
-                    if (!ql.editing) return;
+                    if (!ql.editing || editor.inputMethodComposing) return;
                     if (event.key === Qt.Key_Escape) { ql.panel.setMode("quicklook"); event.accepted = true; }   // one level: back to Quick Look
                     // Keep the edit without leaving: it lands as the newest copy
                     // (the original stays in history), the panel stays open.

@@ -79,7 +79,8 @@ Item {
             Accessible.name: "Clear the date " + panel.whenLabel + ", any time"
             Accessible.onPressAction: { panel.setDate(0, 0, ""); panel.focusSearch(); }
         }
-        TextInput {
+        FocusRing { focusOf: search }
+        LineInput {
             id: search
             Component.onCompleted: {
                 panel.searchField = search;
@@ -96,18 +97,15 @@ Item {
             font.letterSpacing: Theme.tracking(Theme.tTitle3, false)
             renderType: Text.NativeRendering
             cursorDelegate: SpringCaret {}
-            clip: true
-            selectByMouse: true
             onTextChanged: panel.query = text
             Label {
-                visible: search.text === ""
+                visible: search.text === "" && !search.inputMethodComposing
                 anchors.verticalCenter: parent.verticalCenter
                 text: panel.filter === "all" ? "Search" : "Search " + panel.filterLabel(panel.filter).toLowerCase()
                 size: Theme.tTitle3
-                color: Theme.textTertiary
+                color: Theme.textSecondary
             }
             Keys.forwardTo: [panel.searchKeys]
-            Accessible.role: Accessible.EditableText
             Accessible.name: "Search the clipboard"
             Spoken {
                 id: choice
@@ -402,8 +400,10 @@ Item {
         border.width: 1
         border.color: Qt.alpha(Theme.accent, 0.6)
         Icon { id: saveGlyph; x: 12; anchors.verticalCenter: parent.verticalCenter; name: "floppy-disk"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
-        TextInput {
+        FocusRing { focusOf: nameInput }
+        LineInput {
             id: nameInput
+            Accessible.name: "File name"
             Component.onCompleted: panel.nameField = nameInput
             anchors { left: saveGlyph.right; leftMargin: 10; right: ext.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
             color: Theme.textPrimary
@@ -412,8 +412,6 @@ Item {
             font.pixelSize: Theme.sp(Theme.tBody)
             renderType: Text.NativeRendering
             cursorDelegate: SpringCaret {}
-            clip: true
-            selectByMouse: true
             Keys.forwardTo: [panel.nameKeys]
         }
         Label { id: ext; anchors { right: nameActs.left; rightMargin: 10; verticalCenter: parent.verticalCenter } text: "." + (panel.entry && panel.entry.ext ? panel.entry.ext : "png"); size: Theme.tBody; color: Theme.textTertiary }

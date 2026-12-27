@@ -729,8 +729,8 @@ FocusScope {
             anchors { right: tight ? parent.right : favPill.visible ? favPill.left : guideBtn.left; rightMargin: tight ? 0 : Theme.s2; verticalCenter: parent.verticalCenter }
             width: tight ? Math.min(Theme.sp(210), parent.width - tabs.x - tabs.width - Theme.s2) : Math.min(Theme.sp(210), space - (favPill.visible ? favPill.width + Theme.s2 : 0)); height: Theme.sp(30); radius: Theme.r2
             color: Theme.pill
-            border.width: 1; border.color: searchInput.activeFocus ? Theme.accent : Theme.edge(2)
-            TextInput {
+            border.width: searchInput.activeFocus ? Theme.focusRingW : 1; border.color: searchInput.activeFocus ? Theme.focusRing : Theme.edge(2)
+            LineInput {
                 id: searchInput
                 anchors { fill: parent; leftMargin: Theme.s2; rightMargin: Theme.s2 }
                 verticalAlignment: TextInput.AlignVCenter
@@ -738,23 +738,23 @@ FocusScope {
                 font.family: Theme.fontUi; font.pixelSize: Theme.sp(Theme.tSub)
                 text: picker.searchQuery
                 activeFocusOnTab: true
-                Accessible.role: Accessible.EditableText
                 Accessible.name: "Filter " + picker.mode
                 onTextEdited: { Island.noteKey(); picker.searchQuery = text; picker.current = 0; picker.filterPicking = false; }
                 Keys.onUpPressed: { Island.noteKey(); picker.filterStep(-1); }
                 Keys.onDownPressed: { Island.noteKey(); picker.filterStep(1); }
-                Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
+                Keys.onEscapePressed: { Island.noteKey(); if (searchInput.text) { searchInput.clear(); searchInput.textEdited(); } else Island.back(); }
                 Keys.onReturnPressed: event => { Island.noteKey(); if (!event.isAutoRepeat) picker.apply(picker.current); }
                 Keys.onPressed: event => {
+                    if (searchInput.inputMethodComposing) return;
                     if (event.key !== Qt.Key_Enter && !picker.chord(event.key, event.modifiers)) { if (Readline.handleKey(searchInput, event)) searchInput.textEdited(); return; }
                     Island.noteKey(); event.accepted = true;
                     if (event.key === Qt.Key_Enter && !event.isAutoRepeat) picker.apply(picker.current);
                 }
                 Label {
-                    visible: !searchInput.text
+                    visible: !searchInput.text && !searchInput.inputMethodComposing
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Filter " + picker.mode + "…"
-                    size: Theme.tSub; color: Theme.textTertiary
+                    size: Theme.tSub; color: Theme.textSecondary
                 }
             }
         }

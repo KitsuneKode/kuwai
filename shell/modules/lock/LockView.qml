@@ -28,7 +28,7 @@ import "../../services/screenWalls.mjs" as Walls
 import "clockPalette.mjs" as ClockPalette
 import "greeterLook.mjs" as Look
 import "lockSharp.mjs" as Sharp
-import "lockCues.mjs" as Cues
+import "../../services/lockCues.mjs" as Cues
 import "lockKeys.mjs" as LockKeys
 
 Item {
@@ -122,7 +122,11 @@ Item {
         const woke = LockKeys.waking({ armed: wakeArmed, key: wakeKey }, e.key, e.isAutoRepeat);
         wakeArmed = woke.armed;
         wakeKey = woke.key;
-        if (woke.eaten) { Idle.lighten(); return true; }
+        if (woke.eaten) {
+            Idle.lighten();
+            if (e.isAutoRepeat || farewell || !entry.fieldFocused || e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)
+                || !e.text || /[\x00-\x1f\x7f]/.test(e.text)) return true;
+        }
         if (farewell) return true;
         stir();
         if (!entry.fieldFocused) return typed(e);

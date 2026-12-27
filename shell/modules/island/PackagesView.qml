@@ -59,25 +59,23 @@ FocusScope {
         Rectangle {
             width: parent.width; height: Theme.sp(34); radius: Theme.r2
             color: Theme.wash(1)
-            border.width: 1; border.color: field.activeFocus ? Theme.accent : Theme.cardEdge
-            TextInput {
+            border.width: field.activeFocus ? Theme.focusRingW : 1; border.color: field.activeFocus ? Theme.focusRing : Theme.cardEdge
+            LineInput {
                 id: field
                 focus: true
                 activeFocusOnTab: true
-                Accessible.role: Accessible.EditableText
                 Accessible.name: "Filter packages"
                 Spoken { id: choice; live: field.activeFocus; typed: field.text; text: pv.sel >= 0 && pv.shown[pv.sel] ? pv.shown[pv.sel].name + ", " + (pv.sel + 1) + " of " + pv.shown.length : "" }
                 Keys.onPressed: e => {
+                    if (field.inputMethodComposing) return;
                     if (e.key === Qt.Key_Home || e.key === Qt.Key_End || e.key === Qt.Key_Space) return;
                     if (pv.keys.handle(e)) e.accepted = true;
                     else Readline.handleKey(field, e);
                 }
                 anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
                 verticalAlignment: TextInput.AlignVCenter
-                clip: true
                 color: Theme.textPrimary
                 font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tBody)
-                selectByMouse: true
                 onTextChanged: pv.filter = text
                 Keys.onEscapePressed: event => { if (text) { text = ""; event.accepted = true; } else event.accepted = false; }
             }

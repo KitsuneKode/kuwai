@@ -157,7 +157,7 @@ test('Themes: leaving the search really takes the keyboard off it (forceActiveFo
   expect(searchInput.focus).toBe(false);
   expect(forced).toBe(1);
   expect(theme).toMatch(/else \{ Island\.popLayer\("themes-filter"\); filterPicking = false; if \(searchInput\.activeFocus\) toGrid\(\); \}/);
-  expect(theme).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); Island\.back\(\); \}/);
+  expect(theme).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); if \(searchInput\.text\) \{ searchInput\.clear\(\); searchInput\.textEdited\(\); \} else Island\.back\(\); \}/);
   expect(theme).not.toMatch(/searchQuery = ""; picker\.forceActiveFocus\(\)/);
 });
 

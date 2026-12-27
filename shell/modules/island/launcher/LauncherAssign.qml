@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Hyprland
 import qs.config
+import "../../../services/readline.mjs" as Readline
 import qs.components
 import qs.components.ui
 import qs.services
@@ -142,7 +143,7 @@ Item {
                 }
                 Label { visible: !assign.pending && !assign.own; text: "Press keys"; size: Theme.tBody; color: Theme.textTertiary }
             }
-            TextInput {
+            LineInput {
                 id: field
                 visible: !assign.keys
                 anchors { left: parent.left; right: parent.right; leftMargin: Theme.s3; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
@@ -152,19 +153,18 @@ Item {
                 selectedTextColor: Theme.textPrimary
                 font.family: Theme.fontText
                 font.pixelSize: Theme.sp(Theme.tCallout)
-                clip: true
                 cursorDelegate: SpringCaret { color: Theme.accent }
-                Accessible.role: Accessible.EditableText
                 Accessible.name: "Alias for " + (assign.row.name || "")
                 Accessible.description: assign.note
                 onTextChanged: assign.refused = ""
                 Keys.onPressed: event => {
+                    if (field.inputMethodComposing || Readline.handleKey(field, event)) return;
                     if (event.key === Qt.Key_Escape) assign.leave("");
                     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { if (!event.isAutoRepeat) assign.save(); }
                     else if (event.key !== Qt.Key_Tab && event.key !== Qt.Key_Up && event.key !== Qt.Key_Down) return;
                     event.accepted = true;
                 }
-                Label { visible: field.text === ""; anchors.centerIn: parent; text: "A few letters"; size: Theme.tBody; color: Theme.textTertiary }
+                Label { visible: field.text === "" && !field.inputMethodComposing; anchors.centerIn: parent; text: "A few letters"; size: Theme.tBody; color: Theme.textSecondary }
             }
         }
         Label {

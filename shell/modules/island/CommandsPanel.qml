@@ -33,19 +33,18 @@ FocusScope {
         x: cmds.pad; y: Theme.s3
         width: parent.width - 2 * cmds.pad; height: cmds.searchH
         Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "microphone"; size: Theme.sp(Theme.glyphM) }
-        TextInput {
+        FocusRing { focusOf: field }
+        LineInput {
             id: field
             anchors { left: lens.right; leftMargin: Theme.s3; right: parent.right; verticalCenter: parent.verticalCenter }
             focus: true
             activeFocusOnTab: true
-            Accessible.role: Accessible.EditableText
             font.family: Theme.fontText
             font.pixelSize: Theme.sp(Theme.tTitle3)
             font.letterSpacing: Theme.tracking(Theme.tTitle3, false)
             font.variableAxes: Theme.axesFor(Theme.tTitle3)
             color: Theme.textPrimary
             selectionColor: Qt.alpha(Theme.accent, 0.4)
-            selectByMouse: true
             onTextChanged: cmds.query = text
             Accessible.name: "Search voice commands"
             Spoken {
@@ -57,6 +56,7 @@ FocusScope {
             }
             Keys.onPressed: event => {
                 Island.noteKey();
+                if (field.inputMethodComposing) return;
                 if (event.key === Qt.Key_Down) cmds.move(1);
                 else if (event.key === Qt.Key_Up) cmds.move(-1);
                 else if (event.key === Qt.Key_Escape) { if (text) text = ""; else Island.back(); }
@@ -64,12 +64,12 @@ FocusScope {
                 event.accepted = true;
             }
             Label {
-                visible: !field.text
+                visible: !field.text && !field.inputMethodComposing
                 width: parent.width
                 elide: Text.ElideRight
                 anchors.verticalCenter: parent.verticalCenter
                 text: VoiceCommands.total ? "Search " + VoiceCommands.total + " things you can say" : "Search what you can say"
-                size: Theme.tTitle3; color: Theme.textTertiary
+                size: Theme.tTitle3; color: Theme.textSecondary
             }
         }
     }

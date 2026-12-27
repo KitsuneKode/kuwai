@@ -143,9 +143,9 @@ Column {
                 implicitHeight: Theme.sp(30)
                 radius: Theme.r1
                 color: field.activeFocus ? Theme.wash(3) : Theme.wash(1)
-                border.width: 1
-                border.color: field.activeFocus ? Theme.edge(3) : Theme.edge(0)
-                TextInput {
+                border.width: field.activeFocus ? Theme.focusRingW : 1
+                border.color: field.activeFocus ? Theme.focusRing : Theme.edge(0)
+                LineInput {
                     id: field
                     anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
                     verticalAlignment: TextInput.AlignVCenter
@@ -153,23 +153,21 @@ Column {
                     selectionColor: Qt.alpha(Theme.accent, 0.4)
                     font.family: Theme.fontText
                     font.pixelSize: Theme.sp(Theme.tSub)
-                    clip: true
                     activeFocusOnTab: true
-                    selectByMouse: true
                     onTextChanged: page.filter = text
                     Keys.onPressed: ev => {
+                        if (field.inputMethodComposing) return;
                         if (ev.key === Qt.Key_Escape && text !== "") { text = ""; ev.accepted = true; }
                         else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Down) ev.accepted = true;
                         else Readline.handleKey(field, ev);
                     }
                     Label {
-                        visible: field.text === ""
+                        visible: field.text === "" && !field.inputMethodComposing
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Name, app or keys"
                         size: Theme.tSub
-                        color: Theme.textTertiary
+                        color: Theme.textSecondary
                     }
-                    Accessible.role: Accessible.EditableText
                     Accessible.name: "Find a shortcut"
                 }
             }

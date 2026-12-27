@@ -817,8 +817,8 @@ Scope {
                                 height: Theme.sp(22) + 20
                                 radius: Theme.r1
                                 color: Theme.well(0.35)
-                                border.width: 1
-                                border.color: appSearchInput.activeFocus ? Theme.accent : Theme.edge(1)
+                                border.width: appSearchInput.activeFocus ? Theme.focusRingW : 1
+                                border.color: appSearchInput.activeFocus ? Theme.focusRing : Theme.edge(1)
 
                                 Row {
                                     anchors.fill: parent
@@ -832,16 +832,15 @@ Scope {
                                         anchors.verticalCenter: parent.verticalCenter
                                     }
 
-                                    TextInput {
+                                    LineInput {
                                         id: appSearchInput
                                         width: parent.width - 30 - escBadge.width - 20
                                         anchors.verticalCenter: parent.verticalCenter
                                         color: Theme.textPrimary
                                         font.family: Theme.fontText
                                         font.pixelSize: Theme.sp(Theme.tBody)
-                                        selectByMouse: true
-                                        clip: true
                                         Keys.onPressed: event => {
+                                            if (appSearchInput.inputMethodComposing) return;
                                             const k = event.key, n = appListView.count;
                                             if (k === Qt.Key_Down || k === Qt.Key_Tab || k === Qt.Key_Up || k === Qt.Key_Backtab) {
                                                 if (n > 0) appListView.currentIndex = (appListView.currentIndex + (k === Qt.Key_Down || k === Qt.Key_Tab ? 1 : n - 1)) % n;
@@ -854,12 +853,11 @@ Scope {
 
                                         Label {
                                             text: "Search apps to launch… (↑↓ to select, ↵ to run)"
-                                            color: Theme.textDim
+                                            color: Theme.textSecondary
                                             size: Theme.tBody
                                             visible: !appSearchInput.text && !appSearchInput.inputMethodComposing
                                         }
 
-                                        Accessible.role: Accessible.EditableText
                                         Accessible.name: "Search apps to launch"
                                         Spoken { id: choice; live: appSearchInput.activeFocus; typed: appSearchInput.text; text: appListView.currentItem && appListView.currentItem.Accessible ? String(appListView.currentItem.Accessible.name || "") + ", " + (appListView.currentIndex + 1) + " of " + appListView.count : appSearchInput.text ? "No results" : "" }
                                     }

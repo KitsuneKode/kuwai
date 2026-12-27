@@ -118,13 +118,14 @@ describe("word deletes the desktop way", () => {
     expect(applyReadline(0x57, ALT, "abc def", 7).handled).toBe(false);
   });
 
-  test("a secret field clears whole on any word or line delete, so nothing hints at its shape", () => {
+  test("protected deletion stops at the caret or the selection, never a word break", () => {
     const secret = { secret: true };
-    for (const [key, mods] of [[BS, CTRL], [BS, ALT], [DEL, CTRL], [0x57, CTRL], [0x55, CTRL], [0x4b, CTRL]])
-      expect(applyReadline(key, mods, "hunter2 pass", 8, undefined, undefined, secret)).toEqual({ handled: true, text: "", cursor: 0 });
-    expect(applyReadline(BS, CTRL, "hunter2", 0, undefined, undefined, secret)).toEqual({ handled: true, text: "", cursor: 0 });
-    expect(applyReadline(BS, CTRL, "", 0, undefined, undefined, secret).handled).toBe(false);
-    expect(applyReadline(0x45, CTRL, "abc", 0, undefined, undefined, secret)).toEqual({ handled: true, text: "abc", cursor: 3 });
+    for (const [key, mods] of [[BS, CTRL], [BS, ALT], [0x57, CTRL], [0x55, CTRL]])
+      expect(applyReadline(key, mods, "one two tail", 7, undefined, undefined, secret)).toEqual({ handled: true, text: " tail", cursor: 0 });
+    for (const key of [DEL, 0x4b])
+      expect(applyReadline(key, CTRL, "one two tail", 3, undefined, undefined, secret)).toEqual({ handled: true, text: "one", cursor: 3 });
+    expect(applyReadline(BS, CTRL, "abc", 0, undefined, undefined, secret).handled).toBe(false);
+    expect(applyReadline(BS, CTRL, "abc", 1, 1, 2, secret).text).toBe("ac");
   });
 
   test("selectAll leaves Ctrl+A to the field's own select all", () => {
@@ -189,10 +190,21 @@ describe("handleKey applies an edit to a field in place", () => {
     expect(f.deselected).toBe(1);
   });
 
-  test("a password field (any echo mode but Normal) clears whole", () => {
+  test("Ctrl+Backspace at the end of a password clears it", () => {
     const f = field("hunter2 x", 9, { echoMode: 1 });
     expect(handleKey(f, ev(KEY_BACKSPACE, CTRL))).toBe(true);
     expect(f.text).toBe("");
+  });
+
+  test("secret protections leave AltGr chords and composition alone", () => {
+    const f = field("a", 1, { echoMode: 1 });
+    for (const key of [0x43, 0x58, 0x59, 0x5a]) {
+      expect(handleKey(f, ev(key, CTRL | ALT))).toBe(false);
+      expect(handleKey(f, ev(key, CTRL))).toBe(true);
+    }
+    f.inputMethodComposing = true;
+    expect(handleKey(f, ev(KEY_BACKSPACE, CTRL))).toBe(false);
+    expect(f.text).toBe("a");
   });
 
   test("a TextEdit (it has lineCount) gets the multiline rules", () => {
@@ -226,7 +238,7 @@ describe("where readline is wired", () => {
     "shell/modules/island/KuraPanel.qml", "shell/modules/island/ShortcutsPage.qml",
     "shell/modules/clipboard/ClipboardPanel.qml", "shell/modules/clipboard/QuickLook.qml", "shell/modules/clipboard/ClipboardKeys.qml",
     "shell/modules/notes/NoteField.qml", "shell/modules/notes/NoteBlock.qml",
-    "shell/modules/notifications/WifiList.qml", "shell/modules/notifications/CenterRow.qml", "shell/modules/notifications/NotifCard.qml",
+    "shell/modules/island/launcher/LauncherAssign.qml", "shell/modules/assistant/ai/ChatMessage.qml", "shell/modules/island/ReadPanel.qml", "shell/modules/notifications/CenterRow.qml", "shell/modules/notifications/NotifCard.qml",
     "shell/modules/notifications/CenterContent.qml", "shell/modules/lock/PasswordPill.qml",
     "shell/modules/assistant/ai/PromptInput.qml", "shell/modules/assistant/ai/ChatSidebar.qml", "shell/modules/assistant/AssistantOverlay.qml",
   ];
@@ -236,9 +248,9 @@ describe("where readline is wired", () => {
     expect(read("tsconfig.check.json")).toContain('"shell/services/readline.mjs"');
   });
 
-  test("the launcher and the lock keep readline's Ctrl+A; desktop fields keep select all", () => {
-    expect(read("shell/modules/island/LauncherPanel.qml")).toContain("Readline.handleKey(field, event, { home: true })");
-    expect(read("shell/modules/lock/PasswordPill.qml")).toContain("Readline.handleKey(field, event, { home: true })");
+  test("the launcher, lock and desktop leave Ctrl+A to Qt", () => {
+    expect(read("shell/modules/island/LauncherPanel.qml")).toContain("Readline.handleKey(field, event)");
+    expect(read("shell/modules/lock/PasswordPill.qml")).toContain("Readline.handleKey(field, event)");
     expect(read("shell/components/ui/SearchField.qml")).toContain("Readline.handleKey(input, event)");
     expect(read("shell/components/ui/Field.qml")).toContain("Readline.handleKey(input, e)");
   });
@@ -248,10 +260,13 @@ describe("where readline is wired", () => {
     expect(read("shell/modules/clipboard/ClipboardPanel.qml")).toContain("else Readline.handleKey(root.nameField, event);");
   });
 
-  test("fields select with the mouse, never a secret one", () => {
-    expect(read("shell/components/ui/Field.qml")).toContain("selectByMouse: !field.secret");
-    expect(read("shell/components/ui/SearchField.qml")).toContain("selectByMouse: true");
-    expect(read("shell/modules/notifications/WifiList.qml")).toContain("selectByMouse: false");
+  test("password selection cannot export a value or enable normal echo", () => {
+    const line = read("shell/components/LineInput.qml");
+    expect(line).toContain("selectByMouse: true");
+    expect(line).toContain("Accessible.passwordEdit: protectedText");
+    expect(line).toContain("Qt.ImhHiddenText | Qt.ImhSensitiveData");
+    expect(read("shell/components/ui/Field.qml")).toContain("echoMode: field.secret ? TextInput.NoEcho : TextInput.Normal");
+    expect(read("shell/modules/notifications/WifiList.qml")).toContain("secret: true");
   });
 
   test("the notification search edits words before the list sees Delete", () => {
@@ -273,4 +288,9 @@ describe("where readline is wired", () => {
     expect(src).toContain("ctrl && k === Qt.Key_A && field && field.text === \"\") panel.markAll()");
     expect(src).toContain('if (ctrl && shift && k === Qt.Key_Backspace) return "wipe"');
   });
+});
+
+test("the password prompt edits exactly like every other field", () => {
+  const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
+  expect(read("shell-auth/components/readline.mjs")).toBe(read("shell/services/readline.mjs"));
 });

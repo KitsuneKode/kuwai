@@ -36,6 +36,7 @@ Label 1.0 Label.qml
 Later 1.0 Later.qml
 LazyRow 1.0 LazyRow.qml
 LevelMeter 1.0 LevelMeter.qml
+LineInput 1.0 LineInput.qml
 LinkRing 1.0 LinkRing.qml
 LinkedBar 1.0 LinkedBar.qml
 LiquidRim 1.0 LiquidRim.qml

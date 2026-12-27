@@ -205,10 +205,10 @@ ShellRoot {
             Idle.darken();
             t.wait(50);
             key(Qt.Key_W, field);
-            want("the waking key", fake.password, "");
+            want("the waking key", fake.password, "w");
             want("lit again", Idle.darkAsked, false);
             key(Qt.Key_A);
-            want("the next key", fake.password, "a");
+            want("the next key", fake.password, "wa");
             fake.password = "";
             Idle.darken();
             t.wait(50);

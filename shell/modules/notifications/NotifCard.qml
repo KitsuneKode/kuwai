@@ -584,23 +584,21 @@ Item {
                     height: Theme.sp(34)
                     radius: Theme.r2
                     color: Theme.wash(2)
-                    border.width: 1
-                    border.color: toastReply.activeFocus ? Theme.edge(3) : Theme.edge(1)
-                    TextInput {
+                    border.width: toastReply.activeFocus ? Theme.focusRingW : 1
+                    border.color: toastReply.activeFocus ? Theme.focusRing : Theme.edge(1)
+                    LineInput {
                         id: toastReply
                         anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.textPrimary
                         font.family: Theme.fontText
                         font.pixelSize: Theme.sp(Theme.tSub)
-                        clip: true
                         activeFocusOnTab: true
-                        selectByMouse: true
-                        Accessible.role: Accessible.EditableText
                         Accessible.name: card.replyingAll ? "Reply to " + card.everyone : "Reply to " + (card.item.app || "the app")
                         Component.onCompleted: if (card.replying) forceActiveFocus()
                         onVisibleChanged: if (visible) Qt.callLater(() => forceActiveFocus())
                         Keys.onPressed: event => {
+                            if (toastReply.inputMethodComposing) return;
                             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                                 event.accepted = true;
                                 if (text.trim() && !toastNote.ready(text)) return;
@@ -617,11 +615,11 @@ Item {
                             }
                         }
                         Label {
-                            visible: toastReply.text === ""
+                            visible: toastReply.text === "" && !toastReply.inputMethodComposing
                             anchors.verticalCenter: parent.verticalCenter
                             text: card.replyingAll ? "Reply to all…" : (card.item.notification && card.item.notification.inlineReplyPlaceholder) || "Reply…"
                             size: Theme.tBody
-                            color: Theme.textTertiary
+                            color: Theme.textSecondary
                         }
                     }
                 }

@@ -83,6 +83,7 @@ Rectangle {
     }
 
     function returnKey(event) {
+        if (event.isAutoRepeat || inputArea.inputMethodComposing) return;
         if (root.routeToPopup(event)) return;
         const pend = OllamaService.pendingHere;
         if (pend && pend.kind === "question" && !(event.modifiers & Qt.ShiftModifier)) {
@@ -340,7 +341,7 @@ Rectangle {
 
         Item {
             width: parent.width
-            implicitHeight: Math.max(42, Math.min(160, inputArea.contentHeight + 10))
+            implicitHeight: Math.max(Theme.sp(42), Math.min(Theme.sp(160), inputArea.contentHeight + Theme.s3))
 
             Item { id: slashAnchor; x: 0; y: 0; width: 300; height: 1 }
 
@@ -354,6 +355,7 @@ Rectangle {
                 font.family: Theme.fontText
                 font.pixelSize: Theme.sp(15)
                 wrapMode: TextEdit.Wrap
+                textFormat: TextEdit.PlainText
                 selectByMouse: true
                 selectionColor: Theme.accent
                 selectedTextColor: Theme.accentInk
@@ -367,7 +369,7 @@ Rectangle {
                         ? (OllamaService.pendingHere.options.length ? "Pick 1–" + OllamaService.pendingHere.options.length + ", or type your answer" : "Type your answer")
                         : OllamaService.busyHere ? "Enter steers this answer · Tab queues for after"
                         : OllamaService.pendingImage !== "" ? "Ask about the screenshot" : OllamaService.agent ? "Ask " + OllamaService.modelLabel("") : "Ask anything"
-                    color: Theme.textDim
+                    color: Theme.textSecondary
                     size: Theme.tCallout
                     visible: !inputArea.text && !inputArea.inputMethodComposing
                 }
@@ -375,11 +377,12 @@ Rectangle {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Ask the assistant"
+                Accessible.multiLine: true
                 Keys.onEnterPressed: event => root.returnKey(event)
                 Keys.onReturnPressed: event => root.returnKey(event)
 
                 Keys.onPressed: event => {
-                    if (root.routeToPopup(event)) return;
+                    if (inputArea.inputMethodComposing || root.routeToPopup(event)) return;
                     const pend = OllamaService.pendingHere;
                     if (pend && pend.kind === "question" && inputArea.text === "" && !(event.modifiers & Qt.ControlModifier)
                             && event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && event.key - Qt.Key_1 < pend.options.length) {
@@ -475,7 +478,7 @@ Rectangle {
                 }
 
                 Keys.onUpPressed: event => {
-                    if (root.routeToPopup(event)) return;
+                    if (inputArea.inputMethodComposing || root.routeToPopup(event)) return;
                     if (inputArea.text === "" && OllamaService.messages.length > 0) {
                         for (let i = OllamaService.messages.length - 1; i >= 0; i--) {
                             if (OllamaService.messages[i].role === "user") {

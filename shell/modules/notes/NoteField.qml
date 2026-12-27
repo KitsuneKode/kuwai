@@ -26,8 +26,8 @@ FocusScope {
         anchors.fill: parent
         radius: Theme.r2
         color: input.activeFocus ? Theme.wash(3) : Theme.wash(1)
-        border.width: 1
-        border.color: input.activeFocus ? Theme.edge(3) : Theme.edge(1)
+        border.width: input.activeFocus ? Theme.focusRingW : 1
+        border.color: input.activeFocus ? Theme.focusRing : Theme.edge(1)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
     }
@@ -40,11 +40,10 @@ FocusScope {
         size: Theme.sp(Theme.glyphS)
         color: Theme.textTertiary
     }
-    TextInput {
+    LineInput {
         id: input
         anchors { left: mark.visible ? mark.right : parent.left; right: parent.right; leftMargin: mark.visible ? Theme.s2 : Theme.s3; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
         focus: true
-        clip: true
         maximumLength: 200
         color: Theme.textPrimary
         selectionColor: Qt.alpha(Theme.accent, 0.5)
@@ -55,23 +54,22 @@ FocusScope {
         font.letterSpacing: Theme.tracking(Theme.sp(Theme.tSub), false)
         renderType: Text.NativeRendering
         cursorDelegate: SpringCaret {}
-        selectByMouse: true
         Keys.onPressed: e => {
+            if (input.inputMethodComposing) return;
             if (field.handle && field.handle(e)) { e.accepted = true; return; }
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { field.accepted(); e.accepted = true; }
             else if (e.key === Qt.Key_Escape) { field.escaped(); e.accepted = true; }
             else Readline.handleKey(input, e);
         }
-        Accessible.role: Accessible.EditableText
         Accessible.name: field.name
         Label {
-            visible: input.text === ""
+            visible: input.text === "" && !input.inputMethodComposing
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             elide: Text.ElideRight
             text: field.placeholder
             size: Theme.tSub
-            color: Theme.textTertiary
+            color: Theme.textSecondary
         }
     }
     FocusRing { cornerRadius: Theme.r2 }

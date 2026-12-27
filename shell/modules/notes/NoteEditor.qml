@@ -7,6 +7,7 @@ import "../../services/links.mjs" as Links
 
 FocusScope {
     id: ed
+    FocusRing { gap: -Theme.focusRingW }
 
     property bool ready: false
     property string name: ""
@@ -332,6 +333,7 @@ FocusScope {
     }
 
     function keyIn(row, input, e) {
+        if (input.inputMethodComposing) return false;
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
         const shift = (e.modifiers & Qt.ShiftModifier) !== 0;
         const alt = (e.modifiers & Qt.AltModifier) !== 0;
