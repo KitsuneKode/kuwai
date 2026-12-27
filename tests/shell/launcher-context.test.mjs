@@ -165,13 +165,15 @@ test("worktrees match the deepest checkout and focus the waiting session without
 
 test("project approval stays with the reviewed checkout and installed agent", () => {
     const path = "/work/$(bad); echo", name = "<img> · branch", calls = [];
-    const plan = { digest:"one", ready:true, agents:["codex"], tools:["Node 22"] };
+    const plan = { digest:"one", editor:"VS Code", ready:true, agents:["codex"], tools:["Node 22"] };
     const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["reviewRows","choose","prepare","returnWindow"], {
         review:{ path, name, plan }, live:true, trees:[{path}], Paths:{bin:"/bin"}, Saver:{sessionAway:false},
         Apps:{run: args => calls.push(args)}, Island:{close(){}, giveFocus(addr){calls.push(addr);}}, owner:{hands:{windowAddress:r => r.toplevel.address}}
     });
     const rows = scope.rows = scope.reviewRows(scope.review);
-    expect(rows[0].kind).toBe("projectBack");
+    expect(rows[0]).toMatchObject({kind:"header", name});
+    expect(rows.some(r => r.name.includes("VS Code"))).toBe(true);
+    expect(rows.find(r => r.kind !== "header").agent).toBe("");
     const row = rows.find(r => r.agent === "codex");
     scope.choose({...row, agent:"$(evil)"});
     scope.choose({...row, digest:"stale"});
@@ -209,4 +211,41 @@ test("worktrees route the oldest ask, preserve tab attention and never retarget 
     const [task] = scope.taskRows(sessions, older, 0);
     expect(Modes.commandMatch("topic/$(evil)",task.name,task.sub,task.also)).toBe(true);
     expect(JSON.stringify(task)).not.toMatch(/private|\/work\//);
+});
+
+test("project shortcuts respect consent, menu review, changes and held Enter", () => {
+    const path = "/repo", calls = [];
+    const request = {serial:1, path, name:"Sample", branch:"main"};
+    const plan = {digest:"one", ready:true, editor:"Zed", tools:[], agents:["codex"], branch:"main",
+        known:true, remembered:true, agent:"codex"};
+    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml",
+        ["reviewRows","finish","choose","blockEnter"], {
+        live:true, trees:[{path}], Paths:{bin:"/bin"}, Saver:{sessionAway:false},
+        Apps:{run: args => calls.push(args)}, Island:{close(){}}
+    });
+    Object.defineProperty(scope,"rows",{get:()=>scope.reviewRows(scope.review)});
+    scope.review = request;
+    scope.finish(request, {...plan, remembered:false, changes:["mise settings changed"]});
+    expect(scope.rows.some(r=>r.name === "mise settings changed")).toBe(true);
+    expect(scope.blockEnter(true, true)).toBe(true);
+    expect(scope.blockEnter(true, false)).toBe(true);
+    expect(scope.blockEnter(false, true)).toBe(true);
+    expect(scope.blockEnter(false, false)).toBe(false);
+    scope.review = request;
+    scope.finish({...request, deliberate:true}, plan);
+    expect(scope.rows.find(r=>r.kind==="projectStart").agent).toBe("codex");
+    expect(scope.rows.at(-1).kind).toBe("projectForget");
+    expect(calls).toEqual([]);
+    scope.review = request;
+    scope.finish(request, plan);
+    expect(calls).toEqual([["/bin/kuwai-dev","-C",path,"start","--notify","--approved","one","--agent","codex","--remembered"]]);
+});
+
+test("the editor tag keeps a project reachable after its terminal closes", () => {
+    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["treeRows"], {});
+    const tree = {path:"/repo", appId:"sample", branch:"main", project:"Test"};
+    const toplevel = {lastIpcObject:{initialClass:"Code", tags:["sample-project"]}};
+    const row = scope.treeRows("worktree", [tree], [], [], [{toplevel}], false, "/home")[1];
+    expect(row.projectWindow).toBe(toplevel);
+    expect(row.focusable).toBe(true);
 });

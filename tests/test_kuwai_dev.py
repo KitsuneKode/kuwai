@@ -139,6 +139,7 @@ def project_world(tmp_path):
 
 
 def test_review_is_bounded_and_never_interprets_project_data(tmp_path, dev, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("KUWAI_EDITOR", "vi")
     root, env = project_world(tmp_path)
     monkeypatch.setenv("HOME", env["HOME"])
@@ -211,6 +212,7 @@ def test_project_rechecks_the_review_and_passes_no_project_text_to_kitty_session
 
 def test_project_changed_during_workspace_switch_never_starts(tmp_path, dev, monkeypatch):
     root, _ = project_world(tmp_path)
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("KUWAI_EDITOR", "nvim")
     monkeypatch.setattr(dev["shutil"], "which", lambda name: "/usr/bin/" + name)
     plan = dev["review"](str(root))
@@ -285,7 +287,12 @@ def test_project_state_is_private_bounded_and_fails_closed(checkout, dev, tmp_pa
     original = store.read_bytes()
     store.write_bytes(b"{")
     assert not review()["remembered"]
+    store.write_bytes(original.replace(b'"agent": ""', b'"agent": "codex"'))
+    assert not review()["remembered"]
     store.write_bytes(original)
+    store.chmod(0o644)
+    assert not review()["remembered"]
+    store.chmod(0o600)
     copy = tmp_path / "copy"
     copy.hardlink_to(store)
     assert not review()["remembered"]
@@ -338,7 +345,8 @@ def test_project_editor_forms(checkout, dev, monkeypatch, tmp_path, editor, labe
     def dispatch(*cmd):
         actions.append(cmd[-1])
         return b"ok"
-    project.start(str(root), "sample", dev["review"], plan["digest"], "", hypr, dispatch)
+    notice = project.start(str(root), "sample", dev["review"], plan["digest"], "", hypr, dispatch)
+    assert notice == (None if editor else "No supported editor was found.")
     session = (tmp_path / "session").read_text()
     assert "launch --cwd=." in session and str(root) not in session
     if args:
@@ -382,3 +390,15 @@ def test_return_to_either_project_window(checkout, dev, client):
     project.start(str(root), "sample", dev["review"], dev["review"](str(root))["digest"], "",
                   lambda *_: [client], dispatch)
     assert len(actions) == 1 and "address:0xface" in actions[0]
+
+
+def test_forgetting_during_workspace_switch_cancels_automatic_open(checkout, dev):
+    root, project = checkout
+    digest = dev["review"](str(root))["digest"]
+    project.start(str(root), "sample", dev["review"], digest, "", lambda *_: [], lambda *_: b"ok")
+    def forget(*cmd):
+        project.forget(str(root))
+        return b"ok"
+    with pytest.raises(ValueError, match="changed"):
+        project.start(str(root), "sample", dev["review"], digest, "", lambda *_: [], forget, remembered=True)
+    assert not dev["review"](str(root))["remembered"]

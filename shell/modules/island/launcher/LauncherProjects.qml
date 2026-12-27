@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.config
 import qs.services
 
@@ -18,7 +19,12 @@ Scope {
     readonly property var rows: !browsing ? [] : preview ? reviewRows(preview) : stage
         ? treeRows(owner.query, stage.trees, stage.sessions || [], stage.tabs || [], [], !!stage.failed, owner.home)
         : live ? treeRows(owner.query, trees, Agents.sessions, Kittymux.tabs, owner.windowSnap, failed, owner.home) : []
-    onLiveChanged: { trees = null; failed = false; review = null; }
+    onLiveChanged: {
+        trees = null;
+        failed = false;
+        review = null;
+        if (live && Hyprland.monitors.values.length) Hyprland.refreshToplevels();
+    }
 
     function back() {
         if (!review) return false;
@@ -29,27 +35,38 @@ Scope {
         return true;
     }
     function reviewRows(r) {
-        const list = [{ kind: "projectBack", name: r.name, sub: "Back to worktrees", mark: "arrow-left" }];
-        const header = name => list.push({ kind: "header", name });
-        if (r.error) header("Couldn’t read project settings");
-        else if (!r.plan) header("Checking project tools…");
-        else if (!r.plan.ready) header("Kitty and Neovim are required");
+        const list = [{ kind: "header", name: r.name, projectTitle: true }];
+        const header = name => list.push({ kind: "header", name, projectNote: true });
+        const plan = r.plan;
+        if (r.error) header("Couldn’t read project settings. Check the files and try again.");
+        else if (!plan) header("Checking project tools…");
+        else if (!plan.ready) header("Install Kitty to open this project.");
         else {
-            list[0].sub = "Kitty and Neovim · Free workspace";
-            let line = "";
-            for (const part of r.plan.tools.join(" · ").split(" · ").filter(Boolean)) {
-                if (line && line.length + part.length > 34) { header(line); line = ""; }
-                line = line ? line + " · " + part : part;
-            }
-            header(line || "No tool settings found");
-            header("Allow project settings to run code?");
+            header(plan.editor ? "Kitty and " + plan.editor : "Kitty only · No supported editor found");
+            for (const change of plan.changes || []) header(change);
+            header(plan.tools.join(" · ") || "No tool settings found");
+            header("Opening this folder can run project code.");
             const names = { codex: "Codex", claude: "Claude Code", opencode: "opencode" };
-            for (const agent of ["", ...r.plan.agents]) {
-                list.push({ kind: "projectStart", key: agent || "terminal", agent, digest: r.plan.digest,
+            const preferred = plan.agent || "";
+            for (const agent of [preferred, ...["", ...plan.agents].filter(a => a !== preferred)]) {
+                list.push({ kind: "projectStart", key: agent || "terminal", agent, digest: plan.digest,
                     name: agent ? "Open with " + names[agent] : "Open without an agent", mark: "terminal" });
             }
         }
+        if (plan?.known) list.push({ kind: "projectForget", name: "Forget this project", mark: "eraser", digest: plan.digest });
         return list;
+    }
+    function blockEnter(repeat, ctrl) {
+        return !!review && (repeat || !!ctrl || !review.plan);
+    }
+    function finish(request, plan) {
+        if (review?.serial !== request.serial) return;
+        const name = plan && request.project ? request.project + " · " + plan.branch : request.name;
+        review = { path: request.path, name, plan, error: !plan, deliberate: request.deliberate };
+        if (!request.deliberate && plan?.remembered && plan.ready) {
+            const row = rows.find(r => r.kind === "projectStart" && r.agent === plan.agent);
+            if (row) choose(row, true);
+        }
     }
     function returnWindow(toplevel) {
         const addr = owner.hands.windowAddress({ toplevel });
@@ -57,10 +74,10 @@ Scope {
         Island.close();
         Island.giveFocus(addr);
     }
-    function prepare(row) {
+    function prepare(row, deliberate) {
         if (!live || review || !trees?.some(t => t.path === row.path)) return;
-        if (row.projectWindow) { returnWindow(row.projectWindow); return; }
-        const request = { serial: ++serial, path: row.path, name: row.name, branch: row.branch };
+        if (!deliberate && row.projectWindow) { returnWindow(row.projectWindow); return; }
+        const request = { serial: ++serial, path: row.path, name: row.name, project: row.project, deliberate: !!deliberate };
         review = request;
         reader.createObject(projects, { request }).running = true;
     }
@@ -75,8 +92,7 @@ Scope {
                     if (projects.review?.serial !== check.request.serial) return;
                     let plan = null;
                     try { plan = JSON.parse(text); } catch (_) {}
-                    if (plan?.branch !== check.request.branch) plan = null;
-                    projects.review = { path: check.request.path, name: check.request.name, plan, error: !plan };
+                    projects.finish(check.request, plan);
                 }
             }
             onExited: code => {
@@ -85,12 +101,27 @@ Scope {
             }
         }
     }
-    function choose(row) {
-        if (row.kind === "projectBack") { back(); return; }
-        if (!live || !review?.plan?.ready || review.plan.digest !== row.digest || Saver.sessionAway
-            || !trees?.some(t => t.path === review.path) || !rows.some(r => r.kind === "projectStart" && r.agent === row.agent)) return;
+    Process {
+        id: forget
+        onExited: code => {
+            if (code) projects.owner.say("Couldn’t forget the project");
+            else projects.owner.say("Project forgotten");
+        }
+    }
+    function choose(row, remembered) {
+        if (!live || !review?.plan || review.plan.digest !== row.digest || Saver.sessionAway
+            || !trees?.some(t => t.path === review.path)) return;
+        if (row.kind === "projectForget" && review.plan.known && !forget.running) {
+            forget.command = [Paths.bin + "/kuwai-dev", "-C", review.path, "forget"];
+            forget.running = true;
+            back();
+            return;
+        }
+        if (!review.plan.ready || row.kind !== "projectStart"
+            || !rows.some(r => r.kind === "projectStart" && r.agent === row.agent)) return;
         const cmd = [Paths.bin + "/kuwai-dev", "-C", review.path, "start", "--notify", "--approved", row.digest];
         if (row.agent) cmd.push("--agent", row.agent);
+        if (remembered) cmd.push("--remembered");
         Island.close();
         Apps.run(cmd);
     }
@@ -165,7 +196,7 @@ Scope {
             const state = [attention, agent?.agent || tab?.agent, projectWindow ? "Project open" : tab || win ? "Terminal" : ""].filter(Boolean);
             const name = t.project + " · " + t.branch, sub = state.join(" · ") || "No open session";
             if (term && !(name + " " + sub + (waiting ? " needs you" : "")).toLowerCase().includes(term)) continue;
-            rows.push({ kind: "worktree", name, sub, path: t.path, branch: t.branch, waiting, since: count ? agent.t : 0, agentKey: agent?.key,
+            rows.push({ kind: "worktree", name, sub, path: t.path, project: t.project, branch: t.branch, waiting, since: count ? agent.t : 0, agentKey: agent?.key,
                 tabAction: tab?.action, projectWindow, toplevel: win?.toplevel || projectWindow, focusable: !!(agent || tab?.action || win || projectWindow) });
         }
         if (!rows.length) return note(term ? "No matching worktrees" : "No Git projects found");

@@ -64,6 +64,11 @@ ContextMenu {
         onTriggered: rowMenu.host.openProject(rowMenu.what)
     }
     ContextMenuItem {
+        visible: rowMenu.what.kind === "worktree"
+        text: "Review project…"
+        onTriggered: rowMenu.host.openProject(rowMenu.what, true)
+    }
+    ContextMenuItem {
         visible: rowMenu.what.kind === "worktree" && !!rowMenu.what.focusable
         text: "Open terminal"
         onTriggered: rowMenu.host.openTree(rowMenu.what)

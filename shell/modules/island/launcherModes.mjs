@@ -205,8 +205,8 @@ export function verbOf(row) {
     if (!row || !row.kind) return "";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed ? (row.pkg.app ? "Open" : "Remove") : row.pkg && row.pkg.aur ? "Review" : "Install";
     if (row.kind === "catalog") return catalogVerb(/** @type {any} */ (row));
-    if (row.kind === "projectBack") return "Back";
-    if (row.kind === "projectStart") return "Allow";
+    if (row.kind === "projectForget") return "Forget";
+    if (row.kind === "projectStart") return "Open";
     if (row.kind === "worktree") return row.focusable ? "Focus" : "Open";
     if (row.kind === "kura" && !row.onDisk) return "Show";
     if (row.kind === "bind") return row.fixed ? "Show" : row.name === GUARDED ? "Quit" : "Run";
@@ -231,7 +231,7 @@ export function hints(ctx) {
     const big = (ctx.textScale || 1) >= 1.5;
     if (ctx.held) return [["1–9", "Open that one"], esc];
     if (kind === "worktree") return [["↵", verbOf(row)], ["Ctrl+↵", "Project"], esc];
-    if (kind === "projectBack" || kind === "projectStart") return [["↑↓", "Choose"], ["↵", verbOf(row)], ["esc", "Back"]];
+    if (kind === "projectForget" || kind === "projectStart") return [["↑↓", "Choose"], ["↵", verbOf(row)], ["esc", "Back"]];
     if (kind && kind.startsWith("todo")) return [["↵", verbOf(row)], ["↑↓", "Choose"], ["esc", "Clear"]];
     if (!kind && /^\s*todos?\b/i.test(ctx.query)) return [esc];
     if (kind === "vault") return Object.values(VAULT_COPIES).map(action => [action.key, action.label]);

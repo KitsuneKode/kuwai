@@ -146,7 +146,7 @@ def main():
         if args.case == 'launcher-todos':
             (helpers/'kuwai-dev').write_text("""#!/bin/sh
 if [ "$1" = -C ] && [ "$2" = /repo ] && [ "$3" = review ]; then
-  echo '{"branch":"main","tools":["Bun 1.3"],"ready":true,"digest":"sample","agents":["codex"]}'
+  echo '{"branch":"main","editor":"Neovim","tools":["Bun 1.3"],"ready":true,"digest":"sample","agents":["codex"]}'
   exit 0
 fi
 [ "$1" = launcher ] || exit 99
