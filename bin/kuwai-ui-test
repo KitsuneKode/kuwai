@@ -69,7 +69,7 @@ def main():
         else:
             shutil.copytree(root/'shell', app/'shell')
         (app/'lib').mkdir()
-        for helper in ('kuwai_notes.py', 'kuwai_shelf.py', 'kuwai_job_hold.py'):
+        for helper in ('kuwai_notes.py', 'kuwai_finished.py', 'kuwai_shelf.py', 'kuwai_job_hold.py'):
             shutil.copy2(root/'lib'/helper, app/'lib'/helper)
         if args.case == 'rehearse':
             shutil.copytree(root/'shell-auth/components', app/'shell/shell-auth/components')

@@ -20,15 +20,14 @@ describe("Agents panel", () => {
     expect(panel).toContain("visible: footRow.usage");
     expect(read("services/sections.mjs")).toContain('{ id: "usage", label: "Usage"');
   });
-  test("no dead All read button: Mark all read only with something unread", () => {
-    expect(panel).not.toMatch(/:\s*"All read"/);
-    expect(panel).toContain('text: "Mark all read (" + ap.unreadN + ")"');
-    expect(panel).toContain("readonly property bool unread: ap.phase === \"content\" && ap.unreadN > 0");
-    expect(panel).toContain("visible: (usage || unread) && !ap.crowded");
+  test("Done is always per run and reversible", () => {
+    expect(panel).not.toContain("Mark all read");
+    expect(panel).toContain("Agents.remember(r.runKey, true)");
+    expect(panel).toContain("onClicked: Agents.undo()");
+    expect(read("services/Agents.qml")).not.toContain("agents-looked");
   });
   test("radii come from Theme", () => {
     expect(panel).not.toMatch(NUM_RADIUS);
-    expect(panel).toContain("radius: Theme.r1");
     expect(panel).toContain("radius: Theme.r3");
   });
 });

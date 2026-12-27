@@ -411,20 +411,6 @@ export function stackMarks(list, max) {
     return { marks: all.slice(0, max), more: Math.max(0, all.length - max) };
 }
 
-/**
- * How many finished since you last looked (opened the Agents panel): a time in ms, seconds or 0 (unknown). An unknown
- * time counts only before you've ever looked, so the ✓ doesn't stay for good.
- * @param {number[]} times @param {number} lookedAt ms @returns {number}
- */
-export function doneSince(times, lookedAt) {
-    let n = 0;
-    for (const raw of times || []) {
-        const t = raw > 0 && raw < 1e12 ? raw * 1000 : raw || 0;
-        if (t ? t > (lookedAt || 0) : !lookedAt) n++;
-    }
-    return n;
-}
-
 /** @param {{ids:string[],busy:boolean}} row @param {Session[]} sessions */
 export function inUse(row, sessions) {
     return row.busy || sessions.some(s => row.ids.includes(providerId(s.agent))

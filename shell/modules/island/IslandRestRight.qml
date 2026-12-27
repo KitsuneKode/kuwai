@@ -97,7 +97,7 @@ Row {
     readonly property bool statusAny: Settings.restStatus && (
         (rest.activitiesHere && (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !rest.splitHere && rest.shows("t3"))
         || (rest.activitiesHere && Notifs.missed.length > 0 && rest.shows("missed"))
-        || (rest.activitiesHere && agents.list.length > 0 && !rest.stageTaken && !rest.splitHere)
+        || (rest.activitiesHere && (agents.list.length > 0 || Agents.finished > 0) && !rest.stageTaken && !rest.splitHere)
         || (rest.activitiesHere && !rest.mini && trailSys.any && !rest.splitHere && !(rest.compact && rest.activity === "moment"))
         || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
         || caffeineIcon.wanted
@@ -140,6 +140,14 @@ Row {
             Accessible.name: Notifs.missed.length === 1 ? "Missed notification: " + (Notifs.missed[0].title || Notifs.missed[0].app) : Notifs.missed.length + " missed notifications"
             Accessible.description: "Opens notifications"
             Accessible.onPressAction: Notifs.toggleCenter("notifications", "pointer", rest.bar.screenName)
+        }
+        RestMark {
+            visible: rest.activitiesHere && !rest.stageTaken && !rest.splitHere && Agents.finished > 0
+            anchors.verticalCenter: parent.verticalCenter
+            wordmark: String(Agents.finished)
+            tip: Agents.finished + " finished"
+            tone: Theme.textSecondary
+            onClicked: Island.open("agents", rest.bar.screenName, "pointer")
         }
         AgentStack {
             id: agents

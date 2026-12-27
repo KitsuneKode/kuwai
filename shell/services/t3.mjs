@@ -62,6 +62,7 @@ export function stateOf(t) {
     if (s === "failed" && t?.limited && t.workspaceCredits) return { key: "limited", word: "Out of credits", tone: "caution", timed: false };
     if (s === "failed") return t && t.limited ? { key: "limited", word: "Limit reached", tone: "caution", timed: true }
         : { key: "failed", word: "Failed", tone: "error", timed: true };
+    if (s === "stopped") return { key: "done", word: "Stopped", tone: "idle", timed: true };
     if (s === "completed") return { key: "done", word: "Done", tone: "done", timed: true };
     if (s === "goal" || (s === "running" && t && t.goal)) return { key: "goal", word: "Goal", tone: "working", timed: true };
     if (s === "running") return t && t.blocked ? { key: "blocked", word: "Waiting", tone: "idle", timed: false }

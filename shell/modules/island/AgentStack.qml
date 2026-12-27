@@ -102,7 +102,7 @@ Item {
 
     HoverHandler { id: hover; enabled: stack.enabled; margin: 6; cursorShape: Qt.PointingHandCursor }
     Accessible.role: Accessible.Button
-    Accessible.name: !stack.list.length ? "" : stack.many ? "Agents: " + [stack.needN ? stack.needN + " need you" : "", stack.failN ? stack.failN + " failed" : "", stack.workN ? stack.workN + " working" : ""].filter(x => x).join(", ")
+    Accessible.name: Agents.privateView ? "Agents" : !stack.list.length ? "" : stack.many ? "Agents: " + [stack.needN ? stack.needN + " need you" : "", stack.failN ? stack.failN + " failed" : "", stack.workN ? stack.workN + " working" : ""].filter(x => x).join(", ")
         : (stack.list[0].where ? stack.list[0].where + " " : "") + Kittymux.agentLabel(stack.list[0].agent) + ", " + stack.list[0].title + ", " + stack.list[0].status
     Accessible.description: stack.jumpOnClick ? "Jumps to the first agent" : "Opens every agent"
     Accessible.onPressAction: stack.activate("key")
@@ -120,7 +120,7 @@ Item {
         }
     }
     Tip {
-        shown: hover.hovered && !stack.open
+        shown: !Agents.privateView && hover.hovered && !stack.open
         below: true
         text: !stack.list.length ? ""
             : (stack.many ? [stack.t3Rows.length ? "T3 " + stack.t3Rows.length : "",

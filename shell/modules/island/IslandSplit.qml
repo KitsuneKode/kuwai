@@ -64,43 +64,13 @@ Item {
     readonly property bool musicMasked: musicHiddenKey !== "" && musicKey === musicHiddenKey
     readonly property bool musicLive: !!player && Settings.restMedia && !musicMasked && !Media.dismissed && Island.rehearseHiddenMarks.indexOf("music") < 0
         && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
-    // ── What state each is in: the light and the glyph say which ──
-    //   waiting on you  orange  edge + halo, steady   (the agent's own ring)
-    //   error           red     edge + halo, steady   ⚠
-    //   hit a limit     amber   edge only (nothing to do)  ⏳ and when it resets
-    //   finished, not yet seen  green  edge (a halo flashes once as each arrives)  ✓ and how many
-    //   working         none    (its marks turn)
-    // "Not yet seen" is each tool's own: kittymux's unread `done` events
-    // (read once you visit that pane), T3's threads finished since you last
-    // opened them. Nothing here keeps a second copy that could drift.
-    // Finished and not yet seen (kittymux's unread `done` events, newest first).
-    readonly property var agentsDone: Kittymux.attention.filter(e => e.kind === "done")
-    property int agentsDoneWas: -1
-    onAgentsDoneChanged: {
-        if (!calm && agentsDoneWas >= 0 && agentsDone.length > agentsDoneWas) agentsPill.celebrate();
-        agentsDoneWas = agentsDone.length;
-    }
-    function goDone() {
-        const e = agentsDone[0];
-        if (e) Kittymux.jumpEvent(e.id);
-    }
-    property int t3Finished: T3Code.finished
-    property int t3FinishedWas: -1
-    onT3FinishedChanged: {
-        if (!calm && t3FinishedWas >= 0 && T3Code.finished > t3FinishedWas) agentsPill.celebrate();
-        t3FinishedWas = T3Code.finished;
+    property int finished: Agents.finished
+    property int previousFinished: -1
+    onFinishedChanged: {
+        if (!calm && previousFinished >= 0 && finished > previousFinished) agentsPill.celebrate();
+        previousFinished = finished;
     }
 
-    property int doneByHookWas: Agents.doneDesktop
-    Connections {
-        target: Agents
-        function onDoneDesktopChanged() {
-            if (!split.calm && Agents.doneDesktop > split.doneByHookWas) agentsPill.celebrate();
-            split.doneByHookWas = Agents.doneDesktop;
-        }
-    }
-
-    readonly property var agentsHead: Agents.head
     readonly property var askList: Agents.stack("needs")
     property var lastAskList: []
     property var askKeys: []
@@ -134,7 +104,7 @@ Item {
         return true;
     }
     readonly property bool calm: Settings.onlyNeeded
-    readonly property var agentsEvery: IslandCarousel.agentStackSummary(Agents.sessions, agentsHead.done)
+    readonly property var agentsEvery: IslandCarousel.agentStackSummary(Agents.sessions, Agents.tally.done + Agents.tally.limited)
     readonly property var agentsSummaryNow: calm ? IslandCarousel.waitingSummary(agentsEvery) : agentsEvery
     property var lastAgentsSummary: ({ avatars: [], total: 0, status: "", needs: 0, error: 0, working: 0, done: 0, items: [] })
     onAgentsSummaryNowChanged: if (agentsSummaryNow.total > 0) lastAgentsSummary = agentsSummaryNow
@@ -437,7 +407,7 @@ Item {
     readonly property bool hoverCardOut: hoverCardShown || hoverFade > 0.01
     // A capsule folds only after its work has been gone a few seconds, and
     // shows its last value meanwhile.
-    onAgentsLiveChanged: if (!agentsLive && !agentsMasked) agentsLinger.restart(); else if (agentsMasked) agentsLinger.stop()
+    onAgentsLiveChanged: if (!calm && !agentsLive && !agentsMasked) agentsLinger.restart(); else if (agentsMasked) agentsLinger.stop()
     onSysLiveChanged: if (!sysLive && !sysMasked) sysLinger.restart(); else if (sysMasked) sysLinger.stop()
     onUpdatesLiveChanged: if (!updatesLive && !updatesMasked) updatesLinger.restart(); else if (updatesMasked) updatesLinger.stop()
     onLimitsLiveChanged: if (!limitsLive && !limitsMasked) limitsLinger.restart(); else if (limitsMasked) limitsLinger.stop()
@@ -649,7 +619,7 @@ Item {
             const a = agentsSummary;
             const state = a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "one needs you")
                 : a.status === "error" ? "one failed" : a.status === "working" ? "working" : a.status === "done" ? "done" : "";
-            return "Agents, " + a.total + (state ? ", " + state : "");
+            return "Agents" + (state ? ", " + state : "") + (finished ? ", " + finished + " finished" : "");
         }
         if (k === "sys" && Alerts.active.length) return "Warning, " + Alerts.active[0].title;
         return nameFor(k);
@@ -674,7 +644,7 @@ Item {
     readonly property bool pulling: pills.some(p => p.tug.held) || leftBud.tug.held || rightBud.tug.held
     readonly property Item leftBudTarget: leftBud.visible && leftBud.enabled ? leftBud.inputTarget : null
     readonly property Item rightBudTarget: rightBud.visible && rightBud.enabled ? rightBud.inputTarget : null
-    Component.onCompleted: { seenKeys = activeKeys.slice(); hoverFade = hoverCardShown ? 1 : 0; t3FinishedWas = T3Code.finished; agentsDoneWas = agentsDone.length; if (limitsNow.items.length) limits = limitsNow; }
+    Component.onCompleted: { seenKeys = activeKeys.slice(); hoverFade = hoverCardShown ? 1 : 0; previousFinished = finished; if (limitsNow.items.length) limits = limitsNow; }
 
     // What waits on you, by capsule: the light goes on what's asking
     // (IslandBar keeps its own rim for what's still in the island).
@@ -794,7 +764,7 @@ Item {
     function titleFor(k) {
         if (k === "music" && player) return Media.title(player) || player.identity || "Now Playing";
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].title;
-        if (k === "agents") return "Agents · " + agentsSummary.total;
+        if (k === "agents") return finished ? finished + " finished" : "Agents";
         if (k === "calc" && Island.calcPin) return Island.calcPin.expr || "Pinned result";
         if (k === "shelf") return Island.shelfFiles.length === 1 ? "1 kept file" : Island.shelfFiles.length + " kept files";
         return labelFor(k);

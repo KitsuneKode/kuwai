@@ -79,7 +79,7 @@ Singleton {
                 title: hidden ? "An agent needs you" : String(s.title || "") || L.nameOf("ask"),
                 detail: hidden ? kept : ask ? L.nameOf("ask") : String(s.question || "") || L.nameOf("ask") }));
         }
-        const failed = all.filter(s => s.state === "error").length, working = all.filter(s => s.state === "working"), done = Agents.head.done || 0;
+        const failed = all.filter(s => s.state === "error").length, working = all.filter(s => s.state === "working"), done = Math.max(0, Agents.finished - failed);
         if (!failed && !working.length && !done) return;
         const one = working.length === 1 && !failed ? working[0] : null;
         const lead = one || all.find(s => s.state === "error") || working[0] || all.find(s => s.state === "done") || null;

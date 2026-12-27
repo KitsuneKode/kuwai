@@ -123,12 +123,12 @@ describe('Usage, Spend and Agents craft', () => {
     expect(sv.match(/Island\.noteKey\(\);/g)).toHaveLength(1);
   });
 
-  test('Agents clears bottom grabber, rims hover/keyboard highlight and hover dismiss button', () => {
+  test('Agents clears bottom grabber, rims hover/keyboard highlight and keeps Done in reach', () => {
     expect(a).toContain('implicitHeight: col.implicitHeight + (ap.inStrip ? Theme.s2 + Theme.s5 : Theme.s4 + Theme.s5)');
     expect(a).toContain('readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5');
     expect(a).toContain('edge: ap.keyboard ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(1)');
-    expect(a).toContain('width: Theme.sp(22); height: width; radius: Theme.r1');
-    expect(a).toContain('border.color: xHover.hovered ? Theme.edge(2) : Theme.edge(1)');
+    expect(a).toContain('text: "Done"; size: Theme.tSub');
+    expect(a).toContain('visible: row.dismissable');
     expect(a).toContain('Island.noteKey();');
   });
 });

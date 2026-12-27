@@ -18,7 +18,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.config
-import "t3.mjs" as T3
 import "approvals.mjs" as Ap
 
 Singleton {
@@ -33,27 +32,14 @@ Singleton {
     readonly property var unseen: AgentPrefs.counts(byProvider)
     readonly property int atWork: Math.max(running, allRunning)
     onUnseenChanged: if (allRunning > 0) running = Math.max(0, allRunning - unseen.running)
-    // Completed in the last 15 min and not dismissed here (shown in the panel,
-    // the ✓ on the capsule).
-    readonly property int finished: Math.max(0, rawFinished - unseen.finished - AgentPrefs.threads(rawItems).filter(i => (i.status === "completed" || i.status === "failed") && isDismissed(i)).length)
     property int rawFinished: 0
     property var rawItems: []
-    // What T3 lists, minus the finished threads you swiped away or closed
-    // with × (a finished thread you've dealt with, without opening it).
     readonly property var everyItem: rawItems.filter(i => !isDismissed(i))
     readonly property var items: AgentPrefs.threads(everyItem)
     readonly property var liveItems: alive ? items : []
-    readonly property int liveFinished: alive ? finished : 0
-    // Keyed by thread and when it finished, so the same thread finishing again
-    // comes back. Kept across restarts, the 200 newest; nothing else is stored.
     property var dismissed: []
     function keyOf(i) { return String(i.thread) + "@" + String(i.at || ""); }
     function isDismissed(i) { return (i.status === "completed" || i.status === "failed") && dismissed.indexOf(keyOf(i)) >= 0; }
-    function dismiss(i) {
-        if (!i || dismissed.indexOf(keyOf(i)) >= 0) return;
-        dismissed = dismissed.concat([keyOf(i)]).slice(-200);
-        dismissedFile.setText(JSON.stringify(dismissed));
-    }
     FileView {
         id: dismissedFile
         path: Paths.stateHome + "/kuwai/t3-dismissed.json"
@@ -144,39 +130,6 @@ Singleton {
         }
     }
     Component.onCompleted: { settling = true; read(); }
-
-    // A thread's last reply, for the panel's preview: asked for one thread,
-    // when its row is rested on (never in the background), and kept until that
-    // thread moves on (its time changes). Plain lines, made by t3.mjs.
-    property var replies: ({})                 // thread → { text, at, of }
-    function wantReply(item) {
-        if (!item || !item.thread) return;
-        const had = replies[item.thread];
-        if (had && had.of === item.at) return;
-        if (replyReader.running) { replyReader.next = item; return; }
-        replyReader.item = item;
-        replyReader.command = [root.bin, "reply", String(item.thread)];
-        replyReader.running = true;
-    }
-    Process {
-        id: replyReader
-        property var item: null
-        property var next: null
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let d = {};
-                try { d = JSON.parse(text) || {}; } catch (e) {}
-                const it = replyReader.item, kept = {};
-                // Only threads still listed are kept: the cache can't outgrow the list.
-                for (const i of root.rawItems) if (root.replies[i.thread]) kept[i.thread] = root.replies[i.thread];
-                if (it) kept[it.thread] = { text: T3.excerpt(d.text), at: d.at || "", of: it.at };
-                root.replies = kept;
-                const n = replyReader.next;
-                replyReader.item = null; replyReader.next = null;
-                if (n) Qt.callLater(() => root.wantReply(n));
-            }
-        }
-    }
 
     // One thread, in T3 Code: its own link (t3code://threads/ENV/THREAD; the
     // desktop app routes a second launch's link to that thread). Without the

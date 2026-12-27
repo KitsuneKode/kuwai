@@ -117,7 +117,6 @@ Item {
         onAltActivated: {
             if (split.agentsStatus === "needs" && split.askActive) Agents.go(split.askActive);
             else if (split.agentsStatus === "error") Agents.goError();
-            else if (split.agentsDone.length) split.goDone();
             else agentsPill.openPanel();
         }
         stateKey: split.agentsStatus + ":" + split.agentsSummary.total + ":" + split.agentsSummary.avatars.map(a => a.agent).join(",")
@@ -140,15 +139,15 @@ Item {
                 }))
             }
             Label {
-                visible: split.calm && split.agentsStatus === "done"
+                visible: Agents.finished > 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: String(split.agentsSummary.done)
+                text: String(Agents.finished)
                 size: Theme.tSub; weight: Theme.wMedium
                 rounded: true; tabular: true
                 color: Theme.textSecondary
             }
             Rectangle {
-                visible: !(split.calm && split.agentsStatus === "done")
+                visible: split.agentsStatus !== "done"
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.sp(7)
                 height: width

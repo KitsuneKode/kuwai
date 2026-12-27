@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.config
 import "agents.mjs" as A
+import "finished.mjs" as Inbox
 
 Singleton {
     id: root
@@ -68,7 +69,7 @@ Singleton {
             } catch (e) {}
         }
     }
-    Component.onCompleted: desktopInit.running = true
+    Component.onCompleted: { doneKeys = Inbox.restore(saved.text()); desktopInit.running = true; }
     Timer {
         interval: 20000; repeat: true
         running: !root.away && !root.desktopPinned && root.desktopFeed.some(d => d && ["working", "waiting", "needs"].includes(d.state))
@@ -91,8 +92,8 @@ Singleton {
             };
         });
     }
-    readonly property var everySession: A.withResets(A.sessions(panes, T3Code.alive ? T3Code.everyItem : [], hooks, { home: Quickshell.env("HOME") || "" }), Limits.windows, Limits.now)
-    readonly property var sessions: AgentPrefs.sessions(everySession)
+    readonly property var everySession: A.withResets(A.sessions(Inbox.paneResults(panes, Kittymux.inbox.events || []), T3Code.alive ? T3Code.everyItem : [], hooks, { home: Quickshell.env("HOME") || "" }), Limits.windows, Limits.now)
+    readonly property var sessions: Inbox.unread(AgentPrefs.sessions(everySession), doneKeys)
     readonly property var desktop: sessions.filter(s => s.src === "desktop").map(s => s.hook)
     readonly property var tally: A.counts(sessions)
     property var previous: ({})
@@ -132,35 +133,46 @@ Singleton {
         const candidates = sessions.filter(s => A.providerId(s.agent) === A.providerId(driver));
         if (candidates.length !== 1 || !go(candidates[0])) Island.open("usage", "", "pointer");
     }
-    property real lookedAt: 0
-    property string lookedOn: ""
-    function look() {
-        lookedAt = Date.now();
-        lookedFile.setText(JSON.stringify({ at: lookedAt }));
-    }
+    readonly property bool privateView: Saver.locked || Notifs.sharing
+    property var doneKeys: []
+    property var undoKeys: []
+    property bool pending: false
+    property bool saveFailed: false
     FileView {
-        id: lookedFile
-        path: Paths.stateHome + "/kuwai/agents-looked.json"
+        id: saved
+        path: Paths.stateHome + "/kuwai/finished.json"
         printErrors: false
-        onLoaded: { try { const d = JSON.parse(text()); if (d && d.at > root.lookedAt) root.lookedAt = d.at; } catch (e) {} }
+        blockLoading: true
     }
-    Connections {
-        target: Island
-        function onPanelChanged() {
-            if (Island.panel === "agents" || root.lookedOn === "agents") root.look();
-            root.lookedOn = Island.panel;
+    function remember(key, done) {
+        if (!key || privateView) return;
+        doneKeys = Inbox.change(doneKeys, key, done);
+        undoKeys = Inbox.change(undoKeys, key, done);
+        pending = true;
+        if (!writer.running) writer.running = true;
+    }
+    function undo() {
+        if (undoKeys.length) remember(undoKeys[undoKeys.length - 1], false);
+    }
+    Process {
+        id: writer
+        command: ["python3", Paths.root + "/lib/kuwai_finished.py"]
+        stdinEnabled: true
+        onStarted: {
+            write(JSON.stringify(root.doneKeys));
+            root.pending = false;
+            stdinEnabled = false;
+        }
+        onExited: code => {
+            stdinEnabled = true;
+            root.saveFailed = code !== 0;
+            if (root.pending && code === 0) Qt.callLater(() => writer.running = true);
         }
     }
-    readonly property var t3DoneTimes: T3Code.alive ? T3Code.items.filter(i => i.status === "completed").map(i => Date.parse(i.at) || 0) : []
-    readonly property int t3FailedCount: T3Code.alive ? T3Code.items.filter(i => i.status === "failed").length : 0
-    readonly property int doneT3: {
-        const extra = Math.max(0, T3Code.liveFinished - t3FailedCount - t3DoneTimes.length);
-        const oldest = Math.min(...t3DoneTimes.filter(t => t > 0), Infinity);
-        return A.doneSince(t3DoneTimes, lookedAt) + (lookedAt < oldest ? extra : 0);
-    }
-    readonly property int doneKitty: A.doneSince((Kittymux.attention || []).filter(e => e.kind === "done").map(e => e.t || 0), lookedAt)
-    readonly property int doneDesktop: A.doneSince(sessions.filter(s => s.src === "desktop" && s.state === "done").map(s => s.t || 0), lookedAt)
-    readonly property var head: A.headlineOf(sessions, doneKitty, doneT3, doneDesktop)
+    readonly property var inbox: Inbox.requests(sessions, T3Code.liveItems)
+    readonly property int t3FailedCount: sessions.filter(s => s.src === "t3" && s.state === "error").length
+    readonly property int finished: sessions.filter(s => Inbox.ended(s)).length
+    readonly property var head: A.headlineOf(sessions, finished, 0, 0)
     readonly property var next: A.targetOf(sessions)
     readonly property var failedList: A.failedOf(sessions)
     readonly property var nextError: failedList.length ? failedList[0] : null
@@ -204,25 +216,15 @@ Singleton {
         return true;
     }
 
-    function dismissDesktop(id) {
-        if (!id) return;
-        if (desktopPinned) {
-            desktopFeed = desktopFeed.filter(d => d.id !== id);
-            return;
-        }
-        dismissProc.createObject(root, { command: [root.hookBin, "dismiss", String(id)] }).running = true;
-    }
-    Component {
-        id: dismissProc
-        Process { onExited: destroy() }
-    }
-
     function go(it) {
         if (!it) return false;
         if (it.src === "t3") T3Code.openThread(it.thread);
-        else if (it.src === "desktop") return focusDesktop(it);
+        else if (it.src === "desktop") {
+            if (!focusDesktop(it)) return false;
+            remember(Inbox.runKey(it), true);
+        }
         else if (it.event) Kittymux.jumpEvent(it.event);
-        else if (it.action) Kittymux.act(it.action);
+        else if (it.action) { Kittymux.act(it.action); remember(Inbox.runKey(it), true); }
         else return false;
         return true;
     }
@@ -250,7 +252,7 @@ Singleton {
                 noticeVisible: Moments.now?.kind === "agent" && !!Moments.now.go,
                 desktop: root.desktop.length,
                 answers: { from: AgentAnswers.on, asking: AgentAnswers.asks.filter(a => AgentAnswers.askFor({ hook: { id: a.sid } }) === a).length },
-                next: root.next ? { src: root.next.src, word: root.next.word, title: root.next.title, who: Kittymux.agentLabel(root.next.agent) } : null
+                next: !root.privateView && root.next ? { src: root.next.src, word: root.next.word, title: root.next.title, who: Kittymux.agentLabel(root.next.agent) } : null
             });
         }
     }
