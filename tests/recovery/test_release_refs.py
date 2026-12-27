@@ -565,7 +565,7 @@ def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_ke
     assert git(stable, "rev-parse", "HEAD") == a
 
 
-@pytest.mark.parametrize("damage", ["empty", "missing", "tag", "blob"])
+@pytest.mark.parametrize("damage", ["empty", "missing", "tag", "blob", "refs"])
 def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys, damage):
     env, dev, stable, a, _ = make_world(tmp_path)
     git(dev, "worktree", "remove", "--force", str(stable))
@@ -581,7 +581,11 @@ def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys,
     objects = stable / ".git/objects"
     want = git(dev, "rev-parse", "v0.2.0^{commit}")
     targets = (want, git(dev, "rev-parse", "v0.2.0^{tree}"), git(dev, "rev-parse", "v0.2.0:hypr/extra.lua"))
-    if damage == "tag":
+    if damage == "refs":
+        targets = ()
+        for path in ("refs/kuwai/release/v0.2.0", "refs/tags/v0.2.0"):
+            (stable / ".git" / path).write_bytes(b"")
+    elif damage == "tag":
         targets = (git(dev, "rev-parse", "v0.2.0"),)
     elif damage == "blob":
         targets = targets[-1:]
@@ -622,7 +626,7 @@ def test_an_update_is_on_the_disk_before_its_note_and_before_it_goes_on(tmp_path
     shim.write_text(f'#!/bin/sh\n[ -e "{pending}" ] && p=noted || p=before\necho "$p $(git -C "{stable}" rev-parse HEAD)" >>"{calls}"\n')
     shim.chmod(0o755)
     assert ctl(env, "update-self", "--ref", "origin/main").returncode == 0
-    assert calls.read_text().splitlines() == [f"before {a}", f"noted {a}", f"noted {b}"]
+    assert calls.read_text().splitlines() == [f"before {a}", f"noted {a}", f"noted {b}", f"noted {b}"]
 
 
 def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
@@ -726,3 +730,30 @@ def test_a_damaged_update_note_does_not_stash_local_changes(tmp_path):
     assert ctl(env, "update-self").returncode
     assert path.read_text() == "owner's edit"
     assert not git(stable, "stash", "list")
+
+
+@pytest.mark.parametrize("failure", ["empty", "old-lock", "live-lock", "unrelated-lock"])
+def test_cut_while_saving_rollback_point_can_finish(tmp_path, failure):
+    env, dev, stable, prior, target = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    git(stable, "merge", "--ff-only", "-q", target)
+    gd = Path(git(stable, "rev-parse", "--absolute-git-dir"))
+    marker = gd / "kuwai-update-pending"
+    marker.write_text(f"{prior} {target} -\n")
+    ref = Path(git(stable, "rev-parse", "--path-format=absolute", "--git-path", "refs/heads/stable-prev"))
+    if failure == "empty":
+        ref.write_bytes(b"")
+    else:
+        lock = ref.with_suffix(".lock")
+        lock.write_text((target if failure == "unrelated-lock" else prior) + "\n")
+        if failure != "live-lock":
+            awk = tmp_path / "stubs/awk"
+            awk.write_text('#!/bin/sh\ncase "$*" in *"/proc/stat") echo 4102444800 ;; *) exec /usr/bin/awk "$@" ;; esac\n')
+            awk.chmod(0o755)
+    result = ctl(env, "update-self")
+    if failure in ("live-lock", "unrelated-lock"):
+        assert result.returncode and marker.exists() and lock.exists()
+        return
+    assert result.returncode == 0, result.stderr
+    assert prev_of(stable) == prior and git(stable, "rev-parse", "HEAD") == target
+    assert not marker.exists()

@@ -17,6 +17,16 @@ live() {
     act "$@"
 }
 
+initramfs() {
+    step "Boot image (once, for everything above)"
+    if command -v limine-update >/dev/null 2>&1 && [ -z "$KUWAI_TARGET" ]; then
+        live limine-update || return 1
+    else
+        live mkinitcpio -P || return 1
+    fi
+    live sync -f -- /boot
+}
+
 private_path() {
     local p=$1 owner mode
     while [ -n "$p" ] && [ "$p" != "$KUWAI_TARGET" ]; do
@@ -70,6 +80,21 @@ receipt_set() {
     sync -- "$tmp"
     mv -fT -- "$tmp" "$RECEIPT"
     sync -- "$RECEIPT_DIR"
+}
+
+finish_packages() {
+    sync -f -- /usr /etc /var/lib/pacman || return 1
+    receipt_set pacman started - || return 1
+    rm -f -- "$KUWAI_KEEP/queue/before"
+}
+
+recover_package_lock() {
+    local lock=$KUWAI_TARGET/var/lib/pacman/db.lck started
+    started=$(receipt_field pacman started 3)
+    [[ $started =~ ^[0-9a-f-]{36}$ && $started != "$1" && $2 =~ ^[1-9][0-9]*$ ]] || return 0
+    [ -f "$lock" ] && [ ! -L "$lock" ] || return 0
+    private_path "$lock" || return 1
+    find "$lock" -maxdepth 0 -type f -uid "$EUID" -perm 000 -links 1 -empty ! -newerct "@$(($2 - 1))" -delete
 }
 
 record_ran() { receipt_add ran "$1"; }

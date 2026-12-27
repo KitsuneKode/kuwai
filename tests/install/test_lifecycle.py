@@ -900,3 +900,24 @@ if a[:2] == ['enable', 'kuwai-auth.service']:
         subprocess.run(["script", "-qefc", "bash ./install.sh --yes --no-clipboard --no-feeds", "/dev/null"], env=i.env,
                        cwd=i.repo, stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
     assert log.read_text().splitlines() == ["root", "root"]
+
+
+def test_interrupted_clone_never_occupies_the_live_checkout(install_env, tmp_path):
+    i = install_env
+    stable = i.home / ".local/share/kuwai"
+    stable.rename(tmp_path / "original")
+    git = tmp_path / "tools/git"
+    git.write_text("""#!/bin/bash
+if [ "$1" = clone ]; then
+    dest=${!#}
+    mkdir -p "$dest/hypr" || exit 1
+    echo partial > "$dest/data"
+    [ -z "$FAIL_CLONE" ] || exit 1
+    echo complete > "$dest/hypr/init.lua"
+fi
+exit 0
+""")
+    result = subprocess.run([i.repo / "install.sh"], env=dict(i.env, FAIL_CLONE="1"), capture_output=True)
+    assert result.returncode and not stable.exists()
+    i.run()
+    assert (stable / "hypr/init.lua").read_text().strip() == "complete"

@@ -214,11 +214,17 @@ drop_empty_objects() {
     found=$(find "$objects" -type f -empty -regextype posix-extended -regex '.*/[0-9a-f]{2}/[0-9a-f]{38}' -print -delete 2>/dev/null)
     [ -n "$found" ]
 }
+drop_empty_release_refs() (
+    local common
+    common=$(git -C "$STABLE" rev-parse --path-format=absolute --git-common-dir) || exit 1
+    cd "$common" || exit 1
+    find refs -maxdepth 3 -type f -links 1 -empty \( -path "refs/kuwai/release/$1" -o -path "refs/tags/$1" \) -print -delete | grep -q .
+)
 fetch_release() {
     local spec="+refs/tags/$1:refs/kuwai/release/$1"
     local saved="refs/kuwai/release/$1"
-    if git -C "$STABLE" rev-parse --verify --quiet "$saved" >/dev/null &&
-        ! git -C "$STABLE" rev-list --objects --no-walk --missing=error "$saved" >/dev/null 2>&1; then
+    if drop_empty_release_refs "$1" || { git -C "$STABLE" rev-parse --verify --quiet "$saved" >/dev/null &&
+        ! git -C "$STABLE" rev-list --objects --no-walk --missing=error "$saved" >/dev/null 2>&1; }; then
         drop_empty_objects || true
     else
         net_git fetch --quiet --no-tags origin "$spec" && return 0
@@ -320,10 +326,21 @@ pin_release() {
 }
 
 finish_update() {
-    git -C "$STABLE" branch -f stable-prev "$prev" || {
+    local saved boot
+    saved=$(git -C "$STABLE" rev-parse --path-format=absolute --git-path refs/heads/stable-prev) || exit 1
+    if [ "$interrupted" = 1 ] && [ -f "$saved" ] && [ ! -L "$saved" ] && [ ! -s "$saved" ]; then
+        find "$saved" -maxdepth 0 -type f -empty -delete || exit 1
+    fi
+    if [ "$interrupted" = 1 ] && [ -f "$saved.lock" ] && [ ! -L "$saved.lock" ]; then
+        boot=$(awk '$1 == "btime" {print $2}' /proc/stat)
+        if [[ $boot =~ ^[1-9][0-9]*$ ]] && { [ ! -s "$saved.lock" ] || [ "$(head -c 66 "$saved.lock")" = "$prev" ]; }; then
+            find "$saved.lock" -maxdepth 0 -type f -uid "$EUID" -links 1 ! -newerct "@$((boot - 1))" -delete || exit 1
+        fi
+    fi
+    if ! git -C "$STABLE" -c core.fsync=reference branch -f stable-prev "$prev" || ! on_disk; then
         echo "kuwai: couldn't save the rollback point. Run the update again." >&2
         exit 1
-    }
+    fi
     if ! "$STABLE/bin/kuwai-migrations"; then
         rc=0
         restore_update "$prev" "$old_prev" "$target" || rc=$?

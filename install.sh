@@ -370,6 +370,20 @@ default_wallpaper() {
     ok "kuwai Night's wallpaper ($name), set at your first login; credits beside it"
 }
 
+clone_stable() (
+    local stage up
+    mkdir -p -- "$DATA" || exit 1
+    stage=$(mktemp -d "$DATA/.kuwai-install.XXXXXXXX") || exit 1
+    trap 'rm -rf -- "$stage"' EXIT
+    git clone -q --branch stable "$REPO" "$stage" || exit 1
+    up=$(git -C "$REPO" remote get-url origin 2>/dev/null || true)
+    if [ -n "$up" ]; then git -C "$stage" remote set-url origin "$up" || exit 1; fi
+    sync -f -- "$stage" || exit 1
+    mv -T -- "$stage" "$STABLE" || exit 1
+    trap - EXIT
+    sync -- "$DATA"
+)
+
 install_all() {
     check_deps
     trap 'if (( $? != 0 )); then echo "Setup stopped. Your backup records are kept. Fix the error above and rerun setup to resume." >&2; fi' EXIT
@@ -379,10 +393,9 @@ install_all() {
     else do_ git -C "$REPO" branch stable HEAD; [ $DRY = 1 ] || ok "branch stable made at $(git -C "$REPO" rev-parse --short HEAD)"; fi
     if [ -e "$STABLE/hypr/init.lua" ]; then ok "checkout exists ($(git -C "$STABLE" rev-parse --short HEAD 2>/dev/null))"
     else
-        do_ git clone -q --branch stable "$REPO" "$STABLE" || stop_install "Could not copy the desktop. Your configuration is unchanged. Check free space and access to the install folder."
-        if [ $DRY = 0 ]; then
-            up=$(git -C "$REPO" remote get-url origin 2>/dev/null || true)
-            if [ -n "$up" ]; then git -C "$STABLE" remote set-url origin "$up"; fi
+        if [ $DRY = 1 ]; then do_ git clone -q --branch stable "$REPO" "$STABLE"
+        else
+            clone_stable || stop_install "Could not copy the desktop. Your configuration is unchanged. Check free space and access to the install folder."
             ok "checkout cloned (its own copy: moving or deleting $REPO doesn't break it)"
         fi
     fi

@@ -342,6 +342,10 @@ ExecStart=${DEST#"$SYS"}/login-recover
 WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
 EOF
 
+if [ -z "$SYS" ]; then
+    runuser -u greeter -- test -s "$DEST/home/.kuwai-user" || { echo "The login account is missing. The previous login is still enabled." >&2; exit 1; }
+    sync -f -- "$DEST" /etc
+fi
 rm -f "$SYS/etc/systemd/system/getty@tty1.service.d/override.conf"
 rmdir "$SYS/etc/systemd/system/getty@tty1.service.d" 2>/dev/null || true
 systemctl daemon-reload

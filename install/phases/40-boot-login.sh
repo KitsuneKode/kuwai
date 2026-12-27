@@ -73,15 +73,6 @@ session() {
     summary_add installed "kuwai session entry"
 }
 
-initramfs() {
-    step "Boot image (once, for everything above)"
-    if command -v limine-update >/dev/null 2>&1 && [ -z "$KUWAI_TARGET" ]; then
-        live limine-update
-    else
-        live mkinitcpio -P
-    fi
-}
-
 services
 plymouth
 greeter
