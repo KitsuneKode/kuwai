@@ -622,7 +622,7 @@ def test_an_update_is_on_the_disk_before_its_note_and_before_it_goes_on(tmp_path
     shim.write_text(f'#!/bin/sh\n[ -e "{pending}" ] && p=noted || p=before\necho "$p $(git -C "{stable}" rev-parse HEAD)" >>"{calls}"\n')
     shim.chmod(0o755)
     assert ctl(env, "update-self", "--ref", "origin/main").returncode == 0
-    assert calls.read_text().splitlines() == [f"before {a}", f"noted {a}", f"noted {b}"]
+    assert calls.read_text().splitlines() == [f"before {a}", f"noted {a}", f"noted {b}", f"noted {b}"]
 
 
 def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
@@ -728,7 +728,8 @@ def test_a_damaged_update_note_does_not_stash_local_changes(tmp_path):
     assert not git(stable, "stash", "list")
 
 
-def test_cut_while_saving_rollback_point_can_finish(tmp_path):
+@pytest.mark.parametrize("failure", ["empty", "old-lock", "live-lock", "unrelated-lock"])
+def test_cut_while_saving_rollback_point_can_finish(tmp_path, failure):
     env, dev, stable, prior, target = make_world(tmp_path)
     with_origin(tmp_path, dev)
     git(stable, "merge", "--ff-only", "-q", target)
@@ -736,8 +737,19 @@ def test_cut_while_saving_rollback_point_can_finish(tmp_path):
     marker = gd / "kuwai-update-pending"
     marker.write_text(f"{prior} {target} -\n")
     ref = Path(git(stable, "rev-parse", "--path-format=absolute", "--git-path", "refs/heads/stable-prev"))
-    ref.write_bytes(b"")
+    if failure == "empty":
+        ref.write_bytes(b"")
+    else:
+        lock = ref.with_suffix(".lock")
+        lock.write_text((target if failure == "unrelated-lock" else prior) + "\n")
+        if failure != "live-lock":
+            awk = tmp_path / "stubs/awk"
+            awk.write_text('#!/bin/sh\ncase "$*" in *"/proc/stat") echo 4102444800 ;; *) exec /usr/bin/awk "$@" ;; esac\n')
+            awk.chmod(0o755)
     result = ctl(env, "update-self")
+    if failure in ("live-lock", "unrelated-lock"):
+        assert result.returncode and marker.exists() and lock.exists()
+        return
     assert result.returncode == 0, result.stderr
     assert prev_of(stable) == prior and git(stable, "rev-parse", "HEAD") == target
     assert not marker.exists()

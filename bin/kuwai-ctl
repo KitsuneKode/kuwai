@@ -320,15 +320,21 @@ pin_release() {
 }
 
 finish_update() {
-    local saved
+    local saved boot
     saved=$(git -C "$STABLE" rev-parse --path-format=absolute --git-path refs/heads/stable-prev) || exit 1
     if [ "$interrupted" = 1 ] && [ -f "$saved" ] && [ ! -L "$saved" ] && [ ! -s "$saved" ]; then
         find "$saved" -maxdepth 0 -type f -empty -delete || exit 1
     fi
-    git -C "$STABLE" -c core.fsync=reference branch -f stable-prev "$prev" || {
+    if [ "$interrupted" = 1 ] && [ -f "$saved.lock" ] && [ ! -L "$saved.lock" ]; then
+        boot=$(awk '$1 == "btime" {print $2}' /proc/stat)
+        if [[ $boot =~ ^[1-9][0-9]*$ ]] && { [ ! -s "$saved.lock" ] || [ "$(head -c 66 "$saved.lock")" = "$prev" ]; }; then
+            find "$saved.lock" -maxdepth 0 -type f -uid "$EUID" -links 1 ! -newerct "@$((boot - 1))" -delete || exit 1
+        fi
+    fi
+    if ! git -C "$STABLE" -c core.fsync=reference branch -f stable-prev "$prev" || ! on_disk; then
         echo "kuwai: couldn't save the rollback point. Run the update again." >&2
         exit 1
-    }
+    fi
     if ! "$STABLE/bin/kuwai-migrations"; then
         rc=0
         restore_update "$prev" "$old_prev" "$target" || rc=$?
