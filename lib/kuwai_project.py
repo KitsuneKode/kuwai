@@ -217,6 +217,7 @@ def tag_editor(clients, ident, classes, workspace, hypr, read):
 
 
 def inspect(path):
+    editor = editor_choice()
     root = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
         info = os.fstat(root)
@@ -254,7 +255,6 @@ def inspect(path):
     available = not agent or agent in agents
     if not available:
         changes.append("Your last agent isn’t installed")
-    editor = editor_choice()
     label = GUI[editor][0] if editor in GUI else TERMINAL.get(editor, "")
     return dict(tools=tools, digest=checksum([path, identity, files, editor]), agents=agents,
                 editor=label, program=editor, ready=bool(shutil.which("kitty")), known=known,
@@ -265,7 +265,10 @@ def inspect(path):
 def remember(path, plan, agent):
     record = plan["_record"]
     digest = checksum([path, record["identity"], record["files"], agent])
-    state(path, update=True, record=dict(record, agent=agent, digest=digest))
+    try:
+        state(path, update=True, record=dict(record, agent=agent, digest=digest))
+    except (OSError, ValueError):
+        return "Couldn’t save your choice. You’ll be asked again."
 
 
 def start(path, ident, review, approved, agent, hypr, read, remembered=False):
@@ -289,9 +292,7 @@ def start(path, ident, review, approved, agent, hypr, read, remembered=False):
             raise ValueError("Couldn’t find the project window.")
         if (read("hyprctl", "dispatch", "hl.dsp.focus({window = 'address:" + addr + "'})") or b"").strip() != b"ok":
             raise ValueError("Couldn’t focus the project.")
-        if not remembered:
-            remember(path, plan, agent)
-        return
+        return None if remembered else remember(path, plan, agent)
     editor = plan["program"]
     session = ["launch --cwd=."]
     if editor in TERMINAL:
@@ -318,10 +319,9 @@ def start(path, ident, review, approved, agent, hypr, read, remembered=False):
             raise ValueError("The project window didn’t open.")
     except subprocess.TimeoutExpired:
         pass
-    if not remembered:
-        remember(path, plan, agent)
-    if editor in GUI:
-        if not tag_editor(clients, ident, classes, workspace, hypr, read):
-            return "Couldn’t find the editor window."
-    elif not editor:
+    notice = None if remembered else remember(path, plan, agent)
+    if editor in GUI and not tag_editor(clients, ident, classes, workspace, hypr, read):
+        return "Couldn’t find the editor window."
+    if not editor:
         return "No supported editor was found."
+    return notice

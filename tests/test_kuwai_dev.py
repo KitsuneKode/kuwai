@@ -402,3 +402,26 @@ def test_forgetting_during_workspace_switch_cancels_automatic_open(checkout, dev
     with pytest.raises(ValueError, match="changed"):
         project.start(str(root), "sample", dev["review"], digest, "", lambda *_: [], forget, remembered=True)
     assert not dev["review"](str(root))["remembered"]
+
+
+def test_final_file_check_follows_desktop_lookup(checkout, dev, monkeypatch):
+    root, project = checkout
+    plan = dev["review"](str(root))
+    def lookup(mime):
+        (root / ".envrc").touch()
+        return ""
+    def switch(*args):
+        monkeypatch.setattr(project, "default_handler", lookup)
+        return b"ok"
+    with pytest.raises(ValueError, match="changed"):
+        project.start(str(root), "sample", dev["review"], plan["digest"], "", lambda *_: [], switch)
+
+
+def test_unsafe_state_folder_cannot_save_a_grant(checkout, dev, tmp_path):
+    root, project = checkout
+    (tmp_path / "state").mkdir()
+    (tmp_path / "state/kuwai").symlink_to(tmp_path)
+    plan = dev["review"](str(root))
+    notice = project.start(str(root), "sample", dev["review"], plan["digest"], "", lambda *_: [], lambda *_: b"ok")
+    assert "Couldn’t save" in notice and not (tmp_path / "projects.json").exists()
+    assert not dev["review"](str(root))["remembered"]

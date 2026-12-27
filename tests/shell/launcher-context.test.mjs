@@ -227,10 +227,15 @@ test("project shortcuts respect consent, menu review, changes and held Enter", (
     scope.review = request;
     scope.finish(request, {...plan, remembered:false, changes:["mise settings changed"]});
     expect(scope.rows.some(r=>r.name === "mise settings changed")).toBe(true);
+    scope.owner = {current: 4, reveal(){ this.revealed = true; }};
     expect(scope.blockEnter(true, true)).toBe(true);
     expect(scope.blockEnter(true, false)).toBe(true);
     expect(scope.blockEnter(false, true)).toBe(true);
-    expect(scope.blockEnter(false, false)).toBe(false);
+    const view = {contentY:0, height:300, itemAtIndex:()=>({y:320,height:50})};
+    expect(scope.blockEnter(false, false, view)).toBe(true);
+    expect(scope.owner.revealed).toBe(true);
+    view.contentY = 100;
+    expect(scope.blockEnter(false, false, view)).toBe(false);
     scope.review = request;
     scope.finish({...request, deliberate:true}, plan);
     expect(scope.rows.find(r=>r.kind==="projectStart").agent).toBe("codex");

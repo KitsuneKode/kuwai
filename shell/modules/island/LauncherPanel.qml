@@ -724,7 +724,7 @@ FocusScope {
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (launcher.procMode && launcher.runningKey(event)) { event.accepted = true; return; }
-                if ((k === Qt.Key_Return || k === Qt.Key_Enter) && projects.blockEnter(event.isAutoRepeat, ctrl)) { event.accepted = true; return; }
+                if ((k === Qt.Key_Return || k === Qt.Key_Enter) && projects.blockEnter(event.isAutoRepeat, ctrl, list)) { event.accepted = true; return; }
                 if (k === Qt.Key_Escape && projects.back()) { event.accepted = true; return; }
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
                 if (Readline.handleKey(field, event, { home: true })) return;

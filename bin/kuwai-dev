@@ -278,7 +278,7 @@ def main():
                                          args.approved, args.agent, hypr, read, args.remembered)
             if notice:
                 if args.notify:
-                    read(str(HERE / "kuwai-notify"), "Opened the terminal", notice)
+                    read(str(HERE / "kuwai-notify"), "Project opened", notice)
                 else:
                     print(notice)
             return

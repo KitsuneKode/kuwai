@@ -56,13 +56,18 @@ Scope {
         if (plan?.known) list.push({ kind: "projectForget", name: "Forget this project", mark: "eraser", digest: plan.digest });
         return list;
     }
-    function blockEnter(repeat, ctrl) {
-        return !!review && (repeat || !!ctrl || !review.plan);
+    function blockEnter(repeat, ctrl, view) {
+        if (!review) return false;
+        if (repeat || ctrl || !review.plan || owner.current < 0) return true;
+        const item = view.itemAtIndex(owner.current);
+        if (item && item.y >= view.contentY && item.y + item.height <= view.contentY + view.height) return false;
+        owner.reveal();
+        return true;
     }
     function finish(request, plan) {
         if (review?.serial !== request.serial) return;
         const name = plan && request.project ? request.project + " · " + plan.branch : request.name;
-        review = { path: request.path, name, plan, error: !plan, deliberate: request.deliberate };
+        review = { path: request.path, name, plan, error: !plan, deliberate: request.deliberate && !!plan?.ready };
         if (!request.deliberate && plan?.remembered && plan.ready) {
             const row = rows.find(r => r.kind === "projectStart" && r.agent === plan.agent);
             if (row) choose(row, true);
