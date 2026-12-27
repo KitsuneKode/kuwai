@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import ssl
 import sys
-import zipfile
 
 import pytest
 
@@ -25,7 +24,7 @@ def test_hostile_name(name):
 
 
 def test_limits_and_peer():
-    for size in [-1, 0, True, 250000001, "1", None]:
+    for size in [-1, 0, True, 2 ** 53, "1", None]:
         with pytest.raises(phone.Stop):
             phone.size_check(size)
     local = ipaddress.ip_interface("192.168.2.4/24")
@@ -48,13 +47,14 @@ def test_outgoing(tmp_path):
         for path in [pipe, link, tmp_path, tmp_path / "sub" / "photo.jpg", tmp_path / ".." / "x"]:
             with pytest.raises((phone.Stop, OSError)):
                 phone.payload(dict(paths=[str(path)]), stack)
-        for job in [dict(paths=[str(a)] * 21), dict(text="ø" * 40000), dict(text="a", paths=[str(a)])]:
+        for job in [dict(paths=[str(a)] * 201), dict(text="ø" * 40000), dict(text="a", paths=[str(a)])]:
             with pytest.raises(phone.Stop):
                 phone.payload(job, stack)
-        name, size, src = phone.payload(dict(paths=[str(a), str(b)]), stack)
-        assert name == "Files.zip" and size > 12
-        assert zipfile.ZipFile(src).read("02-歌.png") == b"picture"
-        assert phone.payload(dict(text="/etc/passwd"), stack)[2].read() == b"/etc/passwd"
+        parts = phone.payload(dict(paths=[str(a), str(b)]), stack)
+        assert [(name, size, src.read()) for name, size, src in parts] == [
+            ("photo.jpg", 5, b"image"), ("歌.png", 7, b"picture")]
+        assert phone.payload(dict(text="/etc/passwd"), stack)[0][2].read() == b"/etc/passwd"
+        assert phone.size_check(2 ** 31) == 2 ** 31
 
 
 def test_newest(tmp_path, monkeypatch):

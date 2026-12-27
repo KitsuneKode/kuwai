@@ -75,6 +75,7 @@ singleton OllamaService 1.0 OllamaService.qml
 singleton Omarchy 1.0 Omarchy.qml
 singleton Outputs 1.0 Outputs.qml
 singleton PanelCache 1.0 PanelCache.qml
+singleton PhoneTransfer 1.0 PhoneTransfer.qml
 singleton Platform 1.0 Platform.qml
 singleton Pointer 1.0 Pointer.qml
 singleton PowerActions 1.0 PowerActions.qml

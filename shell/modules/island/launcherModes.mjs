@@ -56,6 +56,7 @@ export const POWER = Object.freeze([
     { id: "glyph", name: "Nerd Font glyphs", words: "glyph glyphs nerd font icons" },
     { id: "shazam", name: "Shazam", words: "shazam identify song music track recognize" },
     { id: "shazam-history", name: "Shazam history", words: "shazam history songs identified" },
+    { id: "phone", name: "Send to phone", words: "airdrop share phone iphone" },
     { id: "files", name: "Files (Shiori)", words: "shiori kura" }
 ]);
 

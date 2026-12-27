@@ -46,6 +46,7 @@ Item {
         const onAct = rest.compact || overItem(actChip, x, y) || overItem(trailingBox, x, y);
         if (onAct) {
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return true; }
+            if (rest.activity === "phone") { rest.openPhone(); return true; }
             if (rest.activity === "timer") { Island.open("timer", rest.bar.screenName, "pointer", "island"); return true; }
             if (rest.activity === "meet") { Meeting.openOn(rest.bar.screenName); return true; }
             if (rest.activity === "rec") { Clipboard.recordKey(); return true; }
@@ -79,7 +80,7 @@ Item {
     }
     readonly property bool musicHovered: musicHovers > 0
     readonly property string liveKind: ({ media: "music", update: "updates", moment: "" })[activity] ?? activity
-    readonly property bool takeover: ["auth", "update", "vox", "meet", "rec", "timer", "shazam", "moment"].indexOf(activity) >= 0
+    readonly property bool takeover: ["auth", "update", "vox", "meet", "rec", "phone", "timer", "shazam", "moment"].indexOf(activity) >= 0
     readonly property string restMode: bar && bar.restMode !== undefined ? bar.restMode : Settings.islandRest
     readonly property bool tuckedHere: bar && bar.tucked !== undefined ? bar.tucked : Settings.islandTucked
     readonly property bool splitHere: bar && bar.splitOn !== undefined ? bar.splitOn : Settings.islandSplit
@@ -185,8 +186,8 @@ Item {
                             : leftW + rightW + clockW + gaps
     implicitHeight: 32
     readonly property int gap: 22
-    readonly property bool joined: !compact && ["update", "meet", "auth", "timer"].indexOf(activity) >= 0
-    readonly property bool musicInPill: splitHere && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
+    readonly property bool joined: !compact && ["update", "meet", "auth", "phone", "timer"].indexOf(activity) >= 0
+    readonly property bool musicInPill: splitHere && (!!bar.mediaAside || ["vox", "meet", "rec", "phone", "timer", "update", "shazam"].indexOf(activity) >= 0)
     readonly property bool restMusic: activitiesHere && bar.player && Settings.restMedia && !!Media.active && !Media.dismissed && !musicInPill
 
     readonly property bool musicSides: activity === "media" || (restMusic && !Media.playing && activity === "")
@@ -211,6 +212,7 @@ Item {
         if (activity === "meet") return (Meeting.paused ? "Meeting paused · right-click to resume" : "Recording a meeting · right-click to pause") + " · click for the transcript";
         if (activity === "auth") return Island.authScreen === bar.screenName ? "Password needed" : "Password needed · click to bring it here";
         if (activity === "rec") return Clipboard.recStopping ? "Saving the recording…" : recWhat + " · " + Clipboard.recClock(Clipboard.recElapsed) + " · click to stop";
+        if (activity === "phone") return "Phone transfer · click for details";
         if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · click for controls, right-click to pause";
         if (activity === "shazam") return Activities.shazamFound ? "Found: " + Activities.shazamFound.title + " · click for Cider / YT Music" : "Listening for a song… · right-click to stop";
         if (activity === "media") return Media.playing ? "Now playing · click for controls" : "Click for controls";
@@ -224,6 +226,7 @@ Item {
         : activity === "vox" ? (DictationLive.commanding || DictationLive.phase.startsWith("do-") || DictationLive.phase === "did" ? "Command, " : "Dictation, ") + (DictationLive.writing ? "writing" : DictationLive.said || "listening")
         : activity === "meet" ? (Meeting.paused ? "Meeting paused, " : "Recording a meeting, ") + Meeting.clock(rest.meetNow)
         : activity === "rec" ? (Clipboard.recPaused ? (Clipboard.recLockPaused ? "Screen recording paused while locked, " : "Screen recording paused, ") : "Screen recording, ") + Clipboard.recClock(Clipboard.recElapsed)
+        : activity === "phone" ? "Phone transfer, " + PhoneTransfer.label
         : activity === "timer" && Timers.next ? Timers.next.label + ", " + timerLeft + " left"
         : activity === "update" ? "Updating"
         : activity === "shazam" ? "Shazam"
@@ -232,7 +235,9 @@ Item {
         : Dates.clock(bar.now) + (soonText ? ", " + soonText : "")
     Accessible.description: activityDetail
     Accessible.onPressAction: rest.press()
+    function openPhone() { Island.phoneShow(bar.screenName, "resume"); }
     function press() {
+        if (activity === "phone") { openPhone(); return; }
         if (agentMoment) { const m = Moments.now; Moments.dismissNow(); if (m && m.go) m.go(); return; }
         if (activity === "auth") { Island.summonAuth(bar.screenName); return; }
         if (activity === "update") { Island.open("updates", bar.screenName, "pointer", "island"); return; }
@@ -250,6 +255,7 @@ Item {
         : recDot ? "rec"
         : !activitiesHere ? ""
         : Moments.now ? "moment"
+        : PhoneTransfer.marked ? "phone"
         : Meeting.active ? "meet"
         : Timers.next ? "timer"
         : (Activities.shazamListening || Activities.shazamFound) ? "shazam"
@@ -458,6 +464,13 @@ Item {
                     NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
                 }
             }
+        Icon {
+            visible: rest.activity === "phone" && !PhoneTransfer.busy
+            anchors.centerIn: parent
+            size: Theme.sp(Theme.glyphM)
+            name: PhoneTransfer.stage === "done" ? "check-circle" : "device-mobile"
+            color: PhoneTransfer.stage === "done" ? Theme.green : Theme.textPrimary
+        }
         RecordMark {
             objectName: "recordDot"
             visible: rest.activity === "rec"
@@ -466,12 +479,12 @@ Item {
             anchors.centerIn: parent
         }
         StatRing {
-            visible: rest.activity === "timer"
+            visible: rest.activity === "timer" || (rest.activity === "phone" && PhoneTransfer.busy)
             anchors.centerIn: parent
             size: Theme.sp(Theme.glyphM)
             stroke: 2.5
-            value: Timers.next ? Timers.fraction(Timers.next) : 0
-            color: Timers.next && Timers.next.pomo ? (Timers.next.pomo.phase === "work" ? Theme.red : Theme.green) : Theme.orange
+            value: rest.activity === "phone" ? PhoneTransfer.fraction : Timers.next ? Timers.fraction(Timers.next) : 0
+            color: rest.activity === "phone" ? Theme.accent : Timers.next && Timers.next.pomo ? (Timers.next.pomo.phase === "work" ? Theme.red : Theme.green) : Theme.orange
             text: ""
             label: ""
         }
@@ -544,7 +557,7 @@ Item {
             }
             ClippingRectangle {
                 id: restArtBox
-                visible: rest.activity === "media" || (rest.restMusic && !Media.playing)
+                visible: rest.activity === "media" || (rest.restMusic && !Media.playing && rest.activity !== "phone")
                 opacity: Media.playing ? 1 : 0.55
                 Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                 anchors.centerIn: parent
@@ -561,6 +574,7 @@ Item {
             text: rest.activity === "update" ? Updates.app.change ? Updates.app.stage : Math.round(Updates.progress * 100) + "%"
                 : rest.activity === "meet" ? Meeting.clock(rest.meetNow)
                 : rest.activity === "auth" ? "Password"
+                : rest.activity === "phone" ? PhoneTransfer.label
                 : rest.activity === "timer" ? rest.timerLeft : ""
             size: Theme.tBody; weight: Theme.wSemibold; rounded: true
             color: Theme.textPrimary
@@ -806,7 +820,7 @@ Item {
     }
 
     TapHandler {
-        enabled: rest.activity === "auth" || rest.activity === "vox" || rest.activity === "meet" || rest.activity === "update" || rest.activity === "rec" || rest.activity === "timer" || rest.activity === "shazam"
+        enabled: rest.activity === "phone" || rest.activity === "auth" || rest.activity === "vox" || rest.activity === "meet" || rest.activity === "update" || rest.activity === "rec" || rest.activity === "timer" || rest.activity === "shazam"
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onTapped: (point, button) => {
             if (!rest.compact) {
@@ -821,6 +835,7 @@ Item {
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (rest.activity === "update") { Island.open("updates", rest.bar.screenName, "pointer", "island"); return; }
             if (rest.activity === "rec") { Clipboard.recordKey(); return; }
+            if (rest.activity === "phone") { rest.openPhone(); return; }
             if (rest.activity === "timer") { if (button === Qt.RightButton) { Live.actOn("timer", null); } else Island.open("timer", rest.bar.screenName, "pointer", "island"); return; }
             if (rest.activity === "meet") { if (button === Qt.RightButton) Live.actOn("meet", null); else Meeting.openOn(rest.bar.screenName); return; }
             if (rest.activity === "vox") {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { offer, phoneStep, MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf, parentDir, revealDirs, pathsText } from "../../shell/services/dropShelf.mjs";
+import { offer, phoneStep, brief, MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf, parentDir, revealDirs, pathsText } from "../../shell/services/dropShelf.mjs";
 
 describe("parseDrop", () => {
   test("every file URL, decoded", () => {
@@ -23,10 +23,10 @@ describe("parseDrop", () => {
     expect(parseDrop([], "/tmp/a\n/tmp//b")).toEqual(["/tmp/a", "/tmp/b"]);
   });
   test("at most MAX_DROP", () => {
-    const many = Array.from({ length: 30 }, (_, i) => "file:///tmp/f" + i);
+    const many = Array.from({ length: 230 }, (_, i) => "file:///tmp/f" + i);
     const got = parseDrop(many);
-    expect(MAX_DROP).toBe(20);
-    expect(got.length).toBe(20);
+    expect(MAX_DROP).toBe(200);
+    expect(got.length).toBe(200);
     expect(got[19]).toBe("/tmp/f19");
   });
   test("a single URL that isn't in an array", () => {
@@ -73,9 +73,9 @@ describe("what the shelf says and does", () => {
     expect(preview("one  \n\n two\nthree\nfour")).toBe("one\n two\nthree");
     expect(preview("")).toBe("");
   });
-  test("keep: new after old, once each, the newest 20", () => {
+  test("keep: new after old, once each, the newest 200", () => {
     expect(keep(["/a", "/b"], ["/b", "/c"])).toEqual(["/a", "/b", "/c"]);
-    const lots = Array.from({ length: 25 }, (_, i) => "/f" + i);
+    const lots = Array.from({ length: 205 }, (_, i) => "/f" + i);
     expect(keep([], lots)).toEqual(lots.slice(5));
   });
   test("parentDir, revealDirs and pathsText support multi-file shelf actions", () => {
@@ -98,7 +98,12 @@ describe("the shelf uses it", () => {
     expect(src).toContain("CommitPill");
     expect(src).toContain('shelf.files.length > 1 ? "Copy paths" : "Copy path"');
     expect(src).toContain("shelf.revealFiles()");
-    const card = read("shell/modules/island/PhoneShare.qml");
+    const card = read("shell/services/PhoneTransfer.qml");
+    expect(read("shell/modules/island/PhoneShare.qml")).not.toContain("Process {");
+    expect(card).toContain("if (hidden && !accepted) cancel()");
+    expect(card).toContain("!worker.running && !rearm.running && !linger.running");
+    expect(card).toContain("Shelf.phoneStep(stage, event.state)");
+    expect(src).toContain('if (phase === "computer" && phone) phone.reset()');
     expect(card).toContain('"--pdeathsig", "KILL", "--", "python3", Island.shelfHelper, "phone"');
     expect(src).toContain("Saver.sessionAway || Notifs.sharing");
     expect(src).toContain("if (blocked && open) close()");
@@ -119,7 +124,7 @@ test("plain text cannot turn into a request for a local file", () => {
   }
   expect(offer(["file:///tmp/mine"], "/also/steal")).toEqual({ paths: ["/tmp/mine"], text: "" });
   expect(offer(["https://example.org"], "")?.text).toBe("https://example.org");
-  expect(offer(Array.from({ length: 21 }, (_, i) => "file:///tmp/" + i), "")).toBeNull();
+  expect(offer(Array.from({ length: 201 }, (_, i) => "file:///tmp/" + i), "")).toBeNull();
 });
 
 test("trust, consent and a complete byte stream come before success", () => {
@@ -132,4 +137,25 @@ test("trust, consent and a complete byte stream come before success", () => {
     expect(phoneStep(state, "done")).toBe(false);
     expect(phoneStep(state, "sending")).toBe(state === "waiting");
   }
+});
+
+test("paired shortcuts still wait for the correct receiver", () => {
+  for (const steps of ["loading selected trusted waiting sending done", "loading selected trust picker finding waiting sending done",
+    "loading trust listening ask receiving done", "loading listening receiving done", "loading trusted picker waiting refused"]) {
+    const states = steps.split(" ");
+    for (let i = 1; i < states.length; i++) expect(phoneStep(states[i - 1], states[i])).toBe(true);
+  }
+  for (const stage of ["selected", "trusted", "picker", "finding", "listening", "ask"]) {
+    expect(phoneStep(stage, "done")).toBe(false);
+  }
+  expect(phoneStep("ask", "listening")).toBe(true);
+  expect(phoneStep("ask", "ask")).toBe(false);
+});
+
+test("a long file name keeps its real ending in view", () => {
+  expect(brief("Coast.jpg")).toBe("Coast.jpg");
+  const name = brief("holiday photo.jpg" + " ".repeat(40) + "x".repeat(100) + ".sh");
+  expect(name.startsWith("holiday photo.jpg x")).toBe(true);
+  expect(name.endsWith(".sh")).toBe(true);
+  expect(Array.from(name).length).toBe(61);
 });

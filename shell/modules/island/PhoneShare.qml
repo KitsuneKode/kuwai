@@ -1,71 +1,104 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/dropShelf.mjs" as Shelf
+import "../../services/links.mjs" as Links
 import "../../services/sizes.mjs" as Sizes
 
 Column {
     id: card
-    property var job: ({})
-    property var detail: ({})
+    property var job: PhoneTransfer.job
+    property var detail: PhoneTransfer.detail
     readonly property string stage: detail.state || ""
     readonly property bool busy: stage === "sending" || stage === "receiving"
     readonly property bool entry: stage === "pair" || stage === "pin"
     readonly property bool ask: stage === "allow" || stage === "ask"
     readonly property bool selected: !!job.text || !!job.paths?.length
     readonly property bool saved: stage === "done" && !!detail.path
+    readonly property bool received: stage === "done" && !!detail.text
+    readonly property bool link: received && /^https?:\/\//i.test(detail.text) && Links.safeLink(detail.text)
     readonly property bool ready: stage === "choose" || stage === "empty"
     readonly property bool options: stage === "options"
     readonly property bool terminal: ["done", "refused", "failed", "battery", "requested", "forgot", "changed"].includes(stage)
-    readonly property bool tools: options && !!detail.kde
+    property var managing: null
+    property bool expanded: false
+    readonly property var candidate: stage === "done" ? detail.candidate : null
+    readonly property var devices: detail.phones || []
+    readonly property bool picking: (stage === "choose" && selected) || stage === "picker"
+    readonly property bool many: devices.length > 2
+    readonly property bool moreControls: options && !managing && (tools || detail.ready || devices.length)
+    readonly property bool showDetails: ask || !!candidate
+    readonly property string pin: candidate?.pin || detail.fingerprint || ""
+    readonly property string knownAs: detail.sender && detail.item ? detail.sender + " · " + detail.item : ""
+    readonly property bool backToList: selected && ["phone", "nearby"].includes(job.mode)
+    readonly property string recovery: ({
+        network: "Wi-Fi settings", folder: "Show Downloads", space: "Show Downloads",
+        full: "Phone controls", duplicate: "Phone controls", device: "Phone controls",
+        text: "Choose what to send", shot: "Choose what to send", setup: "Sharing guide"
+    })[detail.reason] || (backToList ? "Other ways to send" : "Start over")
+    readonly property bool tools: options && !managing && !!detail.kde
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
-    readonly property string title: ({
-        empty: "Send to phone", choose: "Send to phone", trust: "Trust this network for one transfer?",
-        pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
-        ask: "Accept a file?", allow: "Share with this person?", waiting: "Waiting for your phone",
+    readonly property string title: detail.remembered ? "Remembered " + detail.remembered : ({
+        trusted: "Connecting…", selected: "Screenshot selected", empty: "Send to phone", choose: summary || "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
+        picker: "Choose a phone", finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
+        ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
         pin: "Enter the PIN from LocalSend", sending: "Sending", receiving: "Receiving",
-        refused: "Transfer declined", failed: "Transfer stopped", done: saved ? "Saved to Downloads" : "Transfer complete",
-        plugins: "Paired phone features", changed: "Phone settings updated", options: "Phone controls", requested: "Request sent", battery: "Phone battery",
+        refused: "Transfer declined", failed: "Transfer stopped", done: received ? link ? "Link received" : "Text received" : saved ? "Saved to Downloads" : "Sent",
+        plugins: "Paired phone features", changed: "Phone settings updated", options: managing?.name || "Phone controls", requested: "Request sent", battery: "Phone battery",
         forgot: "Phone forgotten", loading: "Getting ready…"
     })[stage] || ""
     readonly property string problem: ({
-        setup: "Phone sharing needs two packages: python-aiohttp and qrencode.",
+        setup: "Install the phone sharing packages listed in Help.",
+        port: "Close LocalSend on this computer, then start receiving again.",
+        checksum: "The file didn’t match. Ask the sender to send it again.",
         network: "Join a private Wi-Fi or Ethernet network and try again.",
         shot: "Take a screenshot first.", name: "Choose a plain file name without hidden characters.",
-        file: "Choose up to 20 readable files. Folders and shortcuts can’t be sent.",
-        size: "Choose nonempty files up to 250 MB total or a shorter note.",
-        address: "Use the phone’s address on this network. Forget the phone if its address changed.",
+        file: "Choose up to 200 readable files. Folders and shortcuts can’t be sent.",
+        size: "Choose nonempty files or a shorter note.",
+        text: "Choose plain text without hidden characters or a password marker.",
+        space: "Free up space in Downloads and try again.",
+        full: "Forget a phone before adding another.",
+        duplicate: "That phone or name is already paired.",
+        address: "Check the address in LocalSend on this network.",
         folder: "Check the permissions and free space in Downloads.",
-        pin: "The phone didn’t accept the PIN.", expired: "The invitation expired. Start again for a new code.",
+        pin: "The phone didn’t accept the PIN.", expired: job.mode === "receive" ? "Nothing arrived in time. Open LocalSend on the phone, then start again." : "The invitation expired. Start again for a new code.",
         busy: "The phone isn’t ready. Open LocalSend and try again.",
-        device: "Connect just one paired device in KDE Connect.",
+        device: ["phone", "shot", "paste", "auto", "forget", "rotate"].includes(job.mode) ? "That phone isn’t remembered any more. Choose another or pair it again."
+            : "Connect just one paired device in KDE Connect.",
         incomplete: "The transfer was interrupted. Try again from the start.",
-        identity: "The phone’s certificate changed. Check the device before pairing again."
+        identity: "Your phone didn’t answer. Open LocalSend on it and check that it uses this Wi-Fi. If the app was reinstalled, receive from the phone again to remember it."
     })[detail.reason] || "Couldn’t connect. Check the phone, network and free space."
     function description() {
         if (stage === "failed") return problem;
-        if (stage === "empty") return "Drop a file or text on the notch, or pick a screenshot.";
-        if (stage === "choose") return summary;
+        if (stage === "empty") return "Drop files or text on the notch to send them.";
+        if (stage === "choose") return "";
         if (stage === "plugins") return detail.device + " · Changes persist in KDE Connect. Clipboard sync can share passwords.";
+        if (stage === "changed" && job.mode === "rotate") return "Add this computer to your favorites again.";
+        if (stage === "changed" && job.mode === "add") return detail.name + " paired";
         if (stage === "changed") return detail.name + (detail.enabled ? " enabled" : " disabled");
-        if (stage === "options") return tools ? "Choose a one-time action or manage paired phone features." : "For battery, ring, notifications, media and clipboard, install KDE Connect on both devices.";
+        if (stage === "picker") return job.mode === "paste" ? "Clipboard text" : summary;
+        if (stage === "options" && managing) return managing.auto ? "Files are accepted automatically." : "Ask before accepting files.";
+        if (stage === "options") return devices.length ? "Choose a phone to change when kuwai asks for approval." : "Remember a phone after accepting a transfer, or pair by address.";
         if (stage === "trust") {
-            const purpose = ({ plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive one file" })[job.mode];
+            const purpose = ({ add: "Pair another phone", paste: "Send clipboard text", plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive for ten minutes", browser: "Receive in a browser" })[job.mode];
             const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
+        if (stage === "listening") return "On the phone, open the LocalSend app and choose kuwai · " + detail.minutes + " min left\n" + detail.ip + (detail.unfit ? " · That couldn’t be received. Send single files, not folders or empty files, up to 200 at once." : detail.firewall ? " · Your firewall blocks this. Allow TCP and UDP port 53317 on this network." : " · Not listed? Use the same Wi-Fi, not a guest one, and allow TCP and UDP port 53317 on this computer.");
+        if (stage === "finding") return "Keep LocalSend open while the certificate is checked.";
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
         if (stage === "scan") return "Use the same Wi-Fi. Check the phone browser’s SHA-256 fingerprint. Cancel if you can’t verify it.";
-        if (ask) return detail.sender + " · " + detail.ip + "\n" + detail.name + " · " + Sizes.bytes(detail.total);
+        if (ask) return detail.sender + (detail.paired === false ? " · Not a phone you know" : "") + "\n"
+            + Sizes.bytes(detail.total) + " · " + (detail.countFiles === 1 && !detail.message ? "1 file · " : "") + Shelf.brief(detail.name);
         if (stage === "waiting") return detail.name + " · " + Sizes.bytes(detail.total);
-        if (busy) return Sizes.bytes(detail.count) + " of " + Sizes.bytes(detail.total) + " · " + Sizes.bytes(detail.speed) + "/s";
+        if (busy) return (knownAs ? knownAs + "\n" : "") + Sizes.bytes(detail.count) + " of " + Sizes.bytes(detail.total) + " · " + Sizes.bytes(detail.speed) + "/s";
         if (stage === "battery") return detail.level + "%";
-        if (saved) return detail.name;
+        if (received) return detail.text.slice(0, 2000);
+        if (saved) return knownAs || detail.name;
         if (stage === "done" && job.mode === "nearby") return "Tap Save file on the phone.";
         if (stage === "refused") return "No file was transferred.";
         return "";
@@ -74,64 +107,55 @@ Column {
     signal kept(var paths)
     spacing: Theme.s2
 
-    function show(paths, text) {
-        job = { paths: paths, text: text };
-        detail = { state: selected ? "choose" : "empty" };
+    readonly property bool submitted: PhoneTransfer.submitted
+    function recover() {
+        if (recovery === "Wi-Fi settings") { closed(); Notifs.openControls("wifi"); }
+        else if (recovery === "Show Downloads") { closed(); Apps.open(Quickshell.env("HOME") + "/Downloads"); }
+        else if (recovery === "Sharing guide") { closed(); Apps.open(Paths.root + "/docs/manual/sharing.md"); }
+        else if (recovery === "Phone controls") start("options");
+        else if (recovery === "Other ways to send") PhoneTransfer.open(job.paths, job.text, "");
+        else if (recovery === "Choose what to send") PhoneTransfer.show([], "");
+        else start(job.mode);
     }
-    function start(mode) {
-        if (worker.running || !visible) return;
-        submitted = false;
-        job = { mode: mode, paths: job.paths || [], text: job.text || "" };
-        detail = { state: "loading" };
-        worker.running = true;
+    function choose(name) {
+        if (options) managing = devices.find(p => p.name === name);
+        else if (stage === "picker") answer(name);
+        else start("phone", name);
     }
+    function openMore() { more.popup(); }
+    function remember() {
+        if (!candidate || !aliasField.text.trim()) return;
+        start("remember", { name: aliasField.text.trim(), ip: candidate.ip, pin: candidate.pin });
+    }
+    function start(mode, target) { if (visible) PhoneTransfer.start(mode, target); }
     function answer(action) {
-        if (!worker.running || !visible || submitted) return;
-        submitted = true;
-        worker.write(JSON.stringify({ action: action, ip: field.text.trim(), pin: field.text }) + "\n");
+        if (!visible) return;
+        PhoneTransfer.answer(action, field.text);
         field.clear();
     }
-    function reset() {
-        detail = {};
-        job = {};
-        field.clear();
-        worker.running = false;
+    Connections {
+        target: PhoneTransfer
+        function onKept(paths) { if (card.visible) card.kept(paths); }
     }
-    property bool submitted: false
-    function update(event) {
-        if (!visible || !Shelf.phoneStep(stage, event.state)) return;
-        submitted = false;
-        if (event.state === "kept") { kept(event.paths); return; }
-        if (event.state === "choose") { show(event.paths, ""); return; }
-        detail = event;
-    }
+    Component.onCompleted: Qt.callLater(focusFirst)
     function focusFirst() {
         if (!visible) return;
-        if (stage === "trust" || stage === "verify" || stage === "plugins" || saved) cancel.forceActiveFocus(Qt.TabFocusReason);
+        if (picking && devices.length === 1) firstPhone.forceActiveFocus(Qt.TabFocusReason);
+        else if (stage === "trust" || stage === "verify" || stage === "plugins" || saved || received) cancel.forceActiveFocus(Qt.TabFocusReason);
         else if (!nav.path.enter(true)) card.forceActiveFocus();
     }
-    onStageChanged: if (stage) Qt.callLater(focusFirst)
+    onStageChanged: {
+        expanded = false;
+        if (!options) managing = null;
+        if (stage) Qt.callLater(focusFirst);
+    }
+    onCandidateChanged: if (candidate) aliasField.text = candidate.name
+    onDevicesChanged: if (picking) Qt.callLater(focusFirst)
     readonly property alias keys: nav
     PanelKeys { id: nav; scope: card }
-    Process {
-        id: worker
-        command: ["setpriv", "--pdeathsig", "KILL", "--", "python3", Island.shelfHelper, "phone"]
-        stdinEnabled: true
-        onStarted: write(JSON.stringify(card.job) + "\n")
-        stdout: SplitParser {
-            onRead: line => {
-                try { card.update(JSON.parse(line)); }
-                catch (e) { card.update({ state: "failed" }); }
-            }
-        }
-        onExited: Qt.callLater(() => {
-            if (!worker.running && card.visible && !card.terminal && !card.options && !card.ready)
-                card.update({ state: "failed" });
-        })
-    }
     Timer {
         interval: Theme.undoMs
-        running: card.terminal && card.stage !== "failed" && !card.saved && !hover.hovered
+        running: card.terminal && card.stage !== "failed" && !card.saved && !card.received && !hover.hovered
         onTriggered: card.closed()
     }
     HoverHandler { id: hover }
@@ -157,7 +181,7 @@ Column {
     Row {
         width: parent.width
         spacing: Theme.s3
-        visible: body.text !== "" || card.stage === "scan" || card.stage === "verify"
+        visible: body.text !== "" || card.stage === "scan" || card.stage === "verify" || card.expanded
         Image {
             id: code
             visible: card.stage === "scan"
@@ -177,16 +201,26 @@ Column {
                 width: parent.width
                 visible: text !== ""
                 text: card.description()
+                maximumLineCount: card.received ? 5 : 8
+                elide: Text.ElideRight
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 color: Theme.textSecondary
                 size: Theme.tSub
                 tabular: card.busy
             }
             Label {
+                visible: card.expanded && card.showDetails
+                width: parent.width
+                text: (card.candidate?.ip || card.detail.ip || "") + (card.pin ? " · SHA-256" : "")
+                wrapMode: Text.Wrap
+                color: Theme.textSecondary
+                size: Theme.tFootnote
+            }
+            Label {
                 id: fingerprint
                 width: parent.width
-                visible: card.stage === "scan" || card.stage === "verify"
-                text: visible ? (card.detail.fingerprint || "").match(/.{1,8}/g)?.join(" ") || "" : ""
+                visible: card.stage === "scan" || card.stage === "verify" || (card.expanded && !!card.pin)
+                text: visible ? (card.pin.match(/.{1,8}/g)?.join(" ") || "") : ""
                 wrapMode: Text.Wrap
                 size: Theme.tFootnote
                 font.family: Theme.fontMono
@@ -196,11 +230,37 @@ Column {
     Ui.Field {
         id: field
         width: parent.width
-        visible: card.entry
+        visible: card.entry || card.stage === "verify"
+        agentHidden: true
         secret: card.stage === "pin"
-        maximumLength: secret ? 12 : 15
-        placeholder: secret ? "PIN" : "Phone IP address"
-        onAccepted: if (text.length) card.answer("enter")
+        maximumLength: secret ? 12 : card.stage === "verify" ? 18 : 15
+        placeholder: card.stage === "verify" ? "Phone name" : secret ? "PIN" : "Phone IP address"
+        onAccepted: if (card.entry && text.length) card.answer("enter")
+    }
+    Label {
+        visible: card.stage === "done" && !!card.detail.contested
+        text: "Another device tried to send at the same time. Check that this is what you sent, then send again to remember the phone."
+        size: Theme.tSub
+        color: Theme.orange
+        wrapMode: Text.Wrap
+        width: parent.width
+    }
+    Label {
+        visible: !!card.detail.rememberError
+        text: card.detail.rememberError === "duplicate" ? "Choose another name for this phone." : "Couldn’t remember this phone. Check the name and try again."
+        size: Theme.tSub
+        color: Theme.orange
+        wrapMode: Text.Wrap
+        width: parent.width
+    }
+    Ui.Field {
+        id: aliasField
+        visible: !!card.candidate
+        width: parent.width
+        agentHidden: true
+        maximumLength: 18
+        placeholder: "Phone name"
+        onAccepted: card.remember()
     }
     Ui.LevelBar {
         visible: card.busy
@@ -213,31 +273,70 @@ Column {
     Flow {
         width: parent.width
         spacing: Theme.s2
-        Ui.Button { visible: card.ready && card.selected; text: "My phone"; kind: "primary"; onClicked: card.start("phone") }
-        Ui.Button { visible: card.ready && card.selected; text: "Someone nearby"; onClicked: card.start("nearby") }
-        Ui.Button { visible: card.ready; text: "Newest screenshot"; onClicked: card.start("shot") }
-        Ui.Button { visible: card.ready; text: "Receive"; onClicked: card.start("receive") }
-        Ui.Button { visible: card.ready || card.stage === "failed"; text: "Phone controls"; onClicked: card.start("options") }
-        Ui.Button { visible: card.tools; text: "Paired features"; onClicked: card.start("plugins") }
-        Repeater {
-            model: card.stage === "plugins" ? card.detail.items : []
-            Ui.Button {
-                required property var modelData
-                text: (modelData.enabled ? "Disable " : "Enable ") + modelData.title.toLowerCase()
-                enabled: !card.submitted
-                agentHidden: true
-                onClicked: card.answer(modelData.key)
+        Ui.Button {
+            id: firstPhone
+            visible: (card.picking || (card.options && !card.managing)) && !!card.devices.length
+            text: card.devices[0]?.name || ""
+            kind: card.picking && card.devices.length === 1 ? "primary" : "secondary"
+            enabled: !card.submitted
+            agentHidden: true
+            onClicked: card.choose(text)
+        }
+        Ui.Button {
+            visible: card.picking && card.devices.length === 2
+            text: card.devices[1]?.name || ""
+            enabled: !card.submitted
+            agentHidden: true
+            onClicked: card.choose(text)
+        }
+        Ui.Button { visible: card.picking && !card.devices.length; text: "Pair a phone"; kind: "primary"; onClicked: card.start("phone") }
+        Ui.Button { visible: card.stage === "choose" && card.selected; text: "Someone nearby"; onClicked: card.start("nearby") }
+        Ui.Button { visible: card.stage === "empty"; text: "Newest screenshot"; kind: "primary"; onClicked: card.start("shot") }
+        Ui.Button { visible: card.stage === "empty"; text: "Receive"; onClicked: card.start("receive") }
+        Ui.Button { visible: card.options && !card.managing && card.devices.length < 4; text: "Pair a phone"; onClicked: card.start("add") }
+        Ui.Button {
+            id: extra
+            visible: (card.picking && card.many) || card.moreControls || card.stage === "plugins"
+            text: card.picking ? "Other phones" : card.stage === "plugins" ? "Choose a feature" : "More"
+            kind: card.stage === "plugins" ? "secondary" : "quiet"
+            agentHidden: true
+            onClicked: card.openMore()
+            Ui.ContextMenu {
+                id: more
+                target: extra
+                bounds: menuSlot
+                minWidth: menuSlot.width - Theme.s4
+                items: {
+                    if (card.stage === "plugins") return (card.detail.items || []).map(p => ({
+                        text: (p.enabled ? "Disable " : "Enable ") + p.title.toLowerCase(), triggered: () => card.answer(p.key)
+                    }));
+                    const list = card.devices.slice(1).map(p => ({ text: p.name, triggered: () => card.choose(p.name) }));
+                    if (card.options) {
+                        if (card.devices.length) list.push({ text: "New identity", triggered: () => card.start("rotate") });
+                        if (card.detail.ready) list.push({ text: "Turn off always ready", triggered: () => card.start("disable") });
+                        if (card.tools) {
+                            for (const [mode, label] of [["plugins", "Paired features"], ["battery", "Battery"], ["ring", "Ring my phone"], ["clipboard", "Send clipboard"]])
+                                list.push({ text: label, triggered: () => card.start(mode) });
+                            if (card.detail.settings) list.push({ text: "Manage plugins", triggered: () => { card.closed(); Apps.run(["kdeconnect-settings"]); } });
+                        }
+                    }
+                    return list;
+                }
             }
         }
-        Ui.Button { visible: card.tools; text: "Battery"; onClicked: card.start("battery") }
-        Ui.Button { visible: card.tools; text: "Ring my phone"; onClicked: card.start("ring") }
-        Ui.Button { visible: card.tools; text: "Send clipboard"; onClicked: card.start("clipboard") }
+        Ui.Button { visible: card.options && !!card.managing; text: card.managing?.auto ? "Ask every time" : "Accept automatically"; agentHidden: true; onClicked: card.start("auto", card.managing.name) }
+        Ui.Button { visible: card.options && !!card.managing; text: "Forget phone"; agentHidden: true; onClicked: card.start("forget", card.managing.name) }
+        Ui.Button { visible: card.options && !!card.managing; text: "Back"; onClicked: card.managing = null }
+        Ui.Button { visible: card.received; text: "Copy"; kind: "primary"; agentHidden: true; onClicked: { Clipboard.copyText(card.detail.text); PhoneTransfer.cancel(); card.closed(); } }
+        Ui.Button { visible: card.link && (!card.candidate || card.expanded); text: "Open"; agentHidden: true; onClicked: { if (card.link) Apps.open(card.detail.text); PhoneTransfer.cancel(); card.closed(); } }
         Ui.Button {
-            visible: card.tools && !!card.detail.settings
-            text: "Manage plugins"
-            onClicked: { card.closed(); Apps.run(["kdeconnect-settings"]); }
+            visible: !!card.candidate && !card.expanded
+            text: "Remember this phone"
+            kind: card.received ? "secondary" : "primary"
+            enabled: !!aliasField.text.trim()
+            agentHidden: true
+            onClicked: card.remember()
         }
-        Ui.Button { visible: card.options && !!card.detail.paired; text: "Forget phone"; onClicked: card.start("forget") }
         Ui.Button { visible: card.entry; text: "Continue"; enabled: !!field.text && !card.submitted; onClicked: card.answer("enter") }
         Ui.Button {
             visible: card.stage === "trust" && card.detail.connections > 1
@@ -246,44 +345,50 @@ Column {
             agentHidden: true
             onClicked: card.answer("next")
         }
+        Ui.Button {
+            visible: card.stage === "trust" && !!card.detail.wifi
+            text: "Always ready on this Wi-Fi"
+            enabled: !card.submitted
+            agentHidden: true
+            onClicked: card.answer("always")
+        }
         Ui.Button { visible: card.ask; text: "Refuse"; enabled: !card.submitted; agentHidden: true; onClicked: card.answer("refuse") }
         Ui.Button {
             visible: card.ask || card.stage === "trust" || card.stage === "verify"
             text: card.stage === "trust" ? "Trust once" : card.stage === "verify" ? "Pair" : card.stage === "allow" ? "Share" : "Accept"
             kind: "primary"
-            enabled: !card.submitted
+            enabled: !card.submitted && !(card.ask && PhoneTransfer.guarded)
             agentHidden: true
             onClicked: card.answer(card.stage === "trust" ? "trust" : card.stage === "verify" ? "pair" : "accept")
         }
         Ui.Button {
-            visible: card.saved && /\.(txt|png|jpe?g|webp|pdf)$/i.test(card.detail.name || "")
+            visible: card.saved && (!card.candidate || card.expanded) && /\.(txt|png|jpe?g|webp|pdf)$/i.test(card.detail.name || "")
             text: "Open"
             onClicked: { Apps.open(card.detail.path); card.closed(); }
         }
         Ui.Button {
-            visible: card.saved; text: "Show in folder"
-            onClicked: { Apps.open(Shelf.parentDir(card.detail.path)); card.closed(); }
+            visible: card.saved || (card.stage === "done" && !!card.job.paths?.length && !card.received && card.job.mode !== "receive")
+            text: "Show in folder"
+            onClicked: { Apps.run([Paths.bin + "/kuwai-reveal", card.detail.path || card.job.paths[0]]); card.closed(); }
         }
+        Ui.Button { visible: card.showDetails; text: card.expanded ? "Hide details" : "Details"; kind: "quiet"; onClicked: card.expanded = !card.expanded }
         Ui.Button {
             visible: card.stage === "failed" || card.stage === "refused"
-            text: "Start over"
-            onClicked: card.start(card.job.mode)
-        }
-        Ui.Button {
-            visible: card.stage === "failed" && card.detail.reason === "network"
-            text: "Wi-Fi settings"
-            onClicked: { card.closed(); Notifs.openControls("wifi"); }
-        }
-        Ui.Button {
-            visible: card.stage === "failed" && card.selected && ["phone", "nearby"].includes(card.job.mode)
-            text: "Other ways to send"
-            onClicked: card.show(card.job.paths, card.job.text)
+            text: card.recovery
+            kind: "primary"
+            onClicked: card.recover()
         }
         Ui.Button {
             id: cancel
             visible: !card.ask
             kind: "quiet"; text: card.terminal || card.ready || card.options ? "Done" : "Cancel"
-            onClicked: card.closed()
+            onClicked: { PhoneTransfer.cancel(); card.closed(); }
         }
+    }
+    Item {
+        id: menuSlot
+        width: parent.width
+        height: more.open ? Math.min(Theme.panelMaxH - Theme.sp(Theme.rowMin * 2) - Theme.s5,
+            Theme.sp(Theme.rowMark) * more.entries.length + Theme.s5) : 0
     }
 }

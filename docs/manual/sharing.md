@@ -1,6 +1,6 @@
 # Send and receive files
 
-Send a file, a picture or some text to your phone, or to someone beside you. It goes straight across your own Wi-Fi. There is no account, and nothing is uploaded.
+Send a file, a picture or some text to your phone, or to someone beside you. It goes straight across your own Wi-Fi. You only need the same private network. No account is needed.
 
 ## Share Wi-Fi
 
@@ -31,7 +31,7 @@ These controls need NetworkManager and Python GObject bindings. QR codes need qr
 
 ## Choose a transfer network
 
-If **Next network** appears, choose the network your phone is on before selecting **Trust once**. For example, choose the hotspot if the phone joined your computer directly. Switching networks asks for consent again. If the connection changes during a transfer, start over. On a failed send, **Other ways to send** takes the selection back to the transfer choices. Nothing is sent automatically.
+If **Next network** appears, choose the network your phone is on before selecting **Trust once**. For example, choose the hotspot if the phone joined your computer directly. Switching networks asks for consent again. If the connection changes during a transfer, start over. On a failed send, **Other ways to send** takes the selection back to the transfer choices.
 
 ## Drop it on the island
 
@@ -49,34 +49,50 @@ You can also right-click a local file in Search and choose **Send to phone…**.
 
 No mouse needed: press `Super+A` and type **Send to phone** or **Send newest screenshot**.
 
-## Pair your phone
+## Receive from an iPhone or Android phone
 
-You do this once. The phone needs the free [LocalSend](https://localsend.org) app, on iPhone or Android.
+Install [LocalSend](https://localsend.org) on the phone. Allow local network access, keep encryption on and leave the app open. Close any separate copy of LocalSend running on the computer.
 
-1. Put the phone and the computer on the same private Wi-Fi.
-2. Open LocalSend on the phone, with encryption on.
-3. Send something to **My phone** and follow the steps.
-4. Compare the fingerprint the computer shows with the one on the phone. If they differ, stop.
+1. Press **Super+A** and choose **Receive from phone**. Pick the right network and **Trust once**. The computer is visible as **kuwai** for ten minutes or until you accept a transfer. You can close the panel.
+2. On iPhone, select photos or files, tap **Share** and choose **LocalSend**. On Android, choose LocalSend from the share menu. Select **kuwai**. If it is missing, open LocalSend and select the items there.
+3. Click **Review** in the notch. Check the sender, address, number of files and size before **Accept**. A stranger can choose any name. If you weren’t expecting it, choose **Refuse**. The computer stays ready for your own phone.
 
-kuwai remembers this phone and refuses another one pretending to be it. For a new phone, choose **Phone controls → Forget phone** first.
+Files go to **Downloads → kuwai**. A repeated name gets a number. Choose **Show in folder** to find them. Text stays in the panel until you choose **Copy** or dismiss it. A web link also offers **Open**. Nothing opens by itself.
 
-## Get a file from a phone
+**Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It isn’t offered on Wi-Fi without a password, where anyone could set up a network with the same name. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → More → Turn off always ready** removes this permission for all networks. Only phones you remembered can ask to send this way. For any other phone, open **Receive from phone** first. The choice to accept files automatically is separate.
 
-Press `Super+A` and type **Receive from phone**. Scan the code, choose the file on the phone, then check the name and size on the computer and accept. It lands in `~/Downloads/kuwai`. Nothing opens by itself, and nothing is overwritten.
+## Pair and send
 
-The browser warns that it doesn't know this computer's certificate. Compare the fingerprint before you go on. If your browser won't show it, use the separate LocalSend desktop app or a cable. The built-in LocalSend connection sends to a phone. It cannot receive from one.
+Send a photo from your phone and accept it on the computer. Check that it is the photo you just chose. Edit the suggested name if needed and select **Remember this phone**. You can remember up to four phones. Every new transfer still asks permission.
 
-## If it doesn't work
+If another device tried to send at the same moment, kuwai says so and doesn’t offer to remember. Check what arrived and send again. A stranger can use the same name. Don’t remember a sender if you’re unsure. If you remember the wrong phone, it could get files you later choose to send to that name. **Details** shows the address and certificate fingerprint when available. If remembering is unavailable, open **Phone controls → Pair a phone** and enter the address in LocalSend. Only continue if you can compare the whole certificate fingerprint independently.
 
-- **The phone isn't found.** Guest and office Wi-Fi often stop devices from seeing each other. Try your own hotspot.
-- **LocalSend doesn't answer.** Keep it open on the phone while you send.
-- **The shelf disappears.** It hides, and stops what it was sending, while the screen is locked, shared or recorded.
-- **It says something isn't set up.** Install what it uses: `sudo pacman -S --needed python-aiohttp qrencode`.
-- **It's too big.** One transfer takes up to 250 MB and 20 files. Use a cable for more.
+- **Send to phone** shows what you’re sending. Choose a phone by name or **Someone nearby**. With one remembered phone, press Enter to send. Without a selection, choose **Newest screenshot** or **Receive**.
+- Drop files on **My phone**, or use **Send newest screenshot** or **Send clipboard to phone** in the launcher. On a network marked always ready, these can send immediately to your only paired phone. Otherwise check the network or pick the phone when asked. Keep LocalSend open and accept there.
+- If a phone moved, leave the panel open while kuwai looks for its certificate. A new address is fine. A different certificate needs a new check.
+- In **Phone controls**, select one phone (look under **More** for additional phones) to **Forget phone** or **Accept automatically**. This last choice skips the prompt for that phone’s verified certificate. It starts off. Select **Ask every time** to turn it off again.
+
+On Wi-Fi marked **Always ready**, your remembered phones can recognize this computer across sends. If LocalSend offers a favorite for that sender, only enable Quick Save for favorites you trust. **Phone controls → More → New identity** changes how all your phones recognize the computer. When sending to the computer, choose the current nearby **kuwai** entry. The receive window uses a temporary identity so other people cannot track the computer.
+
+You can send up to 200 nonempty files at once, each separately. Keep at least 128 MiB free beyond their combined size. A text selection or link can be up to 64 KiB. For a large batch, use LocalSend.
+
+Click the progress ring to check or cancel. You can also search for **Cancel phone transfer**. Closing the panel leaves a transfer running. Locking, recording or sharing the screen hides details and closes unanswered invitations. A transfer already accepted continues. After cancellation or a shell restart, completed files stay and unfinished files disappear. Send the missing items again.
+
+## Share through a browser
+
+**Someone nearby** sends to a browser. **Receive by QR** takes one file from a browser. Scan the one-use code and compare the page’s certificate fingerprint with the one on the computer before trusting it. If the browser won’t show the fingerprint, stop and use a verified connection or a cable.
+
+Check who is asking and approve on the computer. Tap each Save link on the phone. A browser needs enough memory for the downloads. **Sent** means the computer wrote the response. Check that the phone saved each file.
+
+## If it doesn’t work
+
+- **The phone isn’t found.** Allow local connections on TCP and UDP port 53317 on your private network. Check whether guest isolation or a VPN separates the devices. kuwai never changes firewall rules.
+- **LocalSend doesn’t answer.** Keep it in front on the phone and check that encryption is on. Restart the receive window if it expired.
+- **Phone sharing needs packages.** The optional Arch packages are `python-aiohttp`, `python-pyopenssl`, `python-h11` and `qrencode`.
 
 ## Battery, ringing and replies
 
-With an Android phone and KDE Connect, **Phone controls** also shows the phone's battery, rings it and sends your clipboard when you ask. Install `kdeconnect` and pair the phone there first.
+With an Android phone and KDE Connect, **Phone controls → More** also shows the phone's battery, rings it and sends your clipboard when you ask. Install `kdeconnect` and pair the phone there first.
 
 ## What it can't do
 

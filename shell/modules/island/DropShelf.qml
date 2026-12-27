@@ -79,7 +79,7 @@ Item {
         hot = false;
         if (!acceptsDrop) return false;
         const offer = DropShelfLogic.offer(urls, text);
-        if (!offer) { note = "Drop up to 20 files or a shorter note"; phase = "note"; return false; }
+        if (!offer) { note = "Drop up to 200 files or a shorter note"; phase = "note"; return false; }
         const paths = offer.paths;
         if (mode === "phone" || mode === "nearby" || !paths.length) {
             share(paths, offer.text, mode === "keep" ? "note" : mode);
@@ -97,7 +97,8 @@ Item {
         phase = "kept";
     }
     function close() {
-        if (phone) phone.reset();
+        if (phase === "computer" && phone) phone.reset();
+        if (phase === "phone" && (PhoneTransfer.stage === "finding" || (!PhoneTransfer.running && !PhoneTransfer.terminal))) PhoneTransfer.cancel();
         phase = "";
         dragPaths = [];
         stagedTarget = "";
@@ -209,8 +210,7 @@ Item {
     function share(paths, text, mode) {
         if (blocked || talking) return;
         phase = "phone";
-        phone.show(paths, text);
-        if (mode) phone.start(mode);
+        PhoneTransfer.open(paths, text, mode);
     }
     function sendAway(paths) {
         if (blocked || talking || !paths.length || !Computers.shown.length) return;
@@ -244,7 +244,7 @@ Item {
             id: phoneCard
             PhoneShare {
                 onClosed: shelf.close()
-                onKept: paths => { shelf.close(); shelf.keep(paths); }
+                onKept: paths => { shelf.close(); shelf.reopen(); }
             }
         }
         Component { id: computerCard; ComputerSend { onClosed: shelf.close() } }
@@ -274,7 +274,14 @@ Item {
             const paths = Array.isArray(st.paths) ? st.paths.map(String) : [];
             if (st.mode === "keep") { if (paths.length) shelf.keep(DropShelfLogic.parseDrop(paths, "")); }
             else if (st.mode === "targets") { shelf.stagedTarget = st.target || ""; shelf.dragPaths = paths; shelf.phase = "targets"; }
-            else if (st.mode === "phone") { shelf.share(paths, "", ""); if (st.action) phone.job = { paths: paths, mode: st.action }; phone.detail = st.detail; }
+            else if (st.mode === "phone") {
+                shelf.phase = "phone";
+                phone.job = { paths, mode: st.action || "" };
+                phone.detail = st.detail;
+                phone.managing = st.managing || null;
+                phone.expanded = !!st.expanded;
+                if (st.menu) Qt.callLater(phone.openMore);
+            }
             else if (st.mode === "computer") { shelf.phase = "computer"; phone.paths = paths; phone.name = st.target || ""; phone.detail = st.detail; }
             else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }
             else if (st.mode === "read") { shelf.readPaths = paths; shelf.readText = String(st.text || ""); shelf.showRead(); }

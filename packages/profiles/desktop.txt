@@ -22,6 +22,8 @@ wf-recorder
 wtype
 github-cli
 python-aiohttp
+python-pyopenssl
+python-h11
 qrencode
 dnsmasq
 fwupd

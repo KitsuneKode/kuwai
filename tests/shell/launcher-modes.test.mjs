@@ -246,6 +246,7 @@ describe("power modes are one word away", () => {
     expect(powerHits("glyph")).toEqual(["glyph"]);
     expect(powerHits("shazam")).toEqual(["shazam", "shazam-history"]);
     expect(powerHits("shazam hist")).toEqual(["shazam-history"]);
+    for (const query of ["phone", "share", "airdrop", "iphone"]) expect(powerHits(query)).toEqual(["phone"]);
     expect(powerHits("shiori")).toEqual(["files"]);
   });
   test("short or unrelated words surface nothing, and files stay the Files app's", () => {

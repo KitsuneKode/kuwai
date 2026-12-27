@@ -34,7 +34,7 @@ Your old session is still there: choose it at login. [Something broke](something
 | `satty`, `tesseract` | Marking up screenshots, and reading text from them |
 | `mpv`, `mpvpaper` | Live wallpapers |
 | `ddcutil` | Brightness of external monitors |
-| `python-aiohttp`, `qrencode` | [Sending files to a phone](sharing.md) |
+| `python-aiohttp`, `python-pyopenssl`, `python-h11`, `qrencode` | [Sending files to a phone](sharing.md) |
 | `bubblewrap` | [The assistant](assistant.md) through ChatGPT or OpenCode |
 | `kdeconnect` | An Android phone's battery, ringing and replies |
 | `networkmanager`, `bluez-utils` | Wi-Fi and Bluetooth panels |

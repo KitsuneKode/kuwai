@@ -273,11 +273,11 @@ Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             Label {
-                visible: rest.activity === "timer"
+                visible: rest.activity === "timer" || rest.activity === "phone"
                 anchors.verticalCenter: parent.verticalCenter
-                text: rest.timerLeft
+                text: rest.activity === "phone" ? PhoneTransfer.label : rest.timerLeft
                 size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-                color: Timers.next && Timers.next.pomo ? (Timers.next.pomo.phase === "work" ? Theme.red : Theme.green) : Theme.orange
+                color: rest.activity === "phone" ? Theme.textPrimary : Timers.next && Timers.next.pomo ? (Timers.next.pomo.phase === "work" ? Theme.red : Theme.green) : Theme.orange
                 tabular: true
             }
             Row {

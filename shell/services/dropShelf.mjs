@@ -6,7 +6,7 @@
  * @typedef {FileKind | "many" | "none"} DropKind
  */
 
-export const MAX_DROP = 20;
+export const MAX_DROP = 200;
 const IMAGE = /\.(png|jpe?g|webp|bmp|gif|tiff?|avif|heic)$/i;
 const PDF = /\.pdf$/i;
 
@@ -100,6 +100,12 @@ export function title(paths) {
     return list.length + " " + noun;
 }
 
+/** @param {string} name @returns {string} */
+export function brief(name) {
+    const letters = Array.from(String(name || "").replace(/\s+/g, " "));
+    return letters.length <= 64 ? letters.join("") : letters.slice(0, 40).join("") + "…" + letters.slice(-20).join("");
+}
+
 /**
  * The files as a text/uri-list (what a file manager pastes).
  * @param {string[]} paths @returns {string}
@@ -169,11 +175,12 @@ export function offer(urls, text) {
 /** @param {string} state @param {string} next */
 export function phoneStep(state, next) {
     const edges = {
-        loading: ["trust", "kept", "choose", "forgot", "options"],
-        trust: ["trust", "scan", "pair", "waiting", "requested", "battery", "plugins"],
-        plugins: ["changed"],
-        pair: ["verify"], verify: ["waiting"], waiting: ["pin", "sending"],
-        pin: ["waiting"], scan: ["ask", "allow"], ask: ["receiving"],
+        selected: ["trust", "trusted"], trusted: ["picker", "finding", "waiting"],
+        loading: ["selected", "trusted", "trust", "kept", "choose", "forgot", "options", "changed", "offline", "listening"],
+        trust: ["trust", "scan", "listening", "picker", "finding", "pair", "waiting", "requested", "battery", "plugins"],
+        picker: ["finding", "waiting"], finding: ["waiting"], plugins: ["changed"], listening: ["listening", "ask", "receiving"],
+        pair: ["verify"], verify: ["waiting", "changed"], waiting: ["pin", "sending"],
+        pin: ["waiting"], scan: ["ask", "allow"], ask: ["receiving", "listening"],
         allow: ["sending"], sending: ["sending", "done"], receiving: ["receiving", "done"]
     };
     if (!(state in edges)) return false;

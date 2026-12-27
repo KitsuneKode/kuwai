@@ -63,7 +63,7 @@ def load(path, status=False):
     kept = files(original)
     if kept != original or (path.exists() and path.stat().st_mode & 0o077):
         save(path, kept)
-    active = [item for item in kept if isinstance(item, str)][-20:]
+    active = [item for item in kept if isinstance(item, str)][-200:]
     if status:
         return {"paths": active, "missing": any(isinstance(item, dict) for item in kept)}
     return active
@@ -75,7 +75,7 @@ def update(path, payload):
     if not isinstance(items, list):
         raise ValueError
     previous = [] if reset else read_state(path)
-    current = files(items)[-20:]
+    current = files(items)[-200:]
     active = {item for item in current if isinstance(item, str)}
     retained = [item for item in previous if isinstance(item, dict) and isinstance(item.get("path"), str)
                 and item.get("missing_since") is not None and item["path"] not in active]

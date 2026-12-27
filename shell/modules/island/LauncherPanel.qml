@@ -426,10 +426,12 @@ FocusScope {
             actHit.push(Object.assign({}, commandBrowser, { rank: launcher.powerLead, lead: launcher.powerLead }));
         const resume = /^(?:return|resume|next|away|attention)$/.test(q);
         if (resume) section("Resume", tasks.filter(t => t.priority));
+        const power = Modes.powerHits(q);
         for (const candidate of searchableApps) {
             const e = candidate.entry;
             const m = score(q, e.name, candidate.fields);
-            if (m) appsHit.push({ kind: "app", entry: e, name: e.name, pos: m.pos, sub: e.genericName || e.comment || "", icon: e.icon, rank: AppMatch.blendFrecency(m.score, frecency(e.id), 75) });
+            const sub = power.includes("phone") && e.name === "LocalSend" ? "Separate desktop app" : e.genericName || e.comment || "";
+            if (m) appsHit.push({ kind: "app", entry: e, name: e.name, pos: m.pos, sub, icon: e.icon, rank: AppMatch.blendFrecency(m.score, frecency(e.id), 75) });
         }
         for (const w of windowSnap) {
             const cls = w.cls;
@@ -440,7 +442,6 @@ FocusScope {
                 : score(q, w.title, [cls, app ? app.name : "", context]);
             if (m) winHit.push({ kind: "window", toplevel: w.toplevel, name: w.title || cls, pos: m.pos, sub: [app ? app.name : cls, context].filter(Boolean).join(" · "), icon: app ? app.icon : cls.toLowerCase(), rank: m.score * 0.85 });
         }
-        const power = Modes.powerHits(q);
         for (const a of actions) {
             if (a.need && !launcher.have[a.need]) continue;
             const m = score(q, a.name, [a.sub, a.also || ""]);
