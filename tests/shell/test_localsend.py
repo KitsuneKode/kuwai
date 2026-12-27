@@ -272,6 +272,7 @@ def test_changed_address(tmp_path, monkeypatch):
             monkeypatch.setattr("kuwai_receive.PORT", port)
 
             async def announce(info):
+                assert info["port"] == port
                 endpoint = f"https://127.0.0.1:{info['port']}" + API + "register"
                 tls = aiohttp.Fingerprint(bytes.fromhex(info["fingerprint"]))
                 connector = aiohttp.TCPConnector(local_addr=("127.0.0.3", 0), ssl=tls)

@@ -386,7 +386,11 @@ async def discover(local, expected, seconds=4, announce=None):
                 await asyncio.sleep(.01)
 
     listener = Listener(local, context, register)
-    async with await asyncio.start_server(listener.accept, ip, 0, backlog=8) as server:
+    try:
+        server = await asyncio.start_server(listener.accept, ip, PORT, backlog=8)
+    except OSError:
+        raise Stop("port") from None
+    async with server:
         info = dict(alias="kuwai", version="2.2", protocol="https", port=server.sockets[0].getsockname()[1],
                     deviceType="desktop", fingerprint=fingerprint.upper(), download=False)
         sender = asyncio.create_task(announce(info) if announce else exchange())
