@@ -157,12 +157,14 @@ ShellRoot {
     ClipboardPanel {}
     NotesPanel {}
     IslandBar {}
-    LazyLoader {
-        active: !!ActConfirm.prompt?.screen
+    Variants {
+        model: ActConfirm.prompt ? Quickshell.screens.filter(s => s.name === ActConfirm.prompt.screen) : []
         PanelWindow {
             id: confirmationWindow
-            Binding { target: ActConfirm; property: "surface"; value: confirmationWindow }
-            screen: Screens.screenNamed(ActConfirm.prompt?.screen)
+            required property ShellScreen modelData
+            screen: modelData
+            Component.onCompleted: ActConfirm.surface = confirmationWindow
+            Component.onDestruction: if (ActConfirm.surface === confirmationWindow) ActConfirm.surface = null
             anchors.top: true
             margins.top: Theme.s5 * 2
             exclusionMode: ExclusionMode.Ignore
