@@ -55,9 +55,9 @@ Singleton {
 
     Process {
         id: probe
-        command: ["sh", "-c", `
+        command: ["timeout", "-k", "1", "3", "sh", "-c", `
             if busctl --system --no-pager status org.freedesktop.NetworkManager >/dev/null 2>&1; then echo nm; exit 0; fi
-            command -v iwctl >/dev/null || { echo none; exit 0; }
+            command -v iwctl >/dev/null && busctl --system --no-pager status net.connman.iwd >/dev/null 2>&1 || { echo none; exit 0; }
             dev=$(iwctl device list 2>/dev/null | sed 's/\\x1b\\[[0-9;]*m//g' | awk '$3 == "station" || $4 == "station" { print $1; exit }')
             [ -n "$dev" ] || { echo none; exit 0; }
             echo "iwd $dev"
