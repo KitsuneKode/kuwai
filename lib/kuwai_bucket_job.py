@@ -78,11 +78,16 @@ def jpeg(content, pixels=16000000):
 
 def photo(path):
     try:
-        return jpeg(b.bounded(Path(path), 24 << 20), 50000000)
-    except ImportError:
+        content = b.bounded(Path(path), 24 << 20)
+        if content[4:8] == b"ftyp" and (Path(path).suffix.lower() in (".heic", ".heif")
+                                       or content[8:12] in (b"heic", b"heix", b"mif1", b"hevc", b"hevx")):
+            from kuwai_bucket_heif import convert
+            return convert(content)
+        return jpeg(content, 50000000)
+    except (ImportError, b.Told):
         raise
     except Exception:
-        raise b.Told("Choose JPEG, PNG or WebP pictures.") from None
+        raise b.Told("Choose a JPEG, PNG, WebP, HEIC or HEIF picture up to 24 MiB.") from None
 
 
 def pending(s, rows):

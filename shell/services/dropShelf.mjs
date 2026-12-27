@@ -7,7 +7,7 @@
  */
 
 export const MAX_DROP = 200;
-const IMAGE = /\.(png|jpe?g|webp|bmp|gif|tiff?|avif|heic)$/i;
+const IMAGE = /\.(png|jpe?g|webp|bmp|gif|tiff?|avif|heic|heif)$/i;
 const PDF = /\.pdf$/i;
 
 /** @param {string} s @returns {string} */

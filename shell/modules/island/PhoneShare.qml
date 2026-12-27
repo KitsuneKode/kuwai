@@ -20,7 +20,7 @@ Column {
     readonly property bool saved: stage === "done" && !!detail.path
     readonly property bool received: stage === "done" && !!detail.text
     readonly property var batch: detail.bucket || null
-    readonly property var pictures: saved ? (detail.paths || [detail.path]).filter(p => /\.(png|jpe?g|webp)$/i.test(p)) : []
+    readonly property var pictures: saved ? (detail.paths || [detail.path]).filter(p => /\.(png|jpe?g|webp|heic|heif)$/i.test(p)) : []
     readonly property bool link: received && /^https?:\/\//i.test(detail.text) && Links.safeLink(detail.text)
     readonly property bool ready: stage === "choose" || stage === "empty"
     readonly property bool options: stage === "options"

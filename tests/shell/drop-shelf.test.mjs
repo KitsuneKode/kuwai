@@ -47,6 +47,7 @@ describe("classify", () => {
     expect(classify([])).toBe("none");
   });
   test("kinds", () => {
+    expect(kindOf("/x.HEIF")).toBe("image");
     expect(kindOf("/x.jpeg")).toBe("image");
     expect(kindOf("/x.pdf.txt")).toBe("file");
   });

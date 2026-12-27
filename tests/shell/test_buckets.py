@@ -372,3 +372,53 @@ def test_only_each_links_line_is_automatic(store):
     assert sea["text"] == other["text"] == "Sea https://a.test https://b.test"
     run(dict(op="save", text=text, key=result["key"]), store)
     assert any(text in i["text"] for i in store.read()["items"])
+
+
+@pytest.mark.parametrize("ext", ["HEIC", "heif"])
+def test_phone_heif(store, tmp_path, ext):
+    import shutil
+    import subprocess
+    from PIL import Image
+    from kuwai_bucket_job import run
+    if not shutil.which("heif-enc"):
+        pytest.skip("heif-enc is needed to make an iPhone picture")
+    source, photo = tmp_path / "source.jpg", tmp_path / ("holiday." + ext)
+    frame = Image.new("RGB", (120, 64), "red")
+    frame.paste("blue", (60, 0, 120, 64))
+    exif = Image.Exif()
+    exif[270] = "private caption"
+    frame.save(source, exif=exif)
+    subprocess.run(["heif-enc", "--rotate-cw", "90", str(source), "-o", str(photo)],
+                   capture_output=True, timeout=15, check=True)
+    assert b"private caption" in photo.read_bytes()
+    run(dict(op="save", paths=[str(photo)]), store)
+    item, = store.read()["items"]
+    saved = store.picture(item["picture"])
+    assert b"private caption" not in saved.read_bytes()
+    with Image.open(saved) as image:
+        assert image.size == (64, 120) and image.format == "JPEG"
+        assert image.getpixel((32, 10))[0] > 200 and image.getpixel((32, 110))[2] > 200
+        assert not image.getexif() and "icc_profile" not in image.info
+
+
+def test_heif_decoder_missing(store, tmp_path, monkeypatch):
+    import shutil
+    from kuwai_bucket_job import run
+    path = tmp_path / "missing.heic"
+    path.write_bytes(b"1234ftypheic")
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(b.Told, match="imagemagick"):
+        run(dict(op="save", paths=[str(path)]), store)
+    assert not store.path.exists()
+
+
+def test_heif_rejects_excess_pixels_and_untrusted_output(monkeypatch):
+    import kuwai_bucket_heif as decoder
+    monkeypatch.setattr(decoder.shutil, "which", lambda name: name)
+    monkeypatch.setattr(decoder, "decode", lambda source, probe: b"8000 7000" if probe else pytest.fail("decoded"))
+    with pytest.raises(b.Told, match="megapixels"):
+        decoder.convert(b"")
+    for bad in (b"P6\n2000 1\n255\n", b"P6\n2 2\n255\nabc", b"not pixels"):
+        monkeypatch.setattr(decoder, "decode", lambda source, probe: b"120 64" if probe else bad)
+        with pytest.raises(ValueError):
+            decoder.convert(b"")
