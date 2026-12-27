@@ -128,6 +128,16 @@ Singleton {
             if (receipt === event) receipt = done;
         });
     }
+    function removeCopies() {
+        if (hidden || detail.saving || !detail.bucket?.ids || !detail.copies?.length) return;
+        const event = Object.assign({}, detail, { saving: true });
+        detail = event;
+        Buckets.submit({ op: "removeCopies", copies: event.copies }, result => {
+            if (detail !== event) return;
+            detail = Object.assign({}, event, { saving: false, copies: [], copyStatus: result.label,
+                path: result.remaining || result.error ? event.path : "" });
+        });
+    }
     function receivedText(event) {
         detail = event;
         saveBucket({ op: "receive", text: event.text, source: event.sender || "Phone" });

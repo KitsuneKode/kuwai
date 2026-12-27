@@ -2,6 +2,8 @@ import asyncio
 import hashlib
 import io
 import json
+import os
+import stat
 import re
 import subprocess
 import sys
@@ -152,30 +154,74 @@ def move(s, job):
     return receipt(s, key, moved)
 
 
+def remove_copies(copies):
+    from kuwai_phone import copy_stamp, downloads
+    directory = os.open(downloads(), os.O_DIRECTORY | os.O_NOFOLLOW)
+    remaining = len(copies)
+    try:
+        folder = os.fstat(directory)
+        if folder.st_uid != os.getuid() or folder.st_mode & 0o077:
+            raise ValueError
+        for copy in copies:
+            name = copy["name"]
+            if Path(name).name != name or Path(name).suffix.lower() != ".txt":
+                continue
+            try:
+                info = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                if stat.S_ISREG(info.st_mode) and copy_stamp(info) == copy["stamp"]:
+                    os.unlink(name, dir_fd=directory)
+                    remaining -= 1
+            except OSError:
+                continue
+    finally:
+        os.close(directory)
+    return dict(remaining=remaining, label=f"{remaining} left in Downloads" if remaining else "Copies removed")
+
+
 def import_file(job, store):
     text = b.bounded(Path(job["path"]), 1 << 20).decode("utf-8-sig").replace("\r\n", "\n").strip()
     parts = re.split(r"(?im)^[ \t]*KB(\d+)[ \t]*\|([^|\n]*)\|", text)
-    if parts[0].strip() or not 4 <= len(parts) <= 3001:
+    plain = len(parts) == 1
+    records = ([("1", "", line) for line in text.splitlines() if line.strip()] if plain else
+               list(zip(parts[1::3], parts[2::3], parts[3::3])))
+    if (not plain and parts[0].strip()) or not 1 <= len(records) <= 1000:
         raise ValueError
     groups = {}
+    skipped = 0
     with store.edit() as s:
         names = {n.casefold(): k for k, n in s["names"].items()}
-        for version, name, value in zip(parts[1::3], parts[2::3], parts[3::3]):
+        for version, name, value in records:
             if version != "1":
                 raise ValueError
             name, value = name.strip().casefold(), value.strip()
             if not value:
                 continue
-            token = hashlib.sha256(json.dumps([name, value]).encode()).hexdigest()
+            if len(name.encode()) > b.TEXT_LIMIT or any(len(url) > 4096 for url in WEB.findall(value)):
+                skipped += 1
+                continue
+            if plain:
+                name = s["last"]
+            try:
+                rows = split(value)
+            except b.Told:
+                skipped += 1
+                continue
+            if plain and not rows[0].get("url"):
+                skipped += 1
+                continue
+            token = hashlib.sha256(json.dumps(["plain", name, value] if plain else [name, value]).encode()).hexdigest()
             if token in s["receipts"]:
                 continue
-            key = names.get(name, "inbox")
-            groups.setdefault(key, []).extend(split(value))
+            key = name if plain else names.get(name, "inbox")
+            groups.setdefault(key, []).extend(rows)
             s["receipts"][token] = True
         added = []
         for key, rows in groups.items():
             added.extend(b.add(s, key, rows, job.get("source") or "Phone"))
-        return dict(label=f"Imported {len(added)}" if added else "Already imported", imported=True, pending=pending(s, added))
+        label = f"Imported {len(added)}" if added or skipped else "Already imported"
+        if skipped:
+            label += f" · {skipped} skipped"
+        return dict(label=label, skipped=skipped, imported=True, pending=pending(s, added))
 
 
 def run(job, store):
@@ -191,6 +237,8 @@ def run(job, store):
         return (page if op == "page" else change)(store, job)
     if op == "preview":
         return preview(store, job["id"], job.get("explicit", False), job.get("key"))
+    if op == "removeCopies":
+        return remove_copies(job["copies"])
     if op == "import":
         return import_file(job, store)
     if op == "move":
@@ -229,7 +277,7 @@ def run(job, store):
         return receipt(s, key, b.add(s, key, rows, job.get("source") or "Computer"))
 
 
-FAILED = dict.fromkeys(("page", "read", "copy"), "Couldn’t open Buckets.") | {"import": "Couldn’t import. Check the file."}
+FAILED = dict.fromkeys(("page", "read", "copy"), "Couldn’t open Buckets.") | {"import": "Couldn’t import. Check the file.", "removeCopies": "Couldn’t remove the copies."}
 
 if __name__ == "__main__":
     job = {}

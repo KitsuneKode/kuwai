@@ -422,3 +422,42 @@ def test_heif_rejects_excess_pixels_and_untrusted_output(monkeypatch):
         monkeypatch.setattr(decoder, "decode", lambda source, probe: b"120 64" if probe else bad)
         with pytest.raises(ValueError):
             decoder.convert(b"")
+
+
+@pytest.mark.parametrize("header", ["", "KB1|Templates|"])
+def test_import_skips_large_records_and_keeps_following_links(store, tmp_path, header):
+    from kuwai_bucket_job import run
+    path = tmp_path / "links.txt"
+    path.write_text(f"{header}https://a.test https://b.test\n{header}" + "x" * 65537 + f"\n{header}https://c.test")
+    job = dict(op="import", path=str(path))
+    result = run(job, store)
+    assert result["skipped"] == 1 and "Imported 3" in result["label"] and "1 skipped" in result["label"]
+    assert all(i["bucket"] == ("templates" if header else "inbox") for i in store.read()["items"])
+    assert run(job, store)["skipped"] == 1 and len(store.read()["items"]) == 3
+
+
+def test_plain_import_does_not_turn_unrelated_lines_into_notes(store, tmp_path):
+    from kuwai_bucket_job import run
+    path = tmp_path / "links.txt"
+    path.write_text("private\nSee https://a.test https://b.test\nhttps://c.test")
+    with store.edit() as state:
+        state["last"] = "templates"
+    result = run(dict(op="import", path=str(path)), store)
+    assert result["skipped"] == 1 and "private" not in store.path.read_text()
+    assert len(store.read()["items"]) == 3 and all(i["bucket"] == "templates" for i in store.read()["items"])
+
+
+def test_cleanup_refuses_links_and_paths_outside_downloads(monkeypatch, tmp_path):
+    import kuwai_phone as phone
+    from kuwai_bucket_job import remove_copies
+    folder = tmp_path / "incoming"
+    folder.mkdir(mode=0o700)
+    monkeypatch.setattr(phone, "downloads", lambda: folder)
+    outside = tmp_path / "a.txt"
+    outside.write_text("keep")
+    alias = folder / "a.txt"
+    alias.symlink_to(outside)
+    copies = [dict(name="../a.txt", stamp=phone.copy_stamp(outside.stat())),
+              dict(name=alias.name, stamp=phone.copy_stamp(alias.lstat()))]
+    assert remove_copies(copies)["remaining"] == 2
+    assert alias.is_symlink() and outside.read_text() == "keep"

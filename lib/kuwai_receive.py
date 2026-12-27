@@ -40,6 +40,22 @@ def sender(alias):
     return clean(plain.strip(" .") or "Phone")[:40].strip()
 
 
+def link_copies(copies):
+    from kuwai_bucket_job import shared_links
+    try:
+        texts = []
+        for name, stamp, raw in copies:
+            text = message(raw.decode("utf-8-sig").replace("\r\n", "\n"))
+            if re.search(r"(?im)^[ \t]*KB\d+[ \t]*\|", text) or not shared_links(text)[0]:
+                return {}
+            texts.append(text)
+        combined = "\n".join(texts)
+        shared_links(combined)
+        return dict(text=combined, copies=[dict(name=n, stamp=s) for n, s, _ in copies])
+    except (Stop, ValueError):
+        return {}
+
+
 class Receiver:
     def __init__(self, local, folder, answer, trusted=(), paired=None, familiar=False):
         self.local, self.folder, self.answer = local, folder, answer
@@ -54,6 +70,7 @@ class Receiver:
         self.turned = Counter()
         self.minutes = 0
         self.deadline = asyncio.get_running_loop().time() + 600
+        self.samples = None
         self.files = {}
         self.tickets = {}
         self.active = set()
@@ -169,6 +186,8 @@ class Receiver:
         self.peer, self.holder = (req.ip, req.pin), req
         self.listener.keep = req.ip
         self.files = items
+        self.samples = {} if not text and total + len(items) - 1 <= 65536 and all(
+            Path(name).suffix.lower() == ".txt" for name, _, _ in items.values()) else None
         name = next(iter(items.values()))[0] if len(items) == 1 else f"{len(items)} files"
         if text:
             name = "Text"
@@ -254,7 +273,10 @@ class Receiver:
                 await req.reply(200)
                 self.done.set_result(dict(state="done", text=value))
                 return
-            path = await save(req, self.folder, name, size, digest=digest, meter=self.meter)
+            copies = [] if self.samples is not None else None
+            path = await save(req, self.folder, name, size, digest=digest, meter=self.meter, copies=copies)
+            if copies:
+                self.samples[fid] = copies[0]
             await req.reply(200)
             self.completed.append(path)
             if len(self.completed) == len(self.files) and not self.done.done():
@@ -313,6 +335,8 @@ class Receiver:
 
         if result["state"] == "done":
             result.update(self.description, paths=self.completed)
+            if self.samples:
+                result.update(link_copies([self.samples[fid] for fid in self.files]))
             if self.offer and self.contested:
                 result["contested"] = True
             elif self.offer:

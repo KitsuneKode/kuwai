@@ -249,6 +249,14 @@ Column {
         width: parent.width
     }
     Label {
+        visible: !!card.detail.copyStatus
+        text: card.detail.copyStatus || ""
+        size: Theme.tSub
+        color: Theme.textSecondary
+        wrapMode: Text.Wrap
+        width: parent.width
+    }
+    Label {
         visible: !!card.detail.rememberError
         text: card.detail.rememberError === "duplicate" ? "Choose another name for this phone." : "Couldn’t remember this phone. Check the name and try again."
         size: Theme.tSub
@@ -294,7 +302,7 @@ Column {
             }
         }
         Ui.Button {
-            visible: card.saved && !card.batch?.imported && /\.txt$/i.test(card.detail.name || "")
+            visible: card.saved && !card.received && !card.batch?.imported && /\.txt$/i.test(card.detail.name || "")
             text: "Import buckets"
             agentHidden: true
             onClicked: PhoneTransfer.saveBucket({ op: "import", path: card.detail.path, source: card.detail.sender || "Phone" })
@@ -312,6 +320,13 @@ Column {
             text: "Save full text"
             agentHidden: true
             onClicked: PhoneTransfer.saveBucket({ op: "save", key: card.batch.key, text: card.detail.text, source: card.detail.sender || "Phone" })
+        }
+        Ui.Button {
+            visible: !!card.detail.copies?.length && !!card.batch?.ids
+            enabled: !card.detail.saving
+            text: "Remove .txt copies from Downloads"
+            agentHidden: true
+            onClicked: PhoneTransfer.removeCopies()
         }
         Ui.Button {
             id: firstPhone
@@ -402,7 +417,7 @@ Column {
             onClicked: card.answer(card.stage === "trust" ? "trust" : card.stage === "verify" ? "pair" : "accept")
         }
         Ui.Button {
-            visible: card.saved && (!card.candidate || card.expanded) && /\.(txt|png|jpe?g|webp|pdf)$/i.test(card.detail.name || "")
+            visible: card.saved && !card.received && (!card.candidate || card.expanded) && /\.(txt|png|jpe?g|webp|pdf)$/i.test(card.detail.name || "")
             text: "Open"
             onClicked: { Apps.open(card.detail.path); card.closed(); }
         }

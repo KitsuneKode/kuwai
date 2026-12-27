@@ -283,12 +283,17 @@ async def chunks(source, meter=None):
         meter.add(len(chunk))
 
 
-async def save(stream, folder, name, total, digest=None, meter=None):
+def copy_stamp(info):
+    return f"{info.st_dev}:{info.st_ino}:{info.st_ctime_ns}:{info.st_size}"
+
+
+async def save(stream, folder, name, total, digest=None, meter=None, copies=None):
     check = hashlib.sha256() if digest else None
     name = clean(name)
     room(folder, size_check(total))
     meter = meter or Progress("receiving", total)
     written = 0
+    sample = bytearray() if copies is not None else None
     folder.parent.mkdir(mode=0o700, exist_ok=True)
     if folder.parent.is_symlink():
         raise Stop("folder")
@@ -314,6 +319,8 @@ async def save(stream, folder, name, total, digest=None, meter=None):
                 meter.add(len(chunk))
                 if check:
                     check.update(chunk)
+                if sample is not None:
+                    sample.extend(chunk)
                 out.write(chunk)
             if written != total:
                 raise Stop("incomplete")
@@ -325,6 +332,8 @@ async def save(stream, folder, name, total, digest=None, meter=None):
                 target = name if not n else f"{n}-{name}"
                 try:
                     os.link(f"/proc/self/fd/{out.fileno()}", target, dst_dir_fd=directory, follow_symlinks=True)
+                    if copies is not None:
+                        copies.append((target, copy_stamp(os.fstat(out.fileno())), sample))
                     return str(folder / target)
                 except FileExistsError:
                     continue

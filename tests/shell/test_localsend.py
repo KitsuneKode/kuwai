@@ -672,3 +672,35 @@ def test_selected_phone_on_chosen_profile(tmp_path, monkeypatch, trusted):
     assert probes == ["127.0.0.3"]
     with pytest.raises(phone.Stop, match="device"):
         asyncio.run(phone.run(dict(job, target="Missing"), answer))
+
+
+@pytest.mark.parametrize("second,auto", [(b"See https://b.test\njust for me", True), (b"not a link", False),
+                                        (b"\xffhttps://b.test", False), (b"KB1|Inbox|https://b.test", False),
+                                        (b"x" * 65536 + b"https://b.test", False)])
+def test_link_copies(tmp_path, monkeypatch, second, auto):
+    from kuwai_bucket_job import run
+    import kuwai_buckets as buckets
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.setattr(phone, "downloads", lambda: tmp_path / "in")
+    async def upload(post, task, receiver, events):
+        first = b"https://a.test"
+        doc = offer(first, "a.txt")
+        doc["files"]["2"] = dict(id="2", size=len(second), fileName="b.TXT", fileType="text/plain")
+        reply = await (await post("prepare-upload", json=doc)).json()
+        for fid, data in [("2", second), ("1", first)]:
+            assert (await post("upload", params=params(reply, fid), data=data)).status == 200
+        result = await task
+        assert all(Path(p).exists() for p in result["paths"])
+        if not auto:
+            assert "text" not in result and "copies" not in result
+            return
+        store = buckets.Store()
+        assert result["text"] == first.decode() + "\n" + second.decode()
+        assert run(dict(op="receive", text=result["text"]), store)["moreText"]
+        assert "just for me" not in store.path.read_text()
+        a, other = phone.downloads() / "a.txt", phone.downloads() / "b.TXT"
+        assert a.exists() and other.exists()
+        other.write_bytes(b"mine")
+        outcome = run(dict(op="removeCopies", copies=result["copies"]), store)
+        assert outcome["remaining"] == 1 and not a.exists() and other.read_bytes() == b"mine"
+    exercise(tmp_path, monkeypatch, upload)
