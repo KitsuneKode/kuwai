@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { functions } from "../helpers/qml.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 import {
   duration, elide, gather, LABEL_MAX, momentFor, parseFinish, shortCommand, showFor, SHOW_MS, FAILED_MS,
@@ -179,4 +180,32 @@ describe("wiring", () => {
   test("kitty's own notice for the same finish steps aside once the notch says it", () => {
     expect(read("shell/services/Notifs.qml")).toMatch(/CommandDone\.saysIt && Triage\.kittyCommandDone/);
   });
+});
+
+test("background progress is measured, private, transient and cannot replace an approval", () => {
+  const Moments = { now:null, queue:[], covered:false, show(m) { this.now = m; }, dismissNow() { this.now = null; } };
+  const scope = functions("shell/services/CommandDone.qml", ["updateProgress"], {
+    Logic: { parseFinish, worthShowing, SHOW_MS }, Theme:{}, Moments, Settings:{commandDoneAfter:10}, Saver:{away:false}, Notifs:{sharing:false}
+  });
+  const progress = (percent, extra={}) => scope.updateProgress(json({percent, command:"<img> \u202e $(bad)", ...extra}));
+  for (const n of [true, -1, 101, 12.5, "53", undefined]) progress(n);
+  progress(31, {seconds:9});
+  progress(31, {socket:"tcp:local"});
+  scope.Notifs.sharing = true;
+  progress(31);
+  scope.Notifs.sharing = false;
+  expect(Moments.now).toBeNull();
+  const ask = { kind:"agent", sticky:true };
+  Moments.now = ask;
+  progress(31);
+  expect(Moments.now).toBe(ask);
+  Moments.now = null;
+  progress(0);
+  expect(Moments.now).toMatchObject({label:"Terminal",value:"0%"});
+  progress(46);
+  progress(null, {window:4});
+  expect(Moments.now.value).toBe("46%");
+  progress(null);
+  expect(Moments.now).toBeNull();
+  expect(Moments.queue).toEqual([]);
 });

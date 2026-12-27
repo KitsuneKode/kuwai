@@ -30,7 +30,6 @@ Singleton {
         const key = f.pid + ":" + f.window;
         const active = Moments.now?.progressKey === key;
         if (d.percent === null) {
-            Moments.queue = Moments.queue.filter(q => q.m.progressKey !== key);
             if (active) Moments.dismissNow();
             return;
         }
@@ -51,7 +50,6 @@ Singleton {
         if (!f) return;
         heard = true;
         if (!Logic.worthShowing(f, Settings.commandDoneAfter, { away: Saver.away })) return;
-        if (Moments.queue.some(q => q.m.progressKey)) Moments.queue = Moments.queue.filter(q => !q.m.progressKey);
         recent = Logic.gather(recent, f, pending());
         const m = Logic.momentFor(recent);
         if (!m) return;
