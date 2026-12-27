@@ -28,6 +28,6 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.snapshot = text()
-        onLoadFailed: root.snapshot = ""
+        onLoadFailed: error => { if (error === FileViewError.FileNotFound) root.snapshot = ""; }
     }
 }

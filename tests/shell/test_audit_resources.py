@@ -32,7 +32,7 @@ def test_hot_models_keep_their_delegates():
 
 def test_session_state_has_one_watcher_and_panels_do_not_block_file_reads():
     consumers = [
-        "services/Island.qml", "services/Notifs.qml", "services/Display.qml",
+        "services/PowerMode.qml", "services/Island.qml", "services/Notifs.qml", "services/Display.qml",
         "modules/island/IslandStatus.qml", "modules/island/SettingsPanel.qml",
     ]
     for consumer in consumers:

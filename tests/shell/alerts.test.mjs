@@ -23,7 +23,7 @@ test('a full swap while memory is short is', () => {
 
 function run(v, extra = {}) {
   const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks', 'tellHealth', 'runBannerAction', 'say', 'stands'], {
-    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, temporary: null, kept: 0,
+    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskReady: true, healthReady: true, diskTold: {}, temporary: null, kept: 0,
     healthTold: {}, healthKept: 0, quiet: false,
     keepDisks() { this.kept++; },
     keepHealth() { this.healthKept++; },
@@ -48,6 +48,16 @@ test('quiet (a sandbox scenario) commits nothing: no list, no banner', () => {
   expect(s.banner).toBe(null);
 });
 const depot = { mount: '/d', name: 'Depot', total: 2e11, used: 1.2e11, free: 8e10, pct: 60, limit: 80, perWeek: 3e9, days: 9 };
+
+test('a slow disk history read does not overwrite a previous warning', () => {
+  const s = run({ ...calm, trend: [depot] }, { diskReady: false });
+  expect(s.banner).toBeNull();
+  expect(s.kept).toBe(0);
+  s.diskTold = { '/d': 1 };
+  s.diskReady = true;
+  s.commit({ ...calm, trend: [depot] });
+  expect(s.banner).toBeNull();
+});
 
 test('a disk near its limit is a mark at rest, told once', () => {
   const s = run({ ...calm, trend: [depot] });

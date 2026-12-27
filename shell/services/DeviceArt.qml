@@ -23,25 +23,18 @@ Singleton {
 
     readonly property string dir: Quickshell.env("HOME") + "/.config/kuwai/devices"
     property var entries: []
-    property bool parsed: false
-    function read() {
-        try { const d = JSON.parse(file.text()); return Array.isArray(d) ? d : []; } catch (e) { return []; }
+    function parse(text) {
+        try {
+            const data = JSON.parse(text);
+            if (Array.isArray(data)) entries = data;
+        } catch (e) {}
     }
-    function parse() {
-        entries = read();
-        parsed = true;
-    }
-    Component.onCompleted: if (!parsed) parse()
     FileView {
-        id: file
         path: Quickshell.env("HOME") + "/.config/kuwai/devices.json"
-        // This singleton is made on first use (the device at login), before
-        // `loaded` arrives: the first lookup reads the file itself.
-        blockLoading: true
         watchChanges: true; printErrors: false
         onFileChanged: reload()
-        onLoaded: root.parse()
-        onLoadFailed: { root.entries = []; root.parsed = true; }
+        onLoaded: root.parse(text())
+        onLoadFailed: error => { if (error === FileViewError.FileNotFound) root.entries = []; }
     }
     // Which image files exist (so a missing one shows the glyph, not a hole).
     property var present: ({})
@@ -62,7 +55,7 @@ Singleton {
     // { label, via, image (file URL or ""), kind } for a device name, or null.
     function lookup(name) {
         if (!name) return null;
-        for (const e of (parsed ? entries : read())) {
+        for (const e of entries) {
             if (!e || !e.match) continue;
             let hit = false;
             try { hit = new RegExp(e.match, "i").test(name); } catch (x) { hit = name.toLowerCase().indexOf(String(e.match).toLowerCase()) >= 0; }

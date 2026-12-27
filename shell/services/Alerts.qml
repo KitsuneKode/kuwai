@@ -86,8 +86,8 @@ Singleton {
         }
         if (next) say(Defer.louder(banner, Object.assign({ live: true }, next)));
         if (JSON.stringify(now) !== JSON.stringify(shown)) shown = now;
-        tellDisks(out, disks);
-        if (v.health) tellHealth(healthItems);
+        if (root.diskReady) tellDisks(out, disks);
+        if (v.health && root.healthReady) tellHealth(healthItems);
     }
     function tellHealth(items) {
         const t = SessionHealth.tell(items, healthTold);
@@ -136,7 +136,9 @@ Singleton {
     FileView {
         id: told
         path: Paths.stateHome + "/kuwai/updates-told.json"
-        blockLoading: true
+        property bool settled: false
+        onLoaded: { if (!settled) { settled = true; Qt.callLater(root.tellUpdates); } }
+        onLoadFailed: { settled = true; Qt.callLater(root.tellUpdates); }
         printErrors: false
     }
     function toldData() {
@@ -167,6 +169,7 @@ Singleton {
         return null;
     }
     function tellUpdates() {
+        if (!told.settled) return;
         const n = Updates.total;
         const manual = (Updates.manualNews || []).map(x => String(x.title || "")).filter(x => x);
         const t = toldData();
@@ -222,11 +225,14 @@ Singleton {
     }
 
     property int tick: 0
+    property bool liveTrend: false
     property var trend: []
     property var temporary: null
     property var diskTold: ({})
     property bool disksRead: false
     property string failedUnitsRaw: ""
+    readonly property bool diskReady: diskFile.settled
+    readonly property bool healthReady: healthFile.settled
     property bool healthRead: false
     property var healthTold: ({})
     readonly property var disks: DiskHealth.shown(DiskHealth.withLive(trend, last.disks))
@@ -237,9 +243,10 @@ Singleton {
     FileView {
         id: diskFile
         path: Paths.stateHome + "/kuwai/disks.json"
-        blockLoading: true
         printErrors: false
-        Component.onCompleted: root.takeDisks()
+        property bool settled: false
+        onLoaded: { if (!settled) { root.takeDisks(); settled = true; if (root.liveTrend) root.keepDisks(); meminfo.reload(); } }
+        onLoadFailed: { settled = true; meminfo.reload(); }
     }
     function takeDisks() {
         let k = null;
@@ -249,14 +256,16 @@ Singleton {
         if (Array.isArray(k.disks) && k.disks.length && !trend.length) { trend = k.disks; disksRead = true; }
     }
     function keepDisks() {
+        if (!diskReady) return;
         diskFile.setText(JSON.stringify({ disks: trend, told: diskTold }) + "\n");
     }
     FileView {
         id: healthFile
         path: Paths.stateHome + "/kuwai/health-told.json"
-        blockLoading: true
         printErrors: false
-        Component.onCompleted: root.takeHealth()
+        property bool settled: false
+        onLoaded: { if (!settled) { root.takeHealth(); settled = true; meminfo.reload(); } }
+        onLoadFailed: { settled = true; meminfo.reload(); }
     }
     function takeHealth() {
         let h = null;
@@ -311,6 +320,7 @@ Singleton {
                 let next = null;
                 try { next = JSON.parse(text).disks; } catch (e) {}
                 if (Array.isArray(next) && JSON.stringify(next) !== JSON.stringify(root.trend)) {
+                    root.liveTrend = true;
                     root.trend = next;
                     root.keepDisks();
                     meminfo.reload();
