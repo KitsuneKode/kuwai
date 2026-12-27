@@ -21,7 +21,7 @@ import kuwai_sandbox_session as session
 from kuwai_sandbox_scenarios import MEMORY_PANEL_GROWTH_MB, shell_pid, _send_notes
 
 
-def freeze(dest, revision):
+def freeze(dest, revision, *, heap=False):
     folders = ("shell", "hypr", "bin", "lib", "tests/ui/fixtures")
     if revision:
         commit = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"],
@@ -47,6 +47,13 @@ def freeze(dest, revision):
     flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "Qt6Quick"], text=True).split()
     moc = Path(subprocess.check_output(["pkg-config", "--variable=libexecdir", "Qt6Core"], text=True).strip()) / "moc"
     subprocess.run([moc, *[v for v in flags if v.startswith("-I")], HERE / "probe.cpp", "-o", probe / "probe.moc"], check=True)
+    if heap:
+        version = subprocess.check_output(["pkg-config", "--modversion", "Qt6Qml"], text=True).strip()
+        flags.append("-DKUWAI_HEAP")
+        for directory in [Path(v[2:]) for v in flags if v.startswith("-I")]:
+            private = directory / version
+            if private.is_dir():
+                flags.extend(["-I" + str(private), "-I" + str(private / directory.name)])
     subprocess.run(["g++", "-std=c++20", "-shared", "-fPIC", "-I", probe, HERE / "probe.cpp",
                     "-o", probe / "libmeasure.so", *flags], check=True)
     path = dest / "shell/shell.qml"

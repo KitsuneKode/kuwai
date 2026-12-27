@@ -8,6 +8,10 @@
 #include <QSet>
 #include <ctime>
 #include <jemalloc/jemalloc.h>
+#ifdef KUWAI_HEAP
+#include <QtQml/private/qv4engine_p.h>
+#include <QtQml/private/qv4mm_p.h>
+#endif
 
 class Probe : public QObject {
     Q_OBJECT
@@ -80,7 +84,13 @@ public:
         size_t epoch = 1, bytes = 0, size = sizeof(bytes);
         mallctl("epoch", nullptr, nullptr, &epoch, sizeof(epoch));
         mallctl("stats.allocated", &bytes, &size, nullptr, 0);
-        return {{"allocated", qint64(bytes / 1024)}, {"objects", seen.size()}, {"timers", timers}, {"running", running}};
+        QVariantMap result{{"allocated", qint64(bytes / 1024)}, {"objects", seen.size()}, {"timers", timers}, {"running", running}};
+#ifdef KUWAI_HEAP
+        auto mm = qmlEngine(this)->handle()->memoryManager;
+        result["js_used"] = qint64((mm->getRegularItemsMem() + mm->getLargeItemsMem()) / 1024);
+        result["js_capacity"] = qint64(mm->getAllocatedMem() / 1024);
+#endif
+        return result;
     }
 };
 
