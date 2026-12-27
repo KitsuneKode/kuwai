@@ -74,7 +74,7 @@ Singleton {
         if (Saver.locked && holdsUnlocked) stop();
         else expire();
     }
-    readonly property string endsText: !on ? "" : jobActive ? "until the job ends or " + Dates.time(new Date(jobs.deadline)) : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
+    readonly property string endsText: !on ? "" : jobActive ? "until it finishes" : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
     Timer {
         running: root.on && root.until > 0
         repeat: true

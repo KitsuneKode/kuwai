@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_REACH, EDGE_SPILL_MIN, EDGE_STYLES, EDGE_VEIL, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, dictationPalette, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/services/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_REACH, EDGE_SPILL_MIN, EDGE_STYLES, EDGE_VEIL, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, dictationPalette, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, skin, tagSpot, under } from '../../shell/services/voxRing.mjs';
 import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 import { surface } from "../helpers/surfaces.mjs";
@@ -647,4 +647,12 @@ describe('the edge-glow target style', () => {
     expect(edge).not.toMatch(/Animation\.Infinite|hyprctl|PwNodePeakMonitor|voxText|DictationLive\.final|\bLabel\b|\bText\b/);
     expect(edge).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
   });
+});
+
+test('the pill is told the notch surface it should match, whole or not at all', () => {
+  const s = { fill: '#101010', ink: '#FFFFFF', edge: '#26ffffff' };
+  expect(skin(s)).toEqual({ fill: '#101010', ink: '#ffffff', edge: '#26ffffff' });
+  for (const bad of [null, {}, { ...s, ink: 'white' }, { ...s, edge: '#12345' }]) expect(skin(bad)).toBe(null);
+  expect(pillWish('ticker', 1, null, 3, null, null, { skin: s }).skin.fill).toBe('#101010');
+  expect('skin' in pillWish('ticker', 1, null, 3, null, null, { skin: {} })).toBe(false);
 });

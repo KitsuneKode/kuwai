@@ -240,7 +240,8 @@ export function notices(list, loud) {
         const words = brief(d);
         const base = { id: "disk-trend:" + d.mount, glyph: GLYPH, panel: "caches", action: "Free space", disk: d.mount,
                        name: d.name, brief: words, title: d.name + " disk at " + d.pct + "%" };
-        if (d.mount === "/tmp") {
+        if (d.mount === TEMPORARY) {
+            if (d.pct < (d.limit ?? LOUD_PCT)) continue;
             const free = d.name === "Temporary file count" ? d.free + " files" : bytes(d.free);
             out.push(Object.assign({}, base, { title: d.name + " at " + d.pct + "%", action: "Review",
                 level: d.pct >= CRIT_PCT ? "crit" : "warn", step: STEP.loud,

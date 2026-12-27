@@ -278,6 +278,11 @@ test("a disk with no room left is full by name, tells once more than almost full
   expect(Disk.stepOf(Disk.rows([{ mount: depot, total: 2e11, used: 1.99e11, free: 7e8, pct: 99, limit: 80 }])[0])).toBe(Disk.STEP.full);
 });
 
+test("temporary space with room left says nothing, however often it is read", () => {
+    for (const pct of [0, 1, 50, 89])
+        expect(Disk.notices([disk({ mount: "/tmp", name: "Temporary space", limit: 90, pct, free: 100 - pct })], [])).toEqual([]);
+});
+
 test("temporary space warns once until it recovers, including file limits", () => {
     const temp = (pct, name = "Temporary space") => disk({ mount: "/tmp", name, limit: 90, pct, free: 100 - pct });
     const warn = Disk.notices([temp(90)], []);
