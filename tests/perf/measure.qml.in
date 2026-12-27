@@ -1,0 +1,65 @@
+    property int syncTime: 0
+    property bool sawSample: false
+    Connections {
+        target: Running
+        function onRowsChanged() { if (Running.rows.sample) shellRoot.sawSample = true; }
+    }
+    Perf.Probe { id: meter }
+    FrameAnimation { id: beatFrames; running: false; onTriggered: meter.tick() }
+    IpcHandler {
+        target: "measure"
+        function open(name: string): void {
+            const start = Date.now();
+            meter.begin();
+            beatFrames.running = true;
+            if (name === "lock") lockMod.lock();
+            else Island.open(name, "HEADLESS-1", "key");
+            shellRoot.syncTime = Date.now() - start;
+        }
+        function stop(): string {
+            beatFrames.running = false;
+            return JSON.stringify(Object.assign(meter.end(), { sync: shellRoot.syncTime, panel: lockMod.secure ? "lock" : Island.panel }));
+        }
+        function count(): string {
+            return JSON.stringify(Object.assign(meter.count(shellRoot, [Island, Theme, Settings, Notifs, Agents, Activities, WallFx, Moments, Tick, Saver, Media, Kittymux]), { notifications: Notifs.items.length, panels: Island.panels.length }));
+        }
+        function startWorker(): void {
+            Running.enter("apps");
+            Running.receive(JSON.stringify({cpus: 2, ram: 4096, units: [{key: "sample", label: "ok"}], pad: "x".repeat(40000)}));
+        }
+        function workerResult(): string {
+            return JSON.stringify({ saw: shellRoot.sawSample, active: Running.listening, created: !!Running.worker, ready: Running.worker?.ready || false,
+                pending: Running.pendingLine.length, parsing: Running.parsing.length, rows: Object.keys(Running.rows).length });
+        }
+        function cycle(n: int): void { rounds.left = n; rounds.start(); }
+        function left(): int { return rounds.left; }
+    }
+    Timer {
+        id: rounds
+        property int left: 0
+        property int step: 0
+        property var panels: Island.panels
+        interval: 48
+        repeat: true
+        onTriggered: {
+            const index = Math.floor(step / 2);
+            if (index < panels.length) {
+                if (step % 2 === 0) Island.preview(panels[index], "HEADLESS-1");
+                else Island.close();
+            } else if (index === panels.length) {
+                if (step % 2 === 0) {
+                    Moments.showCard({ key: "test-alarm", kind: "alarm", title: "Test", sub: "Wake" }, 12000);
+                    Theme.day = Theme.day ? 0 : 1;
+                    WallFx.playWallpaper("/home/sbx/walls/" + (Theme.day ? "bright" : "night") + ".jpg", "");
+                } else Moments.dropCardByKey("test-alarm");
+            } else if (step % 2 === 0) {
+                Activities.voxSince = Date.now();
+                Activities.voxState = "recording";
+            } else {
+                Activities.voxState = "idle";
+                step = -1;
+                if (--left === 0) stop();
+            }
+            step++;
+        }
+    }
