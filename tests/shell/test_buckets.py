@@ -174,6 +174,10 @@ def test_copy_limits_and_empty(store):
     from kuwai_bucket_job import run
     job = dict(op="copy", key="inbox")
     assert not run(job, store)["body"]
+    run(dict(op="save", key="templates", text="https://test.org/" + "\u200e" * 4000), store)
+    escaped = run(dict(op="copy", key="templates"), store)
+    assert escaped["count"] == 1 and "\u200e" not in escaped["body"]
+    assert 32768 < len(escaped["body"].encode()) <= 65536
     with store.edit() as s:
         b.add(s, "inbox", [dict(text=str(n)) for n in range(104)], "Test")
     result = run(job, store)
@@ -182,7 +186,7 @@ def test_copy_limits_and_empty(store):
         b.add(s, "inbox", [dict(text="🌊" * 12000)] * 6, "Test")
     result = run(job, store)
     assert 0 < result["count"] < 6 and result["count"] + result["omitted"] == 110
-    assert len(result["body"].encode()) <= 32768 and "…" in result["body"]
+    assert len(result["body"].encode()) <= 65536 and "…" in result["body"]
 
 
 def test_reader_uses_the_item_url_not_links_in_the_note(store):
