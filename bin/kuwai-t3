@@ -68,13 +68,15 @@ def file_summary(raw):
     return counts
 
 
-def evidence(db, row, item, tables, order):
+def evidence(db, row, item, tables, order, messages):
     args = (row["thread"], row["run"])
     if "checkpoints" in tables:
         ck = db.execute("""
             select case when status='ready' and length(cast(payload_json as blob))<=131072 then payload_json end
             from orchestration_v2_projection_checkpoints where thread_id=? and run_id=?
-            order by rowid desc limit 1""", args).fetchone()
+              and (? is null or json_extract(payload_json,'$.id')=?)
+              and (? is null or coalesce(json_extract(payload_json,'$.nodeId'),?)=?)
+            order by rowid desc limit 1""", args + (row["checkpoint"],) * 2 + (row["root"],) * 3).fetchone()
         files = file_summary(ck[0]) if ck else None
         if files:
             item["files"] = files
@@ -92,18 +94,30 @@ def evidence(db, row, item, tables, order):
             continue
         if kind == "assistant_message" and "reply" not in item and status == "completed" and not data.get("streaming"):
             if data.get("phase") == "final_answer" or (not data.get("phase") and item["status"] == "completed"):
-                item["reply"] = str(data.get("text") or "")[-1600:]
+                value = data.get("text")
+                if not value and "run_id" in messages and data.get("messageId"):
+                    body = db.execute("""
+                        select substr(json_extract(payload_json,'$.text'),-1600)
+                        from orchestration_v2_projection_messages
+                        where thread_id=? and run_id=? and message_id=? and role='assistant'
+                        and coalesce(json_extract(payload_json,'$.streaming'),0)=0 limit 1""",
+                        args + (data["messageId"],)).fetchone()
+                    value = body[0] if body else ""
+                item["reply"] = str(value or "")[-1600:]
         if kind == "command_execution" and "testExit" not in item and TEST.fullmatch(str(data.get("input") or "").strip()):
             item["testExit"] = data.get("exitCode") if type(data.get("exitCode")) is int else None
         if "reply" in item and "testExit" in item:
             break
 
 
-def requests(db, thread, guests):
-    for rid, kind, at in db.execute("""
-            select runtime_request_id,kind,created_at from orchestration_v2_projection_runtime_requests
+def requests(db, thread, guests, capability):
+    for rid, kind, at, mode in db.execute(f"""
+            select runtime_request_id,kind,created_at,{capability} from orchestration_v2_projection_runtime_requests
             where thread_id=? and status='pending' order by created_at,runtime_request_id""", (thread,)):
         question = kind == "user_input"
+        if not question and (mode != "live" or kind not in ("command", "file-read", "file-change", "permission")):
+            yield dict(askId=rid, at=at, ask="request", request=None)
+            continue
         prompt = db.execute("""
             select substr(coalesce(json_extract(payload_json,'$.prompt'),json_extract(payload_json,'$.questions[0].question'),''),1,2000)
             from orchestration_v2_projection_turn_items
@@ -120,6 +134,13 @@ def snapshot(db):
     tables = {x[0][len(PREFIX):] for x in db.execute("select name from sqlite_master where type='table'")}
     columns = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_turn_items)")}
     order = "ordinal" if "ordinal" in columns else "rowid"
+    messages = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_messages)")}
+    request_columns = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_runtime_requests)")}
+    capability = "json_extract(payload_json,'$.responseCapability.type')" if "payload_json" in request_columns else "'live'"
+    follow = ""
+    if "created_at" in messages:
+        follow = """and not exists (select 1 from orchestration_v2_projection_messages m
+                    where m.thread_id=th.thread and m.role='user' and m.created_at>l.completed_at)"""
     holding, ctx, win, cache = "0", "null", "null", "null"
     if "provider_threads" in tables:
         holding = """exists (select 1 from orchestration_v2_projection_provider_threads pt, json_each(pt.payload_json, '$.pendingBackgroundTasks') bt
@@ -135,13 +156,16 @@ def snapshot(db):
   with th as not materialized (
     select t.thread_id as thread, coalesce(t.title, '') as title, t.payload_json as pj
     from orchestration_v2_projection_threads t
-    where t.thread_id not like 'thread:%' and t.deleted_at is null and t.archived_at is null
+    where t.deleted_at is null and t.archived_at is null and (
+      (t.thread_id not like 'thread:%'
       and json_extract(t.payload_json, '$.settledAt') is null
       and coalesce(json_extract(t.payload_json, '$.settledOverride'), '') != 'settled'
       and json_extract(t.payload_json, '$.delegatedFrom') is null
       and coalesce(json_extract(t.payload_json, '$.lineage.sideChat'), 0) != 1
       and coalesce(json_extract(t.payload_json, '$.lineage.relationshipToParent'), '') != 'subagent'
       and coalesce(json_extract(t.payload_json, '$.snoozedUntil'), '') <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      or exists (select 1 from orchestration_v2_projection_runtime_requests pending
+                 where pending.thread_id=t.thread_id and pending.status='pending')))
   select th.thread, substr(th.title,1,180) title,
          json_extract(th.pj, '$.branch') as branch, json_extract(th.pj, '$.worktreePath') as worktree,
          a.status as active, coalesce(json_extract(a.payload_json, '$.workStartedAt'), json_extract(a.payload_json, '$.startedAt'), a.requested_at) as active_at, coalesce(a.provider, l.provider) as provider,
@@ -149,6 +173,7 @@ def snapshot(db):
          exists(select 1 from orchestration_v2_projection_runtime_requests q where q.thread_id=th.thread and q.status='pending') asks,
          (select json_group_array(json_object('id',coalesce(json_extract(g.value,'$.id'),g.key),'at',json_extract(g.value,'$.createdAt')))
           from json_each(th.pj,'$.guestShare.messages') g where json_extract(g.value,'$.status')='pending') as guests,
+         json_extract(l.payload_json,'$.checkpointId') as checkpoint,
          l.run_id as run, json_extract(l.payload_json,'$.rootNodeId') as root,
          json_extract(th.pj,'$.projectId') as project_id,
          case when a.status = 'running'
@@ -203,14 +228,18 @@ def snapshot(db):
                  where json_extract(g.value, '$.status') = 'pending')
      or (l.status in ('completed','failed','interrupted','cancelled')
          and coalesce(json_extract(th.pj,'$.lastVisitedAt'),'') < l.completed_at
-         and not exists (select 1 from orchestration_v2_projection_runs n where n.thread_id=th.thread and n.ordinal>l.ordinal and n.status='queued' and coalesce(json_extract(n.payload_json,'$.silent'),0)!=1) and l.completed_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'))"""
+         {follow}
+         and not exists (select 1 from orchestration_v2_projection_runs n
+                         where n.thread_id=th.thread and n.ordinal>l.ordinal and n.status='queued'
+                         and coalesce(json_extract(n.payload_json,'$.silent'),0)!=1)
+         and l.completed_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'))"""
     wait, running, ended, providers = [], [], [], {}
     for r in db.execute(sql):
         active = r["active"]
         item = {k: r[k] for k in ("thread", "title", "provider", "model", "effort", "project", "branch", "worktree")}
         item.update(projectId=r["project_id"], ctx=r["ctx"] or 0, win=r["win"] or 0, cacheUntil=r["cache_until"] or "")
         if r["asks"] or r["guests"] != "[]":
-            wait.extend(dict(item, status="waiting", **ask) for ask in requests(db, r["thread"], r["guests"]))
+            wait.extend(dict(item, status="waiting", **ask) for ask in requests(db, r["thread"], r["guests"], capability))
             continue
         if active or r["holding"]:
             item.update(status="running", blocked=bool(r["blocked"] or not active), held=not active, at=r["active_at"] or r["latest_at"])
@@ -225,7 +254,7 @@ def snapshot(db):
             item.update(status=status, run=r["run"], at=r["latest_at"], limited=limited, workspaceCredits=credits,
                         retryAt=(r["failure_reset"] or "") if credits else "",
                         resetAt=(r["failure_reset"] or "") if limited and not credits else "")
-            evidence(db, r, item, tables, order)
+            evidence(db, r, item, tables, order, messages)
             ended.append(item)
             key = "finished"
         counts = providers.setdefault(r["provider"] or "", {})

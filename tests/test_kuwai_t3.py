@@ -330,3 +330,47 @@ def test_finished_state_is_private_bounded_and_replaced(tmp_path):
         assert json.load(previous) == ["a"]
     assert json.loads(path.read_text()) == [str(i) for i in range(88, 600)]
     assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_child_requests_surface_without_exposing_child_activity(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        db.execute("insert into orchestration_v2_projection_runtime_requests values (?,?,?,?,?)",
+                   ("t-deleg", "pending", "user_input", "child-request", NOW))
+    assert [r["askId"] for r in read(tmp_path)["items"] if r["thread"] == "t-deleg"] == ["child-request"]
+
+
+def test_native_message_and_ready_checkpoint_match_the_run(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        db.execute("alter table orchestration_v2_projection_messages add column run_id text")
+        db.execute("alter table orchestration_v2_projection_messages add column created_at text")
+        db.execute("create index by_run on orchestration_v2_projection_messages(run_id)")
+        db.execute("create table orchestration_v2_projection_checkpoints (thread_id,run_id,status,payload_json)")
+        db.execute("update orchestration_v2_projection_runs set payload_json=? where run_id='r-done'",
+                   (json.dumps({"checkpointId": "final"}),))
+        for key, adds in (("final", 8), ("unrelated", 900)):
+            db.execute("insert into orchestration_v2_projection_checkpoints values (?,?,?,?)",
+                       ("t-done", "r-done", "ready", json.dumps({"id": key, "files": [{"path": "x", "additions": adds, "deletions": 2}]})))
+        db.execute("insert into orchestration_v2_projection_messages values (?,?,?,?,?,?,?)",
+                   ("m5", "t-done", "assistant", LATER, json.dumps({"text": "Final message."}), "r-done", LATER))
+        db.execute("insert into orchestration_v2_projection_turn_items values (?,?,?,?,?,?)",
+                   ("t-done", "r-done", "assistant_message", "completed", json.dumps({"phase": "final_answer", "messageId": "m5"}), LATER))
+        db.execute("insert into orchestration_v2_projection_messages values (?,?,?,?,?,?,?)",
+                   ("m6", "t-limit", "user", LATER, "{}", "follow", "2099-01-03T00:00:00.000Z"))
+    rows = {r["thread"]: r for r in read(tmp_path)["items"]}
+    assert rows["t-done"]["reply"] == "Final message."
+    assert rows["t-done"]["files"]["additions"] == 8
+    assert "t-limit" not in rows
+
+
+def test_nonlive_or_unsupported_requests_are_open_only(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        db.execute("alter table orchestration_v2_projection_runtime_requests add column payload_json text")
+        db.execute("update orchestration_v2_projection_runtime_requests set payload_json=?",
+                   (json.dumps({"responseCapability": {"type": "not_resumable"}}),))
+        db.execute("insert into orchestration_v2_projection_runtime_requests values (?,?,?,?,?,?)",
+                   ("t-ask", "pending", "auth_refresh", "auth", NOW, json.dumps({"responseCapability": {"type": "live"}})))
+    asks = [r for r in read(tmp_path)["items"] if r["thread"] == "t-ask"]
+    assert len(asks) == 2 and all(r["ask"] == "request" and r["request"] is None for r in asks)
