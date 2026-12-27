@@ -331,7 +331,7 @@ login_session() {
 
 pin_prompt() {
     step "Password prompt"
-    if [ -f /usr/local/share/kuwai/shell-auth/shell.qml ]; then ok "runs from root's copy (/usr/local/share/kuwai/shell-auth)"
+    if [ -f "${KUWAI_SYSROOT:-}/usr/local/share/kuwai/shell-auth/shell.qml" ]; then ok "runs from root's copy (/usr/local/share/kuwai/shell-auth)"
     elif [ ! -d "$LIB/current/shell-auth" ]; then warn "the password prompt is pinned from root's checked copy of a signed release, which isn't installed: kuwai setup puts it in place"
     elif [ $DRY = 1 ]; then say "  would: kuwai auth pin (a root-owned copy of the password prompt; sudo, once)"
     elif at_keyboard && command -v sudo >/dev/null; then
@@ -480,6 +480,7 @@ install_all() {
             else links+=("$src" "$dst"); fi
         done
         if (( ${#links[@]} )); then ORIG links "${links[@]}"; fi
+        pin_prompt
         local nsvc=$DATA/dbus-1/services/org.freedesktop.Notifications.service nsrc=$STABLE/systemd/org.freedesktop.Notifications.service
         [ -f "$nsrc" ] || nsrc=$REPO/systemd/org.freedesktop.Notifications.service
         do_ mkdir -p "$DATA/dbus-1/services"
@@ -522,7 +523,7 @@ install_all() {
     else
         login_session
     fi
-    pin_prompt
+    if [ $NO_SERVICES = 1 ]; then pin_prompt; fi
 
     [ $DRY = 1 ] || { step "Original state"; ok "kept in $STATE/original (./install.sh --uninstall puts it back)"; }
 

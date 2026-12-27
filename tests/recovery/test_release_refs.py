@@ -565,7 +565,8 @@ def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_ke
     assert git(stable, "rev-parse", "HEAD") == a
 
 
-def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys):
+@pytest.mark.parametrize("damage", ["empty", "missing", "tag", "blob"])
+def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys, damage):
     env, dev, stable, a, _ = make_world(tmp_path)
     git(dev, "worktree", "remove", "--force", str(stable))
     git(tmp_path, "clone", "-q", str(dev), str(stable))
@@ -579,10 +580,18 @@ def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys)
     git(stable, "-c", "fetch.unpackLimit=1000", "fetch", "-q", "--no-tags", "origin", "+refs/tags/v0.2.0:refs/kuwai/release/v0.2.0")
     objects = stable / ".git/objects"
     want = git(dev, "rev-parse", "v0.2.0^{commit}")
-    for name in (want, git(dev, "rev-parse", "v0.2.0^{tree}"), git(dev, "rev-parse", "v0.2.0:hypr/extra.lua")):
+    targets = (want, git(dev, "rev-parse", "v0.2.0^{tree}"), git(dev, "rev-parse", "v0.2.0:hypr/extra.lua"))
+    if damage == "tag":
+        targets = (git(dev, "rev-parse", "v0.2.0"),)
+    elif damage == "blob":
+        targets = targets[-1:]
+    for name in targets:
         path = objects / name[:2] / name[2:]
         path.chmod(0o644)
-        path.write_bytes(b"")
+        if damage == "empty":
+            path.write_bytes(b"")
+        else:
+            path.unlink()
     r = ctl(env, "update-self")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "cut off" in r.stderr
