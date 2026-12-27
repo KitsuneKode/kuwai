@@ -114,14 +114,23 @@ Singleton {
         worker.running = false;
     }
     function saveBucket(request) {
-        const event = detail;
+        if (detail.saving) return;
+        const event = Object.assign({}, detail, { saving: true });
+        detail = event;
         Buckets.submit(request, result => {
-            if (detail === event) detail = Object.assign({}, event, { bucket: result });
+            const previous = event.bucket;
+            if (previous?.ids && result.error)
+                result = Object.assign({}, previous, { label: result.label });
+            else if (previous?.moreText && request.op === "move" && result.ids)
+                result = Object.assign({}, result, { moreText: true, label: result.label + " · Other lines not saved" });
+            const done = Object.assign({}, event, { bucket: result, saving: false });
+            if (detail === event) detail = done;
+            if (receipt === event) receipt = done;
         });
     }
     function receivedText(event) {
         detail = event;
-        saveBucket({ op: "save", text: event.text, source: event.sender || "Phone" });
+        saveBucket({ op: "receive", text: event.text, source: event.sender || "Phone" });
     }
     function update(event) {
         if (!Shelf.phoneStep(stage, event.state)) return;

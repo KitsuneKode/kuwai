@@ -300,10 +300,18 @@ Column {
             onClicked: PhoneTransfer.saveBucket({ op: "import", path: card.detail.path, source: card.detail.sender || "Phone" })
         }
         Ui.Button {
-            visible: card.pictures.length > 0 && !card.batch?.ids
+            visible: (card.received || card.pictures.length > 0) && !card.batch?.ids
+            enabled: !card.detail.saving
             text: "Save to bucket"
             agentHidden: true
-            onClicked: PhoneTransfer.saveBucket({ op: "save", paths: card.pictures, source: card.detail.sender || "Phone" })
+            onClicked: PhoneTransfer.saveBucket({ op: "save", text: card.detail.text || "", paths: card.pictures, source: card.detail.sender || "Phone" })
+        }
+        Ui.Button {
+            visible: card.received && !!card.batch?.moreText
+            enabled: !card.detail.saving
+            text: "Save full text"
+            agentHidden: true
+            onClicked: PhoneTransfer.saveBucket({ op: "save", key: card.batch.key, text: card.detail.text, source: card.detail.sender || "Phone" })
         }
         Ui.Button {
             id: firstPhone

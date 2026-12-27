@@ -348,3 +348,27 @@ def test_the_panel_by_keyboard():
         if run.returncode == 2:
             pytest.skip("sandbox unqualified: " + run.stdout.strip())
         assert run.returncode == 0, (Path(out) / "runtime.log").read_text()[-2000:]
+
+
+def test_receiving_text_needs_a_link_or_a_click(store):
+    from kuwai_bucket_job import run
+    message = dict(op="receive", text="example-pass-193!", source="Phone")
+    assert not run(message, store).get("ids")
+    assert not store.path.exists()
+    saved = run(dict(message, op="save"), store)
+    assert "note" in saved["label"] and store.read()["items"][0]["text"] == message["text"]
+
+
+def test_only_each_links_line_is_automatic(store):
+    from kuwai_bucket_job import run
+    with store.edit() as state:
+        state["last"] = "templates"
+    text = "private\r\nSea https://a.test https://b.test\nprivate\u2028Sky https://c.test\nprivate"
+    result = run(dict(op="receive", text=text), store)
+    assert result["moreText"] and "3 links" in result["label"] and "Templates" in result["label"]
+    assert "private" not in store.path.read_text()
+    sky, sea, other = store.read()["items"]
+    assert sky["text"] == "Sky https://c.test"
+    assert sea["text"] == other["text"] == "Sea https://a.test https://b.test"
+    run(dict(op="save", text=text, key=result["key"]), store)
+    assert any(text in i["text"] for i in store.read()["items"])

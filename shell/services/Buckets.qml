@@ -51,7 +51,7 @@ Singleton {
                         root.next();
                     }
                     worker.receive(result);
-                    if (!result.error && ["save", "move", "history", "clipboard", "import"].includes(worker.job.op))
+                    if (!result.error && (worker.job.op !== "receive" || result.ids) && ["save", "receive", "move", "history", "clipboard", "import"].includes(worker.job.op))
                         root.changed();
                 }
             }

@@ -125,3 +125,18 @@ test("turning previews off empties what is still waiting", () => {
   expect(jobs).toHaveLength(2);
   expect(service.queue).toEqual([]);
 });
+
+
+test("phone receipts use the restricted save path and ignore stale responses", () => {
+  const jobs = [];
+  const phone = functions("shell/services/PhoneTransfer.qml", ["receivedText", "saveBucket"], {
+    detail: {}, receipt: null, Buckets: { submit: (job, finish) => jobs.push({ job, finish }) },
+  });
+  phone.receivedText({ text: "one" });
+  phone.receivedText({ text: "two" });
+  expect(jobs[0].job.op).toBe("receive");
+  jobs[0].finish({ ids: { a: 1 } });
+  expect(phone.detail.bucket).toBeFalsy();
+  jobs[1].finish({ label: "Text not saved" });
+  expect(phone.detail.bucket.label).toBe("Text not saved");
+});

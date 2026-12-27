@@ -41,6 +41,27 @@ def split(text):
     return rows
 
 
+def shared_links(text):
+    if len(text.encode()) > b.TEXT_LIMIT:
+        raise b.Told("That text is too long to save.")
+    rows = []
+    more = False
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        links = split(line)
+        if not links[0].get("url"):
+            more = True
+            continue
+        if len(rows) + len(links) > 200:
+            raise b.Told("Save up to 200 links at a time.")
+        if links[0].get("text"):
+            for row in links:
+                row["text"] = line
+        rows.extend(links)
+    return rows, more
+
+
 def jpeg(content, pixels=16000000):
     from PIL import Image, ImageOps
     with Image.open(io.BytesIO(content), formats=("PNG", "JPEG", "WEBP")) as image:
@@ -99,7 +120,7 @@ def preview(store, uid, explicit=False, key=None):
 
 def receipt(s, key, rows):
     n = len(rows)
-    kind = "link" if all(i["url"] for i in rows) else "picture" if all(i["picture"] for i in rows) else "item"
+    kind = "link" if all(i["url"] for i in rows) else "picture" if all(i["picture"] for i in rows) else "note" if all(not i["url"] and not i["picture"] for i in rows) else "item"
     return dict(pending=pending(s, rows), key=key, names=s["names"], label=f"{n} {kind}{'s' if n != 1 else ''} → {s['names'][key]}",
                 ids={i["id"]: i["when"] for i in rows})
 
@@ -170,6 +191,16 @@ def run(job, store):
     if op == "move":
         with store.edit() as s:
             return move(s, job)
+    if op == "receive":
+        links, more = shared_links(job["text"])
+        if not links:
+            return dict(label="Text not saved")
+        with store.edit() as s:
+            key = s["last"]
+            saved = receipt(s, key, b.add(s, key, links, job.get("source") or "Phone"))
+            if more:
+                saved.update(moreText=True, label=saved["label"] + " · Other lines not saved")
+            return saved
     if op == "clipboard":
         from kuwai_phone import clipboard_text
         text = asyncio.run(clipboard_text())
