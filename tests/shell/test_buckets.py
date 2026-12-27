@@ -93,3 +93,24 @@ def test_picture(store, tmp_path):
     assert path.stat().st_mode & 0o777 == 0o600
     with pytest.raises(ValueError):
         store.picture("../secret")
+
+
+def test_import_again_and_append(store, tmp_path):
+    from kuwai_bucket_job import run
+    path = tmp_path / "Buckets.txt"
+    path.write_bytes(b"\xef\xbb\xbf KB1 | Templates | https://a.test\r\nKB1|Unknown|first\nsecond\n")
+    job = dict(op="import", path=str(path))
+    assert run(job, store)["label"] == "Imported 2"
+    before = store.path.read_bytes()
+    assert run(job, store)["label"] == "Already imported"
+    assert store.path.read_bytes() == before
+    assert store.read()["items"][0]["text"] == "first\nsecond"
+    with store.edit() as s:
+        b.delete(s, "templates")
+    path.write_text(path.read_text() + "kb1|inspiration|new\n")
+    assert run(job, store)["label"] == "Imported 1"
+    assert len(store.read()["items"]) == 2
+    path.write_text("KB1|Inbox|keep\nKB2|Inbox|unknown")
+    with pytest.raises(ValueError):
+        run(job, store)
+    assert len(store.read()["items"]) == 2

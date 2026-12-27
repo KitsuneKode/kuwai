@@ -16,6 +16,7 @@ Start with the first two. The rest answer one question each, or describe one par
 
 | Page | What it covers |
 | --- | --- |
+| [Buckets](buckets.md) | Save links and pictures for a project or an agent |
 | [Send and receive files](sharing.md) | Wi-Fi codes, hotspots, nearby transfers and the shelf |
 | [Use a second monitor](second-monitor.md) | Scale, position, moving windows, brightness |
 | [Work on your other computers](computers.md) | Terminals that survive a dropped connection, and sending files there |

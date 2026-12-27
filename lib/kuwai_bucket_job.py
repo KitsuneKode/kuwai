@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import io
 import json
 import re
@@ -72,8 +73,36 @@ def move(s, job):
     return receipt(s, key, moved)
 
 
+def import_file(job, store):
+    text = b.bounded(Path(job["path"]), 1 << 20).decode("utf-8-sig").replace("\r\n", "\n").strip()
+    parts = re.split(r"(?im)^[ \t]*KB(\d+)[ \t]*\|([^|\n]*)\|", text)
+    if parts[0].strip() or not 4 <= len(parts) <= 3001:
+        raise ValueError
+    groups = {}
+    with store.edit() as s:
+        names = {n.casefold(): k for k, n in s["names"].items()}
+        for version, name, value in zip(parts[1::3], parts[2::3], parts[3::3]):
+            if version != "1":
+                raise ValueError
+            name, value = name.strip().casefold(), value.strip()
+            if not value:
+                continue
+            token = hashlib.sha256(json.dumps([name, value]).encode()).hexdigest()
+            if token in s["receipts"]:
+                continue
+            key = names.get(name, "inbox")
+            groups.setdefault(key, []).extend(split(value))
+            s["receipts"][token] = True
+        added = []
+        for key, rows in groups.items():
+            added.extend(b.add(s, key, rows, job.get("source") or "Phone"))
+        return dict(label=f"Imported {len(added)}" if added else "Already imported", imported=True)
+
+
 def run(job, store):
     op = job["op"]
+    if op == "import":
+        return import_file(job, store)
     if op == "move":
         with store.edit() as s:
             return move(s, job)

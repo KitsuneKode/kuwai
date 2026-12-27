@@ -57,7 +57,7 @@ Install [LocalSend](https://localsend.org) on the phone. Allow local network acc
 2. On iPhone, select photos or files, tap **Share** and choose **LocalSend**. On Android, choose LocalSend from the share menu. Select **kuwai**. If it is missing, open LocalSend and select the items there.
 3. Click **Review** in the notch. Check the sender, address, number of files and size before **Accept**. A stranger can choose any name. If you weren’t expecting it, choose **Refuse**.
 
-Files go to **Downloads → kuwai**. A repeated name gets a number. Choose **Show in folder** to find them. Text stays in the panel until you choose **Copy** or dismiss it. A web link also offers **Open**. Nothing opens by itself.
+Files go to **Downloads → kuwai**. A repeated name gets a number. Choose **Show in folder** to find them. Accepted text and links are saved to [Buckets](buckets.md). Choose **Change bucket** to move them. Pictures only go into a bucket if you choose **Save to bucket**. A web link also offers **Open**. Nothing opens by itself.
 
 **Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → More → Turn off always ready** removes this permission for all networks. The choice to accept files automatically is separate.
 

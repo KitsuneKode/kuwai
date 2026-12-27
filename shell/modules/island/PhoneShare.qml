@@ -284,6 +284,12 @@ Column {
             }
         }
         Ui.Button {
+            visible: card.saved && !card.batch?.imported && /\.txt$/i.test(card.detail.name || "")
+            text: "Import buckets"
+            agentHidden: true
+            onClicked: PhoneTransfer.saveBucket({ op: "import", path: card.detail.path, source: card.detail.sender || "Phone" })
+        }
+        Ui.Button {
             visible: card.pictures.length > 0 && !card.batch?.ids
             text: "Save to bucket"
             agentHidden: true
