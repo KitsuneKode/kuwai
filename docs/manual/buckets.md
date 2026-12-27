@@ -1,12 +1,17 @@
 # Buckets
 
-Choose **Receive from phone** in Search, then [share with LocalSend](sharing.md). Accept only transfers you expect. Each link becomes one item. **Change bucket** moves that batch and remembers the destination. Text without a link becomes a note. Choose **Save to bucket** for pictures. The originals stay in Downloads. On Android, use the same share menu.
+Choose **Receive from phone** in Search, then [share with LocalSend](sharing.md). Accept only transfers you expect. On Android, use the same share menu.
+
+- **Text without a link** stays on the receipt. Choose **Copy** to use it now or **Save to bucket** to keep a note. **Done** dismisses it.
+- **Links** go straight to the last bucket you chose. Each link keeps the words on its own line. Keep private details on separate lines. Choose **Save full text** to include the other lines. **Change bucket** moves the batch and remembers the destination.
+- **Text files** work the same way when every file is a small UTF-8 .txt file containing links, up to 64 KiB together and 200 links. The copies stay in Downloads unless you choose **Remove .txt copies from Downloads**. This permanently removes the unchanged copies, including any lines you didn’t save.
+- **Pictures** stay in Downloads. Choose **Save to bucket** to keep a smaller JPEG copy in Buckets. The copy leaves out the photo’s location and other metadata.
 
 ## On the computer
 
 Type **Buckets** in Search. Choose the bucket you want to use. **Save to bucket** in Search saves the current clipboard text or links there. In Clipboard, select a link and press Ctrl+K for the same action. You can also drag a link, selected text or pictures to **Buckets** on the notch.
 
-Type to search the current bucket. Use ↑ and ↓ to select, Enter to open, Page Up and Page Down to change pages, and Ctrl+B to switch buckets. Drag a link to another window to share it. Open **Item actions** with Ctrl+K to read saved text, edit a note, mark an item done, move it to another bucket or delete it. Moving one item doesn’t change where new ones go. In **Read saved text**, use Tab to reach **Open link** and **Copy**. Ctrl+C copies the whole item. Ctrl+Z restores the last deletion, including a removed bucket. Use **Bucket settings** to create, rename or remove buckets. Inbox always stays.
+Type to search the current bucket. Use ↑ and ↓ to select, Enter to open, Page Up and Page Down to change pages, and Ctrl+B to switch buckets. Drag a link to another window to share it. Open **Item actions** with Ctrl+K to read saved text, edit a note, mark an item done, move it to another bucket or delete it. For quick sorting, press Ctrl+1 through Ctrl+9 to move the selected item. The numbers match the bucket menu, including the current bucket. The next item takes its place. Ctrl+Z undoes the last move or deletion, including a removed bucket. Moving one item doesn’t change where new ones go. In **Read saved text**, use Tab to reach **Open link** and **Copy**. Ctrl+C copies the whole item. Use **Bucket settings** to create, rename or remove buckets. Inbox always stays.
 
 Links are newest first. Saving the same address in one bucket moves it up and keeps its earlier words and note. A link can also appear in another bucket. Text and links are kept locally even when the computer is offline.
 
@@ -24,9 +29,9 @@ The `buckets` tool lists allowed names and IDs. Give it a bucket ID for ten shor
 
 ## Keep a copy
 
-Copy the whole `$XDG_DATA_HOME/kuwai/buckets` folder (normally `~/.local/share/kuwai/buckets`). Read `buckets.json` in a text editor. The media folder holds JPEG copies. The last deletion stays in the file for undo until the next deletion. The file also contains sharing choices and fingerprints of imported entries. Keep your copy private.
+Copy the whole `$XDG_DATA_HOME/kuwai/buckets` folder (normally `~/.local/share/kuwai/buckets`). Read `buckets.json` in a text editor. The media folder holds JPEG copies. The file keeps one undo step for the last single-item move or deletion. The file also contains sharing choices and fingerprints of imported entries. Keep your copy private.
 
-The library holds up to 32 buckets, 20,000 items, 50,000 imported records, 32 MiB of JSON and 256 MiB of pictures. Past 16 MiB, new previews keep the title and picture but not the page’s text, so saving still works. Save up to 20 JPEG, PNG or WebP files together, each at most 24 MiB and 50 megapixels. A transparent background becomes white. Choose JPEG when exporting from Photos. Pictures need the desktop profile’s Pillow package. Keep the originals for full resolution.
+The library holds up to 32 buckets, 20,000 items, 50,000 imported records, 32 MiB of JSON and 256 MiB of pictures. Past 16 MiB, new previews keep the title and picture but not the page’s text, so saving still works. Save up to 20 JPEG, PNG, WebP, HEIC or HEIF files together, each at most 24 MiB and 50 megapixels. A transparent background becomes white. Pictures need the desktop profile’s Pillow package. For iPhone HEIC and HEIF photos, install the Arch packages `imagemagick`, `libheif` and `bubblewrap`. The converter runs offline with no access to your home folder. Keep the originals for full resolution.
 
 ## Collect links away from the computer
 
@@ -41,4 +46,6 @@ Make a second shortcut called **Send buckets**. Use **Get File from Folder** for
 
 Apple documents the share sheet, list and text actions above. Its [sharing guide](https://support.apple.com/guide/shortcuts/apdaf74d75a5/ios) doesn't confirm all three file and sharing labels. Check those in the editor. The [append](https://matthewcassinelli.com/actions/append-to-text-file/), [file lookup](https://matthewcassinelli.com/actions/get-file-from-folder/) and [share](https://matthewcassinelli.com/actions/share/) names come from an independent catalog. This recipe hasn't been run on an iPhone.
 
-Each record starts on a new line with `KB1|bucket name|`. Following lines continue the text until the next record. Use UTF-8 and keep the file under 1 MiB and 1,000 records. Capitalization and surrounding spaces don't matter for names. Unknown names go to Inbox. Update the list after a rename. The same name and text are imported only once, even after deletion. Keep the file and send it again after adding more. A new version number stops the whole import.
+You can also send a plain UTF-8 list with one or more links per line. For files that don’t go straight into Buckets, choose **Import buckets** on the receipt. Plain lists go to the last bucket you chose. Blank lines are ignored. Lines without links in plain lists and oversized records in either format are skipped and counted. Keep each record within 64 KiB and 200 links.
+
+In the shortcut format, each record starts on a new line with `KB1|bucket name|`. Following lines continue the text until the next record. Use UTF-8 and keep the file under 1 MiB and 1,000 records. Capitalization and surrounding spaces don't matter for names. Unknown names go to Inbox. Update the list after a rename. The same name and text are imported only once, even after deletion. Keep the file and send it again after adding more. A new version number stops the whole import.
