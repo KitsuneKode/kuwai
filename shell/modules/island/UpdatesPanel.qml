@@ -189,7 +189,7 @@ FocusScope {
             }
             UpdaterNotice {}
             Notice {
-                visible: Updates.systemHasDrift && !Updates.running && up.phase !== "error"
+                visible: Updates.systemHasDrift && !Updates.running
                 icon: "shield-check"; tone: Theme.orange
                 title: "System files need syncing"
                 detail: Updates.systemDriftDetail

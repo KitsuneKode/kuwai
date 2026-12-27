@@ -677,3 +677,13 @@ def test_restart_review_survives_later_runs_until_boot(m, monkeypatch, tmp_path)
     assert not run()["restartReview"]
     path.write_text("error: command failed to execute correctly\n")
     assert run()["restartReview"]
+
+
+def test_package_check_runtime_is_installed_and_missing_runtime_explained(m, monkeypatch):
+    monkeypatch.setattr(m.shutil, "which", lambda name: None)
+    monkeypatch.setattr(m, "sh", lambda *a, **kw: pytest.fail("cannot run a package check without its tools"))
+    for pin in ("", PIN):
+        _, _, ok, _, message = m.synced(pin)
+        assert not ok and "package" in message and "fakeroot" not in message
+    assert "fakeroot:fakeroot" in (ROOT / "packages/core.txt").read_text().splitlines()
+    assert "'fakeroot'" in (ROOT / "packaging/aur/kuwai/PKGBUILD").read_text()
