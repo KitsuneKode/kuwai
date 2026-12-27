@@ -413,8 +413,10 @@ def test_heif_decoder_missing(store, tmp_path, monkeypatch):
 
 
 def test_heif_rejects_excess_pixels_and_untrusted_output(monkeypatch):
+    from types import SimpleNamespace
     import kuwai_bucket_heif as decoder
     monkeypatch.setattr(decoder.shutil, "which", lambda name: name)
+    monkeypatch.setattr(decoder, "Path", lambda path: SimpleNamespace(is_file=lambda: True))
     monkeypatch.setattr(decoder, "decode", lambda source, probe: b"8000 7000" if probe else pytest.fail("decoded"))
     with pytest.raises(b.Told, match="megapixels"):
         decoder.convert(b"")
