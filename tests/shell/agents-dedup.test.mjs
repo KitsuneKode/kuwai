@@ -38,12 +38,22 @@ function alerts(extra) {
     bigBatch: 15, banner: null, written: null, parked: false,
     Updates: { total: 1, manualNews: [] }, Settings: { updatesAnnounce: true }, Moments: { settled: true, now: null, card: null }, Notifs: { fullscreenNow: false, fullscreenLevelOk: () => true },
     updateKeys: ["htop@3.4"],
-    told: { body: "{}", text() { return this.body; }, setText(t) { this.body = t; } },
+    told: { settled: true, body: "{}", text() { return this.body; }, setText(t) { this.body = t; } },
     tellLater: { interval: 4000, restart() {} }, bannerFor: { restart() {} }
   }, extra || {}));
 }
 
 describe("update notes", () => {
+  test("a delayed history load cannot announce an already seen update", () => {
+    const s = alerts({ updateKeys: ["linux@1"] });
+    s.told.settled = false;
+    s.tellUpdates();
+    expect(s.banner).toBeNull();
+    s.told.body = JSON.stringify({ keys: ["linux@1"] });
+    s.told.settled = true;
+    s.tellUpdates();
+    expect(s.banner).toBeNull();
+  });
   test("one routine update stays with the island's quiet pill", () => {
     const s = alerts();
     expect(s.updateNote(1, ["htop@3.4"], {}, [])).toBeNull();
@@ -87,7 +97,7 @@ describe("update notes", () => {
     expect(s.updateNote(16, [], { n: 16 }, [])).toBeNull();
     expect(s.updateNote(1, ["htop@1"], { news: 42 }, ["manual step"]).level).toBe("warn");
 
-    const sNull = alerts({ told: { body: "null", text() { return this.body; }, setText(t) { this.body = t; } } });
+    const sNull = alerts({ told: { settled: true, body: "null", text() { return this.body; }, setText(t) { this.body = t; } } });
     expect(sNull.toldData()).toEqual({ at: 0, keys: [], n: 0, news: [] });
     expect(() => sNull.tellUpdates()).not.toThrow();
 

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parse, label, clock, fromParts, toParts, remaining, fraction, pause, resume, extend, due, order, pomoStep, pomoNext, pomoPhaseName, PRESETS } from "../../shell/services/timerLogic.mjs";
+import { tickDelay, parse, label, clock, fromParts, toParts, remaining, fraction, pause, resume, extend, due, order, pomoStep, pomoNext, pomoPhaseName, PRESETS } from "../../shell/services/timerLogic.mjs";
 
 test("lengths read the way people type them", () => {
     expect(parse("10m")).toBe(600);
@@ -64,4 +64,18 @@ test("a pomodoro runs four focus rounds with breaks, then a long one", () => {
     expect(pomoNext({ round: 4, phase: "break" })).toEqual({ round: 1, phase: "work" });
     expect(pomoPhaseName({ round: 4, phase: "break" })).toBe("Long break");
     expect(pomoPhaseName({ round: 2, phase: "work" })).toBe("Focus");
+});
+
+test("a dark screen waits for the first running deadline without ticking four times a second", () => {
+    const list = order([timer(1, 90), timer(2, 3, { pausedAt: T0 }), timer(3, 62.1)]);
+    let now = T0, beats = 0;
+    while (now < list[0].end && beats < 300) {
+        now += tickDelay(list[0].end, now, 5000);
+        beats++;
+    }
+    expect(beats).toBe(13);
+    expect(now).toBe(T0 + 62100);
+    expect(due(list, now).done.map(t => t.id)).toEqual([3]);
+    expect(tickDelay(list[0].end, now + 1000, 5000)).toBe(1);
+    expect(tickDelay(list[0].end, T0, 0)).toBe(250);
 });

@@ -153,9 +153,10 @@ Singleton {
         }
     }
 
-    Process {
+    StreamWatch {
         id: hold
-        running: root.loaded && root.holdsUnlocked && root.swept
+        description: "idle inhibitor"
+        wanted: root.loaded && root.holdsUnlocked && root.swept
         command: ["setpriv", "--pdeathsig", "KILL", "--", "systemd-inhibit", "--what=idle", "--who=kuwai", "--why=Caffeine", "--mode=block",
                   "setpriv", "--pdeathsig", "KILL", "--", "sleep", "infinity"]
     }

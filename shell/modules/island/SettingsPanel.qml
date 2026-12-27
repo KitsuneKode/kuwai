@@ -78,9 +78,9 @@ FocusScope {
     Timer { id: markLater; interval: 32; onTriggered: settings.markFound() }
     // The page's rows: the target one found (a wash), scrolled to, pulsed when gone to.
     function markFound() {
+        if (!page.item) return;
         const go = goPending;
         goPending = false;
-        if (!page.item) return;
         const rows = [];
         const walk = (it, group) => {
             for (const c of it.children) {
@@ -164,6 +164,10 @@ FocusScope {
         page: 1
         activate: false
         onMoved: i => settings.current = i
+    }
+    Keys.onShortcutOverride: event => {
+        if (page.status === Loader.Loading) page.asynchronous = false;
+        event.accepted = false;
     }
     Keys.onPressed: event => {
         if (searchBox.shortcut(event)) return;
@@ -490,6 +494,8 @@ FocusScope {
             boundsBehavior: Flickable.StopAtBounds
             Loader {
                 id: page
+                asynchronous: settings.pageId === "island" && !settings.goPending && !settings.query
+                onLoaded: if (settings.target || settings.goPending) markLater.restart()
                 width: parent.width
                 opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, pageSpring.value))
                 transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, pageSpring.value))) * Theme.s2 }

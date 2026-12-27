@@ -332,7 +332,7 @@ Singleton {
 
     Timer {
         interval: 250; repeat: true; triggeredOnStart: true
-        running: root.listening
+        running: root.listening && !Saver.away
         onTriggered: root.now = Date.now()
     }
 

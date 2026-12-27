@@ -62,7 +62,9 @@ Singleton {
 
     signal finished(var t)
     Timer {
-        interval: 250; repeat: true; running: root.running.length > 0
+        interval: T.tickDelay(root.running[0]?.end || 0, root.now, Saver.screensOff ? Theme.panelPollMs : 0)
+        repeat: true
+        running: root.running.length > 0
         onTriggered: {
             root.now = Date.now();
             const r = T.due(root.timers, root.now);

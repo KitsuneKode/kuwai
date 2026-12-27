@@ -77,6 +77,14 @@ Singleton {
     // answering in after you left it (`held`). Everything else is read when it's opened.
     property var sessions: []
     property string activeSessionId: ""
+    property double lastSessionNumber: 0
+    function nextSessionId() {
+        let stamp = Math.max(Date.now(), (root.lastSessionNumber || 0) + 1);
+        const taken = new Set(root.sessions.map(s => s.id));
+        while (taken.has(String(stamp))) stamp++;
+        root.lastSessionNumber = stamp;
+        return String(stamp);
+    }
     // id → { messages, summary, summaryUpTo }: chats other than the open one that a turn
     // needs (it's answering there, or a queued message started it). Released when it ends.
     property var held: ({})
@@ -481,7 +489,7 @@ Singleton {
 
     function ensureInitialSession() {
         if (root.sessions.length === 0) {
-            const initId = Date.now().toString();
+            const initId = nextSessionId();
             root.sessions = [ChatStore.metaOf({ id: initId, title: "New Chat", model: root.model, mode: root.mode, agent: root.agent, updatedAt: Date.now() }, 0)];
             root.activeSessionId = initId;
             root.messages = [];
@@ -495,7 +503,7 @@ Singleton {
     function newChat() {
         syncCurrentSession();
         if (!root.agent && !root.availableModels.includes(root.model)) root.model = root.defaultModel();
-        const newId = Date.now().toString();
+        const newId = nextSessionId();
         const newSess = ChatStore.metaOf({ id: newId, title: "New Chat", model: root.model, mode: root.mode, agent: root.agent, updatedAt: Date.now() }, 0);
         // Reuse the current chat only if it's the empty one; never overwrite another
         // (this used to replace sessions[0], which could be a real chat).
@@ -617,7 +625,7 @@ Singleton {
         const keep = root.summaryUpTo > 0 && root.summaryUpTo <= msgs.length;
         const now = Date.now();
         const sess = ChatStore.metaOf({
-            id: now.toString(),
+            id: nextSessionId(),
             title: ((src && src.title && src.title !== "New Chat") ? src.title : "Chat").replace(/ \(fork\)$/, "") + " (fork)",
             renamed: true, model: model || root.model, mode: root.mode, agent: root.agent, updatedAt: now
         }, msgs.length);

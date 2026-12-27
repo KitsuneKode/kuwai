@@ -31,7 +31,13 @@ Singleton {
         crashes = 0;
     }
 
-    function sync() { stream.running = watchers > 0 && !staged && !failed; }
+    readonly property bool away: Saver.sessionAway
+    onAwayChanged: sync()
+    function sync() {
+        const wanted = watchers > 0 && !staged && !failed && !root.away;
+        if (!wanted) restart.stop();
+        stream.running = wanted && !restart.running;
+    }
 
     function retry() {
         crashes = 0;
@@ -64,7 +70,7 @@ Singleton {
         command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-power-probe", "--stream"]
         stdout: SplitParser { onRead: line => root.take(line) }
         onExited: (code, status) => {
-            if (root.watchers === 0 || root.staged || root.failed) return;
+            if (root.watchers === 0 || root.staged || root.failed || root.away) return;
             if (++root.crashes > 3) root.failed = true;
             else restart.restart();
         }
@@ -72,7 +78,7 @@ Singleton {
 
     Timer {
         id: restart
-        interval: Theme.panelFirstPollMs
+        interval: Theme.panelFirstPollMs * Math.pow(2, Math.max(0, root.crashes - 1))
         onTriggered: root.sync()
     }
 }

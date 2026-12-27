@@ -6,6 +6,10 @@ export const POMO_BREAK = 5 * 60;
 export const POMO_LONG = 15 * 60;
 export const PRESETS = [60, 300, 600, 1500];
 
+export function tickDelay(end = 0, now = 0, offLimit = 0) {
+    return offLimit > 0 ? Math.max(1, Math.min(offLimit, Math.ceil(end - now))) : 250;
+}
+
 /**
  * @typedef {{ round: number, phase: "work" | "break" }} Pomo
  * @typedef {{ id: number, label: string, start: number, end: number, pausedAt?: number, pomo?: Pomo }} Timer

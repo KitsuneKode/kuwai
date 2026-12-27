@@ -133,13 +133,17 @@ describe("the service", () => {
   function service() {
     const s = functions("shell/services/PowerProbe.qml", ["watch", "unwatch", "forget", "sync", "retry", "take", "show", "clear"], {
       PP, JSON, watchers: 0, staged: false, failed: false, crashes: 0, frame: null,
-      stream: { running: false },
+      stream: { running: false }, restart: { running: false, stop() { this.running = false; } },
     });
     return s;
   }
   test("the probe runs only while something watches, and nothing is kept after", () => {
     const s = service();
     s.watch(); s.sync();
+    expect(s.stream.running).toBe(true);
+    s.away = true; s.sync();
+    expect(s.stream.running).toBe(false);
+    s.away = false; s.sync();
     expect(s.stream.running).toBe(true);
     s.take(JSON.stringify(live));
     expect(s.frame.cpu.packageW).toBe(31.1);

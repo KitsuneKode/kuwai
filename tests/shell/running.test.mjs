@@ -198,8 +198,8 @@ describe("the service", () => {
         /** @type {any[]} */ const ran = [], asked = [];
         const list = { keys: /** @type {string[]} */ ([]), remove(/** @type {number} */ i) { this.keys.splice(i, 1); }, insert(/** @type {number} */ i, /** @type {any} */ v) { this.keys.splice(i, 0, v.key); },
             move(/** @type {number} */ a, /** @type {number} */ b) { this.keys.splice(b, 0, ...this.keys.splice(a, 1)); } };
-        const scope = functions("shell/services/Running.qml", ["show", "take", "named", "render", "jobOf", "keep", "ask", "stop", "force", "told", "expire", "setFilter"], {
-            R, list, ran, asked, staged: false, ready: false, failed: false, hold: false, systemOpen: true, mode: "apps", filter: "", sort: { by: "", dir: "" },
+        const scope = functions("shell/services/Running.qml", ["show", "receive", "take", "named", "render", "jobOf", "keep", "ask", "stop", "force", "told", "expire", "setFilter"], {
+            R, list, ran, asked, lastLine: "", parsing: "", pendingLine: "", worker: null, staged: false, ready: false, failed: false, hold: false, systemOpen: true, mode: "apps", filter: "", sort: { by: "", dir: "" },
             frame: null, rows: {}, jobs: {}, shown: [], beat: 0, crashes: 0, lastAt: 0, entries: {}, stoppers: [], Paths: { bin: "/b" },
             asks: (/** @type {string} */ key, /** @type {string} */ process) => asked.push([key, process]),
             stopper: { createObject: (/** @type {any} */ _, /** @type {any} */ p) => { ran.push(p.command); return p; } } });
@@ -207,6 +207,35 @@ describe("the service", () => {
         frame(units);
         return { scope, ran, asked, frame, list };
     }
+    test("identical frames count as heartbeats and a busy worker queues just the latest snapshot", () => {
+        const { scope } = service([]);
+        scope.listening = true;
+        const line = JSON.stringify({ units: [unit("demo")] });
+        scope.receive(line);
+        const previous = scope.frame;
+        scope.lastAt = 0;
+        scope.receive(line);
+        expect(scope.frame).toBe(previous);
+        expect(scope.lastAt).toBeGreaterThan(0);
+        const large = JSON.stringify({ units: [unit("huge")], pad: "x".repeat(40000) });
+        let count = 0;
+        scope.worker = { sendMessage() { count++; } };
+        scope.receive(large);
+        scope.receive("pending");
+        scope.receive(line);
+        expect([count, scope.parsing, scope.pendingLine]).toEqual([1, large, line]);
+        scope.listening = false;
+        scope.receive("ignored");
+        expect(scope.pendingLine).toBe(line);
+    });
+    test("departed apps leave the lookup cache on the next frame", () => {
+        const { scope, frame } = service([]);
+        scope.DesktopEntries = { heuristicLookup: () => ({ name: "Test" }) };
+        frame([unit("example", { section: "app", id: "test.desktop" })]);
+        expect(scope.entries["test.desktop"]).toBe("Test");
+        frame([]);
+        expect(scope.entries).toEqual({});
+    });
     test("a guarded row is asked about and never stopped by asking alone", () => {
         const { scope, ran, asked } = service([unit("a", { guard: "ask", why: "windows" }), unit("b", { guard: "no", why: "session" }), unit("c")]);
         scope.ask("a", ""); scope.ask("b", ""); scope.ask("gone", "");

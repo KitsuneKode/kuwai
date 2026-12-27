@@ -32,7 +32,7 @@ Singleton {
     readonly property var prefs: ({ powerDocked: Settings.powerDocked, powerBalanced: Settings.powerBalanced, powerBattery: Settings.powerBattery })
 
     readonly property var gpu: pinned && staged && staged.gpu ? staged.gpu : Power.gpuSession(gpuFile.text())
-    readonly property string gpuChoice: pinned && staged && staged.gpuChoice ? staged.gpuChoice : Power.stateValue(stateFile.text(), "gpu") || "auto"
+    readonly property string gpuChoice: pinned && staged && staged.gpuChoice ? staged.gpuChoice : Power.stateValue(SessionState.snapshot, "gpu") || "auto"
     readonly property string gpuNext: Power.gpuNext({ mode: gpuChoice, onBattery: onBattery, outputs: monitorNames, gpu: gpu })
     readonly property var nvidia: pinned && staged && staged.nvidia ? staged.nvidia : Power.nvidiaState(nvPower.text(), nvRuntime.text())
     property bool watchingNvidia: false
@@ -154,7 +154,6 @@ Singleton {
         stdout: SplitParser { onRead: line => root.landed(line) }
     }
     FileView { id: gpuFile; path: Paths.runtime + "/kuwai-gpu"; printErrors: false }
-    FileView { id: stateFile; path: Paths.stateHome + "/kuwai/state"; watchChanges: true; printErrors: false; onFileChanged: reload() }
     readonly property string nvPci: watchingNvidia ? gpu.nvidiaPci || "" : ""
     FileView { id: nvPower; path: root.nvPci ? "/proc/driver/nvidia/gpus/" + root.nvPci + "/power" : ""; printErrors: false }
     FileView { id: nvRuntime; path: root.nvPci ? "/sys/bus/pci/devices/" + root.nvPci + "/power/runtime_status" : ""; printErrors: false }

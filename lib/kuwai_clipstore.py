@@ -20,11 +20,13 @@ cliphist; entries stored before the ledger existed count as nothing.
 """
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 
 MIB = 1 << 20
@@ -96,18 +98,33 @@ def read_ledger(path):
     return out
 
 
-def write_ledger(path, live, ledger):
-    tmp = path + ".tmp"
-    old = os.umask(0o077)
+def replace_text(path, text):
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".")
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            for i in reversed(live):
-                if i in ledger:
-                    kind, size = ledger[i]
-                    f.write(f"{i}\t{kind}\t{size}\n")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
         os.replace(tmp, path)
     finally:
-        os.umask(old)
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def write_ledger(path, live, ledger):
+    replace_text(path, "".join(f"{i}\t{ledger[i][0]}\t{ledger[i][1]}\n" for i in reversed(live) if i in ledger))
+
+
+def stamp(path, live, now):
+    times = {}
+    try:
+        with open(path, encoding="ascii", errors="ignore") as f:
+            for line in f:
+                key, _, value = line.strip().partition("\t")
+                if ID.fullmatch(key) and value.isdigit():
+                    times[key] = value
+    except FileNotFoundError:
+        pass
+    times[live[0]] = str(now)
+    replace_text(path, "".join(f"{i}\t{times[i]}\n" for i in reversed(live[:1200]) if i in times))
 
 
 def evict(live, ledger, budgets=None):
@@ -183,6 +200,17 @@ def store(stream, cache, ledger_path, env=None):
     if not fits(kind, size):
         return "too-big"
     os.makedirs(cache, mode=0o700, exist_ok=True)
+    folder = os.path.dirname(ledger_path) or "."
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    lock = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        return commit(data, kind, size, cache, ledger_path, folder)
+    finally:
+        os.close(lock)
+
+
+def commit(data, kind, size, cache, ledger_path, folder):
     last = os.path.join(cache, "last.sha256")
     digest = hashlib.sha256(data).hexdigest()
     try:
@@ -191,12 +219,7 @@ def store(stream, cache, ledger_path, env=None):
                 return "same"
     except OSError:
         pass
-    old = os.umask(0o077)
-    try:
-        with open(last, "w", encoding="utf-8") as f:
-            f.write(digest + "\n")
-    finally:
-        os.umask(old)
+    now = time.time_ns() // 1_000_000
     r = run(["cliphist", "store"], data=data)
     if r is None or r.returncode != 0:
         return "failed"
@@ -216,8 +239,11 @@ def store(stream, cache, ledger_path, env=None):
                     os.unlink(os.path.join(thumbs, name))
                 except OSError:
                     pass
-    os.makedirs(os.path.dirname(ledger_path) or ".", mode=0o700, exist_ok=True)
-    write_ledger(ledger_path, [i for i in live if i not in gone], ledger)
+    kept = [i for i in live if i not in gone]
+    write_ledger(ledger_path, kept, ledger)
+    if kept and kept[0] == live[0]:
+        stamp(os.path.join(folder, "times.tsv"), kept, now)
+        replace_text(last, digest + "\n")
     return "stored" + (f" evicted {len(gone)}" if gone else "")
 
 

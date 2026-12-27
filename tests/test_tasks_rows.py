@@ -335,3 +335,17 @@ def test_the_stream_stops_when_the_reader_goes_away_or_it_is_told_to(world):
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=5) == -signal.SIGTERM
     p.stdout.close()
+
+
+def test_busy_socket_table_does_not_buffer_established_connections(tmp_path):
+    import tracemalloc
+    table = tmp_path / "net/tcp"
+    table.parent.mkdir()
+    entry = "0: 0100007F:1F90 00000000:0000 01 0 0 0 1000 0 42\n"
+    table.write_text("header\n" + entry * 20000 + entry.replace(" 01 ", " 0A "))
+    tracemalloc.start()
+    try:
+        assert ports.listeners(tmp_path) == {"42": {"port": 8080, "host": "127.0.0.1", "uid": 1000}}
+        assert tracemalloc.get_traced_memory()[1] < 256 * 1024
+    finally:
+        tracemalloc.stop()
