@@ -6,6 +6,12 @@ Every way to move between windows, workspaces, screens and panels, in one place.
 
 In Search, choose **Git worktrees** or type `worktree ` followed by a project or branch. **Needs you** comes first. Enter focuses a known agent or terminal, or opens a terminal in the checkout. Use the row menu to open a separate terminal, or Ctrl+C to copy the path.
 
+Press **Ctrl+Enter** on a worktree or choose **Open project…**. If its project window exists, you go straight back to its workspace. Otherwise Search shows the tools it found. Back is selected first. Choose **Open without an agent** or start a new Codex, Claude Code or opencode session if installed. Kitty opens a shell, Neovim and your chosen agent in separate tabs in the checkout. It uses the first free workspace on this screen, or stays here if all are occupied. Enter on a worktree with a running T3 thread still goes to that thread.
+
+Review reads local setup files. For example, mise and .tool-versions select runtime versions, package.json can name a package manager, Cargo builds Rust projects and uv manages Python environments. Search runs no setup commands, installs nothing and grants no agent permissions. Opening a new window trusts the project for that launch. Shell hooks, editors and agents may run code. Choose Back if you don’t trust it.
+
+Every new launch asks again. The checkout, branch and recognized setup files are checked again before launch. Changes require a new review. Linked or oversized settings files block opening a project. This check covers recognized files, not every source file or setting a program might load. An existing window keeps its tabs as you left them.
+
 Search checks folders reported by agents and Kitty tabs, plus Git repositories up to two levels below the Projects folder used by Sweep. It spends up to four seconds looking for repositories, so a large collection may be incomplete. Terminals that report neither a folder nor a worktree identifier can’t be matched.
 
 Run `kuwai dev pick` from a repository. Type part of a branch or path,

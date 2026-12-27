@@ -162,3 +162,25 @@ test("worktrees match the deepest checkout and focus the waiting session without
     scope.activate(rows[1]);
     expect(calls).toEqual(["a", ["/bin/kuwai-dev", "-C", path + "/other", "open"]]);
 });
+
+test("project approval stays with the reviewed checkout and installed agent", () => {
+    const path = "/work/$(bad); echo", name = "<img> · branch", calls = [];
+    const plan = { digest:"one", ready:true, agents:["codex"], tools:["Node 22"] };
+    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["reviewRows","choose","prepare"], {
+        review:{ path, name, plan }, live:true, trees:[{path}], Paths:{bin:"/bin"}, Saver:{sessionAway:false},
+        Apps:{run: args => calls.push(args)}, Island:{close(){}}, owner:{hands:{focusWindow:() => { calls.push("focus"); return true; }}}
+    });
+    const rows = scope.rows = scope.reviewRows(scope.review);
+    expect(rows[0].kind).toBe("projectBack");
+    const row = rows.find(r => r.agent === "codex");
+    scope.choose({...row, agent:"$(evil)"});
+    scope.choose({...row, digest:"stale"});
+    scope.Saver.sessionAway = true;
+    scope.choose(row);
+    scope.Saver.sessionAway = false;
+    scope.choose(row);
+    expect(calls).toEqual([["/bin/kuwai-dev","-C",path,"start","--notify","--approved","one","--agent","codex"]]);
+    scope.review = null;
+    scope.prepare({path, projectWindow:{}});
+    expect(calls.at(-1)).toBe("focus");
+});

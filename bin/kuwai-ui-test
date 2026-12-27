@@ -145,6 +145,10 @@ def main():
             shutil.copy2(root/'tests/ui/fixtures/phone-peer.py', app/'lib/kuwai_phone.py')
         if args.case == 'launcher-todos':
             (helpers/'kuwai-dev').write_text("""#!/bin/sh
+if [ "$1" = -C ] && [ "$2" = /repo ] && [ "$3" = review ]; then
+  echo '{"branch":"main","tools":["Bun 1.3"],"ready":true,"digest":"sample","agents":["codex"]}'
+  exit 0
+fi
 [ "$1" = launcher ] || exit 99
 IFS= read -r folders || exit 98
 echo '[{"path":"/repo","project":"Sample","branch":"main","appId":"kuwai-dev-test"}]'

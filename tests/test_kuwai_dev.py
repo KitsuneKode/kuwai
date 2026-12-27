@@ -128,3 +128,91 @@ def test_launcher_finds_project_groups_and_live_folders_without_following_links(
     rows = json.loads(result.stdout)
     assert sorted(r["project"] for r in rows) == ["App with spaces", "Other"]
     assert all(r["branch"] == "main" and r["appId"] == dev["app_id"](r["path"]) for r in rows)
+
+
+def project_world(tmp_path):
+    root = tmp_path / "app $(touch owned) $HOME; ' <b>"
+    root.mkdir()
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1"}
+    subprocess.run(["git", "init", "-q", "-b", "topic/$(evil)", root], env=env, check=True)
+    return root, env
+
+
+def test_review_is_bounded_and_never_interprets_project_data(tmp_path, dev, monkeypatch):
+    root, env = project_world(tmp_path)
+    monkeypatch.setenv("HOME", env["HOME"])
+    (root / "package.json").write_text('{"packageManager":"bun@1.3.0","scripts":{"install":"touch owned"}}')
+    (root / "mise.toml").write_text('[tools]\nnode="22"\n[hooks]\nenter="touch owned"\n')
+    (root / ".tool-versions").write_text('python 3.12.1\nbad $(evil)\n')
+    (root / "Cargo.toml").write_text('[package]\nname = "<img>"\n')
+    (root / "uv.lock").touch()
+    review = dev["review"](str(root))
+    summary = " ".join(review["tools"])
+    for word in ("Bun 1.3.0", "mise", "Node 22", "Python 3.12.1", "Cargo", "uv"):
+        assert word in summary
+    assert all(word not in summary for word in ("owned", "evil", "<img>"))
+    assert not (root / "owned").exists()
+    (root / "package.json").write_text('{"packageManager":"$(touch owned)"}')
+    assert "owned" not in str(dev["review"](str(root)))
+    (root / "mise.toml").unlink()
+    (root / "mise.toml").symlink_to(tmp_path / "private")
+    with pytest.raises(ValueError):
+        dev["review"](str(root))
+    (root / "mise.toml").unlink()
+    (root / "package.json").write_bytes(b"x" * 1048577)
+    with pytest.raises(ValueError):
+        dev["review"](str(root))
+    (root / "package.json").unlink()
+    import os
+    os.mkfifo(root / "package.json")
+    with pytest.raises(ValueError):
+        dev["review"](str(root))
+
+
+def test_project_rechecks_the_review_and_passes_no_project_text_to_kitty_session(tmp_path, dev, monkeypatch):
+    root, env = project_world(tmp_path)
+    helpers = tmp_path / "bin"
+    helpers.mkdir()
+    env["PATH"] = str(helpers) + ":/usr/bin:/bin"
+    for name in ("kitty", "nvim", "codex", "hyprctl"):
+        fake = helpers / name
+        fake.write_text("#!/bin/sh\n" + {
+            "kitty": 'pwd > "$HOME/location"\ncat > "$HOME/session"\n',
+            "hyprctl": 'case "$2" in clients) echo "[]";; *) echo ok; echo moved >> "$HOME/moved";; esac\n'
+        }.get(name, "exit 1\n"))
+        fake.chmod(0o755)
+    cmd = [ROOT / "bin/kuwai-dev", "-C", root]
+    def run(*args):
+        return subprocess.run([*cmd, *args], env=env, text=True, capture_output=True, timeout=5)
+    package = root / "package.json"
+    package.write_text("{}")
+    review = json.loads(run("review").stdout)
+    assert "codex" in review["agents"] and not (tmp_path / "moved").exists()
+    def start(agent="codex"):
+        return run("start", "--approved", review["digest"], "--agent", agent)
+    assert run("start").returncode != 0 and start("codex;false").returncode != 0
+    package.write_text('{"scripts":{"dev":"touch owned"}}')
+    assert start().returncode != 0
+    review = json.loads(run("review").stdout)
+    (root / ".envrc").write_text("touch owned")
+    assert start().returncode != 0
+    assert not (tmp_path / "moved").exists()
+    review = json.loads(run("review").stdout)
+    result = start()
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "location").read_text().strip() == str(root)
+    session = (tmp_path / "session").read_text()
+    assert session.count("launch ") == 3 and "nvim" in session and "codex" in session
+    assert "owned" not in session and "evil" not in session and not (root / "owned").exists()
+    assert (tmp_path / "moved").read_text().splitlines() == ["moved"]
+
+
+def test_project_changed_during_workspace_switch_never_starts(tmp_path, dev, monkeypatch):
+    root, _ = project_world(tmp_path)
+    monkeypatch.setattr(dev["shutil"], "which", lambda name: "/usr/bin/" + name)
+    plan = dev["review"](str(root))
+    def switch(*args):
+        (root / ".nvim.lua").write_text("untrusted()")
+        return b"ok"
+    with pytest.raises(ValueError, match="changed"):
+        dev["kuwai_project"].start(str(root), "test", dev["review"], plan["digest"], "", lambda *_: [], switch)

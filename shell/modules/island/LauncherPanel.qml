@@ -45,6 +45,7 @@ FocusScope {
     property var tasks: []
     LauncherProjects { id: projects; owner: launcher }
     property alias projectStage: projects.stage
+    function openProject(r) { projects.prepare(r); }
     function openTree(r) { projects.openTree(r); }
     function workspaceContext(ws) {
         if (!ws || ws.id <= 0) return "";
@@ -56,6 +57,7 @@ FocusScope {
     property string fileFor: ""
     property int fileGen: 0
     onQueryChanged: {
+        projects.review = null;
         fileGen++;
         const wantFiles = !projects.browsing && !/^\s*todos?(?:\s|$)/i.test(query) && (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
         if (!wantFiles || query.trim() === "" || fileAsk.length < 2) { fileHits = []; fileFor = ""; }
@@ -579,6 +581,7 @@ FocusScope {
     }
     function run(r) {
         if (!r) return;
+        if (r.kind === "projectBack" || r.kind === "projectStart") { projects.choose(r); return; }
         if (r.kind.startsWith("todo")) { todos.run(r); return; }
         if (r.kind.startsWith("vault")) { runVault(r, false, false); return; }
         hands.note(r);
@@ -721,6 +724,7 @@ FocusScope {
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (launcher.procMode && launcher.runningKey(event)) { event.accepted = true; return; }
+                if (k === Qt.Key_Escape && projects.back()) { event.accepted = true; return; }
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
                 if (Readline.handleKey(field, event, { home: true })) return;
                 if (k === Qt.Key_Menu || (ctrl && k === Qt.Key_Period) || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {

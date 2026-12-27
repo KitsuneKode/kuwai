@@ -58,6 +58,12 @@ ContextMenu {
         onTriggered: rowMenu.host.offerFile(rowMenu.what)
     }
     ContextMenuItem {
+        visible: rowMenu.what.kind === "worktree"
+        text: rowMenu.what.projectWindow ? "Return to project" : "Open project…"
+        shortcut: "Ctrl+↵"
+        onTriggered: rowMenu.host.openProject(rowMenu.what)
+    }
+    ContextMenuItem {
         visible: rowMenu.what.kind === "worktree" && !!rowMenu.what.focusable
         text: "Open terminal"
         onTriggered: rowMenu.host.openTree(rowMenu.what)

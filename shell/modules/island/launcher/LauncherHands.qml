@@ -146,6 +146,7 @@ Item {
         if (digit >= 0) inWorkspace(r, digit);
         else if (k === Qt.Key_C && input.selectedText === "") copyRow(r);
         else if (k === Qt.Key_R) { if (last) host.run(last); }
+        else if (enter && kind === "worktree") host.openProject(r);
         else if (enter && kind === "app") another(r);
         else if (enter && kind === "calc") host.pinCalc(r);
         else return false;
