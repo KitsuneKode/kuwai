@@ -27,7 +27,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 ## Needs a real machine or a person
 
-- A night with `kuwai-soak`, sleep drain, a monitor that wakes, two Bluetooth devices, song recognition over Bluetooth.
+- A night with `kuwai-soak`, sleep drain, a monitor that wakes, two Bluetooth devices, song recognition over Bluetooth. On the Intel + RTX 4050 laptop, [check sleep and hibernation](POWER-GPU.md) with a GPU app and the external screen. The driver is set to save video memory through the kernel. A real wake is still untested.
 - AMD, Intel only, a desktop, a dock, three screens, 4K: [the 15-minute checklist](HARDWARE-TESTING.md).
 - Known hardware problems: 22 of the 25 rules are only advice, because nobody here has those machines. Somebody with a Mac, a Surface, an ASUS, an older NVIDIA card or 8 GB of memory has to try them ([the table](HARDWARE.md)).
 - Battery charge limit: tried on one Lenovo only. A ThinkPad (best with two batteries), an ASUS and a Dell have to try the switch, a restart and a night of sleep.

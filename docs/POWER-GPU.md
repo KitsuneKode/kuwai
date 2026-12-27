@@ -201,9 +201,24 @@ the DPTF tables (`INTC1041:00`).
 
 **Recommendation: A.**
 
-**NVIDIA and hibernation.**
-- The driver saves VRAM through kernel suspend notifiers to `/var/tmp`, on `/`, so `/`
-  needs room for the VRAM in use (1.5 GB now).
+**NVIDIA sleep and hibernation.** On Arch with nvidia-open 620.85.02, keep
+the driver defaults. `UseKernelSuspendNotifiers=1` lets the kernel start the
+save before device suspend. `PreserveVideoMemoryAllocations=2` means automatic.
+An explicit `1` also works with the notifier. The driver then omits
+`/proc/driver/nvidia/suspend` and the NVIDIA sleep services have nothing to do.
+The Hyprland sleep units pause and continue the compositor separately.
+
+`kuwai doctor --hardware` reads the loaded settings. With notifiers off or
+absent and full preservation forced, check the driver interface and the
+suspend, resume and hibernate services. Without the save step a busy GPU can
+refuse sleep. With only partial preservation, graphics can be lost on wake.
+The installer leaves this to the driver and distribution. The `nvidia-rtd3`
+part only handles power while the computer is awake.
+
+- Arch sets `TemporaryFilePath=/var/tmp`. Allow space for the combined video
+  memory plus 5% on a filesystem supporting unnamed temporary files
+  ([driver guide](https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/README/powermanagement.html),
+  [ArchWiki](https://wiki.archlinux.org/title/NVIDIA/Tips_and_tricks#Preserve_video_memory_after_suspend)).
 - `nvidia` is early-loaded in the initramfs, which the ArchWiki flags for hibernation.
 - Test one hibernate with a GPU app open before trusting the lid with it.
 
