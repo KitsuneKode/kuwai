@@ -43,6 +43,26 @@ is listed here.
 - The System panel shows the memory Linux only keeps ready as its own part. Before, it was
   counted under "the kernel, drivers and the system's services".
 
+### Updates, recovery and everyday fixes
+- Software Update labels a new build when the version stays the same. An update with
+  no Arch packages can go ahead. kuwai makes up to three short attempts to connect
+  to the release server and explains how to check again.
+- Signed system sync prepares files from root’s checked release. Package updates work
+  from opened files and keep the package manager locked while recovering an interrupted
+  database replacement. Running sync again finishes recorded system changes.
+- An update can fetch a broken download again and go back if the new shell starts
+  and dies. If the shell can’t load, help and an idle lock are available while it recovers.
+  Omarchy’s lock shortcut locks the screen again.
+- Installation stops before the reboot offer if checks fail. Undo explains what stays
+  and keeps files you edited. Cleanup rechecks its plan before moving files, reports
+  what it skipped and lets you restore the batch you chose.
+- Game clips can include sound. Recording checks that the game still has focus
+  and skips ambiguous audio streams. A failed recording reports the problem
+  and removes the unfinished clip. The mixer names each app’s output, and menus and
+  confirmations are easier to read over a busy background.
+- The Arch virtual machine lab now exercises interrupted installs, updates, login
+  and undo. [How to run it](docs/BOOT.md#in-a-virtual-machine).
+
 ## 0.5.0 — 2026-12-26
 
 ### One lock screen, one login, one screensaver

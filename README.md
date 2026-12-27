@@ -30,7 +30,7 @@
 **What's different**
 
 - You read an agent's command and choose Allow or Deny [from the notch](https://kuwai.kitsunekode.in/agents/). Risky ones have to be held.
-- Chat apps, password managers and notifications are [black for everyone watching](https://kuwai.kitsunekode.in/screen-sharing/) while you share your screen.
+- Hyprland hides [listed chat and password apps, notifications and the island](https://kuwai.kitsunekode.in/screen-sharing/) in supported captures. Browser tabs, unlisted apps such as Teams, external menus and tooltips, physical displays and direct GPU capture can still show private content. Sound and anything you send yourself stay outside the cover. Screenshots and Mission Control can briefly lift it. [Capture timing and other limits](docs/manual/security.md#sharing-your-screen)
 - It adds a choice at login beside the Hyprland setup you have, and shows what it would change before it changes it. On Omarchy it takes over the shell instead.
 
 It's young, one person builds it, and it has lived on one laptop with NVIDIA graphics. [Omarchy, Dux (DankMaterialShell), Noctalia, Caelestia or end-4 may suit you better](https://kuwai.kitsunekode.in/compare/).
@@ -103,8 +103,8 @@ Every release is signed by `7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270`. 
 | --- | --- | --- |
 | Memory | 250–380 MB for the shell, 350–570 MB with its helpers | `kuwai check` prints both, and fails above 450 MB for the shell |
 | Processor at rest | about 1% of one core | `kuwai check` fails above 5% |
-| Tests | over 7,000, run before every release | `bun test`, `python -m pytest tests` |
-| Screens | over 1,200, each drawn at three text sizes and checked for cut-off or unreadable text | `bin/kuwai-rehearse` |
+| Tests | over 9,600 Python and Bun tests, plus 75 Lua tests | `bun test`, `python -m pytest --collect-only tests`, `tests/hypr/run` |
+| Screens | over 1,400 scenes to check at three text sizes for clipped or unreadable text | `bin/kuwai-rehearse` |
 
 Measured in December 2026 on the laptop above.
 

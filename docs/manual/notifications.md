@@ -16,7 +16,7 @@ In the default **One place** mode, chat alerts that can be replied to peek from 
 
 - For chat apps (WhatsApp/ZapZap, Telegram, Signal, Discord, Slack, Element, Messenger, Beeper), the app name and sender stay visible while the message body is hidden on toasts, notch peeks, and the lock screen.
 - Selecting the row inside the Notification Centre or tapping the peek reveals the body.
-- **While sharing your screen**, all non-critical bodies stay hidden everywhere, and normal alerts are muted until screen sharing ends. The people watching never see notifications or the island at all ([Sharing your screen](security.md#sharing-your-screen)).
+- **While sharing your screen**, all non-critical bodies stay hidden everywhere, and normal alerts are muted until screen sharing ends. Hyprland covers notifications and the island in supported captures ([Sharing your screen](security.md#sharing-your-screen)).
 - Critical and warning alerts are never redacted.
 
 ## Do Not Disturb and Focus
@@ -32,7 +32,7 @@ An incoming call gets its own card in the island: who is calling, their picture 
 
 The card stays until the app says the call is over, two minutes at most. Do Not Disturb and screen sharing hold it back, and your settings for games and fullscreen apply. kuwai plays no ringtone of its own.
 
-This needs a notification from the app. Telegram Desktop and Teams for Linux show their own window for a call instead.
+This needs a notification from the app. When Telegram Desktop or Teams for Linux rings in its own window without a notification, answer there. kuwai can’t reliably distinguish that window from a chat without reading its contents.
 
 ## GitHub and Gmail feeds
 
