@@ -412,6 +412,19 @@ plate hangs out so that the words in it line up with the rest.
   one, never a window behind it, and nothing while a window that was refused
   focus still shows.
 
+## Settings and Agents in a window
+
+Each opens in the notch unless the person chooses Window under Island → Panels.
+The header button and Ctrl+Shift+O move one live panel between its notch and a
+resizable window. A narrow Settings window puts the page list behind a button
+beside Search. The window has a solid background and leaves focus, shadows,
+tiling and closing to the compositor. Escape can clear a search or step back.
+Only the notch grabs the keyboard and closes on an outside click.
+
+Hyprland matches `dev.kuwai.Panels` and the title `Settings` or `Agents`.
+Both windows use the private capture rules. Agents also removes its rows when
+sharing. Locking releases the windows. Neither opens on its own.
+
 ## Keyboard: one contract for every surface
 
 kuwai is a Linux desktop: everything a pointer can do, the keyboard can do,

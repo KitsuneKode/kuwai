@@ -10,7 +10,7 @@ FocusScope {
     readonly property bool open: loader.active && !!loader.item && loader.item.open
     readonly property var letters: (keys.keyMap && keys.keyMap.letters || []).map(l => ({ k: [l.k], t: l.t }))
     readonly property var act: keys.keyMap && keys.keyMap.act ? [{ k: ["space"], t: keys.keyMap.act.label }] : []
-    readonly property var extra: keys.keyMap && keys.keyMap.more || []
+    readonly property var extra: (keys.keyMap?.more || []).concat(keys.keyMap?.move ? [keys.keyMap.move.hint] : [])
     anchors.fill: parent
     z: 60
     visible: open || closing.running
@@ -41,7 +41,7 @@ FocusScope {
             corner: host.corner
             inset: Theme.s4
             keysW: 76
-            columns: host.width >= Theme.panelS && Theme.textScale < 1.4 ? 2 : 1
+            columns: host.width >= (host.keys.keyMap?.move ? Theme.panelM : Theme.panelS) && Theme.textScale < 1.4 ? 2 : 1
             sections: [
                 { title: "Move", items: [{ k: ["tab"], t: "Next group" }, { k: ["↑↓←→"], t: "Next to it" },
                     { k: ["↵"], t: "Press it" }, { k: ["esc"], t: "One step back" }] },

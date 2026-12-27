@@ -81,6 +81,27 @@ Column {
         }
     }
     SettingsGroup {
+        title: "Panels"
+        SettingsRow {
+            key: "settingsPlace"
+            label: "Open Settings in"
+            Segmented {
+                options: [{ id: "notch", label: "Notch" }, { id: "window", label: "Window" }]
+                current: Settings.settingsPlace
+                onPicked: id => Settings.set("settingsPlace", id)
+            }
+        }
+        SettingsRow {
+            key: "agentsPlace"
+            label: "Open Agents in"
+            Segmented {
+                options: [{ id: "notch", label: "Notch" }, { id: "window", label: "Window" }]
+                current: Settings.agentsPlace
+                onPicked: id => Settings.set("agentsPlace", id)
+            }
+        }
+    }
+    SettingsGroup {
         title: "On hover"
         SettingsRow {
             key: "hoverView"

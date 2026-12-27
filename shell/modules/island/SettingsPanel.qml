@@ -22,6 +22,14 @@ import "../../services/announce.mjs" as Said
 
 FocusScope {
     id: settings
+    property bool windowed: false
+    readonly property bool compact: windowed && width < Math.max(Theme.panelM, Theme.sp(Theme.panelS))
+    property bool browsing: false
+    onCompactChanged: browsing = false
+    function selectPage(index) {
+        current = index;
+        if (compact) { browsing = false; searchBox.take(false); }
+    }
     readonly property bool holdOpen: true
     focus: true
 
@@ -49,7 +57,7 @@ FocusScope {
     property string targetGroup: ""       // and its group (Lock is in On power and On battery)
     property string targetKey: ""
     onResultsChanged: { pick = 0; if (results.length) show(0, false); else if (query !== "") { target = ""; targetKey = ""; } }
-    onQueryChanged: { sideFlick.contentY = 0; if (!query) { target = ""; targetKey = ""; markLater.restart(); } }
+    onQueryChanged: { if (compact) browsing = !!query; sideFlick.contentY = 0; if (!query) { target = ""; targetKey = ""; markLater.restart(); } }
     property bool goPending: false
     function revealCurrent() { if (query) revealPick(); else sideFlick.reveal(current); }
     function revealPick() {
@@ -60,6 +68,7 @@ FocusScope {
         const r = results[i];
         if (!r) return;
         pick = i;
+        if (go && compact) browsing = false;
         if (r.section.elsewhere) {
             target = targetKey = "";
             markLater.restart();
@@ -128,6 +137,7 @@ FocusScope {
     NumberAnimation { id: scrollTo; target: pageFlick; property: "contentY"; duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     function goTo(page) {
         if (!page) return;
+        settings.browsing = false;
         const i = sections.findIndex(x => x.id === SettingsIndex.page(page));
         const row = Island.settingsRow;
         Island.settingsRow = null;
@@ -170,7 +180,7 @@ FocusScope {
     // the page, where arrows go to the nearest control. PgUp / PgDn scroll the
     // page. Typing anywhere searches.
     function sideItem(i) { const e = sideRep.itemAt(i); return e ? e.item : null; }
-    readonly property var keyMap: ({ field: page.item && page.item.typeTarget ? page.item.typeTarget : search,
+    readonly property var keyMap: ({ move: moveButton, field: page.item && page.item.typeTarget ? page.item.typeTarget : search,
         more: [{ k: ["↑", "↓"], t: "Sections" }, { k: ["→"], t: "Into the page" }, { k: ["/"], t: "Search" }, { k: ["Ctrl", "Z"], t: "Undo a change" }] })
     property ListKeys sideKeys: ListKeys {
         count: settings.sections.length
@@ -183,6 +193,18 @@ FocusScope {
     Keys.onPressed: event => {
         finishPage();
         if (searchBox.shortcut(event)) return;
+        if (event.key === Qt.Key_Escape && searchBox.text) {
+            searchBox.clear();
+            searchBox.take(false);
+            event.accepted = true;
+            return;
+        }
+        if (event.key === Qt.Key_Escape && compact && browsing) {
+            browsing = false;
+            searchBox.take(false);
+            event.accepted = true;
+            return;
+        }
         if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier && settings.undo()) { event.accepted = true; return; }
         if (search.activeFocus && settings.sideKeys.handle(event)) { event.accepted = true; return; }
         if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
@@ -220,15 +242,30 @@ FocusScope {
     // ── Sidebar ──────────────────────────────────────────────────────────
     Rectangle {
         id: side
-        width: Math.min(Theme.sp(240), Math.round(settings.width * 0.38))
-        height: parent.height
+        width: settings.compact ? settings.width : Math.min(Theme.sp(240), Math.round(settings.width * 0.38))
+        height: settings.compact && !settings.browsing ? searchBox.y + searchBox.height + Theme.s2 : parent.height
         color: Theme.wash(0)
         // The search sits where the title was (System Settings): the panel
         // says "Settings" in its own header row (Accessible name below).
+        Button {
+            id: pages
+            visible: settings.compact
+            x: Theme.s2
+            anchors.verticalCenter: searchBox.verticalCenter
+            kind: "quiet"
+            icon: settings.browsing ? "caret-left" : "list-bullets"
+            label: settings.browsing ? "Back to the page" : "Show pages"
+            onClicked: {
+                settings.browsing = !settings.browsing;
+                searchBox.take(false);
+                if (settings.browsing) revealLater.restart();
+            }
+        }
         SearchField {
             id: searchBox
-            x: 10; y: 12
-            width: parent.width - 20
+            x: settings.compact ? pages.x + pages.width + Theme.s2 : 10
+            y: Theme.s3
+            width: parent.width - x - (settings.compact ? moveButton.width + Theme.s4 : 10)
             focus: true
             name: "Search settings"
             onTextChanged: if (settings.searchText !== text) settings.searchText = text
@@ -237,11 +274,13 @@ FocusScope {
             onKeyPressed: event => {
                 if (!settings.query && !search.canUndo && !search.canRedo && event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier) event.accepted = settings.undo();
                 else if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+                    if (settings.compact) settings.browsing = true;
                     const n = settings.results.length;
                     if (n) settings.show((settings.pick + (event.key === Qt.Key_Down ? 1 : n - 1)) % n, false);
                     event.accepted = true;
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                     if (settings.results.length) settings.show(settings.pick, true);
+                    else if (settings.compact) settings.browsing = false;
                     event.accepted = true;
                 }
             }
@@ -250,9 +289,10 @@ FocusScope {
         // the current one in view as ↑ ↓ move.
         Flickable {
           id: sideFlick
+          visible: !settings.compact || settings.browsing
           x: 10; y: searchBox.y + searchBox.height + 10     // under the search, which grows with Text size (it was 54: the first row sat on it at 200 %)
           width: parent.width - 20
-          height: parent.height - y - Theme.s5
+          height: visible ? parent.height - y - Theme.s5 : 0
           bottomMargin: Theme.s2
           contentHeight: settings.query ? resCol.implicitHeight : sideCol.implicitHeight
           clip: true
@@ -303,6 +343,11 @@ FocusScope {
             }
             Keys.onPressed: e => {
                 settings.finishPage();
+                if (settings.compact && (e.key === Qt.Key_Right || Nav.activates(e.key))) {
+                    settings.selectPage(settings.current);
+                    e.accepted = true;
+                    return;
+                }
                 if (keys.handle(e) || ((e.key === Qt.Key_Right || Nav.activates(e.key)) && settings.pagePath.enter(true))) e.accepted = true;
             }
 
@@ -310,7 +355,7 @@ FocusScope {
                 id: meRow
                 width: parent.width
                 on: settings.current === 0
-                onPicked: settings.current = 0
+                onPicked: settings.selectPage(0)
                 FocusRing { focusOf: sideCol; visible: shown && meRow.on }
             }
             Item { width: 1; height: Theme.s2 }
@@ -350,12 +395,12 @@ FocusScope {
                         Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                         wrapMode: Text.Wrap; maximumLineCount: 2
                         text: entry.modelData.label; size: Theme.tBody; weight: Theme.wMedium; color: item.on ? Theme.textPrimary : Theme.textSecondary }
-                        MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.at }
+                        MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.selectPage(item.at) }
                         FocusRing { focusOf: sideCol; visible: shown && item.on }
                         Accessible.role: Accessible.PageTab
                         Accessible.name: entry.modelData.label
                         Accessible.selected: item.on
-                        Accessible.onPressAction: settings.current = item.at
+                        Accessible.onPressAction: settings.selectPage(item.at)
                     }
                 }
             }
@@ -428,32 +473,44 @@ FocusScope {
         ScrollFade { flickable: sideFlick }
         ScrollHint { flickable: sideFlick; anchors { right: parent.right; top: sideFlick.top; bottom: sideFlick.bottom; rightMargin: 2 } }
     }
-    Rectangle { x: side.width; width: 1; height: parent.height; color: Theme.edge(0) }
+    PanelMoveButton {
+        id: moveButton
+        panel: "settings"
+        windowed: settings.windowed
+        parent: settings.compact ? side : changes
+        x: settings.compact ? side.width - width - Theme.s2 : 0
+        y: settings.compact ? searchBox.y + (searchBox.height - height) / 2 : 0
+    }
+    Rectangle { visible: !settings.compact; x: side.width; width: 1; height: parent.height; color: Theme.edge(0) }
 
     // ── Content ──────────────────────────────────────────────────────────
     Item {
         id: content
-        x: side.width + 1
-        width: parent.width - x
-        height: parent.height
+        visible: !settings.compact || !settings.browsing
+        readonly property real start: settings.compact ? 0 : side.width + 1
+        width: Math.min(parent.width - start, Theme.sp(Theme.panelXL))
+        x: start + Math.round((parent.width - start - width) / 2)
+        y: settings.compact ? searchBox.y + searchBox.height + Theme.s2 : 0
+        height: parent.height - y
 
-        Label { id: heading; x: 28; y: 20; width: parent.width - 56 - (changes.visible ? changes.width + Theme.s3 : 0); wrapMode: Text.Wrap; text: (settings.sections[settings.current] || {}).label || ""; size: Theme.tTitle2; weight: Theme.wSemibold }
+        Label { id: heading; x: 28; y: 20; width: parent.width - 56 - (changes.below ? 0 : changes.width + Theme.s3); wrapMode: Text.Wrap; text: (settings.sections[settings.current] || {}).label || ""; size: Theme.tTitle2; weight: Theme.wSemibold }
 
         Row {
             id: changes
             anchors { right: parent.right; rightMargin: 28 }
-            y: heading.y + Math.max(0, (Theme.sp(Theme.tTitle2) * 1.3 - height) / 2)
+            readonly property bool below: (undoIt.visible || resetHere.visible) && parent.width - width < Theme.sp(Theme.panelS / 2)
+            y: below ? heading.y + heading.height + Theme.s1 : heading.y + (Theme.sp(Theme.tTitle2) * 1.3 - height) / 2
             spacing: Theme.s2
-            visible: Settings.history.length > 0 || settings.changedHere.length > 1
             Button {
                 id: undoIt
                 visible: Settings.history.length > 0
                 height: Theme.sp(Theme.rowMark); size: Theme.tSub
                 icon: "arrow-u-up-left"
-                text: "Undo"
+                kind: settings.compact ? "quiet" : "secondary"
+                text: settings.compact ? "" : "Undo"
                 label: "Undo: " + Settings.undoLabel
                 onClicked: settings.undo()
-                Tip { text: "Put back " + Settings.undoLabel; shown: undoIt.hovered; below: true }
+                Tip { text: "Put back " + Settings.undoLabel; shown: undoIt.hovered && !settings.compact; below: true }
             }
             Button {
                 id: resetHere
@@ -465,9 +522,10 @@ FocusScope {
                 onClicked: Settings.resetAll(settings.changedHere)
             }
         }
+        readonly property real headerBottom: Math.max(heading.y + heading.height, changes.y + changes.height)
         Label {
             id: saveStatus
-            x: 28; y: heading.y + heading.height + 8
+            x: 28; y: content.headerBottom + Theme.s2
             width: parent.width - 56
             visible: text !== ""
             text: Settings.error || (Settings.pending ? "Saving changes…" : "")
@@ -481,7 +539,7 @@ FocusScope {
             id: rollbackBanner
             visible: Display.screenRollbackActive
             x: Theme.s5 + Theme.s1
-            y: saveStatus.visible ? saveStatus.y + saveStatus.height + Theme.s2 : heading.y + heading.height + Theme.s3
+            y: saveStatus.visible ? saveStatus.y + saveStatus.height + Theme.s2 : content.headerBottom + Theme.s3
             width: parent.width - (Theme.s5 + Theme.s1) * 2
             spacing: Theme.s2
             Notice {
@@ -498,7 +556,7 @@ FocusScope {
         }
         Flickable {
             id: pageFlick
-            x: 28; y: rollbackBanner.visible ? rollbackBanner.y + rollbackBanner.height + Theme.s3 : saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, heading.y + heading.height + 16)
+            x: 28; y: rollbackBanner.visible ? rollbackBanner.y + rollbackBanner.height + Theme.s3 : saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, content.headerBottom + Theme.s4)
             width: parent.width - 56
             height: parent.height - y - Theme.s2
             bottomMargin: Theme.s5

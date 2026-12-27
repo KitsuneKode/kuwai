@@ -4,7 +4,7 @@ local dsp = hl.dsp
 
 K.privacy = K.privacy
 	or {
-		windows = "^(?i:bitwarden|com\\.bitwarden\\.desktop|org\\.keepassxc\\.keepassxc|1password|com\\.onepassword\\.onepassword|proton pass|me\\.proton\\.pass|pinentry(-.*)?|gcr-prompter"
+		windows = "^(?i:dev\\.kuwai\\.Panels|bitwarden|com\\.bitwarden\\.desktop|org\\.keepassxc\\.keepassxc|1password|com\\.onepassword\\.onepassword|proton pass|me\\.proton\\.pass|pinentry(-.*)?|gcr-prompter"
 			.. "|org\\.telegram\\.desktop|telegram-desktop|vesktop|dev\\.vencord\\.vesktop|discord|com\\.discordapp\\.discord|webcord|legcord|com\\.rtosta\\.zapzap|zapzap"
 			.. "|signal|signal-desktop|org\\.signal\\.signal|slack|com\\.slack\\.slack|element|element-desktop|io\\.element\\.element|im\\.riot\\.riot|org\\.gnome\\.fractal|beeper|com\\.automattic\\.beeper\\.desktop)$",
 		layers = "^(kuwai-notifs|kuwai-center|kuwai-island|kuwai-islandbar|kuwai-assistant|kuwai-overview|kuwai-notes|kuwai-act-confirm|kuwai-kuu-point|kuwai\\.voxtarget|notifications|swaync-notification-window|swaync-control-center)$",

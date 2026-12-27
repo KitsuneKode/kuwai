@@ -13,6 +13,12 @@ is listed here.
 - Screen sharing stays visible over films and games. A purple dot means sharing and a red one means recording.
 - An old T3 Code list shows when it was last checked. You can read it, but answers wait for a fresh check.
 
+### Settings and Agents
+
+- Keep either panel open beside your work. Use **Open in a window** or
+  **Ctrl+Shift+O** to move it out of the notch and back. Choose where each
+  opens under **Settings → Island → Panels**.
+
 ### Your phone
 - Send pictures, files, text and links from an iPhone or Android phone with the LocalSend app.
   Choose **Receive from phone** in Search, or keep a home network **Always ready**. You say yes

@@ -105,6 +105,7 @@ Chat apps, password managers, notifications and the island are black in every pi
 **What is covered**
 
 - Windows of Telegram, Signal, Discord, Vesktop, ZapZap, Slack, Element, Fractal, Beeper, Bitwarden, KeePassXC, 1Password and Proton Pass, and password prompts from GnuPG and the keyring. They stay black while they close.
+- Settings and Agents when you open them in their own window.
 - Notifications, the island and everything that opens from it (the launcher, Control Center, the Notification Centre), the assistant, sticky notes, Mission Control and the approval question for an agent.
 - One shared window: only that window is sent. If it is one of the apps above, it is black.
 

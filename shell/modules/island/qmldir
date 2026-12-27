@@ -106,6 +106,9 @@ NotchMenu 1.0 NotchMenu.qml
 NotifPeek 1.0 NotifPeek.qml
 OutputCard 1.0 OutputCard.qml
 PackagesView 1.0 PackagesView.qml
+PanelMoveButton 1.0 PanelMoveButton.qml
+PanelPlace 1.0 PanelPlace.qml
+PanelSlot 1.0 PanelSlot.qml
 PhoneShare 1.0 PhoneShare.qml
 PowerCard 1.0 PowerCard.qml
 PowerGlyph 1.0 PowerGlyph.qml

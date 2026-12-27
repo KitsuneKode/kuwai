@@ -276,12 +276,23 @@ Item {
             blur: Math.pow(1 - panelScope.k, 1.5) * 0.7
             autoPaddingEnabled: false
         }
-        Keys.forwardTo: [win.panelKeys]
+        Keys.forwardTo: [panelScope.keys]
         readonly property alias sheet: panelSheet
         readonly property string opened: win.panelHere ? win.shownPanel : ""
         onOpenedChanged: if (opened) titleSoon.restart()
         Timer { id: titleSoon; interval: Theme.stepMs; onTriggered: if (panelScope.opened && !(panelScope.keys.held && panelScope.keys.held.Accessible.name)) Announce.say(Island.titleOf(panelScope.opened), { key: "panel" }) }
-        property PanelKeys keys: PanelKeys { scope: panelScope; surface: panelLoader.item; onSheetAsked: panelSheet.ask() }
+        property PanelKeys keys: PanelKeys {
+            scope: panelScope
+            surface: panelLoader.item
+            onSheetAsked: panelSheet.ask()
+            intercept: event => {
+                Island.noteKey();
+                if (panelSheet.key(event)) return true;
+                if (event.key !== Qt.Key_Escape) return false;
+                Island.back();
+                return true;
+            }
+        }
         Connections {
             target: panelScope.Window.window
             enabled: win.panelHere
@@ -484,7 +495,7 @@ Item {
     Component { id: calendarPanel; CalendarPanel {} }
     Component { id: powerPanel; PowerPanel {} }
     Component { id: launcherPanel; LauncherPanel {} }
-    Component { id: settingsPanel; SettingsPanel {} }
+    Component { id: settingsPanel; PanelSlot { place: Island.places.settings; current: win.panelHere && Island.panel === "settings" } }
     Component { id: systemPanel; SystemPanel {} }
     Component { id: themePanel; ThemePanel {} }
     Component { id: keysPanel; KeysPanel {} }
@@ -494,7 +505,7 @@ Item {
     Component { id: mediaPanel; MediaPanel {} }
     Component { id: timerPanel; TimerPanel {} }
     Component { id: cleanupPanel; CleanupPanel {} }
-    Component { id: agentsPanel; AgentsPanel {} }
+    Component { id: agentsPanel; PanelSlot { place: Island.places.agents; current: win.panelHere && Island.panel === "agents" } }
     Component { id: usagePanel; UsagePanel {} }
     Component { id: centerPanel; CenterPanel {} }
     Component { id: welcomePanel; WelcomePanel {} }

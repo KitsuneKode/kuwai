@@ -2,6 +2,8 @@
 
 The island shows what each agent is doing. When one needs permission, you can answer from any window.
 
+To keep the list beside your work, press **Super+Shift+N**, then **Ctrl+Shift+O**, or run `kuwai agents --window`. The same key inside the window returns it to the notch. [Choose where it opens](settings.md#keep-settings-or-agents-open) in Settings. Sharing hides agent details and locking closes the window.
+
 ## Connect an agent
 
 ```sh

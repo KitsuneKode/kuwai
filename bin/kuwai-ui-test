@@ -28,7 +28,7 @@ def has_runtime_failure(log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'auth-keys', 'lock-keys', 'field-keys', 'field-panels', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion'], default='primitives')
+    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'panel-window', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'auth-keys', 'lock-keys', 'field-keys', 'field-panels', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion'], default='primitives')
     parser.add_argument('--compile-components', action='store_true', help='requires a real PanelWindow backend; otherwise UNQUALIFIED')
     parser.add_argument('--self-test-isolation', action='store_true')
     parser.add_argument('--text-scale', type=float, choices=[1, 1.2, 1.5, 2], default=1)
@@ -96,11 +96,11 @@ def main():
                     shutil.copyfile(cjk, home/'data/fonts'/cjk.name)
         if args.case == 'voxhost':
             shutil.copytree(root/'tests/ui/fixtures/voxhost/quickshell', home/'data/voxtype/quickshell')
-        if args.case in ('rehearse', 'field-panels', 'dictation', 'voxpress', 'dialog-scrim', 'island-exit', 'stack-cycle', 'motion'):
+        if args.case in ('rehearse', 'field-panels', 'dictation', 'voxpress', 'dialog-scrim', 'island-exit', 'stack-cycle', 'panel-window', 'motion'):
             for q in (app/'shell').rglob('*.qml'):
                 text = q.read_text()
                 plain = re.sub(r'^[ \t]*WlrLayershell\.\w+:.*\n(?:[ \t]*[?:].*\n)*', '', text, flags=re.M)
-                plain = re.sub(r'^([ \t]*)PanelWindow \{\n([ \t]*)id: (\w+)\n', r'\1PanelWindow {\n\2id: \3\n\2readonly property bool rehearsed: RehearsalWindows.add(\3)\n', plain, flags=re.M)
+                plain = re.sub(r'^([ \t]*)((?:Panel|Floating)Window) \{\n([ \t]*)id: (\w+)\n', r'\1\2 {\n\3id: \4\n\3readonly property bool rehearsed: RehearsalWindows.add(\4)\n', plain, flags=re.M)
                 if plain != text: q.write_text(plain)
             (app/'shell/services/RehearsalWindows.qml').write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton {\n    readonly property var store: ({ list: [] })\n    function add(w) { store.list.push(w); return true; }\n}\n')
         if args.case in ('lock-keys', 'island', 'gestures', 'idle', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'center-keys', 'center-clear', 'center-controls', 'notch-center', 'notes-editor', 'buckets') and args.backend == 'offscreen':
@@ -267,7 +267,7 @@ echo '{reply}'
             print(json.dumps({'status':'FAIL','reason':'native fixture assertion failed','log':str(output/'runtime.log')}))
             return 1
         image = {'rendering': 'smooth.png', 'island': 'island.png', 'gestures': 'gestures.png', 'clock-ground': 'lock-sky.png', 'saver': 'flow-0.png'}.get(args.case, 'primitives.png')
-        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'auth-keys', 'lock-keys', 'field-keys', 'field-panels', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion') or (output/image).is_file())
+        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'panel-window', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'auth-keys', 'lock-keys', 'field-keys', 'field-panels', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion') or (output/image).is_file())
         print(json.dumps({'status':'PASS' if ok else 'UNQUALIFIED','scope':args.backend + (' island layout/input' if args.case == 'island' else ' ' + args.case),
                           'compiledComponents':len(json.loads(env['KUWAI_UI_COMPILE'])), 'output':str(output)}))
         return 0 if ok else 2

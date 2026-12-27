@@ -44,6 +44,8 @@ Singleton {
     readonly property bool quietPills: value("quietPills")
     readonly property int workspaceCount: value("workspaceCount")
     readonly property int notifKeepSeenHours: value("notifKeepSeenHours")
+    readonly property string settingsPlace: value("settingsPlace")
+    readonly property string agentsPlace: value("agentsPlace")
     readonly property string islandStyle: value("islandStyle")
     readonly property bool restWeather: value("restWeather")
     readonly property string weatherLocation: value("weatherLocation")

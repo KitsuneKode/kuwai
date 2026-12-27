@@ -302,6 +302,40 @@
       "restartScope": "live"
     },
     {
+      "key": "settingsPlace",
+      "type": "string",
+      "default": "notch",
+      "enum": [
+        "notch",
+        "window"
+      ],
+      "maxLength": 512,
+      "section": "island",
+      "label": "Open Settings in",
+      "detail": "",
+      "group": "Panels",
+      "searchTerms": "open settings in notch window detach",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "agentsPlace",
+      "type": "string",
+      "default": "notch",
+      "enum": [
+        "notch",
+        "window"
+      ],
+      "maxLength": 512,
+      "section": "island",
+      "label": "Open Agents in",
+      "detail": "",
+      "group": "Panels",
+      "searchTerms": "open agents in notch window detach",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "islandStyle",
       "type": "string",
       "default": "notch",

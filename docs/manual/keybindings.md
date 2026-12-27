@@ -217,4 +217,5 @@ Screenshots are disabled while locked. With Reaper installed, Reaper takes these
 - **Island section strip:** `Alt+1` Notifications · `Alt+2` Agents · `Alt+3` Usage. In System, `Alt+1` System · `Alt+2` Cleanup.
 - **Notification Centre:** type to search · `↑`/`↓` select · `Enter` open · `Delete` dismiss · `←`/`→` fold/expand group · `Tab` filter · `Ctrl+Tab` switch tab · `Ctrl+D` DND · `Ctrl+Z` undo clear · `Esc` clear search then close.
 - **Clipboard (`Super+V`):** `↑`/`↓`/`←`/`→` move · `Enter` paste into previous window · `Shift+Enter` copy · `Space` Quick Look · `Ctrl+E` edit · `Ctrl+P` pin · `Ctrl+O` OCR (in its text: `J` join lines · `Ctrl+F` find, `Enter`/`Shift+Enter` next/previous) · `Ctrl+K` actions · `Ctrl+X` / `Shift+Delete` delete (`Ctrl+Z` undo) · `Ctrl+H` reveal masked secret · `Alt+1`–`9` paste nth item.
-- **Settings (`Super+Ctrl+I`):** `↑`/`↓` switch section · type (or `/` / `Ctrl+F`) to search every setting · `Tab` / `Shift+Tab` walk controls · `Esc` clear search then close.
+- **Settings and Agents:** `Ctrl+Shift+O` moves the open panel between the notch and a window. `Super+Q` closes the window.
+- **Settings (`Super+Ctrl+I`):** `↑`/`↓` switch section · type (or `/` / `Ctrl+F`) to search every setting · `Tab` / `Shift+Tab` walk controls · `Esc` clear search then close the notch. The window stays open.
