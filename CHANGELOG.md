@@ -47,6 +47,13 @@ is listed here.
 - **Work in progress · until the job ends or 15:26** now reads **Awake for a task · until it finishes**.
 - The dictation pill takes the notch's own colours, by day and by night.
 
+### Typing
+- Every text box edits the same way: Ctrl+Backspace and Ctrl+Delete take a word, Ctrl+U clears to
+  the start, Ctrl+A selects, and undo brings back only the last step.
+- In a password box they no longer wipe the part after the cursor. **Show password** hides again
+  when you leave the box or share your screen.
+- The key that wakes a dark lock screen is now the first letter of your password.
+
 ### Password prompt
 - The title says what you are approving, such as **Install updates**. The exact command is
   one click away under **Show details**.
