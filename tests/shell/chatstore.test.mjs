@@ -68,7 +68,7 @@ describe("ChatStore", () => {
 
 // ── OllamaService.qml's store, over a fake disk ─────────────────────────────
 const NAMES = ["openStore", "splitLegacy", "docsById", "adoptOrphans", "loadChat", "contentOf", "hold", "release", "leave", "markDirty",
-  "writeChat", "flush", "ensureInitialSession", "newChat", "forkAt", "switchSession", "renameSession", "deleteSession", "patchSession",
+  "writeChat", "flush", "ensureInitialSession", "nextSessionId", "newChat", "forkAt", "switchSession", "renameSession", "deleteSession", "patchSession",
   "syncCurrentSession", "sendIn", "startTurn", "finishTurn", "withParts", "chatInMemory", "chatMatches", "chatSnippet"];
 
 function service(disk, opts) {
@@ -150,6 +150,22 @@ describe("OllamaService store", () => {
     expect(disk[INDEX]).toBe(text);
   });
 
+  test("a fork and new chats in the same millisecond keep separate files", () => {
+    const disk = {};
+    const s = service(disk);
+    s.Date = { now: () => 1800000000000 };
+    s.openStore("");
+    s.messages = [user("first", 1)];
+    s.forkAt(0);
+    s.newChat();
+    s.newChat();
+    s.messages = [user("second", 2)];
+    s.syncCurrentSession();
+    s.flush();
+    expect(new Set(s.sessions.map(row => row.id)).size).toBe(3);
+    expect(s.sessions.map(row => chatOnDisk(disk, row.id).messages.length)).toEqual([1, 1, 1]);
+  });
+
   test("a long run: 300 chats, 3,000 switches and sends, never more than two in memory, and all of it on disk", () => {
     const disk = {};
     const s = service(disk);
@@ -158,8 +174,6 @@ describe("OllamaService store", () => {
     let clock = 1;
     for (let i = 0; i < 300; i++) {
       s.newChat();
-      s.activeSessionId = String(1800000000000 + i);   // newChat's Date.now() ids can collide in a fast loop
-      s.sessions = [Object.assign({}, s.sessions[0], { id: s.activeSessionId })].concat(s.sessions.slice(1));
       s.messages = [user("hello " + i, clock++)];
       s.syncCurrentSession();
       want[s.activeSessionId] = ["hello " + i];
