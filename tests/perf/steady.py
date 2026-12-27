@@ -6,6 +6,7 @@ import mmap
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -243,9 +244,11 @@ def main():
         if args.profile:
             env = ["--shell-env", "MALLOC_CONF=" + session.SHELL_MALLOC_CONF + ",prof:true,lg_prof_sample:19,prof_prefix:/run/k/steady"]
         sid = cli("start", "--worktree", dest, "--seed", "default", *env)["id"]
+        previous = signal.signal(signal.SIGTERM, signal.default_int_handler)
         try:
             run(sid, args, disk)
         finally:
+            signal.signal(signal.SIGTERM, previous)
             cli("stop", sid)
 
 

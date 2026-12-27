@@ -21,3 +21,34 @@ def test_idle_and_repeated_resource_limits():
         rows = {0: sample(), 5: sample(), "settled": sample()}
         rows["settled"][name] += 200
         assert regressions(rows)[0].startswith(name)
+
+
+def test_interrupted_driver_stops_only_the_session_it_started(monkeypatch, tmp_path):
+    import signal
+    import sys
+    import pytest
+    import steady
+
+    stopped = []
+    previous = signal.getsignal(signal.SIGTERM)
+
+    def cli(op, *args):
+        if op == "start":
+            return {"id": "test"}
+        assert op == "stop"
+        stopped.append(args)
+
+    def interrupt(*args):
+        handler = signal.getsignal(signal.SIGTERM)
+        assert handler is signal.default_int_handler
+        handler(signal.SIGTERM, None)
+
+    monkeypatch.setattr(sys, "argv", ["steady.py", "--out", str(tmp_path)])
+    monkeypatch.setattr(steady, "freeze", lambda *_: None)
+    monkeypatch.setattr(steady, "cli", cli)
+    monkeypatch.setattr(steady, "run", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        steady.main()
+    assert stopped == [("test",)]
+    assert signal.getsignal(signal.SIGTERM) == previous
+    assert not list(tmp_path.iterdir())
