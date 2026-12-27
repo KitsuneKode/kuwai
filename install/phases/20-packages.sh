@@ -43,10 +43,19 @@ while IFS= read -r line; do
     summary_add skipped "package $line"
 done <"$dropped"
 
+replay=0
 live_run() { [ -z "$KUWAI_TARGET" ] && [ "$KUWAI_DRY" = 0 ]; }
 if live_run; then
     if [ "$EUID" = 0 ]; then
         [ ! -e /var/lib/pacman/db.lck ] && [ ! -L /var/lib/pacman/db.lck ] || die "Another package operation holds the lock. Wait for it to finish, then resume."
+        before=$KUWAI_KEEP/queue/before
+        private_path "$before" || exit 1
+        if [[ $(receipt_field pacman started 3) =~ ^[0-9a-f-]{36}$ && -f $before ]]; then
+            replay=1
+        else
+            find /usr -xdev -print0 >"$before"
+            sync -- "$before" "$KUWAI_KEEP/queue"
+        fi
         receipt_set pacman started "$(< /proc/sys/kernel/random/boot_id)"
     fi
     "$KUWAI_PACMAN" -Sy || die "couldn't fetch Arch's package lists, so no package was installed. Check the network, then: kuwai-installer --resume"
@@ -78,7 +87,13 @@ if ! live_run; then
     live "$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}"
     exit 0
 fi
+if [ "$replay" = 1 ]; then
+    matches=$(/usr/bin/python3 -I "$INSTALL/helpers/package-recovery.py" "${kept[@]}") || die "Could not check the interrupted installation."
+    while IFS= read -r file; do
+        [ -z "$file" ] || flags+=(--overwrite "$file")
+    done <<<"$matches"
+fi
 for p in "${new[@]}"; do record_pkg "$p"; done
 "$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}" || die "pacman didn't finish the transaction, so nothing after it ran (kuwai-installer --resume tries again)"
-if [ "$EUID" = 0 ]; then receipt_set pacman started -; fi
+if [ "$EUID" = 0 ]; then receipt_set pacman started -; rm -f -- "$before"; fi
 summary_add installed "${#new[@]} packages (profile $KUWAI_PROFILE)"
