@@ -89,6 +89,8 @@ public:
         auto mm = qmlEngine(this)->handle()->memoryManager;
         result["js_used"] = qint64((mm->getRegularItemsMem() + mm->getLargeItemsMem()) / 1024);
         result["js_capacity"] = qint64(mm->getAllocatedMem() / 1024);
+        qmlEngine(this)->collectGarbage();
+        result["js_live"] = qint64((mm->getRegularItemsMem() + mm->getLargeItemsMem()) / 1024);
 #endif
         return result;
     }
