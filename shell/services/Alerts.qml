@@ -119,7 +119,8 @@ Singleton {
     readonly property bool parked: held || waits
     readonly property bool showing: banner !== null && !waits
     onParkedChanged: if (parked) bannerFor.stop(); else if (banner) bannerFor.restart()
-    onWaitsChanged: if (!waits && banner && !stands(banner)) banner = null
+    onWaitsChanged: if (!waits && banner && !stands(banner)) Qt.callLater(root.dropResolved)
+    function dropResolved() { if (!waits && banner && !stands(banner)) banner = null; }
     function stands(b) { return !b.live || active.some(a => a.id === b.id); }
     function say(b) { banner = b; if (!parked) bannerFor.restart(); }
     Timer { id: bannerFor; interval: 7000; onTriggered: if (!root.parked) root.banner = null }

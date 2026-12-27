@@ -374,3 +374,35 @@ Item {
     }
 }
 """ % (ready.replace("Island.", "island."), changed.replace("Island.", "island.")))
+
+
+def test_dropping_a_resolved_banner_does_not_reenter_its_wait_binding(tmp_path):
+    source = (ROOT / "shell/services/Alerts.qml").read_text()
+    logic = source[source.index("    onWaitsChanged:"):source.index("    function say(b)")]
+    out = run_qml(tmp_path, "resolved", """
+import QtQuick
+import QtTest
+Item {
+    id: root
+    property bool covered: true
+    property var banner: ({ live: true, id: "ended" })
+    property var active: []
+    readonly property bool waits: covered || (!!banner && banner.hidden === true)
+    %s
+    TestCase {
+        name: "ResolvedBanner"
+        when: windowShown
+        function test_clear() {
+            root.covered = false;
+            tryCompare(root, "banner", null);
+            root.covered = true;
+            root.banner = { live: true, id: "ended" };
+            root.covered = false;
+            root.banner = { live: false, id: "replacement" };
+            wait(10);
+            compare(root.banner.id, "replacement");
+        }
+    }
+}
+""" % logic)
+    assert "Binding loop" not in out
