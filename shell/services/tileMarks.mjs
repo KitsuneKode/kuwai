@@ -69,6 +69,8 @@ const ACTIONS = Object.freeze({
     "Screenshot OCR": { icon: "text-t", aid: "SUPER+ALT+SHIFT+P" },
     "Screenshot window": { icon: "app-window", tone: "teal", aid: "SUPER+CTRL+ALT+P" },
     "Cancel phone transfer": { icon: "x-circle" },
+    "Buckets": { icon: "bookmark", tone: "amber" },
+    "Save to bucket": { icon: "tray-arrow-down", tone: "teal" },
     "Phone controls": { icon: "sliders-horizontal", tone: "green" },
     "Send clipboard to phone": { icon: "clipboard-text" },
     "Receive by QR": { icon: "qr-code", tone: "teal" },

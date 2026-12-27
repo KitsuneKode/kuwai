@@ -28,7 +28,7 @@ def has_runtime_failure(log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor'], default='primitives')
+    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets'], default='primitives')
     parser.add_argument('--compile-components', action='store_true', help='requires a real PanelWindow backend; otherwise UNQUALIFIED')
     parser.add_argument('--self-test-isolation', action='store_true')
     parser.add_argument('--text-scale', type=float, choices=[1, 1.2, 1.5, 2], default=1)
@@ -97,7 +97,7 @@ def main():
                 plain = re.sub(r'^([ \t]*)PanelWindow \{\n([ \t]*)id: (\w+)\n', r'\1PanelWindow {\n\2id: \3\n\2readonly property bool rehearsed: RehearsalWindows.add(\3)\n', plain, flags=re.M)
                 if plain != text: q.write_text(plain)
             (app/'shell/services/RehearsalWindows.qml').write_text('pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton {\n    readonly property var store: ({ list: [] })\n    function add(w) { store.list.push(w); return true; }\n}\n')
-        if args.case in ('lock-keys', 'island', 'gestures', 'idle', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'center-keys', 'center-clear', 'center-controls', 'notch-center', 'notes-editor') and args.backend == 'offscreen':
+        if args.case in ('lock-keys', 'island', 'gestures', 'idle', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'center-keys', 'center-clear', 'center-controls', 'notch-center', 'notes-editor', 'buckets') and args.backend == 'offscreen':
             for name in ('Caffeine.qml', 'WallFx.qml'):
                 shutil.copy2(root/'tests/ui/island-stubs'/name, app/'shell/services'/name)
         subprocess.run([sys.executable, root/'bin/kuwai-qmldir', '--write', '--shell', app/'shell'])
@@ -111,6 +111,10 @@ def main():
         if args.case == 'rehearse':
             staged = json.loads(args.scenes.read_text()) if args.scenes else []
             scenes = staged['scenes'] if isinstance(staged, dict) else staged
+            if any(s.get('panel') == 'BucketBench' for s in scenes):
+                shutil.copy2(root/'tests/ui/fixtures/BucketBench.qml', app/'shell/modules/island/BucketBench.qml')
+                for helper in (root/'lib').glob('kuwai_bucket*.py'):
+                    shutil.copy2(helper, app/'lib'/helper.name)
             for where, content in (staged.get('seed', {}) if isinstance(staged, dict) else {}).items():
                 target = (home/where).resolve()
                 if home.resolve() not in target.parents: raise SystemExit('seed outside the private home: ' + where)
@@ -134,6 +138,9 @@ def main():
                 stub.write_text('#!/bin/sh\nexit 99\n')
                 stub.chmod(0o755)
         shutil.copy2(root/'bin/kuwai-settings', helpers/'kuwai-settings')
+        if args.case == 'buckets':
+            for helper in (root/'lib').glob('kuwai_bucket*.py'):
+                shutil.copy2(helper, app/'lib'/helper.name)
         if args.case == 'phone-transfer':
             shutil.copy2(root/'tests/ui/fixtures/phone-peer.py', app/'lib/kuwai_phone.py')
         if args.case == 'launcher-todos':
@@ -246,7 +253,7 @@ echo '{reply}'
             print(json.dumps({'status':'FAIL','reason':'native fixture assertion failed','log':str(output/'runtime.log')}))
             return 1
         image = {'rendering': 'smooth.png', 'island': 'island.png', 'gestures': 'gestures.png', 'clock-ground': 'lock-sky.png', 'saver': 'flow-0.png'}.get(args.case, 'primitives.png')
-        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor') or (output/image).is_file())
+        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets') or (output/image).is_file())
         print(json.dumps({'status':'PASS' if ok else 'UNQUALIFIED','scope':args.backend + (' island layout/input' if args.case == 'island' else ' ' + args.case),
                           'compiledComponents':len(json.loads(env['KUWAI_UI_COMPILE'])), 'output':str(output)}))
         return 0 if ok else 2

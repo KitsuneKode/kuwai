@@ -6,8 +6,23 @@ import "../../services/dropShelf.mjs" as DropShelfLogic
 
 Row {
     required property var shelf
-    readonly property bool over: keepDrop.containsDrag || textDrop.containsDrag || ownDrop.containsDrag || farDrop.containsDrag || guestDrop.containsDrag
+    readonly property bool over: bucketDrop.containsDrag || keepDrop.containsDrag || textDrop.containsDrag || ownDrop.containsDrag || farDrop.containsDrag || guestDrop.containsDrag
     spacing: Theme.s2
+    DropShelfTarget {
+        width: shelf.tileW
+        icon: "bookmark"
+        title: "Buckets"
+        sub: "Save"
+        lit: bucketDrop.containsDrag || shelf.stagedTarget === "bucket"
+        DropArea {
+            id: bucketDrop
+            anchors.fill: parent
+            keys: ["text/uri-list", "text/plain*"]
+            onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+            onExited: shelf.dragLeave()
+            onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "bucket")) drop.accept(Qt.CopyAction); }
+        }
+    }
     DropShelfTarget {
         width: shelf.tileW
         icon: "tray-arrow-down"

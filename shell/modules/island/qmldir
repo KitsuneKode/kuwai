@@ -14,6 +14,8 @@ AgentsPanel 1.0 AgentsPanel.qml
 AlarmCard 1.0 AlarmCard.qml
 AlertBanner 1.0 AlertBanner.qml
 BluetoothOrder 1.0 BluetoothOrder.qml
+BucketRow 1.0 BucketRow.qml
+BucketsPanel 1.0 BucketsPanel.qml
 CachesView 1.0 CachesView.qml
 CalendarAlarms 1.0 CalendarAlarms.qml
 CalendarMonth 1.0 CalendarMonth.qml

@@ -31,7 +31,7 @@ Item {
     property string stagedTarget: ""
     readonly property real tileW: (width - Theme.s3 * 2 - Theme.s2 * (tileCount - 1)) / tileCount
     readonly property bool toComputer: dragPaths.length > 0 && Computers.shown.length > 0
-    readonly property int tileCount: 3 + (dragReadable && dragPaths.length ? 1 : 0) + (toComputer ? 1 : 0)
+    readonly property int tileCount: 4 + (dragReadable && dragPaths.length ? 1 : 0) + (toComputer ? 1 : 0)
     visible: open && !blocked
     property real arrived: 1
     opacity: arrived
@@ -81,6 +81,11 @@ Item {
         const offer = DropShelfLogic.offer(urls, text);
         if (!offer) { note = "Drop up to 200 files or a shorter note"; phase = "note"; return false; }
         const paths = offer.paths;
+        if (mode === "bucket") {
+            Buckets.save({ op: "save", paths, text: offer.text });
+            close();
+            return true;
+        }
         if (mode === "phone" || mode === "nearby" || !paths.length) {
             share(paths, offer.text, mode === "keep" ? "note" : mode);
             return true;
@@ -281,6 +286,7 @@ Item {
                 phone.managing = st.managing || null;
                 phone.expanded = !!st.expanded;
                 if (st.menu) Qt.callLater(phone.openMore);
+                if (st.bucketMenu) Qt.callLater(phone.openBuckets);
             }
             else if (st.mode === "computer") { shelf.phase = "computer"; phone.paths = paths; phone.name = st.target || ""; phone.detail = st.detail; }
             else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }

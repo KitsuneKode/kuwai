@@ -113,8 +113,15 @@ Singleton {
         approved = false;
         worker.running = false;
     }
+    function saveBucket(request) {
+        const event = detail;
+        Buckets.submit(request, result => {
+            if (detail === event) detail = Object.assign({}, event, { bucket: result });
+        });
+    }
     function receivedText(event) {
         detail = event;
+        saveBucket({ op: "save", text: event.text, source: event.sender || "Phone" });
     }
     function update(event) {
         if (!Shelf.phoneStep(stage, event.state)) return;

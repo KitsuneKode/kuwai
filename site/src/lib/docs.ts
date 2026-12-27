@@ -31,6 +31,7 @@ const META: Record<string, { section: string; order: number; about: string; head
   keybindings: { section: "Start here", order: 4, head: "Keyboard shortcuts", about: "Every kuwai keyboard shortcut for Hyprland: windows, workspaces, the launcher, capture and panels, and how to change them." },
   "getting-around": { section: "Start here", order: 5, head: "Move between windows and workspaces", about: "Every way to move between windows, workspaces, screens and panels in kuwai, with the keyboard, the mouse or a touchpad." },
   sharing: { section: "When you need to", order: 9, about: "Send a file, a picture or some text from Linux to your phone or someone nearby over your own Wi-Fi, with LocalSend or just a browser." },
+  buckets: { section: "When you need to", order: 9.5, about: "Collect links, notes and pictures and choose which ones an agent can read." },
   "second-monitor": { section: "When you need to", order: 10, about: "Plug in a second monitor on Hyprland with kuwai: choose its side, change its scale, and let a bad setting undo itself after 16 seconds." },
   "something-broke": { section: "When you need to", order: 11, about: "The island is gone, the screen is black or something else is wrong with kuwai. Where to start, and the command that finds most problems." },
   "update-or-go-back": { section: "When you need to", order: 12, about: "Update Arch Linux and kuwai separately, and go back when an update doesn’t suit you: undo it, roll back a release, or restore a saved machine." },
