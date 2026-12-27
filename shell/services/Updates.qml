@@ -854,7 +854,6 @@ Singleton {
         }
     }
 
-    // ── Words ────────────────────────────────────────────────────────────
     function ago(ms) {
         if (!ms) return "never";
         const s = Math.max(0, (Date.now() - ms) / 1000);
@@ -863,7 +862,6 @@ Singleton {
         if (s < 86400) return Math.floor(s / 3600) + " h ago";
         return Math.floor(s / 86400) + " d ago";
     }
-    // The part of a version that changed, for highlighting: [same, changed].
     function versionSplit(oldV, newV) {
         if (oldV && oldV === newV) return ["", "New build"];
         const build = /^(.+)-(\d+(?:\.\d+)?)$/.exec(newV);
@@ -871,7 +869,6 @@ Singleton {
             return ["", "New build " + build[2]];
         let i = 0;
         while (i < oldV.length && i < newV.length && oldV[i] === newV[i]) i++;
-        // back up to a separator so "1.2.10" → "1.2.11" highlights "11", not "1"
         while (i > 0 && !/[.\-_:+]/.test(newV[i - 1])) i--;
         return [newV.slice(0, i), newV.slice(i)];
     }
