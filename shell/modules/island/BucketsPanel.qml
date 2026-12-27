@@ -22,6 +22,7 @@ FocusScope {
     property var fixture: null
     property string query: ""
     property var page: fixture || ({})
+    readonly property var rows: page.rows || []
     property string view: ""
     property string message: ""
     property string editing: ""
@@ -42,7 +43,7 @@ FocusScope {
     readonly property string name: page.names?.[key] || "Inbox"
     readonly property bool allGranted: !!page.grants?.includes("*")
     readonly property bool granted: allGranted || !!page.grants?.includes(key)
-    readonly property var selected: page.rows?.[list.currentIndex] || null
+    readonly property var selected: rows[list.currentIndex] || null
     readonly property bool form: ["note", "rename", "create"].includes(view)
     readonly property bool browsing: view === ""
     Component.onCompleted: {
@@ -351,7 +352,7 @@ FocusScope {
             reuseItems: true
             spacing: Theme.s1
             highlightMoveDuration: 0
-            model: panel.page.rows || []
+            model: panel.rows
             delegate: BucketRow { owner: panel }
         }
         ScrollFade { flickable: list }
