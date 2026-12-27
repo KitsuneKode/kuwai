@@ -48,10 +48,9 @@ Scope {
                 try { r = JSON.parse(text); } catch (e) {}
                 root.pacnewBusy = false;
                 const failed = r.failed || [];
-                root.pacnewResult = r.ok ? "Done: " + (r.done || 0) + " config files sorted"
-                    : (r.done || 0) > 0 ? "Sorted " + r.done + "; " + failed.length + " refused: " + failed.map(f => f.path.replace(/^\/etc\//, "")).join(", ")
-                    : failed.length ? "Not applied: " + failed.map(f => f.path.replace(/^\/etc\//, "") + " (" + f.why + ")").join(", ")
-                    : (r.log && r.log.length ? r.log[r.log.length - 1] : "Not applied (cancelled at the password prompt?)");
+                root.pacnewResult = r.ok ? (r.done || 0) + " configuration files reviewed"
+                    : failed.length ? failed.length + " choices couldn’t be applied. Review the files again."
+                    : "The changes weren’t applied. Check your password and try again.";
                 root.loadPacnew();
             }
         }

@@ -116,6 +116,13 @@ test('temporary space is told on its own first, then the disks, and its button o
   expect(s.banner.disk).toBe('/d');
 });
 
+test('an almost empty temporary space leaves nothing beside the clock', () => {
+  const temporary = { kind: 'personal space', pct: 1, total: 1e10, used: 1e8, free: 9.9e9 };
+  const s = run({ ...calm }, { temporary, diskTold: { '/tmp': 3 } });
+  expect(s.active).toEqual([]);
+  expect(s.diskTold).toEqual({});
+});
+
 test('no trend read yet is no notice', () => {
   expect(run({ ...calm }).active).toEqual([]);
 });

@@ -130,9 +130,11 @@ def write(path, data):
     os.replace(f.name, path)
 
 
-def daily(path, apps, now):
+def daily(path, apps, now, availability=None):
     """Record the attempt before the first request, including on a failed or interrupted run."""
     old = {"checked": None, "latest": {}, "reached": True}
+    if availability is None:
+        availability = {}
     try:
         doc = json.loads(path.read_text())
         if isinstance(doc["latest"], dict):
@@ -140,11 +142,15 @@ def daily(path, apps, now):
     except (ValueError, TypeError, OSError, KeyError):
         pass
     if old["checked"] is not None and 0 <= now - old["checked"] < DAY:
+        if isinstance(doc.get("availability"), dict):
+            availability.update(doc["availability"])
         return old["latest"], old["reached"]
-    doc = {"checked": now, "latest": dict(old["latest"]), "reached": False}
+    availability.update({agent["id"]: False for agent, _, _ in apps})
+    doc = {"checked": now, "latest": dict(old["latest"]), "reached": False, "availability": availability}
     write(path, doc)
     for agent, _, _ in apps:
         got = newest(agent["release"])
+        availability[agent["id"]] = bool(got)
         doc["reached"] = doc["reached"] or bool(got)
         doc["latest"][agent["id"]] = got or doc["latest"].get(agent["id"], "")
         write(path, doc)
@@ -192,13 +198,16 @@ def scan(root, home, requested="", now=None, expected=None):
     with (root / "agents.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         apps = list(installations(home))
-        releases, reached = daily(root / "agent-releases.json", apps, time.time() if now is None else now)
+        availability = {}
+        releases, reachable = daily(root / "agent-releases.json", apps, time.time() if now is None else now, availability)
         rows = []
         for agent, exe, ids in apps:
             name = agent["id"]
+            reached = availability.get(name, reachable) is True
             latest = version(releases.get(name, ""))
             current, source, argv = installation(agent, exe, home, latest)
             note = ""
+            package = ""
             if source == "Arch":
                 package = read(["/usr/bin/pacman", "-Qoq", "--", str(exe)])
                 note = "Managed with system packages."
@@ -206,7 +215,9 @@ def scan(root, home, requested="", now=None, expected=None):
                     note = "Beta channel · managed with system packages."
                     latest = ""
             if requested == name:
-                if expected is not None and expected != latest:
+                if not reached:
+                    note = "Release page unavailable. Wait for the next daily check."
+                elif expected is not None and expected != latest:
                     note = "The release changed. Review it again."
                 elif not current or not latest or not argv:
                     note = "Couldn’t verify the installation."
@@ -214,7 +225,7 @@ def scan(root, home, requested="", now=None, expected=None):
                     current, note = apply(agent, exe, home, ids, current, latest, argv)
             ready = bool(current and latest and numbers(current) < numbers(latest))
             rows.append(dict(id=name, ids=ids, name=agent["product"], current=current, latest=latest, source=source,
-                             ready=ready, canUpdate=bool(argv and ready), note=note, reached=reached))
+                             ready=ready, canUpdate=bool(argv and ready), note=note, reached=reached, package=package))
         busy = running_agents()
         for row in rows:
             row["busy"] = busy is None or bool(busy.intersection(row["ids"]))

@@ -33,7 +33,7 @@
  * @typedef {{
  *   style: string, textScale: number, target: PillWishTarget | null,
  *   glide: { stiffness: number, damping: number } | null, still: boolean,
- *   palette?: Record<string, string>, hide?: boolean, contrast?: boolean,
+ *   palette?: Record<string, string>, skin?: { fill: string, ink: string, edge: string }, hide?: boolean, contrast?: boolean,
  *   under?: Record<string, number>, away?: boolean, seat?: string, at?: number,
  *   wait?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number },
  *   kuu?: KuuDock
@@ -451,6 +451,12 @@ export function palette(p) {
     return Object.keys(out).length === PALETTE_KEYS.length ? out : null;
 }
 
+/** @param {Record<string, unknown> | null | undefined} s @returns {{ fill: string, ink: string, edge: string } | null} */
+export function skin(s) {
+    const [fill, ink, edge] = [s && s.fill, s && s.ink, s && s.edge].map(v => String(v || '').toLowerCase());
+    return [fill, ink, edge].every(v => /^#([0-9a-f]{6}|[0-9a-f]{8})$/.test(v)) ? { fill, ink, edge } : null;
+}
+
 /** @param {Record<string, unknown> | null | undefined} reaches @param {number} gap @returns {Record<string, number>} */
 export function under(reaches, gap) {
     /** @type {Record<string, number>} */
@@ -539,7 +545,7 @@ export function seatKey(box, field) {
  * @param {number} [stroke]
  * @param {{ tier?: { stiffness: number, damping: number }, still?: boolean } | null | undefined} [motion]
  * @param {Record<string, unknown> | null | undefined} [colours]
- * @param {{ hide?: boolean, contrast?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number } } | null | undefined} [seen]
+ * @param {{ hide?: boolean, contrast?: boolean, skin?: Record<string, unknown>, tag?: { monitor: string, x: number, y: number, w: number, h: number } } | null | undefined} [seen]
  * @param {{ field?: Rect | null, under?: Record<string, number>, away?: boolean, kind?: string, at?: number, wait?: boolean, kuu?: KuuDock | null } | null | undefined} [seat]
  * @returns {PillWish}
  */
@@ -557,6 +563,8 @@ export function pillWish(style, textScale, box, stroke, motion, colours, seen, s
                    glide: tier ? { stiffness: tier.stiffness, damping: tier.damping } : null, still: !!(motion && motion.still) };
     const pal = palette(colours);
     if (pal) wish.palette = pal;
+    const made = skin(seen && seen.skin);
+    if (made) wish.skin = made;
     if (seen && seen.hide) wish.hide = true;
     if (seen && seen.contrast) wish.contrast = true;
     if (seat && seat.under && Object.keys(seat.under).length) wish.under = seat.under;

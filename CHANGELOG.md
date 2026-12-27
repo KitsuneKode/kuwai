@@ -36,6 +36,11 @@ is listed here.
 - With several agents in one folder, Enter goes to the one that has waited longest. Search finds
   tasks by branch.
 
+### Quieter
+- The notch no longer warns about temporary space that is almost empty. It speaks up at 90%.
+- **Work in progress · until the job ends or 15:26** now reads **Awake for a task · until it finishes**.
+- The dictation pill takes the notch's own colours, by day and by night.
+
 ### Motion
 - Search, Controls and Buckets turn around smoothly when you close and reopen them quickly.
 - The volume and brightness display stops at once when you dismiss it, and stays still with

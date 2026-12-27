@@ -13,9 +13,9 @@ Scope {
     readonly property bool systemHasDrift: systemDriftedPieces.length > 0
     readonly property string systemDriftDetail: {
         if (!systemHasDrift) return "";
-        if (systemFailed) return "The last sync didn't finish. Sync again, or run kuwai system sync in a terminal to see why.";
-        const names = { greeter: "login screen", auth: "password prompt", units: "wake units", updater: "update helper" };
-        const list = systemDriftedPieces.map(k => names[k] || k);
+        if (systemFailed) return "The last sync didn't finish. Check your connection and sync again.";
+        const names = { greeter: "login screen", auth: "password prompt", units: "wake units", updater: "package installer" };
+        const list = systemDriftedPieces.map(k => names[k] || "system files");
         const joined = list.length === 1 ? list[0] : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
         return "Your " + joined + (list.length === 1 ? " is" : " are") + " behind the desktop version. Asks for your password once.";
     }

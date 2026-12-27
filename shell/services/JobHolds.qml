@@ -12,7 +12,7 @@ Scope {
     property bool workHeld: false
     property real deadline: 0
     readonly property bool active: workHeld || Object.values(watchers).some(w => w && w.ready)
-    readonly property string title: workHeld ? "Work in progress" : Object.values(watchers).some(w => w && w.kind === "release") ? "Release checks" : "Running a task"
+    readonly property string title: "Awake for a task"
     readonly property bool holdsLock: policy !== "awake"
     readonly property bool autoWork: working && policy === "work"
 

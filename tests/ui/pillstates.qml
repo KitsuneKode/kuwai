@@ -34,8 +34,10 @@ ShellRoot {
             ["d-quiet", "Too quiet", {}, { take: "101" }, [[200, () => { st("streaming"); pill.localStart = Date.now() - 3200; }], [260, () => voice = "quiet"], [1500, null]]],
             ["d-mic", "Mic not reaching dictation (live)", {}, { take: "101", mic: "unfed" }, [[200, () => { st("streaming"); pill.localStart = Date.now() - 3000; }], [260, () => voice = "muted"], [1800, null]]],
             ["d-writing", "Writing (polishing)", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [600, () => words(seen)], [900, () => { voice = "none"; st("transcribing"); }], [1500, null]]],
+            ["d-cleaning", "Cleaning up, no words shown", {}, { take: "101" }, [[200, () => pressKey("hold")], [240, () => st("streaming")], [260, () => voice = "loud"], [900, () => { voice = "none"; pressKey("release"); }], [980, () => st("transcribing")], [2300, null]]],
+            ["d-cleaning-private", "Cleaning up in a private field", {}, { take: "101", sensitive: true }, [[200, () => st("streaming")], [260, () => voice = "loud"], [900, () => { voice = "none"; st("transcribing"); }], [1500, null]]],
             ["d-queued", "Queued (+1): one take still writing", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [600, () => st("transcribing")], [700, () => put("voxtype/take_id", "102")], [1000, () => st("streaming")], [1600, null]]],
-            ["d-delivered", "Delivered", {}, { take: "101" }, ending("ok", 420)],
+            ["d-delivered", "Delivered", {}, { take: "101" }, ending("delivered", 420)],
             ["d-clipboard", "Copied · paste it", {}, { take: "101" }, ending("clipboard_only", 700)],
             ["d-recovered", "Kept: bring it back", {}, { take: "101" }, ending("recovered", 700)],
             ["d-failed", "Couldn’t write that out", {}, { take: "101" }, ending("failed", 700)],
@@ -180,7 +182,7 @@ ShellRoot {
         Process { id: files; onExited: stage.afterFiles() }
         property var afterFiles: function() {}
         function wishOf(s) {
-            const w = Object.assign({ style: "ticker", textScale: scale, under: { "": 42 }, palette: { listening: pal.listening, writing: pal.writing, done: pal.done, warn: pal.warn, bad: pal.bad } }, s[2]);
+            const w = Object.assign({ style: "ticker", textScale: scale, under: { "": 42 }, palette: { listening: pal.listening, writing: pal.writing, done: pal.done, warn: pal.warn, bad: pal.bad }, skin: { fill: String(Theme.satelliteFill), ink: String(Theme.textPrimary), edge: String(Theme.edge(0)) } }, s[2]);
             return s[3].kuu ? Object.assign(w, { under: { "R": 42 } }, kuuWish("open", 1)) : w;
         }
         readonly property real kuuSize: Math.min(Theme.sp(124), 158)

@@ -6,12 +6,52 @@ kuwai separates **system package updates** (`Software Update`, `kuwai update`) f
 
 Open **Software Update** from the island's update chip, the launcher, or `Super+Ctrl+Shift+U`.
 
+### Choose what to update
+
+**Update 4** means four selected items from Arch, the AUR and Flatpak.
+Coding agents and firmware have their own buttons. For example, two Arch
+packages, two approved AUR packages and one coding agent mean four package
+updates and one separate agent update. An agent installed by Arch belongs
+to the system packages.
+
+* Press **F5** to check again. A failed check can leave an older list on
+  screen. Read the warning and check again before using that list.
+* The Arch switch leaves the whole group out of this run. Unchecking a
+  package while the group is on holds it across updates. Holds can leave
+  incompatible versions together. Release a hold as soon as you can.
+* An AUR row opens its recipe. **Enter** reviews it. **Space** toggles
+  an approved or trusted package. If the recipe changes, read it again.
+  A build needs its dependencies too. Approve those separately.
+* If kuwai recognizes an open app, it leaves the app out by default. For
+  Arch, that leaves the group out together. Save your work, close the app
+  and check again. For a desktop component, choose a time when you can
+  sign out. A local voice program may take precedence over the packaged
+  copy. Check which one you use before including it.
+* Close a busy coding agent, then check again. A saved version can still
+  appear when its release page is unavailable. Wait for the next daily
+  check. Plug in before updating firmware.
+
+### When an update is paused
+
+AUR installs, Steady Arch upgrades and undo need a matching signed
+installer. **Set up first** uses the signed release on this computer.
+If kuwai is newer, wait for a matching signed release. If kuwai is older,
+update kuwai first. The installer files must match even when both copies
+show the same version number. **Leave out AUR** keeps the other choices so
+you can run a regular Arch update. Flatpak and separately managed agents
+can update independently.
+
+If another package manager is working, let it finish. **Flatpak only**
+leaves Arch and AUR out. No update starts just because the other program
+closes. Below 30% battery, plug in. Keep at least 3 GB available for the
+update and 150 MB on the startup drive for Arch upgrades.
+
 ### How it runs
 
 1. **Check (`kuwai update check`):** lists official Arch repository updates (`checkupdates`), AUR updates, optional Flatpak updates, recent Arch Linux news, free disk space, and power state. Setting `Settings → Software Update → Check every` to **Never** (`0`) disables automatic background checks.
 2. **AUR review (`kuwai update review PKG`):** before any AUR package builds, Software Update shows the git diff of its `PKGBUILD` and build files since the version currently installed, flagging suspicious lines. Approving pins the exact 40-character git commit SHA (`~/.local/state/kuwai/aur-approved.json`). If upstream changes after review, the build refuses to run. You can explicitly trust a package (`kuwai update trust PKG on`) or opt into auto-approving routine version bumps for established AUR packages in Settings.
 3. **Detached execution (`kuwai update start`):** runs inside its own background job with sleep and shutdown inhibited, streaming progress to `$XDG_RUNTIME_DIR/kuwai/update.jsonl` and full logs to `~/.local/state/kuwai/updates/`. Restarting the shell does not interrupt pacman.
-4. **Atomic Arch upgrade + unprivileged AUR build:** official packages upgrade together with `pacman -Syu` (no partial upgrades). AUR packages build as your user via `makepkg` under `~/.local/share/kuwai-data/aur/` and install together with `pacman -U`.
+4. **Arch and AUR packages** update in order. Official packages upgrade together. AUR packages build as your user. A dependency can install before a package that needs it builds.
 5. **Post-update checks:** flags if the running kernel differs from installed modules (restart needed) and lists `.pacnew` config files with diffs.
 
 ### Review the result
@@ -50,7 +90,10 @@ preserves your choice.
 
 ### One password per update
 
-Run `kuwai update install-helper` once to install `/usr/local/lib/kuwai/kuwai-update-root` owned by root, from root's checked copy of a signed release (`kuwai-setup` puts it in place; `--trust-clone` installs your checkout's helper as it is, for developing kuwai). From then on, Software Update runs it through `pkexec` with the whole transaction on its command line, which the password prompt shows:
+Setup installs the package installer from the verified, signed system
+copy of kuwai. A regular Arch update can also run without it and may
+ask for your password more than once. With the signed installer, the
+password prompt shows the whole transaction.
 
 - `upgrade=N:SHA256`: how many Arch packages, and the digest of exactly which versions, resolved without root against a fresh copy of the databases just before the prompt. Root syncs, resolves again, and runs `pacman -Su` only if it gets the same set; otherwise nothing is installed and the panel asks you to check again.
 - `hold=`, `deps=`, `install=`: the held packages, the build dependencies, and the AUR packages by name (root reads each built file's name with pacman and refuses one the prompt didn't name).
@@ -85,8 +128,9 @@ from which version to which. Nothing changes until you say yes.
 * **Snapshots:** if you already use Snapper or Timeshift on Btrfs, the review says
   when there is a snapshot from before the update. kuwai doesn't set either up.
 
-The row is there only when an undo is possible. It isn't after an update that
-stopped halfway, or one that replaced a package with another. `kuwai update undo`
+The row appears when an undo looks possible. The review checks again.
+An update that stopped halfway or replaced a package with another can
+prevent an undo. `kuwai update undo`
 says why.
 
 ### Holds and cache cleanup
@@ -100,9 +144,18 @@ kuwai update clean --dry-run   # preview cache reclamation
 
 Post-update `pacman` cache pruning is configurable in `Settings → Software Update` and off by default.
 
-### If an update says "stopped before finishing"
+### If an update stops
 
-This happens when the job ended before writing a `done` event (cancelled password prompt, crash, or interrupted run). Inspect the newest log in `~/.local/state/kuwai/updates/` and re-run. If a repo upgrade succeeded but a later step failed, Software Update reports **Partly done** and names which steps completed.
+If you cancel the password prompt or authentication fails, start again
+when ready. **Partly updated** lists completed work and the packages that
+still need attention. Check the log and any restart warning first. **Done**
+returns to the list. Check again before choosing the remaining packages.
+
+The background job asks the system to postpone sleep and shutdown.
+If the shell restarts, it reconnects to a running job. After a crash or
+power loss, an unfinished run can leave a warning even if its progress
+is gone. Open the log to see how far it got. A missing result does not
+mean that the installed packages are unchanged.
 
 ## Updating kuwai itself
 

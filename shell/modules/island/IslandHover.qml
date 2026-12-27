@@ -769,8 +769,8 @@ FocusScope {
                     ] : [
                         { text: "Review and update", glyph: "arrow-clockwise", triggered: () => Island.open("updates", hover.bar.screenName, hover.openVia, "island") },
                         { text: updMenu.confirmAll ? (Updates.aurLive.length && !Updates.aurReadOnly ? "Click again: AUR without review" : "Click again: update everything") : "Update everything now", glyph: "lightbulb", danger: updMenu.confirmAll, keepOpen: !updMenu.confirmAll,
-                          enabled: Updates.runnableCount > 0, triggered: () => { if (!updMenu.confirmAll) { updMenu.confirmAll = true; return; } Updates.runAll(); } },
-                        { text: "Update in a terminal", glyph: "terminal", triggered: () => Updates.terminal() },
+                          enabled: Updates.runnableCount > 0 && Updates.safety.allReady, triggered: () => { if (!updMenu.confirmAll) { updMenu.confirmAll = true; return; } Updates.runAll(); } },
+                        { text: "Update in a terminal", glyph: "terminal", enabled: Updates.safety.terminalReady, triggered: () => Updates.terminal() },
                         { isSeparator: true },
                         { text: "Check again", glyph: "arrows-clockwise", triggered: () => Updates.check() }
                     ]

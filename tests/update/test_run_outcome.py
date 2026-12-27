@@ -234,3 +234,62 @@ def test_unused_review_refuses_changed_or_recursive_removal(m, monkeypatch, orph
         return SimpleNamespace(returncode=0, stdout=plan)
     monkeypatch.setattr(m, "sh", query)
     assert m.single_orphan("sample") == expected
+
+
+def test_lock_between_review_and_start_only_blocks_package_jobs(m, monkeypatch, capsys):
+    monkeypatch.setattr(m, "package_busy", lambda: True)
+    monkeypatch.setattr(m, "sh", lambda cmd, **kw: SimpleNamespace(returncode=int("is-active" in cmd)))
+    assert m.main(["start", "--repo"]) == 1
+    assert json.loads(capsys.readouterr().out)["locked"]
+    assert m.main(["start", "--flatpak", "user:app/org.example.App/x86_64/stable"]) == 0
+    assert json.loads(capsys.readouterr().out)["started"]
+
+
+def test_voice_copy_only_flags_a_different_executable(m, tmp_path, monkeypatch):
+    local = tmp_path / "voxtype"
+    local.write_text("custom")
+    monkeypatch.setattr(m.shutil, "which", lambda name: str(local))
+    assert m.voice_override("voxtype-bin")
+    assert not m.voice_override("browser")
+    monkeypatch.setattr(m.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert not m.voice_override("voxtype-git")
+
+
+def test_interruption_survives_losing_the_runtime_directory(m, monkeypatch):
+    monkeypatch.setattr(m, "update_running", lambda: False)
+    job = m.Run()
+    job.emit(e="plan", repo=True)
+    Path(m.EVENTS).unlink()
+    assert m.interrupted()
+    job.emit(e="done", ok=True)
+    assert not m.interrupted()
+
+
+def test_local_preflight_rechecks_the_installer_without_a_package_or_network_call(m, monkeypatch, capsys):
+    monkeypatch.setattr(m, "sh", lambda *args, **kwargs: pytest.fail("not a local check"))
+    monkeypatch.setattr(m, "helper_state", lambda: {"state": "stale", "trust": "mismatch"})
+    monkeypatch.setattr(m, "package_busy", lambda: True)
+    assert m.main(["preflight"]) == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["locked"] and status["helper"]["trust"] == "mismatch"
+
+
+def test_flatpak_partial_check_preserves_one_installation_and_reports_the_other(m, monkeypatch):
+    monkeypatch.setattr(m.shutil, "which", lambda name: "fixture")
+    def fake(cmd, **kwargs):
+        target = "app/org.example.App/x86_64/stable"
+        if "--system" in cmd:
+            return SimpleNamespace(returncode=1, stdout="", stderr="/secret")
+        if "remote-ls" in cmd:
+            return SimpleNamespace(returncode=0, stdout=target+"\torg.example.App\t2\tremote")
+        return SimpleNamespace(returncode=0, stdout="org.example.App/x86_64/stable\tExample\t1")
+    monkeypatch.setattr(m, "sh", fake)
+    rows, failed = m.flatpak_updates()
+    assert failed and [r["name"] for r in rows] == ["Example"]
+
+
+def test_cancel_and_authorization_failure_are_different(m, monkeypatch):
+    monkeypatch.setattr(m, "agent_missing", lambda: False)
+    assert "Cancelled" in m.cancelled_msg(rc=126)
+    assert "permission" in m.cancelled_msg(rc=127)
+    assert "Cancelled" not in m.cancelled_msg(rc=127)

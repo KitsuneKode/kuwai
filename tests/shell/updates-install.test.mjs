@@ -12,11 +12,11 @@ function updates(over = {}) {
     resetRun() { calls.push("reset"); }, setExcluded() {}, selectable(n) { return !!this.approvedSha[n]; },
     enqueueMutation(job) { calls.push(job.args.join(" ")); this.mutationCurrent = job; },
     Island: { screen: "DP-3", open: (...a) => calls.push("open " + a.join(" ")) },
-    helperStale: false, helperState: "", helperError: "", helperInfo: { state: "ok", trust: "release" },
+    excluded: {}, safetyCtl: { allReady: true }, pacLocked: false, helperStale: false, helperState: "", helperError: "", helperInfo: { state: "ok", trust: "release" },
     helperProc: { command: [], running: false }, steady: false, handedOff: false, pendingStart: null, lastStart: null, appCtl: { seen: null }
   }, over);
   s.calls = calls;
-  return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll", "change", "begin", "needsHelper", "updateUpdater"], s);
+  return functions("shell/services/Updates.qml", ["requestInstall", "waitingDeps", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll", "change", "begin", "needsHelper", "updateUpdater"], s);
 }
 
 test("a new AUR package is approved at the commit you read, then built and installed alone", () => {
@@ -130,12 +130,12 @@ test("the terminal runs kuwai's own update; a platform's own upgrade is handed o
 });
 
 test("a stale updater is updated first, then the same update starts", () => {
-  const u = updates({ helperStale: true, approvedSha: { "localsend-bin": "abc123" }, helperInfo: { state: "stale", trust: "clone" } });
+  const u = updates({ helperStale: true, approvedSha: { "localsend-bin": "abc123" }, helperInfo: { state: "stale", trust: "release" } });
   u.approveAndInstall("localsend-bin");
   expect(u.starter.running).toBe(false);
   expect(u.pendingStart.args).toEqual(["kuwai-update", "start", "--aur", "localsend-bin"]);
   u.updateUpdater();
-  expect(u.helperProc.command).toEqual(["kuwai-update", "install-helper", "--trust-clone"]);
+  expect(u.helperProc.command).toEqual(["kuwai-update", "install-helper"]);
   expect(u.helperProc.running).toBe(true);
   u.helperStale = false;
   u.begin(u.pendingStart.args, u.pendingStart.plan);
@@ -172,4 +172,30 @@ test("build-only updates name the build without repeating the version", () => {
   expect(u.versionSplit("3.2.8-1", "3.2.8-2")).toEqual(["", "New build 2"]);
   expect(u.versionSplit("3.2.8", "3.2.9")).toEqual(["3.2.", "9"]);
   expect(u.versionSplit("", "")).toEqual(["", ""]);
+});
+
+test("no signed match never starts setup, including from the development checkout", () => {
+  for (const trust of ["clone", "mismatch", "unknown"]) {
+    const u = updates({helperStale:true, helperInfo:{state:"stale", trust}});
+    u.updateUpdater();
+    expect(u.helperProc.running).toBe(false);
+    expect(u.helperProc.command).toEqual([]);
+  }
+});
+
+test("the package lock guards every package start, never Flatpak", () => {
+  for (const arg of ["--repo","--add","--remove","--aur","--undo=token","--repo-add"]) {
+    const u = updates({pacLocked:true});
+    expect(u.begin(["u","start",arg], {})).toBe(false);
+    expect(u.starter.running).toBe(false);
+  }
+  expect(updates({pacLocked:true,helperStale:true}).begin(["u","start","--flatpak","app"],{})).toBe(true);
+});
+
+test("a changed recipe while saving releases the install button and installs nothing", () => {
+  const u = updates({installPending:"localsend-bin",mutationCurrent:{op:"approve",name:"localsend-bin",sha:"old"}});
+  u.finishMutation(0);
+  expect(u.installPending).toBe("");
+  expect(u.starter.running).toBe(false);
+  expect(u.mutationError).toContain("changed");
 });
