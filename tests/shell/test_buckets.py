@@ -1,0 +1,68 @@
+import concurrent.futures
+import errno
+import json
+import os
+from pathlib import Path
+
+import pytest
+import kuwai_buckets as b
+
+
+@pytest.fixture
+def store(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    return b.Store()
+
+
+def test_round_trip(store):
+    with store.edit() as s:
+        assert list(s["names"].values()) == ["Inbox", "Inspiration", "Replicate", "Templates"]
+        b.rename(s, "templates", "Ideas")
+        one, two = b.add(s, "templates", [{"url": "https://a.test"}, {"text": "你好"}], "Phone")
+        one["note"] = "keep"
+    with store.edit() as s:
+        again, = b.add(s, "templates", [{"url": one["url"]}], "Tablet")
+        assert again["id"] == one["id"] and again["note"] == "keep"
+        b.add(s, "inbox", [{"url": one["url"]}], "Computer")
+        assert len(s["items"]) == 3 and s["items"][1]["id"] == one["id"]
+        b.delete(s, "templates", two["id"])
+        b.undo(s)
+        b.delete(s, "templates")
+        assert "templates" not in s["names"]
+        b.undo(s)
+        assert len(s["items"]) == 3
+        with pytest.raises(ValueError):
+            b.delete(s, "inbox")
+    assert json.loads(store.path.read_text())["names"]["templates"] == "Ideas"
+    assert store.path.stat().st_mode & 0o777 == 0o600
+    assert store.root.stat().st_mode & 0o777 == 0o700
+
+
+def test_disk_full(store, monkeypatch):
+    with store.edit() as s:
+        b.add(s, "inbox", [{"text": "safe"}], "Phone")
+    before = store.path.read_bytes()
+    def full(fd):
+        raise OSError(errno.ENOSPC, "full")
+    monkeypatch.setattr(os, "fsync", full)
+    with pytest.raises(OSError), store.edit() as s:
+        b.delete(s, "inbox", s["items"][0]["id"])
+    assert store.path.read_bytes() == before
+    assert not list(store.root.glob(".tmp*"))
+
+
+def test_two_writers(store):
+    def save(n):
+        with b.Store().edit() as s:
+            b.add(s, "inbox", [{"text": str(n)}], "Computer")
+    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+        list(pool.map(save, range(20)))
+    assert len(store.read()["items"]) == 20
+
+
+def test_5000(store):
+    with store.edit() as s:
+        b.add(s, "inbox", [{"url": f"https://test.example/{i}"} for i in range(5000)], "Computer")
+    assert len(store.read()["items"]) == 5000
+    with pytest.raises(ValueError), store.edit() as s:
+        b.add(s, "inbox", [{"text": "a" * 65537}], "Computer")
