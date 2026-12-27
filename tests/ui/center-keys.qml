@@ -3,6 +3,7 @@ import QtQuick.Window
 import QtTest
 import Quickshell
 import qs.config
+import qs.components as Parts
 import qs.services
 import qs.modules.notifications
 
@@ -37,6 +38,14 @@ ShellRoot {
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
         function within(item, root) { for (let p = item; p; p = p.parent) if (p === root) return true; return false; }
         function focused() { return scene.activeFocusItem; }
+        function findShadow(item) {
+            if (item instanceof Parts.Elevation) return item;
+            for (const child of item.children) {
+                const found = findShadow(child);
+                if (found) return found;
+            }
+            return null;
+        }
         Timer {
             interval: 600; running: true
             onTriggered: {
@@ -106,6 +115,18 @@ ShellRoot {
                 if (content.notifications.selectedRow.snoozing || scene.focused() !== content.search) { scene.fail("Esc did not close snooze back to the search"); return; }
                 Notifs.items = [];
                 t.wait(300);
+                const tips = content.tips;
+                if (scene.findShadow(tips)) { scene.fail("unused tooltip built a shadow"); return; }
+                tips.show(content.search, "Search");
+                t.wait(Theme.tipMs + Theme.enterMs);
+                const shadow = scene.findShadow(tips);
+                if (!shadow || !shadow.visible || shadow.width <= 0 || shadow.height <= 0) { scene.fail("missing tooltip shadow"); return; }
+                tips.hide(content.search);
+                t.wait(Theme.exitMs + Theme.handoffMs);
+                if (shadow.visible) { scene.fail("hidden tooltip kept its shadow visible"); return; }
+                tips.show(content.search, "Search again");
+                t.wait(Theme.tipMs + Theme.enterMs);
+                if (scene.findShadow(tips) !== shadow || !shadow.visible) { scene.fail("tooltip did not reuse its shadow"); return; }
                 console.log("UI_SMOKE_CAPTURED");
                 Qt.quit();
             }

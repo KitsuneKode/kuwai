@@ -47,7 +47,14 @@ Item {
     readonly property rect at: target && shown ? target.mapToItem(tips, 0, 0, target.width, target.height) : Qt.rect(0, 0, 0, 0)
     readonly property bool flip: at.y + at.height + bubble.height + Theme.s2 <= height
 
-    Elevation { target: bubble; radius: Theme.r1; strength: 0.5; visible: bubble.visible; opacity: bubble.opacity }
+    Later {
+        id: shadow
+        anchors.fill: bubble
+        wanted: tips.shown
+        visible: bubble.visible
+        opacity: bubble.opacity
+        sourceComponent: Elevation { target: shadow; radius: Theme.r1; strength: 0.5 }
+    }
     Item {
         id: bubble
         x: Math.round(Math.max(6, Math.min(tips.width - width - 6, tips.at.x + tips.at.width / 2 - width / 2)))
