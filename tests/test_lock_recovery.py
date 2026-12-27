@@ -186,15 +186,16 @@ def test_a_notification_nobody_answers_never_holds_up_the_rescue(tmp_path):
     make_stub(repo / "bin/kuwai-rescue", f"echo rescue >>{order}")
     for name in ("systemctl", "hypridle", "busctl", "notify-send", "qs", "waybar", "hyprctl", "pkill", "systemd-run"):
         make_stub(tmp_path / "tools" / name, "exit 1")
+    make_stub(tmp_path / "tools/pgrep", "exit 1")
     make_stub(tmp_path / "tools/gdbus", "exec sleep 8")
-    make_stub(tmp_path / "tools/setsid", f"echo watch >>{order}")
+    make_stub(tmp_path / "tools/setsid", f"echo bar >>{order}")
     p = subprocess.Popen([str(repo / "bin/kuwai-shell"), "--broken"], env=env, start_new_session=True,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         end = time.monotonic() + 5
         while time.monotonic() < end and not (order.exists() and len(order.read_text().split()) == 2):
             time.sleep(0.05)
-        assert sorted(order.read_text().split()) == ["rescue", "watch"]
+        assert sorted(order.read_text().split()) == ["bar", "rescue"]
     finally:
         os.killpg(p.pid, 9)
         p.wait()
