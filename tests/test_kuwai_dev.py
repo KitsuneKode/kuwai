@@ -139,6 +139,7 @@ def project_world(tmp_path):
 
 
 def test_review_is_bounded_and_never_interprets_project_data(tmp_path, dev, monkeypatch):
+    monkeypatch.setenv("KUWAI_EDITOR", "vi")
     root, env = project_world(tmp_path)
     monkeypatch.setenv("HOME", env["HOME"])
     (root / "package.json").write_text('{"packageManager":"bun@1.3.0","scripts":{"install":"touch owned"}}')
@@ -174,6 +175,7 @@ def test_project_rechecks_the_review_and_passes_no_project_text_to_kitty_session
     helpers = tmp_path / "bin"
     helpers.mkdir()
     env["PATH"] = str(helpers) + ":/usr/bin:/bin"
+    env["EDITOR"] = "nvim"
     for name in ("kitty", "nvim", "codex", "hyprctl"):
         fake = helpers / name
         fake.write_text("#!/bin/sh\n" + {
@@ -209,6 +211,7 @@ def test_project_rechecks_the_review_and_passes_no_project_text_to_kitty_session
 
 def test_project_changed_during_workspace_switch_never_starts(tmp_path, dev, monkeypatch):
     root, _ = project_world(tmp_path)
+    monkeypatch.setenv("KUWAI_EDITOR", "nvim")
     monkeypatch.setattr(dev["shutil"], "which", lambda name: "/usr/bin/" + name)
     plan = dev["review"](str(root))
     def switch(*args):
@@ -300,3 +303,82 @@ def test_project_state_is_private_bounded_and_fails_closed(checkout, dev, tmp_pa
         root = tmp_path / str(i)
         subprocess.run(["git", "init", "-q", root], check=True)
     assert len(json.loads(store.read_bytes())) == 2
+
+
+@pytest.mark.parametrize("editor,label,args", [
+    ("code", "VS Code", ["--new-window"]), ("cursor", "Cursor", ["--new-window"]),
+    ("codium", "VSCodium", ["--new-window"]), ("zed", "Zed", ["--new"]),
+    ("zeditor", "Zed", ["--new"]), ("nvim", "Neovim", None), ("vim", "Vim", None),
+    ("vi", "Vi", None), ("hx", "Helix", None), ("helix", "Helix", None),
+    ("nano", "Nano", None), ("", "", None),
+])
+def test_project_editor_forms(checkout, dev, monkeypatch, tmp_path, editor, label, args):
+    root, project = checkout
+    helpers = tmp_path / "bin"
+    if editor != "nvim":
+        (helpers / "nvim").unlink()
+    if editor and editor != "nvim":
+        (helpers / editor).symlink_to("/usr/bin/true")
+    monkeypatch.setenv("VISUAL", editor)
+    (helpers / "kitty").write_text('#!/bin/sh\n/usr/bin/cat > "$HOME/session"\n')
+    plan = dev["review"](str(root))
+    assert plan["editor"] == label and plan["ready"]
+    calls, actions = [], []
+    popen = subprocess.Popen
+    def launch(cmd, **kw):
+        if cmd[0] == editor:
+            calls.append(cmd)
+        return popen(cmd, **kw)
+    monkeypatch.setattr(subprocess, "Popen", launch)
+    def hypr(what, kind):
+        if what == "activeworkspace":
+            return {"id": 4}
+        return [dict(address="0xface", mapped=True, initialClass="dev.zed.Zed" if label == "Zed" else editor,
+                     workspace={"id": 4})] if calls else []
+    def dispatch(*cmd):
+        actions.append(cmd[-1])
+        return b"ok"
+    project.start(str(root), "sample", dev["review"], plan["digest"], "", hypr, dispatch)
+    session = (tmp_path / "session").read_text()
+    assert "launch --cwd=." in session and str(root) not in session
+    if args:
+        assert calls == [[editor, *args, str(root)]] and "new_tab Editor" not in session
+        assert any("0xface" in a and "+sample" in a for a in actions)
+    elif editor:
+        assert "new_tab Editor" in session and "/usr/bin/env " + editor in session
+    else:
+        assert session.strip() == "launch --cwd=."
+
+
+def test_project_editor_precedence_and_untrusted_values(checkout, tmp_path, monkeypatch):
+    root, project = checkout
+    for name in ("vim", "code", "cursor", "zeditor"):
+        (tmp_path / "bin" / name).symlink_to("/usr/bin/true")
+    monkeypatch.setattr(project, "default_handler", lambda mime: "dev.zed.Zed.desktop" if mime == "text/plain" else "")
+    monkeypatch.setenv("KUWAI_EDITOR", "cursor")
+    monkeypatch.setenv("VISUAL", "code")
+    monkeypatch.setenv("EDITOR", "vim")
+    assert project.inspect(str(root))["editor"] == "Cursor"
+    monkeypatch.delenv("KUWAI_EDITOR")
+    assert project.inspect(str(root))["editor"] == "VS Code"
+    monkeypatch.setenv("VISUAL", "code --install-extension bad")
+    assert project.inspect(str(root))["editor"] == "Vim"
+    for value in ("code; touch owned", "vim -c !bad", "sh", "$(touch owned)", "/tmp/code", "vim\nlaunch evil"):
+        monkeypatch.setenv("EDITOR", value)
+        assert project.inspect(str(root))["editor"] == "Zed"
+    monkeypatch.setattr(project, "default_handler", lambda mime: "sh.desktop")
+    assert project.inspect(str(root))["editor"] == "Neovim"
+    assert not (root / "owned").exists()
+
+
+@pytest.mark.parametrize("client", [dict(initialClass="sample"), dict(initialClass="Code", tags=["sample"])])
+def test_return_to_either_project_window(checkout, dev, client):
+    root, project = checkout
+    actions = []
+    def dispatch(*cmd):
+        actions.append(cmd[-1])
+        return b"ok"
+    client = dict(client, address="0xface", mapped=True)
+    project.start(str(root), "sample", dev["review"], dev["review"](str(root))["digest"], "",
+                  lambda *_: [client], dispatch)
+    assert len(actions) == 1 and "address:0xface" in actions[0]

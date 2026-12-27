@@ -157,7 +157,8 @@ Scope {
             const tab = tabs.get(t.path), lead = agents.get(t.path), count = asks.get(t.path) || 0;
             const agent = tab?.needsYou && tab.action && !count ? null : lead;
             const byClass = id => snapshot.find(w => (w.toplevel?.lastIpcObject?.initialClass || w.cls) === id);
-            const projectWindow = byClass(t.appId + "-project")?.toplevel;
+            const ident = t.appId + "-project";
+            const projectWindow = (byClass(ident) || snapshot.find(w => w.toplevel?.lastIpcObject?.tags?.includes(ident)))?.toplevel;
             const win = byClass(t.appId);
             const waiting = agent?.state === "needs" || !!tab?.needsYou;
             const attention = count > 1 ? count + " waiting" : waiting ? "Needs you" : "";

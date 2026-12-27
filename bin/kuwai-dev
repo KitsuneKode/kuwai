@@ -274,8 +274,14 @@ def main():
                 plan = review(args.directory)
                 del plan["_record"]
                 return print(json.dumps(plan))
-            return kuwai_project.start(args.directory, app_id(args.directory) + "-project", review,
-                                       args.approved, args.agent, hypr, read, args.remembered)
+            notice = kuwai_project.start(args.directory, app_id(args.directory) + "-project", review,
+                                         args.approved, args.agent, hypr, read, args.remembered)
+            if notice:
+                if args.notify:
+                    read(str(HERE / "kuwai-notify"), "Opened the terminal", notice)
+                else:
+                    print(notice)
+            return
         except (OSError, ValueError):
             if getattr(args, "notify", False):
                 read(str(HERE / "kuwai-notify"), "Couldn’t open the project", "Check your tools and review the project again.")

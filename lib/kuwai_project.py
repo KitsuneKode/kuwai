@@ -7,9 +7,10 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import time
 import tomllib
 
-from kuwai_suite import state_home
+from kuwai_suite import default_handler, state_home
 
 AGENTS = {"codex": "launch /usr/bin/env codex", "claude": "launch /usr/bin/env claude",
           "opencode": "launch /usr/bin/env opencode"}
@@ -164,6 +165,57 @@ def forget(path):
     state(path, update=True)
 
 
+TERMINAL = {"nvim": "Neovim", "vim": "Vim", "vi": "Vi", "hx": "Helix", "helix": "Helix", "nano": "Nano"}
+GUI = {
+    "code": ("VS Code", "--new-window", ("code", "code-oss", "visual-studio-code")),
+    "cursor": ("Cursor", "--new-window", ("cursor",)),
+    "codium": ("VSCodium", "--new-window", ("codium", "vscodium")),
+    "zed": ("Zed", "--new", ("zed", "dev.zed.zed")),
+    "zeditor": ("Zed", "--new", ("zed", "dev.zed.zed")),
+}
+DESKTOPS = {"visual-studio-code": "code", "code-oss": "code", "vscodium": "codium",
+            "dev.zed.zed": "zed", "helix": "hx"}
+
+
+def editor_choice():
+    def available(name):
+        names = ("zed", "zeditor") if name == "zed" else (name,)
+        return next((key for key in names if (key in TERMINAL or key in GUI) and shutil.which(key)), "")
+
+    for var in ("KUWAI_EDITOR", "VISUAL", "EDITOR"):
+        value = os.environ.get(var, "")
+        if key := available(value.removeprefix("/usr/bin/")):
+            return key
+    desktop = default_handler("text/plain").lower()
+    if desktop.endswith(".desktop"):
+        name = desktop.removesuffix(".desktop")
+        if key := available(DESKTOPS.get(name, name)):
+            return key
+    return available("nvim")
+
+
+def tag_editor(clients, ident, classes, workspace, hypr, read):
+    existing = {w.get("address") for w in clients if isinstance(w, dict)}
+    deadline = time.monotonic() + 8
+    while time.monotonic() < deadline:
+        candidates = []
+        for w in hypr("clients", list) or []:
+            if not isinstance(w, dict) or not w.get("mapped") or w.get("address") in existing:
+                continue
+            if (w.get("workspace") or {}).get("id") != workspace:
+                continue
+            if str(w.get("initialClass") or w.get("class")).lower() in classes:
+                candidates.append(w.get("address"))
+        if candidates:
+            addr = candidates[0]
+            if len(candidates) != 1 or not isinstance(addr, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", addr):
+                break
+            cmd = "hl.dsp.window.tag({window = 'address:" + addr + "', tag = '+" + ident + "'})"
+            return (read("hyprctl", "dispatch", cmd) or b"").strip() == b"ok"
+        time.sleep(0.15)
+    return False
+
+
 def inspect(path):
     root = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
@@ -202,8 +254,10 @@ def inspect(path):
     available = not agent or agent in agents
     if not available:
         changes.append("Your last agent isn’t installed")
-    return dict(tools=tools, digest=checksum([path, identity, files]), agents=agents,
-                ready=bool(shutil.which("kitty") and shutil.which("nvim")), known=known,
+    editor = editor_choice()
+    label = GUI[editor][0] if editor in GUI else TERMINAL.get(editor, "")
+    return dict(tools=tools, digest=checksum([path, identity, files, editor]), agents=agents,
+                editor=label, program=editor, ready=bool(shutil.which("kitty")), known=known,
                 remembered=known and not changes, agent=agent if available else "", changes=changes,
                 _record=dict(identity=identity, files=files))
 
@@ -226,7 +280,9 @@ def start(path, ident, review, approved, agent, hypr, read, remembered=False):
     if clients is None:
         raise ValueError("Couldn’t check open projects.")
     for win in clients:
-        if not isinstance(win, dict) or (win.get("initialClass") or win.get("class")) != ident or not win.get("mapped"):
+        if not isinstance(win, dict) or not win.get("mapped"):
+            continue
+        if (win.get("initialClass") or win.get("class")) != ident and ident not in (win.get("tags") or []):
             continue
         addr = win.get("address")
         if not isinstance(addr, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", addr):
@@ -236,11 +292,16 @@ def start(path, ident, review, approved, agent, hypr, read, remembered=False):
         if not remembered:
             remember(path, plan, agent)
         return
-    session = ["launch --cwd=.", "new_tab Editor", "launch /usr/bin/env nvim -- ."]
+    editor = plan["program"]
+    session = ["launch --cwd=."]
+    if editor in TERMINAL:
+        suffix = "" if editor == "nano" else " -- ."
+        session.extend(["new_tab Editor", "launch /usr/bin/env " + editor + suffix])
     if agent:
         session.extend(["new_tab Agent", AGENTS[agent], "focus"])
     if (read("hyprctl", "dispatch", "kuwai.run('a:SUPER+CTRL+DOWN')") or b"").strip() != b"ok":
         raise ValueError("Couldn’t switch workspace.")
+    workspace = (hypr("activeworkspace", dict) or {}).get("id") if editor in GUI else None
     plan = checked()
     env = dict(os.environ, PATH=os.pathsep.join(d for d in os.get_exec_path() if os.path.isabs(d)))
     child = subprocess.Popen(["kitty", "--class", ident, "--directory", ".", "--session", "-"],
@@ -248,6 +309,10 @@ def start(path, ident, review, approved, agent, hypr, read, remembered=False):
                              stderr=subprocess.DEVNULL, start_new_session=True)
     with child.stdin:
         child.stdin.write(("\n".join(session) + "\n").encode())
+    if editor in GUI:
+        _, flag, classes = GUI[editor]
+        subprocess.Popen([editor, flag, path], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
     try:
         if child.wait(timeout=0.3):
             raise ValueError("The project window didn’t open.")
@@ -255,3 +320,8 @@ def start(path, ident, review, approved, agent, hypr, read, remembered=False):
         pass
     if not remembered:
         remember(path, plan, agent)
+    if editor in GUI:
+        if not tag_editor(clients, ident, classes, workspace, hypr, read):
+            return "Couldn’t find the editor window."
+    elif not editor:
+        return "No supported editor was found."
