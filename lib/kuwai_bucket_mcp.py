@@ -37,33 +37,27 @@ def access(server, name, args):
         raise ValueError
     if type(picture) is not bool or ((picture or write) and not uid) or (uid and not key):
         raise ValueError
-    authorize(server)
     store = b.Store()
-    with store.edit() if write else nullcontext(store.read()) as state:
+    state = store.read()
+    names = authorize(server, state, key)
+    if not key:
+        return names, None
+    with store.edit() if write else nullcontext(state) as current:
         if write:
-            authorize(server)
-        return result_for(state, store, write, key, uid, offset, picture)
+            authorize(server, current, key)
+        return result_for(current, store, write, key, uid, offset, picture)
 
 
-def authorize(server):
-    lease = act.live_lease(server.ex.store, server.principal, server.b.wall_ms())
-    if not server.principal.startswith("agent:") or not lease:
-        raise act.Denied("lease_required")
-    if lease.get("paused"):
-        raise act.Denied("lease_paused")
-    privacy = server.ex.desk()["privacy"]
-    if privacy["locked"] is not False:
-        raise act.Denied("privacy_locked")
-    if privacy["share_active"] is not False:
-        raise act.Denied("privacy_sharing")
+def authorize(server, state, key):
+    if not isinstance(server.principal, str) or not act.AGENT_NAME.fullmatch(server.principal):
+        raise act.Denied("bad_principal")
+    names = {k: n for k, n in state["names"].items() if k in state["grants"] or "*" in state["grants"]}
+    if key and key not in names:
+        raise act.Denied("denied")
+    return names
 
 
 def result_for(state, store, write, key, uid, offset, picture):
-    names = {k: n for k, n in state["names"].items() if k in state["grants"] or "*" in state["grants"]}
-    if not key:
-        return names, None
-    if key not in names:
-        raise act.Denied("denied")
     if uid:
         i = b.get(state, key, uid)
         if write:

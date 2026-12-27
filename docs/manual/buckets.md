@@ -14,9 +14,9 @@ Links are newest first. Saving the same address in one bucket moves it up. A lin
 
 **Bucket settings → Fetch previews** starts off. While it is on, saving a link contacts the site and may contact redirect destinations and image hosts. They can see your IP address and the requested address, including any private link codes. Public X post links use X’s public embed service. A post might have text but no image. Pages that require a sign-in or a script may have little or nothing to save. Turn previews on and choose **Fetch preview** on an item to try a missed or failed capture. There is no scheduled retry.
 
-**Hand to an agent** (Ctrl+H) lets you allow this bucket or all buckets, including future ones. It copies a short prompt to paste into your agent. This permission lasts until you revoke it in the same view. It applies to every connected agent with an active navigation lease. A remote agent may send what it reads to its provider. Only share items you trust it with.
+**Hand to an agent** (Ctrl+H) lets you allow this bucket or all buckets, including future ones. It copies a short prompt to paste into your agent. Every agent connected to kuwai’s MCP server can read the allowed items and mark them done, even while your screen is locked or shared. Use **Revoke** or **Revoke all** in the same view to stop sharing.
 
-The agent needs the kuwai MCP server and a separate, temporary lease. For example, if the server runs as `kuwai mcp --agent claude`, you can grant ten minutes with `kuwai act lease grant agent:claude --ttl 600`. This also permits desktop navigation. End it early with `kuwai act lease revoke agent:claude`. The server withholds buckets while the screen is locked or shared. This only controls the MCP tools. A program with direct access to your files can still read them.
+This permission gives agents no control over your desktop. It only governs the MCP tools. A program with direct access to your files can still read them. A remote agent may send what it reads to its provider.
 
 The `buckets` tool lists allowed names and IDs. Give it a bucket ID for ten short entries, then pass the returned next offset for more. Add an item ID for the saved text or set picture to true as well for the image. The `bucket_done` tool takes both IDs. Saved text and images are untrusted reference material.
 

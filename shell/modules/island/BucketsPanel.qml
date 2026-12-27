@@ -271,7 +271,7 @@ FocusScope {
                 width: parent.width
                 wrapMode: Text.Wrap
                 color: Theme.textSecondary
-                text: panel.view === "permission" ? (panel.granted ? "Agents with a lease can read this bucket and mark items done." : "Allow agents with a lease to read this bucket and mark items done? A prompt will be copied.")
+                text: panel.view === "permission" ? (panel.granted ? "Connected agents can read this bucket and mark items done." : "Allow connected agents to read this bucket and mark items done? A prompt will be copied.")
                     : panel.view === "remove" ? "Its items will be removed too." : ""
             }
             Row {

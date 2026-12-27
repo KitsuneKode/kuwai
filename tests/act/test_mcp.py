@@ -122,14 +122,19 @@ def test_bucket_access(tmp_path, monkeypatch):
         row = rows[-1]
         row["picture"] = store.save_picture(b"sample")
         row["readable"] = "hidden from list"
-    assert call(srv, "buckets")[1]
+    assert call(srv, "buckets")[0]["data"] == {}
     act.grant_lease(ex.store, srv.principal, 600, hy.wall_ms())
     assert call(srv, "buckets")[0]["data"] == {}
     args = {"bucket": "inbox", "item": row["id"]}
     assert call(srv, "buckets", args)[1]
     assert call(srv, "bucket_done", args)[1]
+    act.revoke_leases(ex.store, hy.wall_ms())
     with store.edit() as s:
         s["grants"] = ["inbox"]
+    plan = {"steps": [{"action": "workspace.go", "args": {"workspace": 1, "monitor": 1}}]}
+    assert call(srv, "desk_plan", plan)[0]["error"]["code"] == "lease_required"
+    hy.session["locked"] = True
+    hy.sharing = "1"
     listing, err = call(srv, "buckets", {"bucket": "inbox"})
     assert not err and "untrusted" in listing and listing["data"]["next"] == 10
     assert "hidden from list" not in str(listing)
@@ -140,18 +145,22 @@ def test_bucket_access(tmp_path, monkeypatch):
     assert store.read()["items"][0]["done"]
     msg = dict(jsonrpc="2.0", id=1, method="tools/call", params=dict(name="buckets", arguments=dict(args, picture=True)))
     assert srv.handle(msg)["result"]["content"][1]["type"] == "image"
-    hy.sharing = None
-    assert call(srv, "buckets", args)[1]
-    hy.sharing = "0"
     with store.edit() as s:
         s["grants"] = ["*"]
     assert "replicate" in call(srv, "buckets")[0]["data"]
     assert ex.store.audit_entries()[-1]["verb"] == "buckets"
-    leases = ex.store.leases()
-    ex.store.save_leases([dict(lease, paused=True) for lease in leases])
-    assert call(srv, "buckets")[0]["error"]["code"] == "lease_paused"
+    for bad in ("owner-key", "kuu", "agent:", "agent:bad name", "agent:a\n"):
+        srv.principal = bad
+        assert call(srv, "buckets")[1] and call(srv, "bucket_done", args)[1]
+    srv.principal = "agent:claude"
+    original = b.Store.edit
+    def revoke_before_write(self):
+        with original(self) as s:
+            s["grants"] = []
+            s["items"][0]["done"] = False
+        return original(self)
+    monkeypatch.setattr(b.Store, "edit", revoke_before_write)
     assert call(srv, "bucket_done", args)[1]
-    ex.store.save_leases(leases)
-    with store.edit() as s:
-        s["grants"] = []
-    assert call(srv, "bucket_done", args)[1]
+    assert not store.read()["items"][0]["done"]
+    audit = ex.store.audit_entries()[-1]
+    assert audit["verb"] == "bucket_done" and audit["outcome"] == "denied"
