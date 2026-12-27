@@ -46,7 +46,7 @@ describe('Settings panel craft', () => {
   });
 
   test('sidebar and content flickables end clear of the panel foot (gap below plus bottom margin) and keep holdOpen', () => {
-    const clears = [...s.matchAll(/height: parent\.height - y - Theme\.(s\d)\n\s*bottomMargin: Theme\.(s\d)/g)].map(m => [m[1], m[2]].sort().join('+'));
+    const clears = [...s.matchAll(/height: (?:visible \? )?parent\.height - y - Theme\.(s\d)(?: : 0)?\n\s*bottomMargin: Theme\.(s\d)/g)].map(m => [m[1], m[2]].sort().join('+'));
     expect(clears).toEqual(['s2+s5', 's2+s5']);
     expect(s).toContain('readonly property bool holdOpen: true');
   });
