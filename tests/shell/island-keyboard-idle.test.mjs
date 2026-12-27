@@ -45,7 +45,9 @@ test('the idle timer re-checks its own conditions before it closes the panel', (
 
 test('keys a panel takes, keys that bubble to the scope, Escape and panel swaps all restart the wait', () => {
   expect(bar).toMatch(/function onKeySeqChanged\(\) \{ win\.touchIdle\(\); \}/);
-  expect(bar).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(panelScope\.sheet\.key\(event\)\) \{ event\.accepted = true; return; \}\n\s*if \(event\.key === Qt\.Key_Escape\) \{ Island\.back\(\); return; \}\n\s*if \(panelScope\.keys\.handle/);
+  expect(bar).toContain('Keys.forwardTo: [panelScope.keys]');
+  expect(bar).toMatch(/intercept: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(panelSheet\.key\(event\)\) return true;\n\s*if \(event\.key !== Qt\.Key_Escape\) return false;\n\s*Island\.back\(\);/);
+  expect(read("shell/components/PanelKeys.qml")).toContain("(intercept && intercept(e)) || handle(e)");
   expect(bar).toMatch(/onShownPanelChanged: \{ pullGesture\.reset\(\); touchIdle\(\); fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
 });
 

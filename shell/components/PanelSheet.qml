@@ -10,7 +10,7 @@ FocusScope {
     readonly property bool open: loader.active && !!loader.item && loader.item.open
     readonly property var letters: (keys.keyMap && keys.keyMap.letters || []).map(l => ({ k: [l.k], t: l.t }))
     readonly property var act: keys.keyMap && keys.keyMap.act ? [{ k: ["space"], t: keys.keyMap.act.label }] : []
-    readonly property var extra: keys.keyMap && keys.keyMap.more || []
+    readonly property var extra: (keys.keyMap?.more || []).concat(keys.keyMap?.move ? [keys.keyMap.move.hint] : [])
     anchors.fill: parent
     z: 60
     visible: open || closing.running

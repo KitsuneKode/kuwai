@@ -22,6 +22,7 @@ import "../../services/announce.mjs" as Said
 
 FocusScope {
     id: settings
+    property bool windowed: false
     readonly property bool holdOpen: true
     focus: true
 
@@ -170,7 +171,7 @@ FocusScope {
     // the page, where arrows go to the nearest control. PgUp / PgDn scroll the
     // page. Typing anywhere searches.
     function sideItem(i) { const e = sideRep.itemAt(i); return e ? e.item : null; }
-    readonly property var keyMap: ({ field: page.item && page.item.typeTarget ? page.item.typeTarget : search,
+    readonly property var keyMap: ({ move: moveButton, field: page.item && page.item.typeTarget ? page.item.typeTarget : search,
         more: [{ k: ["↑", "↓"], t: "Sections" }, { k: ["→"], t: "Into the page" }, { k: ["/"], t: "Search" }, { k: ["Ctrl", "Z"], t: "Undo a change" }] })
     property ListKeys sideKeys: ListKeys {
         count: settings.sections.length
@@ -183,6 +184,12 @@ FocusScope {
     Keys.onPressed: event => {
         finishPage();
         if (searchBox.shortcut(event)) return;
+        if (event.key === Qt.Key_Escape && searchBox.text) {
+            searchBox.clear();
+            searchBox.take(false);
+            event.accepted = true;
+            return;
+        }
         if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier && settings.undo()) { event.accepted = true; return; }
         if (search.activeFocus && settings.sideKeys.handle(event)) { event.accepted = true; return; }
         if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
@@ -437,14 +444,15 @@ FocusScope {
         width: parent.width - x
         height: parent.height
 
-        Label { id: heading; x: 28; y: 20; width: parent.width - 56 - (changes.visible ? changes.width + Theme.s3 : 0); wrapMode: Text.Wrap; text: (settings.sections[settings.current] || {}).label || ""; size: Theme.tTitle2; weight: Theme.wSemibold }
+        Label { id: heading; x: 28; y: 20; width: parent.width - 56 - (changes.below ? 0 : changes.width + Theme.s3); wrapMode: Text.Wrap; text: (settings.sections[settings.current] || {}).label || ""; size: Theme.tTitle2; weight: Theme.wSemibold }
 
         Row {
             id: changes
             anchors { right: parent.right; rightMargin: 28 }
-            y: heading.y + Math.max(0, (Theme.sp(Theme.tTitle2) * 1.3 - height) / 2)
+            readonly property bool below: parent.width - width < Theme.sp(Theme.panelS / 2)
+            y: below ? heading.y + heading.height + Theme.s1 : heading.y + (Theme.sp(Theme.tTitle2) * 1.3 - height) / 2
             spacing: Theme.s2
-            visible: Settings.history.length > 0 || settings.changedHere.length > 1
+
             Button {
                 id: undoIt
                 visible: Settings.history.length > 0
@@ -464,10 +472,12 @@ FocusScope {
                 label: "Reset " + settings.changedHere.length + " changed settings on this page"
                 onClicked: Settings.resetAll(settings.changedHere)
             }
+            PanelMoveButton { id: moveButton; panel: "settings"; windowed: settings.windowed }
         }
+        readonly property real headerBottom: Math.max(heading.y + heading.height, changes.y + changes.height)
         Label {
             id: saveStatus
-            x: 28; y: heading.y + heading.height + 8
+            x: 28; y: content.headerBottom + Theme.s2
             width: parent.width - 56
             visible: text !== ""
             text: Settings.error || (Settings.pending ? "Saving changes…" : "")
@@ -481,7 +491,7 @@ FocusScope {
             id: rollbackBanner
             visible: Display.screenRollbackActive
             x: Theme.s5 + Theme.s1
-            y: saveStatus.visible ? saveStatus.y + saveStatus.height + Theme.s2 : heading.y + heading.height + Theme.s3
+            y: saveStatus.visible ? saveStatus.y + saveStatus.height + Theme.s2 : content.headerBottom + Theme.s3
             width: parent.width - (Theme.s5 + Theme.s1) * 2
             spacing: Theme.s2
             Notice {
@@ -498,7 +508,7 @@ FocusScope {
         }
         Flickable {
             id: pageFlick
-            x: 28; y: rollbackBanner.visible ? rollbackBanner.y + rollbackBanner.height + Theme.s3 : saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, heading.y + heading.height + 16)
+            x: 28; y: rollbackBanner.visible ? rollbackBanner.y + rollbackBanner.height + Theme.s3 : saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, content.headerBottom + Theme.s4)
             width: parent.width - 56
             height: parent.height - y - Theme.s2
             bottomMargin: Theme.s5

@@ -19,6 +19,8 @@ Control the running kuwai.
   kuwai appearance [dark|light|auto]   dark, light, or light by day and dark by night
   kuwai center [notifications|controls|sound] [pointer]   toggle the center (the notch grown);
                             agents opens the island's Agents panel
+  kuwai settings [--window] [PAGE]   open Settings, optionally in a window
+  kuwai agents --window      open Agents in a window
   kuwai assistant [here|open] toggle the AI assistant; `here` opens it about the focused window
   kuwai bar [island|waybar]  which top bar: kuwai's island or HyDE's Waybar
   kuwai lock [--wait]        lock with kuwai's lock screen (--wait: until it is locked; hyprlock if the shell is down)
@@ -1000,7 +1002,10 @@ PY
             *) ipc remind add "${*:2}" ;;
         esac ;;
     backup)        shift; exec "$KUWAI/bin/kuwai-backup" "$@" ;;
-    settings)      ipc island settings "${2:-}" ;;
+    settings)
+        if [ "${2:-}" = --window ]; then ipc island window settings "${3:-}"
+        else ipc island settings "${2:-}"; fi ;;
+    agents)        ipc island window agents "" ;;
     usage)         ipc island open usage ;;
     vitals) ipc island open system ;;
     alarm)

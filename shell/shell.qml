@@ -1,8 +1,8 @@
 //@ pragma UseQApplication
+//@ pragma AppId dev.kuwai.Panels
 //@ pragma Env QML_IMPORT_PATH=/proc/self/fd/8
 //@ pragma Env QML_DISK_CACHE_PATH=/proc/self/fd/9
-// kuwai: one Quickshell process for every desktop surface.
-//
+
 //   bin/kuwai-shell        start it (takes over notifications from dunst)
 //   bin/kuwai …            control it (notifs …, center, reload, logs)
 import QtQuick

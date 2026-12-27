@@ -427,7 +427,15 @@ Singleton {
         cleanupView = cleanupViews[name];
         return "cleanup";
     }
-    function openOn(name, screenName, how, from, asPreview) {
+    property var places: ({})
+    function toWindow(name, preview, force) {
+        const place = places[name];
+        if (!place) return false;
+        if (!place.window && !force && (preview || panel === name || !place.preferred)) return false;
+        if (!preview) place.detach();
+        return true;
+    }
+    function openOn(name, screenName, how, from, asPreview, docking) {
         if (Saver.locked) return;
         if (name !== "power") powerChoice = "";
         closePeek();
@@ -435,6 +443,7 @@ Singleton {
         name = cleanupRoute(name);
         name = canon(name);
         if (Notifs.centerOpen && !hostsCenter) Notifs.setCenter(false, how === "key" ? "key" : "pointer");
+        if (!docking && toWindow(name, asPreview, false)) return;
         previewing = !!asPreview;
         const s = screenName || Screens.focusedName;
         history = name === "live" ? [] : Sections.historyAfter({ history: history, panel: panel, name: name, sameScreen: s === screen, from: from, hostsCenter: hostsCenter });
@@ -457,6 +466,7 @@ Singleton {
         name = canon(name);
         if (!panel || panel === name || panels.indexOf(name) < 0) return;
         layers = [];
+        if (toWindow(name, false, false)) return;
         panel = name;                 // same screen, same history
     }
     function back() {
@@ -472,6 +482,7 @@ Singleton {
         const to = h.pop();
         if (to === "island") { close(); return; }
         layers = [];
+        if (root.places?.[to]?.window) { root.places[to].detach(); return; }
         panel = to;
         history = h;
     }
@@ -707,6 +718,13 @@ Singleton {
         function launch(text: string): void { root.openWith(text); }
         function close(): void { root.close(); }
         function back(): void { root.back(); }
+        function window(name: string, page: string): void {
+            if (Saver.locked || (name !== "settings" && name !== "agents")) return;
+            if (name === "settings" && page) { root.settingsRow = null; root.settingsPage = page; }
+            root.closePeek();
+            root.closeNotchMenu();
+            root.toWindow(name, false, true);
+        }
         function settings(page: string): void { root.openSettings(page); }
         function themes(mode: string): void { root.themes(mode || "themes"); }
         function menu(): void { root.toggleNotchMenu(""); }

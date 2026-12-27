@@ -31,7 +31,7 @@ FocusScope {
         if (hidden) return;
         grouped = !grouped;
         list.forceActiveFocus();
-        Qt.callLater(() => list.revealSelection());
+        Qt.callLater(list.revealSelection);
     }
     property bool keyboard: Island.via === "key"
     property Item hoverRow: null          // the row under the pointer (the highlight goes there)
@@ -89,6 +89,7 @@ FocusScope {
     }
     readonly property var t3Answers: T3Code.answers
     function answerT3(r, decision) { if (r && r.request) T3Code.answer(r.thread, r.request.id, decision); }
+    property bool windowed: false
     property bool inStrip: false
     readonly property string headerMeta: ""
     readonly property color headerMetaTone: Theme.textSecondary
@@ -146,15 +147,15 @@ FocusScope {
     onRowsChanged: {
         const same = rows.findIndex(r => r.key === picked);
         sel = same >= 0 ? same : Math.min(sel, Math.max(0, rows.length - 1));
-        if (list.followTop && !picked) Qt.callLater(() => list.positionViewAtBeginning());
+        if (list.followTop && !picked) Qt.callLater(list.positionViewAtBeginning);
     }
     readonly property int askN: rows.filter(r => r.answerable).length
     property int askedN: 0
     onAskNChanged: {
-        if (askN > askedN && askedN === 0) { list.followTop = true; Qt.callLater(() => list.positionViewAtBeginning()); }
+        if (askN > askedN && askedN === 0) { list.followTop = true; Qt.callLater(list.positionViewAtBeginning); }
         askedN = askN;
     }
-    readonly property bool crowded: askN > 0 && Theme.textScale >= 1.5
+    readonly property bool crowded: (askN > 0 && Theme.textScale >= 1.5) || (windowed && height < Theme.sp(Theme.panelS))
     function dismiss(r) {
         if (r?.runKey && !hidden) Agents.remember(r.runKey);
     }
@@ -166,7 +167,7 @@ FocusScope {
         for (const child of rows) if (branch.has(child.parentKey)) branch.add(child.key);
         expanded = r.open ? expanded.filter(k => !branch.has(k)) : expanded.concat([r.key]);
         list.forceActiveFocus();
-        Qt.callLater(() => list.revealSelection());
+        Qt.callLater(list.revealSelection);
     }
     function activate(r) {
         if (r?.summary && r.state !== "needs") toggle(r);
@@ -183,7 +184,7 @@ FocusScope {
             Moments.failed({ label: "Couldn’t open this thread", still: "Check T3 Code", icon: "warning-circle" });
             return;
         }
-        if (Agents.go(r.session)) Island.close();
+        if (Agents.go(r.session) && !windowed) Island.close();
     }
     function word(s) {
         return ({ needs: "Needs you", working: "Working", error: "Failed", limited: "Hit a limit", done: "Finished" })[s] || "";
@@ -225,7 +226,7 @@ FocusScope {
         onMoved: i => ap.choose(i)
         onActivated: i => ap.activate(ap.rows[i])
     }
-    readonly property var keyMap: ({ home: list, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Choose" }, { k: ["←", "→"], t: "Fold or show helpers" }, { k: ["O"], t: "Open thread" }, { k: ["⌫"], t: "Done" },
+    readonly property var keyMap: ({ move: moveButton, home: list, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Choose" }, { k: ["←", "→"], t: "Fold or show helpers" }, { k: ["O"], t: "Open thread" }, { k: ["⌫"], t: "Done" },
         { k: ["Ctrl", "Shift", "⌫"], t: "Clear finished" }, { k: ["G"], t: "Group by project" }, { k: ["Ctrl", "Z"], t: "Undo Done" }, { k: ["Ctrl", "↵"], t: "Allow what it asks" }, { k: ["Ctrl", "⌫"], t: "Deny it" }] })
     Keys.onReleased: e => { if (askKey(e, true)) e.accepted = true; }
     Keys.onPressed: e => {
@@ -287,7 +288,6 @@ FocusScope {
         spacing: Theme.s2
         Item {
             id: head
-            visible: !ap.inStrip || ap.phase === "content" || undo.visible
             width: parent.width
             height: Math.max(Theme.sp(Theme.s5), actions.implicitHeight)
             Label {
@@ -316,6 +316,7 @@ FocusScope {
                     kind: "quiet"; size: Theme.tSub
                     onClicked: ap.regroup()
                 }
+                PanelMoveButton { id: moveButton; panel: "agents"; windowed: ap.windowed }
             }
         }
         Label {
@@ -389,7 +390,7 @@ FocusScope {
                 + (keyHints.visible ? keyHints.height + col.spacing : 0) + (health.visible ? health.height + col.spacing : 0)
                 + (budgetNote.visible ? budgetNote.height + col.spacing : 0)
             readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5
-            readonly property real maxH: Math.max(Theme.sp(96), room - others)
+            readonly property real maxH: ap.windowed ? Math.max(0, ap.height - col.y - Theme.s4 - others) : Math.max(Theme.sp(96), room - others)
             property real measuredHeight: 0
             function measureRows() { measuredHeight = contentHeight; }
             onContentHeightChanged: Qt.callLater(measureRows)
@@ -402,7 +403,7 @@ FocusScope {
             onMovementEnded: followTop = atYBeginning
             model: ScriptModel { values: ap.rows; objectProp: "key" }
             readonly property bool showing: {
-                if (!visible || !enabled || ap.hidden || Saver.sessionAway || Island.previewing || !list.Window.window?.visible) return false;
+                if (!visible || !enabled || ap.hidden || Saver.sessionAway || (ap.windowed ? !list.Window.active : Island.previewing) || !list.Window.window?.visible) return false;
                 for (let it = list; it; it = it.parent) if (it.opacity < 0.99) return false;
                 return true;
             }

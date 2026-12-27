@@ -1,7 +1,7 @@
 import QtQuick
 import "../services/keynav.mjs" as Nav
 
-QtObject {
+Item {
     id: keys
     required property Item scope
     property Item surface: null
@@ -10,6 +10,10 @@ QtObject {
     readonly property var win: scope.Window.window
     readonly property Item held: win ? win.activeFocusItem : null
     readonly property bool holds: !!held && path.owns(held)
+    property var intercept: null
+    Keys.onPressed: e => {
+        if ((intercept && intercept(e)) || handle(e)) e.accepted = true;
+    }
     signal sheetAsked()
     onHeldChanged: if (holds) path.note(held)
 
@@ -95,6 +99,10 @@ QtObject {
     }
 
     function handle(e) {
+        if (keyMap?.move && e.key === Qt.Key_O && e.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)) {
+            if (!e.isAutoRepeat) keyMap.move.clicked();
+            return true;
+        }
         if (Nav.chorded(e.modifiers)) return false;
         if (tab(e)) return true;
         const dir = Nav.direction(e.key);

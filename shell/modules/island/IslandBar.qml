@@ -25,6 +25,10 @@ import "../../services/fullscreenState.mjs" as FilmState
 Scope {
     id: root
 
+    PanelPlace { id: settingsPlace; name: "settings" }
+    PanelPlace { id: agentsPlace; name: "agents" }
+    Binding { target: Island; property: "places"; value: ({ settings: settingsPlace, agents: agentsPlace }) }
+
     Variants {
         model: Quickshell.screens
 
@@ -847,15 +851,6 @@ Scope {
             readonly property alias pv: pv
             readonly property alias sh: sh
             readonly property alias wv: wv
-            property Item panelKeys: Item {
-                Keys.onPressed: event => {
-                    Island.noteKey();
-                    if (panelScope.sheet.key(event)) { event.accepted = true; return; }
-                    if (event.key === Qt.Key_Escape) { Island.back(); return; }
-                    if (panelScope.keys.handle(event, panelScope.Window.window)) { event.accepted = true; return; }
-                    event.accepted = false;
-                }
-            }
             SectionKeys { win: win }
             IslandSurface {
                 id: surface
