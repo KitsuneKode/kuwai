@@ -42,7 +42,7 @@ test("the password prompt can be pulled back on the same screen and refreshes li
   expect(authQml).toContain("root.tucked = false;");
   expect(authQml).toContain("id: tuckGrabber");
   expect(readFileSync(resolve(root, "shell-auth/components/AuthCard.qml"), "utf8")).toContain("id: tuckBtn");
-  expect(authQml).toContain("mask: Region { item: win.here ? backdrop : null }");
+  expect(authQml).toContain("mask: Region { item: win.here ? backdrop : win.offering ? offer : null }");
   expect(readFileSync(resolve(root, "shell-auth/components/PromptControl.qml"), "utf8")).toContain("activeFocusOnTab: visible");
   expect(authQml).toContain('ev.event === "summon"');
   expect(authTheme).toContain("function reloadColors()");
@@ -62,7 +62,7 @@ test("a swap briefly blocks submission, never reuses the old flow and ignores re
     open:true, tucked:false, sessionLocked:false, succeeded:false, busy:false, wrong:false, used:true, openedAt:0,
     currentFlow:{}, agent:{flow:later}, generation:1, actionId:"", message:"", replaced:false,
     recent:timer(), pauseInput:timer(), changeNotice:timer(), hold:timer(), refreshKeys:timer(),
-    fails:2, lockedPermanent:false, lockedUntil:0, lockLeft:0, where:{}, Theme:{reloadColors(){}},
+    fails:2, lockedPermanent:false, lockedUntil:0, lockLeft:0, where:{}, lost:false, Theme:{reloadColors(){}},
     syncPrompt(){}, selectMe(){}, refreshFailures(){}, syncPending(){}
   };
   const fns = functions("shell-auth/shell.qml", ["begin","guardReplacement","submit"], scope);
@@ -103,4 +103,29 @@ test("a third failure keeps the card open even if the flow ends while checking t
   scope.deny = 0;
   fns.applyFailures(misses, now);
   expect(scope.lockedPermanent).toBeFalse();
+});
+
+test("a lost prompt drops keys even while busy and only an explicit return may resume", () => {
+  const a = functions("shell-auth/shell.qml", ["recover", "resume"], {
+    open: true, screenName: "R", tucked: false, lost: false, busy: true,
+    sessionLocked: false, succeeded: false, usable: [], syncPending() {},
+  });
+  a.recover();
+  expect([a.tucked, a.lost, a.screenName]).toEqual([true, true, ""]);
+  a.usable = ["L"];
+  a.recover();
+  a.usable.unshift("R");
+  a.recover();
+  expect([a.screenName, a.tucked]).toEqual(["L", true]);
+  a.resume("R");
+  expect(a.tucked).toBeTrue();
+  a.sessionLocked = true;
+  a.resume("L");
+  expect(a.tucked).toBeTrue();
+  a.sessionLocked = a.busy = false;
+  a.resume("L");
+  expect(a.tucked).toBeFalse();
+  expect(authQml).toMatch(/onHereChanged: \{\s*content.reset\(\)/);
+  expect(authQml).toContain("onUsableChanged: recover()");
+  expect(authQml).toContain('"timeout", "0.15"');
 });

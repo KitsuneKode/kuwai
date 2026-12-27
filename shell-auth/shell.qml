@@ -72,6 +72,7 @@ ShellRoot {
         generation++;
         guardReplacement();
         used = true;
+        lost = false;
         tucked = false;
         openedAt = Date.now();
         succeeded = false; wrong = false; busy = false;
@@ -84,6 +85,7 @@ ShellRoot {
         selectMe();
         syncPrompt();
         refreshFailures();
+        if (!where.running) where.at = generation;
         where.running = true;
         if (open) { refreshKeys.restart(); syncPending(); }
     }
@@ -150,9 +152,10 @@ ShellRoot {
                     const n = String(ev.screen || "").trim();
                     const ts = Number(ev.ts || 0);
                     const fresh = Number.isFinite(ts) && ts > 0 && ts >= root.openedAt && ts > root.lastSummonTs;
-                    if (root.open && !root.sessionLocked && fresh && n && Quickshell.screens.some(s => s.name === n) && (root.tucked || n !== root.screenName)) {
+                    if (root.open && !root.sessionLocked && fresh && n && root.usable.includes(n) && (root.tucked || n !== root.screenName)) {
                         root.lastSummonTs = ts;
                         root.screenName = n;
+                        root.lost = false;
                         root.tucked = false;
                         Theme.reloadColors();
                         root.syncPending();
@@ -237,18 +240,58 @@ ShellRoot {
         onTriggered: if (!agent.isRegistered) { console.warn("kuwai-auth: another polkit agent owns this session"); Qt.exit(3); }
     }
 
+    property bool lost: false
+    property var dark: []
+    property var blanked: []
+    readonly property var usable: Quickshell.screens.map(s => s.name).filter(n => n && !dark.includes(n) && !blanked.includes(n))
+    onUsableChanged: recover()
+    function recover() {
+        if (!open || succeeded || usable.includes(screenName)) return;
+        tucked = true;
+        lost = true;
+        screenName = usable[0] || "";
+        syncPending();
+    }
+    function resume(name) {
+        if (!open || !lost || sessionLocked || name !== screenName || !usable.includes(name)) return;
+        lost = false;
+        tucked = false;
+        syncPending();
+    }
+    Connections {
+        target: root.currentFlow ? Hyprland : null
+        function onRawEvent(event) {
+            if (/^(dpms|monitoradded|monitorremoved|configreloaded)/.test(event.name)) {
+                if (where.running) where.again = true;
+                else where.running = true;
+            }
+        }
+    }
     Process {
         id: where
-        command: ["hyprctl", "repl", "return kuwai.where()"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let name = "";
-                try { const w = JSON.parse(text.trim().split("\n").pop()); name = w.looking || w.focused || ""; } catch (e) {}
-                if (!Quickshell.screens.some(s => s.name === name))
-                    name = Quickshell.screens.length ? Quickshell.screens[0].name : "";
-                root.screenName = name;
-                if (root.currentFlow && root.currentFlow === agent.flow) root.open = true;
+        property int at: 0
+        property bool again: false
+        command: ["timeout", "0.15", "hyprctl", "monitors", "-j"]
+        stdout: StdioCollector { id: monitors }
+        onExited: {
+            if (!root.currentFlow || root.currentFlow !== agent.flow) return;
+            if (again || at !== root.generation) {
+                again = false;
+                at = root.generation;
+                running = true;
+                return;
             }
+            let name = "";
+            try {
+                const rows = JSON.parse(monitors.text);
+                root.dark = rows.filter(m => m.disabled || m.dpmsStatus === false).map(m => m.name);
+                name = (rows.find(m => m.focused) || {}).name || "";
+            } catch (e) {}
+            if (!root.open) {
+                root.screenName = root.usable.includes(name) ? name : root.usable[0] || "";
+                root.open = true;
+            }
+            root.recover();
         }
     }
     Connections {
@@ -343,7 +386,7 @@ ShellRoot {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: { try { root.shapes = JSON.parse(text()).screens || {}; } catch (e) {} }
+        onLoaded: { try { const d = JSON.parse(text()); root.shapes = d.screens || {}; root.blanked = d.blanked || []; } catch (e) {} }
     }
 
     function describe(id) {
@@ -380,15 +423,24 @@ ShellRoot {
             screen: modelData
             readonly property bool here: root.open && !root.tucked && !root.sessionLocked && root.screenName === modelData.name
             readonly property var rest: root.shapes[modelData.name] || ({ w: 210, h: 34, top: 6, notch: false })
-            visible: here || g.value > 0.002
+            readonly property bool offering: root.open && root.lost && root.tucked && !root.sessionLocked && root.screenName === modelData.name
+            visible: offering || here || g.value > 0.002
             color: "transparent"
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "kuwai-auth"
             WlrLayershell.keyboardFocus: here ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            mask: Region { item: win.here ? backdrop : null }
+            mask: Region { item: win.here ? backdrop : win.offering ? offer : null }
 
+            ResumePrompt {
+                id: offer
+                visible: win.offering
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: win.rest.top + win.rest.h + Theme.s2
+                onResume: root.resume(win.modelData.name)
+                onCancel: if (win.offering) root.cancel()
+            }
             property real pullY: 0
             property bool swiping: false
             property real wheelSum: 0

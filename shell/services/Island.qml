@@ -194,10 +194,17 @@ Singleton {
         restShapes = m;
         publish.restart();
     }
+    Connections {
+        target: Saver
+        function onBlankedOutputsChanged() { root.publishShape(); }
+    }
+    function publishShape() {
+        shapeFile.setText(JSON.stringify({ screens: restShapes, blanked: Object.keys(Saver.blankedOutputs) }));
+    }
     Timer {
         id: publish
         interval: 400
-        onTriggered: shapeFile.setText(JSON.stringify({ screens: root.restShapes }))
+        onTriggered: root.publishShape()
     }
     FileView {
         id: shapeFile
