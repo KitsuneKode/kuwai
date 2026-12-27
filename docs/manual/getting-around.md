@@ -4,7 +4,7 @@ Every way to move between windows, workspaces, screens and panels, in one place.
 
 ## Working across Git branches
 
-In Search, choose **Git worktrees** or type `worktree ` followed by a project or branch. **Needs you** comes first. Enter focuses a known agent or terminal, or opens a terminal in the checkout. Use the row menu to open a separate terminal, or Ctrl+C to copy the path.
+In Search, choose **Git worktrees** or type `worktree ` followed by a project or branch. **Needs you** comes first. When several agents are waiting in a checkout, the row shows how many and Enter goes to the oldest request. To find a particular task, search its branch or T3 worktree name in regular Search. Enter focuses a known agent or terminal, or opens a terminal in the checkout. Use the row menu to open a separate terminal, or Ctrl+C to copy the path.
 
 Press **Ctrl+Enter** on a worktree or choose **Open project…**. If its project window exists, you go straight back to its workspace. Otherwise Search shows the tools it found. Back is selected first. Choose **Open without an agent** or start a new Codex, Claude Code or opencode session if installed. Kitty opens a shell, Neovim and your chosen agent in separate tabs in the checkout. It uses the first free workspace on this screen, or stays here if all are occupied. Enter on a worktree with a running T3 thread still goes to that thread.
 

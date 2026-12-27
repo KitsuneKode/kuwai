@@ -94,12 +94,14 @@ Scope {
             const pane = it.pane || {}, thread = it.t3 || {}, hook = it.hook || {};
             const project = pane.project || (thread.project !== "No project" && thread.project) || hook.project
                 || String(pane.where || hook.cwd || "").split("/").filter(Boolean).pop() || "";
+            const branch = String(thread.branch || pane.raw?.branch || hook.branch || "").replace(/[\x00-\x1f\x7f\u2028-\u202e\u2066-\u2069]/g, " ").slice(0, 160);
+            const checkout = String(thread.worktree || "").split("/").filter(Boolean).pop() || "";
             const first = next && next.key === it.key;
             const status = it.word || "Working";
             const model = String(thread.model || hook.model || pane.model || "").slice(0, 96);
             return { kind: "task", key: it.key, agent: it.agent, priority: !!first, name: it.title || project || it.agent,
-                sub: [status, project, it.agent, model].filter(Boolean).join(" · "), glyph: "\u{f0e7b}",
-                also: "agent task project " + model.replace(/(\d)[-_](\d)/g, "$1.$2") + (first ? " return resume next away attention" : "") };
+                sub: [status, project, branch, it.agent, model].filter(Boolean).join(" · "), glyph: "\u{f0e7b}",
+                also: "agent task project " + checkout + " " + model.replace(/(\d)[-_](\d)/g, "$1.$2") + (first ? " return resume next away attention" : "") };
         });
         if (!next && done > 0) rows.unshift({ kind: "task", priority: true, name: "Review finished work",
             sub: done + (done === 1 ? " task finished" : " tasks finished") + " since you checked Agents",
@@ -126,13 +128,19 @@ Scope {
         const term = query.trim().replace(/^worktrees?\s*/i, "").toLowerCase();
         const trees = listings.slice().sort((a, b) => b.path.length - a.path.length);
         const place = raw => {
+            if (typeof raw !== "string") return undefined;
             const path = raw.startsWith("~/") ? home + raw.slice(1) : raw;
             return trees.find(t => path === t.path || path.startsWith(t.path + "/"))?.path;
         };
-        const agents = new Map(), tabs = new Map();
+        const agents = new Map(), tabs = new Map(), asks = new Map();
+        const rank = it => it.state === "needs" ? 0 : it.rank ?? Infinity;
         for (const item of sessions) {
             const path = place(folder(item));
-            if (path && (!agents.has(path) || item.state === "needs")) agents.set(path, item);
+            if (!path) continue;
+            if (item.state === "needs") asks.set(path, (asks.get(path) || 0) + 1);
+            const before = agents.get(path);
+            if (!before || rank(item) < rank(before) || (rank(item) === rank(before) && (item.t || Infinity) < (before.t || Infinity)))
+                agents.set(path, item);
         }
         for (const win of windows) for (const tab of win.tabs) {
             const path = place(tab.cwd || "");
@@ -140,19 +148,21 @@ Scope {
         }
         const rows = [];
         for (const t of listings) {
-            const agent = agents.get(t.path), tab = tabs.get(t.path);
+            const tab = tabs.get(t.path), lead = agents.get(t.path), count = asks.get(t.path) || 0;
+            const agent = tab?.needsYou && tab.action && !count ? null : lead;
             const byClass = id => snapshot.find(w => (w.toplevel?.lastIpcObject?.initialClass || w.cls) === id);
             const projectWindow = byClass(t.appId + "-project")?.toplevel;
             const win = byClass(t.appId);
             const waiting = agent?.state === "needs" || !!tab?.needsYou;
-            const state = [waiting ? "Needs you" : "", agent?.agent || tab?.agent, projectWindow ? "Project open" : tab || win ? "Terminal" : ""].filter(Boolean);
+            const attention = count > 1 ? count + " waiting" : waiting ? "Needs you" : "";
+            const state = [attention, agent?.agent || tab?.agent, projectWindow ? "Project open" : tab || win ? "Terminal" : ""].filter(Boolean);
             const name = t.project + " · " + t.branch, sub = state.join(" · ") || "No open session";
-            if (term && !(name + " " + sub).toLowerCase().includes(term)) continue;
-            rows.push({ kind: "worktree", name, sub, path: t.path, branch: t.branch, waiting, agentKey: agent?.key,
+            if (term && !(name + " " + sub + (waiting ? " needs you" : "")).toLowerCase().includes(term)) continue;
+            rows.push({ kind: "worktree", name, sub, path: t.path, branch: t.branch, waiting, since: count ? agent.t : 0, agentKey: agent?.key,
                 tabAction: tab?.action, projectWindow, toplevel: win?.toplevel || projectWindow, focusable: !!(agent || tab?.action || win || projectWindow) });
         }
         if (!rows.length) return note(term ? "No matching worktrees" : "No Git projects found");
-        rows.sort((a, b) => Number(b.waiting) - Number(a.waiting) || a.name.localeCompare(b.name));
+        rows.sort((a, b) => Number(b.waiting) - Number(a.waiting) || (a.waiting && (a.since || Infinity) - (b.since || Infinity)) || a.name.localeCompare(b.name));
         return [{ kind: "header", name: "Worktrees" }, ...rows];
     }
     function openTree(row) {
@@ -165,9 +175,17 @@ Scope {
         if (!live || !trees?.some(t => t.path === row.path)) return;
         if (!row.focusable) { openTree(row); return; }
         const current = rows.find(r => r.path === row.path);
-        if (!current) return;
+        if (!current || current.agentKey !== row.agentKey
+            || (!row.agentKey && JSON.stringify(current.tabAction) !== JSON.stringify(row.tabAction))) {
+            owner.say("That session changed. Choose again.");
+            return;
+        }
         const agent = current.agentKey && Agents.sessions.find(it => it.key === current.agentKey);
-        if (agent && Agents.go(agent)) { Island.close(); return; }
+        if (current.agentKey) {
+            if (agent && Agents.go(agent)) Island.close();
+            else owner.say("That session is no longer open");
+            return;
+        }
         if (current.tabAction) { Island.close(); Kittymux.act(current.tabAction); return; }
         if (current.toplevel && owner.hands.focusWindow(current)) { Island.close(); return; }
         owner.say("That session is no longer open");

@@ -184,3 +184,29 @@ test("project approval stays with the reviewed checkout and installed agent", ()
     scope.prepare({path, projectWindow:{}});
     expect(calls.at(-1)).toBe("focus");
 });
+
+test("worktrees route the oldest ask, preserve tab attention and never retarget a stale choice", () => {
+    const path = "/work/repo", trees = [{ path, project:"Site", branch:"topic/$(evil)", appId:"id" }];
+    const older = {key:"a", agent:"Codex", state:"needs", rank:0, t:100, t3:{worktree:path, branch:"topic/$(evil)"}, question:"private"};
+    const later = {key:"b", agent:"Claude", state:"needs", rank:0, t:200, hook:{cwd:path}};
+    const calls = [], sessions = [older, later];
+    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["folder","treeRows","activate","taskRows"], {
+        live:true, trees, Agents:{sessions, go(it){calls.push(it.key);return true;}}, Island:{close(){}},
+        Kittymux:{act: a => calls.push(a.tab)}, owner:{say: () => calls.push("gone")}
+    });
+    const rows = (items,tabs=[],term="") => scope.treeRows("worktree "+term, trees, items, [{tabs}], [], false, "/home/me");
+    const selected = rows(sessions)[1];
+    expect(selected.agentKey).toBe("a");
+    expect(selected.sub).toContain("2 waiting");
+    expect(rows(sessions.slice().reverse())[1].agentKey).toBe("a");
+    expect(JSON.stringify(selected)).not.toContain("private");
+    scope.rows = rows([later]);
+    scope.activate(selected);
+    expect(calls).toEqual(["gone"]);
+    scope.rows = rows([{...older,state:"working",rank:2}], [{cwd:path,needsYou:true,action:{tab:3}}]);
+    scope.activate(scope.rows[1]);
+    expect(calls).toEqual(["gone",3]);
+    const [task] = scope.taskRows(sessions, older, 0);
+    expect(Modes.commandMatch("topic/$(evil)",task.name,task.sub,task.also)).toBe(true);
+    expect(JSON.stringify(task)).not.toMatch(/private|\/work\//);
+});
