@@ -4,6 +4,11 @@ from urllib.parse import quote, urlsplit
 import kuwai_buckets as b
 
 PAGE = 60
+TURNS = dict.fromkeys((0x61c, 0x200e, 0x200f, *range(0x202a, 0x202f), *range(0x2066, 0x206a)))
+
+
+def flat(text):
+    return " ".join(text.translate(TURNS).split())
 
 
 def quoted(value):
@@ -48,9 +53,9 @@ def copy_links(state, key):
 
 def summary(store, i):
     image = i["picture"] or i["preview"]
-    return dict(id=i["id"], url=i["url"], site=urlsplit(i["url"]).hostname or i["source"],
-                title=(i["title"] or i["text"] or i["url"] or "Picture")[:240].replace("\n", " ").replace("\r", " "),
-                note=i["note"], done=i["done"], status=i["status"],
+    return dict(id=i["id"], when=i["when"], url=i["url"], site=urlsplit(i["url"]).hostname or flat(i["source"]),
+                title=flat((i["title"] or i["text"])[:240]) or i["url"] or "Picture",
+                note=flat(i["note"]), done=i["done"], status=i["status"],
                 image=store.picture(image).as_uri() if image else "")
 
 

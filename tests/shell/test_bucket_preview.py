@@ -11,7 +11,7 @@ import kuwai_buckets as b
 
 @pytest.mark.parametrize("address", ["127.0.0.1", "0.0.0.0", "10.1.2.3", "172.17.0.2", "169.254.169.254",
                                     "192.168.0.1", "100.64.0.1", "::1", "fe80::1", "fc00::", "::ffff:127.0.0.1",
-                                    "64:ff9b::7f00:1", "224.1.1.1", "ff02::1"])
+                                    "64:ff9b::7f00:1", "fec0::1", "224.1.1.1", "ff02::1"])
 def test_private(address):
     assert not p.public(address)
 
@@ -113,3 +113,88 @@ def test_offer_and_one_pass_across_pages(monkeypatch, tmp_path):
     preview(saved)
     assert calls == [failed["url"]]
     assert b.get(store.read(), "inbox", failed["id"])["title"] == "Found"
+
+
+def answer(*replies, seen=None):
+    import io
+    queue = list(replies)
+    class Socket:
+        def __init__(self, *args):
+            pass
+        def settimeout(self, seconds):
+            pass
+        def connect(self, address):
+            self.address = address
+        def getpeername(self):
+            return self.address
+        def sendall(self, data):
+            (seen if seen is not None else []).append(data)
+        def makefile(self, mode):
+            return io.BytesIO(queue.pop(0))
+        def close(self):
+            pass
+    return Socket
+
+
+def route(monkeypatch, own, peer, *replies, seen=None):
+    monkeypatch.setattr(p, "own", lambda family, address: own, raising=False)
+    monkeypatch.setattr(p.socket, "socket", answer(*replies, seen=seen))
+    monkeypatch.setattr(p.ssl, "create_default_context", lambda: type("Tls", (), {"wrap_socket": lambda self, s, server_hostname: s})())
+    family = socket.AF_INET6 if ":" in peer else socket.AF_INET
+    return lambda host, port, **kwargs: [(family, socket.SOCK_STREAM, 6, "", (peer, port))]
+
+
+OK = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 2\r\n\r\nok"
+
+
+@pytest.mark.parametrize("own,peer", [("2a00:1450:4001:801::5", "2a00:1450:4001:801::1"), ("2a00:1450:4001:801::5", "2a00:1450:4001:8ff::1"),
+                                      ("8.8.8.8", "8.8.8.8"), ("8.8.8.8", "8.8.8.1")])
+def test_never_the_same_network_by_its_public_address(monkeypatch, own, peer):
+    seen = []
+    resolve = route(monkeypatch, own, peer, OK, seen=seen)
+    with pytest.raises(ValueError):
+        p.download("http://router.test/", 512, resolve)
+    assert not seen
+
+
+def test_a_site_sees_its_own_name_and_only_web_ports(monkeypatch):
+    seen = []
+    resolve = route(monkeypatch, "192.168.1.5", "8.8.8.8", OK, OK, seen=seen)
+    p.download("https://site.test/", 512, resolve)
+    assert b"\r\nHost: site.test\r\n" in seen[0]
+    p.download("http://site.test:8080/", 512, resolve)
+    for port in (22, 25, 445, 631):
+        with pytest.raises(ValueError):
+            p.download(f"http://site.test:{port}/", 512, resolve)
+    assert len(seen) == 2
+
+
+def test_a_bad_picture_keeps_the_words():
+    import struct
+    import zlib
+    head = b"IHDR" + struct.pack(">IIBBBBB", 60000, 60000, 8, 2, 0, 0, 0)
+    bomb = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + head + struct.pack(">I", zlib.crc32(head)) + struct.pack(">I", 0) + b"IDAT" + struct.pack(">I", zlib.crc32(b"IDAT"))
+    def fetch(url, limit):
+        if url.endswith("/i"):
+            return url, "image/png", bomb
+        return url, "text/html", b"<title>Good</title><meta property='og:image' content='/i'>"
+    fields, image = p.capture("https://site.test/", fetch)
+    assert fields["title"] == "Good" and image is None
+
+
+def test_a_heavy_page_still_has_a_title():
+    def fetch(url, limit):
+        raw = b"<title>Video</title><script>" + b"x" * 1500000 + b"</script><p>About"
+        if len(raw) > limit:
+            raise ValueError
+        return url, "text/html", raw
+    fields, _ = p.capture("https://video.test/watch", fetch)
+    assert fields["title"] == "Video" and fields["readable"] == "About"
+
+
+def test_turning_previews_off_says_so(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    store = b.Store()
+    uid, = job.run(dict(op="save", text="https://example.org"), store)["ids"]
+    monkeypatch.setattr(p, "timed", lambda url: pytest.fail("fetched while off"))
+    assert job.preview(store, uid) == {"off": True}

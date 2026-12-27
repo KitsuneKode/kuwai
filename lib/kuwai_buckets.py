@@ -13,7 +13,14 @@ from urllib.parse import urlsplit
 
 LIMIT = 32 << 20
 MEDIA_LIMIT = 256 << 20
+TEXT_LIMIT = 64 << 10
 DEFAULTS = ("Inbox", "Inspiration", "Replicate", "Templates")
+PREVIEW = ("title", "description", "preview", "readable", "status")
+PICTURE = re.compile(r"[a-f0-9]{64}\.jpg")
+
+
+class Told(ValueError):
+    pass
 
 
 def private(path):
@@ -65,7 +72,6 @@ class Store:
         self.root = Path(base) / "kuwai/buckets"
         self.path = self.root / "buckets.json"
         self.media = self.root / "media"
-        self.created = set()
 
     def read(self):
         try:
@@ -78,7 +84,7 @@ class Store:
         return state
 
     def picture(self, name):
-        if not re.fullmatch(r"[a-f0-9]{64}\.jpg", name):
+        if not PICTURE.fullmatch(name):
             raise ValueError
         return self.media / name
 
@@ -89,10 +95,25 @@ class Store:
         path = self.picture(name)
         if not path.exists():
             if sum(p.stat().st_size for p in self.media.iterdir()) + len(content) > MEDIA_LIMIT:
-                raise ValueError
-            self.created.add(name)
+                raise Told("There’s no room for more pictures. Remove some first.")
+            self.mark(name)
             atomic(path, content)
         return name
+
+    def mark(self, name):
+        (self.media / f".new-{name}").touch(mode=0o600)
+
+    def settle(self):
+        for folder in (self.root, self.media):
+            for leftover in folder.glob(".tmp*"):
+                leftover.unlink()
+        marks = [p for p in self.media.glob(".new-*") if PICTURE.fullmatch(p.name[5:])]
+        if marks:
+            keep = set(media_names(self.read()))
+            for mark in marks:
+                if mark.name[5:] not in keep:
+                    self.picture(mark.name[5:]).unlink(missing_ok=True)
+                mark.unlink()
 
     @contextmanager
     def edit(self):
@@ -100,21 +121,21 @@ class Store:
         private(self.media)
         with os.fdopen(os.open(self.root / "lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
+            self.settle()
             state = self.read()
             before = set(media_names(state))
-            self.created.clear()
             try:
                 yield state
                 if len(state["items"]) > 20000 or len(state["receipts"]) > 50000:
-                    raise ValueError
+                    raise Told("Buckets is full. Remove some items first.")
                 encoded = json.dumps(state, ensure_ascii=False, separators=(",", ":")).encode()
                 if len(encoded) > LIMIT:
-                    raise ValueError
+                    raise Told("Buckets is full. Remove some items first.")
+                for name in before - set(media_names(state)):
+                    self.mark(name)
                 atomic(self.path, encoded)
             finally:
-                keep = set(media_names(self.read()))
-                for name in (before | self.created) - keep:
-                    self.picture(name).unlink(missing_ok=True)
+                self.settle()
 
 
 def rename(state, key, name):
@@ -132,6 +153,21 @@ def rename(state, key, name):
     return key
 
 
+def both(old, new, gap):
+    return old if new in old else new if old in new else old + gap + new
+
+
+def absorb(item, extra):
+    text = both(item["text"], extra["text"], "\n\n")
+    note = both(item["note"], extra["note"], " · ")
+    if len(text.encode()) > TEXT_LIMIT or len(note) > 512:
+        return False
+    if item["status"] != "saved" and extra["status"]:
+        item.update({k: extra[k] for k in PREVIEW})
+    item.update(text=text, note=note, picture=item["picture"] or extra["picture"])
+    return True
+
+
 def add(state, key, rows, source):
     if key not in state["names"]:
         raise ValueError
@@ -140,18 +176,19 @@ def add(state, key, rows, source):
     fresh = {}
     for row in rows:
         url, text, picture = (row.get(k, "") for k in ("url", "text", "picture"))
-        if not (url or text.strip() or picture) or len(text.encode()) > 65536 or len(url) > 4096:
+        if not (url or text.strip() or picture) or len(text.encode()) > TEXT_LIMIT or len(url) > 4096:
             raise ValueError
         if url:
             parsed = urlsplit(url)
             if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None:
                 raise ValueError
-        item = known.get(url) or dict(id=secrets.token_hex(8), bucket=key, url=url, title="", description="",
-                                      preview="", readable="", note="", picture="", text="", status="")
+        item = dict(id=secrets.token_hex(8), bucket=key, url=url, title="", description="",
+                    preview="", readable="", note="", picture=picture, text=text, status="")
         if url:
+            if url in known and absorb(known[url], item):
+                item = known[url]
             known[url] = item
-        item.update(when=time.time_ns() // 1000000, source=source[:80], done=False,
-                    text=text or item["text"], picture=picture or item["picture"])
+        item.update(when=time.time_ns() // 1000000, source=source[:80], done=False)
         fresh.pop(item["id"], None)
         fresh[item["id"]] = item
     state["items"] = [*reversed(fresh.values()), *(i for i in items if i["id"] not in fresh)]
@@ -189,9 +226,7 @@ def undo(state):
             raise ValueError
         state["names"][key] = ""
         rename(state, key, trash["name"])
-    known = {i["url"] for i in state["items"] if i["bucket"] == key}
-    for row in trash["items"]:
-        if row["url"] and row["url"] in known:
-            raise ValueError
-    state["items"] = sorted(state["items"] + trash["items"], key=lambda i: i["when"], reverse=True)
+    known = {i["url"]: i for i in state["items"] if i["bucket"] == key and i["url"]}
+    rows = [i for i in trash["items"] if i["url"] not in known or not absorb(known[i["url"]], i)]
+    state["items"] = sorted(state["items"] + rows, key=lambda i: i["when"], reverse=True)
     return key

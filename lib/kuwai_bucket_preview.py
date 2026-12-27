@@ -15,8 +15,19 @@ def public(address):
     ip = ipaddress.ip_address(address)
     return (ip.is_global and not ip.is_multicast and not ip.is_reserved and not ip.is_loopback
             and not ip.is_link_local and not ip.is_unspecified and "%" not in address
-            and (ip.version == 4 or (not ip.ipv4_mapped and not ip.sixtofour and not ip.teredo
+            and (ip.version == 4 or (not ip.is_site_local and not ip.ipv4_mapped and not ip.sixtofour and not ip.teredo
                                      and ip not in ipaddress.ip_network("64:ff9b::/96"))))
+
+
+def own(family, address):
+    with socket.socket(family, socket.SOCK_DGRAM) as probe:
+        probe.connect(address)
+        return probe.getsockname()[0].partition("%")[0]
+
+
+def nearby(address, mine):
+    peer = ipaddress.ip_address(address)
+    return public(mine) and peer in ipaddress.ip_network((mine, 24 if peer.version == 4 else 48), strict=False)
 
 
 def download(url, limit, resolve=socket.getaddrinfo, allowed=public):
@@ -29,11 +40,16 @@ def download(url, limit, resolve=socket.getaddrinfo, allowed=public):
         host = parts.hostname.encode("idna").decode("ascii")
         tls = parts.scheme == "https"
         port = parts.port or (443 if tls else 80)
+        if port < 1024 and port not in (80, 443):
+            raise ValueError
         addresses = resolve(host, port, type=socket.SOCK_STREAM)
         if not addresses or not all(allowed(addr[0]) for _, _, _, _, addr in addresses):
             raise ValueError
         family, typ, proto, _, address = addresses[0]
+        if nearby(address[0], own(family, address)):
+            raise ValueError
         conn = http.client.HTTPConnection(host, port, timeout=3)
+        conn.default_port = 443 if tls else 80
         try:
             conn.sock = socket.socket(family, typ, proto)
             conn.sock.settimeout(3)
@@ -103,7 +119,7 @@ def capture(url, fetch=download):
     if embed:
         target = "https://twitter.com" + parts.path
         url = "https://publish.twitter.com/oembed?" + urlencode(dict(url=target, omit_script="true"))
-    final, mime, raw = fetch(url, 768 << 10)
+    final, mime, raw = fetch(url, 2 << 20)
     if mime in ("image/png", "image/jpeg", "image/webp"):
         return {}, jpeg(raw)
     page = Page()
@@ -130,7 +146,7 @@ def capture(url, fetch=download):
         try:
             _, _, raw = fetch(urljoin(final, image), 4 << 20)
             return result, jpeg(raw)
-        except (ValueError, OSError, http.client.HTTPException):
+        except Exception:
             pass
     return result, None
 

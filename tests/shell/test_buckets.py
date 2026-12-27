@@ -197,3 +197,154 @@ def test_reader_uses_the_item_url_not_links_in_the_note(store):
     result = run(dict(op="read", key="inbox", id=item["id"]), store)
     assert result["url"] == item["url"] and result["body"].endswith(item["url"])
     assert not run(dict(op="read", key="inbox", id=note["id"]), store)["url"]
+
+
+def test_saving_or_moving_a_link_again_keeps_its_words(store):
+    from kuwai_bucket_job import run
+    run(dict(op="save", text="Great type https://a.test"), store)
+    run(dict(op="save", text="Ask about the price https://a.test"), store)
+    run(dict(op="save", text="Ask about the price https://a.test"), store)
+    item, = store.read()["items"]
+    assert item["text"] == "Great type https://a.test\n\nAsk about the price https://a.test"
+    run(dict(op="save", key="replicate", text="https://a.test"), store)
+    with store.edit() as s:
+        s["items"][1]["note"] = "Mine"
+    sent = {item["id"]: store.read()["items"][1]["when"]}
+    run({"op": "move", "from": "inbox", "key": "replicate", "ids": sent}, store)
+    item, = store.read()["items"]
+    assert item["bucket"] == "replicate" and "Great type" in item["text"] and item["note"] == "Mine"
+    big = "\n\n".join(f"{n}" + "a" * 40000 for n in range(2))
+    for part in big.split("\n\n"):
+        run(dict(op="save", key="replicate", text=part + " https://a.test"), store)
+    everything = "".join(i["text"] for i in store.read()["items"])
+    assert all(part in everything for part in big.split("\n\n")) and "Great type" in everything
+
+
+def test_undo_after_saving_the_same_link_again(store):
+    from kuwai_bucket_job import run
+    uid, = run(dict(op="save", text="Menu https://a.test"), store)["ids"]
+    run(dict(op="change", action="note", key="inbox", id=uid, value="Precious"), store)
+    run(dict(op="change", action="delete", key="inbox", id=uid), store)
+    run(dict(op="save", text="https://a.test"), store)
+    run(dict(op="change", action="undo", key="inbox"), store)
+    item, = store.read()["items"]
+    assert item["note"] == "Precious" and item["text"] == "Menu https://a.test"
+    assert not store.read().get("trash")
+
+
+def test_a_list_of_links_is_only_links(store):
+    from kuwai_bucket_job import run
+    links = "\n".join(f"https://site{n}.test/post" for n in range(30))
+    assert run(dict(op="save", text=links), store)["label"] == "30 links → Inbox"
+    assert not any(i["text"] for i in store.read()["items"])
+    assert run(dict(op="page", query="site17"), store)["total"] == 1
+    run(dict(op="save", text="Compare:\nhttps://one.test\nhttps://two.test"), store)
+    assert store.read()["items"][1]["text"].startswith("Compare")
+
+
+def test_phone_pictures(store, tmp_path):
+    from PIL import Image
+    import kuwai_bucket_job as job
+    photo, mark = tmp_path / "a.jpg", tmp_path / "b.png"
+    Image.new("RGB", (4284, 5712), "teal").save(photo)
+    ink = Image.new("RGBA", (40, 40))
+    ink.paste("black", (10, 10, 30, 30))
+    ink.save(mark)
+    job.run(dict(op="save", paths=[str(photo), str(mark)]), store)
+    saved, big = (Image.open(store.picture(i["picture"])) for i in store.read()["items"])
+    assert max(big.size) == 1600
+    assert min(saved.getpixel((1, 1))) > 240 and max(saved.getpixel((20, 20))) < 20
+    with pytest.raises(b.Told, match="20 pictures"):
+        job.run(dict(op="save", paths=[str(mark)] * 21), store)
+
+
+def test_an_interrupted_save_leaves_nothing_behind(store, monkeypatch):
+    with store.edit() as s:
+        b.add(s, "inbox", [dict(picture=store.save_picture(b"kept"))], "Test")
+    names = {p.name for p in store.media.iterdir()}
+    original = b.atomic
+    def cut(path, content):
+        if path == store.path:
+            os._exit(0)
+        original(path, content)
+    child = os.fork()
+    if not child:
+        b.atomic = cut
+        with store.edit() as s:
+            b.add(s, "inbox", [dict(picture=store.save_picture(b"half"))], "Test")
+    os.waitpid(child, 0)
+    (store.root / ".tmphalf").write_bytes(b"x")
+    (store.media / "holiday.jpg").write_bytes(b"theirs")
+    (store.media / ("a" * 64 + ".jpg")).write_bytes(b"from an older copy")
+    with store.edit():
+        pass
+    assert {p.name for p in store.media.iterdir()} == names | {"holiday.jpg", "a" * 64 + ".jpg"}
+    assert not list(store.root.glob(".tmp*")) and store.read()["items"]
+
+
+def test_previews_leave_room_for_saving(store, monkeypatch):
+    import kuwai_bucket_job as job
+    import kuwai_bucket_preview as p
+    monkeypatch.setattr(b, "LIMIT", 40000)
+    monkeypatch.setattr(p, "timed", lambda url: (dict(title="T", description="D", readable="word " * 3200), None))
+    with store.edit() as s:
+        s["fetch"] = True
+        rows = b.add(s, "inbox", [dict(url=f"https://a{n}.test") for n in range(8)], "Phone")
+    for row in rows:
+        job.preview(store, row["id"])
+    items = store.read()["items"]
+    assert all(i["title"] == "T" for i in items) and 0 < sum(bool(i["readable"]) for i in items) < 8
+    job.run(dict(op="save", text="Still room " + "a" * 3000), store)
+
+
+def test_a_full_or_damaged_library_says_so(store, monkeypatch):
+    import subprocess
+    import sys
+    import kuwai_bucket_job as job
+    def said(**request):
+        done = subprocess.run([sys.executable, job.__file__], input=json.dumps(request) + "\n", capture_output=True, text=True)
+        return json.loads(done.stdout)["label"]
+    monkeypatch.setattr(b, "LIMIT", 100)
+    with pytest.raises(b.Told, match="full"):
+        job.run(dict(op="save", text="a" * 200), store)
+    monkeypatch.undo()
+    monkeypatch.setenv("XDG_DATA_HOME", str(store.root.parent.parent))
+    monkeypatch.setenv("PYTHONPATH", os.path.dirname(b.__file__))
+    assert said(op="save", text=" ".join(f"https://a{n}.test" for n in range(201))) == "Save up to 200 links at a time."
+    store.path.write_bytes(b'{"version":1,"items":[{"id"')
+    assert said(op="page") == "Couldn’t open Buckets."
+    assert said(op="import", path="/nonexistent") == "Couldn’t import. Check the file."
+    assert said(op="save", text="More").startswith("Couldn’t save.")
+    assert store.path.read_bytes() == b'{"version":1,"items":[{"id"'
+
+
+def test_moving_one_item_keeps_where_new_ones_go(store):
+    from kuwai_bucket_job import run
+    ids = run(dict(op="save", text="https://a.test"), store)["ids"]
+    row, = run(dict(op="page"), store)["rows"]
+    assert ids == {row["id"]: row["when"]}
+    run({"op": "move", "from": "inbox", "key": "templates", "ids": ids, "once": True}, store)
+    assert store.read()["last"] == "inbox" and store.read()["items"][0]["bucket"] == "templates"
+
+
+def test_a_title_stays_on_one_line_in_reading_order(store):
+    from kuwai_bucket_job import run
+    with store.edit() as s:
+        item, = b.add(s, "inbox", [dict(url="https://a.test")], "Tab\u202elet")
+        item.update(title="One\u2028two\u2029three\x0b\u202egnp.exe\u2066", note="up\u0085down")
+    row, = run(dict(op="page"), store)["rows"]
+    assert row["title"] == "One two three gnp.exe" and row["note"] == "up down"
+
+
+def test_the_panel_by_keyboard():
+    import shutil
+    import subprocess
+    import tempfile
+    if any(shutil.which(name) is None for name in ("qs", "bwrap", "dbus-run-session")):
+        pytest.skip("needs qs, bwrap and dbus-run-session")
+    tool = Path(__file__).resolve().parents[2] / "bin/kuwai-ui-test"
+    with tempfile.TemporaryDirectory(prefix="kuwai-buckets-") as out:
+        run = subprocess.run([str(tool), "--case", "buckets", "--output", out], capture_output=True, text=True, timeout=240)
+        if run.returncode == 2:
+            pytest.skip("sandbox unqualified: " + run.stdout.strip())
+        assert run.returncode == 0, (Path(out) / "runtime.log").read_text()[-2000:]

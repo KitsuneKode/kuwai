@@ -10,42 +10,58 @@ from urllib.parse import urlsplit
 
 import kuwai_buckets as b
 
+WEB = re.compile(r"""https?://[^\s<>"'\x00-\x1f]+""", re.I)
+
+
+def link(word):
+    if len(word) > 4096:
+        return ""
+    url = word.rstrip(".,;!?，。")
+    for left, right in ("()", "[]", "{}"):
+        extra = min(len(url) - len(url.rstrip(right)), url.count(right) - url.count(left))
+        if extra > 0:
+            url = url[:-extra]
+    try:
+        host = urlsplit(url)
+        return url if host.hostname and host.username is None else ""
+    except ValueError:
+        return ""
+
 
 def split(text):
-    if len(text.encode()) > 65536:
-        raise ValueError
-    urls = []
-    for word in re.findall(r"""https?://[^\s<>"'\x00-\x1f]+""", text, re.I):
-        if len(word) > 4096:
-            continue
-        url = word.rstrip(".,;!?，。")
-        for left, right in ("()", "[]", "{}"):
-            extra = min(len(url) - len(url.rstrip(right)), url.count(right) - url.count(left))
-            if extra > 0:
-                url = url[:-extra]
-        try:
-            host = urlsplit(url)
-            if host.hostname and host.username is None:
-                urls.append(url)
-        except ValueError:
-            pass
+    if len(text.encode()) > b.TEXT_LIMIT:
+        raise b.Told("That text is too long to save.")
+    urls = [u for u in map(link, WEB.findall(text)) if u]
     if len(urls) > 200:
-        raise ValueError
+        raise b.Told("Save up to 200 links at a time.")
     rows = [dict(url=u) for u in dict.fromkeys(urls)] or [{}]
-    if text.strip() not in urls:
+    words = WEB.sub(lambda m: "" if link(m[0]) else m[0], text)
+    if not urls or words.strip(" \t\r\n,;-*•·"):
         rows[0]["text"] = text
     return rows
 
 
-def jpeg(content):
+def jpeg(content, pixels=16000000):
     from PIL import Image, ImageOps
     with Image.open(io.BytesIO(content), formats=("PNG", "JPEG", "WEBP")) as image:
-        if image.width * image.height > 16000000 or max(image.size) > 16384:
+        if image.width * image.height > pixels or max(image.size) > 16384:
             raise ValueError
         image.thumbnail((1600, 1600))
         out = io.BytesIO()
-        ImageOps.exif_transpose(image).convert("RGB").save(out, format="JPEG", quality=82)
+        image = ImageOps.exif_transpose(image)
+        if image.has_transparency_data:
+            image = Image.alpha_composite(Image.new("RGBA", image.size, "white"), image.convert("RGBA"))
+        image.convert("RGB").save(out, format="JPEG", quality=82)
         return out.getvalue()
+
+
+def photo(path):
+    try:
+        return jpeg(b.bounded(Path(path), 24 << 20), 50000000)
+    except ImportError:
+        raise
+    except Exception:
+        raise b.Told("Choose JPEG, PNG or WebP pictures.") from None
 
 
 def pending(s, rows):
@@ -58,7 +74,9 @@ def preview(store, uid, explicit=False, key=None):
     item = next((i for i in initial["items"] if i["id"] == uid), None)
     if not item or (key and item["bucket"] != key):
         return {}
-    if not initial["fetch"] or not item["url"] or item["status"] == "saved" or (item["status"] and not explicit):
+    if not initial["fetch"]:
+        return dict(off=True)
+    if not item["url"] or item["status"] == "saved" or (item["status"] and not explicit):
         return {}
     try:
         fields, image = timed(item["url"])
@@ -73,6 +91,8 @@ def preview(store, uid, explicit=False, key=None):
                     fields["preview"] = store.save_picture(image)
                 except (ValueError, OSError):
                     pass
+            if store.path.stat().st_size > b.LIMIT // 2:
+                fields.pop("readable", None)
             current.update(fields)
     return {}
 
@@ -93,7 +113,7 @@ def move(s, job):
     moved = []
     for item in rows:
         other = known.get(item["url"])
-        if other and other is not item:
+        if other and other is not item and b.absorb(other, item):
             other.update(when=item["when"], done=False, source=item["source"])
             s["items"].remove(item)
             moved.append(other)
@@ -101,7 +121,8 @@ def move(s, job):
             item["bucket"] = key
             moved.append(item)
     s["items"].sort(key=lambda i: i["when"], reverse=True)
-    s["last"] = key
+    if not job.get("once"):
+        s["last"] = key
     return receipt(s, key, moved)
 
 
@@ -161,9 +182,9 @@ def run(job, store):
         raise ValueError
     paths = job.get("paths", [])
     if len(paths) > 20:
-        raise ValueError
+        raise b.Told("Save up to 20 pictures at a time.")
     rows = split(text) if text else []
-    pictures = [jpeg(b.bounded(Path(p), 12 << 20)) for p in paths]
+    pictures = [photo(p) for p in paths]
     if not rows and not pictures:
         raise ValueError
     with store.edit() as s:
@@ -172,10 +193,15 @@ def run(job, store):
         return receipt(s, key, b.add(s, key, rows, job.get("source") or "Computer"))
 
 
+FAILED = dict.fromkeys(("page", "read", "copy"), "Couldn’t open Buckets.") | {"import": "Couldn’t import. Check the file."}
+
 if __name__ == "__main__":
+    job = {}
     try:
         job = json.loads(sys.stdin.buffer.readline(1 << 20))
         result = run(job, b.Store())
+    except b.Told as told:
+        result = dict(error=True, label=str(told))
     except Exception:
-        result = dict(error=True, label="Couldn’t save. Check the item and free space.")
+        result = dict(error=True, label=FAILED.get(job.get("op"), "Couldn’t save. Check the item and free space."))
     print(json.dumps(result))
