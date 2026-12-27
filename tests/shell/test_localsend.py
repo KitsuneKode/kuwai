@@ -155,3 +155,95 @@ def test_opt_in_requires_exact_wifi_profile(tmp_path, monkeypatch):
     assert started == ["receive", "ready"]
     asyncio.run(phone.run({"mode": "disable"}, None))
     assert phone.enabled_wifi() == []
+
+
+def test_batch(tmp_path, monkeypatch):
+    async def run(post, task, receiver, events):
+        body = offer()
+        body["files"] = {str(i): dict(id=str(i), fileName=f"shot-{i}.jpg", size=5, fileType="image/jpeg") for i in range(200)}
+        reply = await (await post("prepare-upload", json=body)).json()
+        for i in range(0, 200, 4):
+            replies = await asyncio.gather(*(post("upload", data=b"hello", params=params(reply, str(j))) for j in range(i, i + 4)))
+            assert all(response.status == 200 for response in replies)
+        assert (await task)["countFiles"] == 200
+        assert all((receiver.folder / f"shot-{i}.jpg").read_bytes() == b"hello" for i in range(200))
+        assert events[-1]["count"] == events[-1]["total"] == 1000
+    exercise(tmp_path, monkeypatch, run)
+
+
+def test_no_room(tmp_path, monkeypatch):
+    async def run(post, task, receiver, events):
+        body = offer()
+        body["files"]["1"]["size"] = 2 ** 53 - 1
+        assert (await post("prepare-upload", json=body)).status == 507
+        with pytest.raises(phone.Stop, match="space"):
+            await task
+        assert not receiver.folder.exists()
+    exercise(tmp_path, monkeypatch, run)
+
+
+@pytest.mark.parametrize("mode", ["batch", "decline", "cut", "cancel"])
+def test_outbound_peer(mode, monkeypatch):
+    import io
+    from aiohttp import web
+    monkeypatch.setattr(phone, "emit", lambda *args, **kw: None)
+
+    async def scenario():
+        received, keys = {}, {}
+        started, cancelled = asyncio.Event(), asyncio.Event()
+
+        async def prepare(req):
+            files = (await req.json())["files"]
+            if mode == "decline":
+                return web.Response(status=403)
+            for fid, entry in files.items():
+                keys[fid] = entry["fileName"]
+            return web.json_response({"sessionId": "test", "files": keys})
+
+        async def upload(req):
+            assert req.query["sessionId"] == "test" and keys[req.query["fileId"]] == req.query["token"]
+            if mode == "cut":
+                req.transport.abort()
+                return web.Response()
+            if mode == "cancel":
+                await req.content.read(1)
+                started.set()
+                await cancelled.wait()
+                return web.Response(status=403)
+            received[req.query["token"]] = await req.read()
+            return web.Response()
+
+        async def cancel(req):
+            assert req.query["sessionId"] == "test"
+            cancelled.set()
+            return web.Response()
+
+        ctx, pin = phone.certificate("127.0.0.2")
+        app = web.Application()
+        for name, handler in [("prepare-upload", prepare), ("upload", upload), ("cancel", cancel)]:
+            app.router.add_post(API + name, handler)
+        runner = web.AppRunner(app, access_log=None, shutdown_timeout=.1)
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, "127.0.0.2", 0, ssl_context=ctx).start()
+            files = [(f"f{i}.txt", 1, io.BytesIO(bytes([i]))) for i in range(200)]
+            if mode == "cancel":
+                files = [("big", 16 * 2**20, io.BytesIO(b"x" * (16 * 2**20)))]
+            task = asyncio.create_task(phone.send_phone(files, "127.0.0.2", pin, None, runner.addresses[0][1]))
+            if mode == "cancel":
+                await started.wait()
+                task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+                assert cancelled.is_set()
+            elif mode == "cut":
+                with pytest.raises(aiohttp.ClientError):
+                    await task
+            elif mode == "decline":
+                assert (await task)["state"] == "refused" and not received
+            else:
+                assert (await task)["state"] == "done"
+                assert received == {f"f{i}.txt": bytes([i]) for i in range(200)}
+        finally:
+            await runner.cleanup()
+    asyncio.run(asyncio.wait_for(scenario(), 12))

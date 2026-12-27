@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import secrets
 import shutil
+import signal
 import ssl
 import stat
 import subprocess
@@ -18,10 +19,12 @@ import sys
 import tempfile
 import time
 import unicodedata
-import zipfile
+import errno
 
 
-LIMIT = 250_000_000
+LIMIT = (1 << 53) - 1
+MAX_FILES = 200
+RESERVE = 128 * 1024 * 1024
 BLOCK = 128 * 1024
 PRIVATE = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
 API = "/api/localsend/v2/"
@@ -88,8 +91,8 @@ def payload(job, stack):
         raw = text.encode()
         if len(raw) > 65536:
             raise Stop("size")
-        return "Note.txt", len(raw), io.BytesIO(raw)
-    if not 1 <= len(paths) <= 20 or text:
+        return [("Note.txt", len(raw), io.BytesIO(raw))]
+    if not 1 <= len(paths) <= MAX_FILES or text:
         raise Stop("file")
     sources = []
     total = 0
@@ -98,21 +101,20 @@ def payload(job, stack):
         size = size_check(os.fstat(src.fileno()).st_size)
         total = size_check(total + size)
         sources.append((clean(Path(path).name), size, src))
-    if len(sources) == 1:
-        return sources[0]
-    bundle = stack.enter_context(tempfile.TemporaryFile())
-    with zipfile.ZipFile(bundle, "w") as archive:
-        for n, (name, size, src) in enumerate(sources, 1):
-            with archive.open(f"{n:02}-{name}", "w") as dest:
-                while size:
-                    chunk = src.read(min(size, BLOCK))
-                    if not chunk:
-                        raise Stop("file")
-                    dest.write(chunk)
-                    size -= len(chunk)
-    length = size_check(bundle.tell())
-    bundle.seek(0)
-    return "Files.zip", length, bundle
+    return sources
+
+
+def summary(sources):
+    return (sources[0][0] if len(sources) == 1 else f"{len(sources)} files",
+            sum(size for _, size, _ in sources))
+
+
+def room(folder, total):
+    parent = folder
+    while not parent.exists():
+        parent = parent.parent
+    if shutil.disk_usage(parent).free < total + RESERVE:
+        raise Stop("space")
 
 
 def networks():
@@ -213,21 +215,24 @@ class Progress:
             emit(self.state, total=self.total, count=self.count, speed=round(self.count / max(.001, now - self.start)))
 
 
-async def chunks(source):
+async def chunks(source, meter=None):
     _, total, src = source
-    meter = Progress("sending", total)
-    while meter.count < total:
-        chunk = src.read(min(BLOCK, total - meter.count))
+    meter = meter or Progress("sending", total)
+    while total:
+        chunk = src.read(min(BLOCK, total))
         if not chunk:
             raise Stop("file")
+        total -= len(chunk)
         yield chunk
         meter.add(len(chunk))
 
 
-async def save(stream, folder, name, total, digest=None):
+async def save(stream, folder, name, total, digest=None, meter=None):
     check = hashlib.sha256() if digest else None
     name = clean(name)
-    meter = Progress("receiving", size_check(total))
+    room(folder, size_check(total))
+    meter = meter or Progress("receiving", total)
+    written = 0
     folder.parent.mkdir(mode=0o700, exist_ok=True)
     if folder.parent.is_symlink():
         raise Stop("folder")
@@ -238,18 +243,28 @@ async def save(stream, folder, name, total, digest=None):
         if info.st_uid != os.getuid() or info.st_mode & 0o077:
             raise Stop("folder")
         with os.fdopen(os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=directory), "wb") as out:
-            async for chunk in stream.iter_chunked(BLOCK):
+            blocks = aiter(stream.iter_chunked(BLOCK))
+            while True:
+                chunk = await asyncio.wait_for(anext(blocks, None), 20)
+                if chunk is None:
+                    break
+                written += len(chunk)
+                if written > total:
+                    raise Stop("size")
+                if written // (4 * 1024 ** 2) != (written - len(chunk)) // (4 * 1024 ** 2):
+                    if os.fstatvfs(directory).f_bavail * os.fstatvfs(directory).f_frsize < RESERVE + len(chunk):
+                        raise Stop("space")
                 meter.add(len(chunk))
                 if check:
                     check.update(chunk)
                 out.write(chunk)
-            if meter.count != total:
+            if written != total:
                 raise Stop("incomplete")
             if check and check.hexdigest() != digest.lower():
                 raise Stop("checksum")
             out.flush()
             os.fsync(out.fileno())
-            for n in range(100):
+            for n in range(MAX_FILES + 1):
                 target = name if not n else f"{n}-{name}"
                 try:
                     os.link(f"/proc/self/fd/{out.fileno()}", target, dst_dir_fd=directory, follow_symlinks=True)
@@ -257,19 +272,28 @@ async def save(stream, folder, name, total, digest=None):
                 except FileExistsError:
                     continue
             raise Stop("folder")
+    except OSError as error:
+        if error.errno in (errno.EDQUOT, errno.ENOSPC):
+            raise Stop("space") from None
+        raise
     finally:
         os.close(directory)
 
 
 class Nearby:
     def __init__(self, local, source, answer, folder):
-        self.local, self.source, self.answer, self.folder = local, source, answer, folder
+        self.local, self.answer, self.folder = local, answer, folder
+        self.source = [source] if isinstance(source, tuple) else source
+        self.index = 0
+        self.meter = None
         self.token = secrets.token_urlsafe(32)
         self.ticket = self.sender = ""
         self.done = asyncio.get_running_loop().create_future()
 
     async def handle(self, request):
         from aiohttp import web
+        if len(self.runner.server.connections) > 8:
+            raise web.HTTPTooManyRequests()
         if request.host != self.host or ipaddress.ip_address(request.remote) not in self.local.network:
             raise web.HTTPForbidden()
         if request.method == "GET":
@@ -296,24 +320,33 @@ class Nearby:
             if offer:
                 if not request.content_length or request.content_length > 2048:
                     raise Stop("size")
-                body = json.loads((await request.read()).decode("utf-8"))
+                body = json.loads((await asyncio.wait_for(request.read(), 10)).decode("utf-8"))
                 if not isinstance(body, dict):
                     raise Stop("name")
                 who = clean(body.get("sender"))[:40]
-                self.name, self.size = self.source[:2] if self.source else (clean(body.get("name")), size_check(body.get("size")))
+                self.name, self.size = summary(self.source) if self.source else (clean(body.get("name")), size_check(body.get("size")))
+                if not self.source:
+                    room(self.folder, self.size)
                 emit("allow" if self.source else "ask", name=self.name, total=self.size, sender=who, ip=self.sender)
                 if (await self.answer()).get("action") != "accept":
                     self.done.set_result({"state": "refused"})
                     return web.Response(status=403)
                 self.ticket = secrets.token_urlsafe(32)
-                return web.json_response({"ticket": self.ticket, "name": self.name}, headers={"Cache-Control": "no-store"})
+                return web.json_response({"ticket": self.ticket, "name": self.name, "names": [f[0] for f in self.source or []]}, headers={"Cache-Control": "no-store"})
             if self.source:
+                current = self.source[self.index]
+                self.meter = self.meter or Progress("sending", self.size)
+                following = secrets.token_urlsafe(32) if self.index + 1 < len(self.source) else ""
                 response = web.StreamResponse(headers={"Content-Type": "application/octet-stream",
-                    "Content-Length": str(self.size), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+                    "X-Next": following, "Content-Length": str(current[1]), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
                 await response.prepare(request)
-                async for chunk in chunks(self.source):
-                    await response.write(chunk)
+                async for chunk in chunks(current, self.meter):
+                    await asyncio.wait_for(response.write(chunk), 20)
                 await response.write_eof()
+                if following:
+                    self.index += 1
+                    self.ticket = following
+                    return response
                 result = {}
             else:
                 if request.content_length != self.size:
@@ -335,13 +368,13 @@ class Nearby:
         app.router.add_get("/", self.handle)
         app.router.add_post("/offer", self.handle)
         app.router.add_post("/file", self.handle)
-        runner = web.AppRunner(app, access_log=None, shutdown_timeout=1, auto_decompress=False, keepalive_timeout=5)
+        self.runner = runner = web.AppRunner(app, access_log=None, shutdown_timeout=1, auto_decompress=False, keepalive_timeout=5)
         await runner.setup()
         try:
-            await web.TCPSite(runner, ip, 0, ssl_context=ctx).start()
+            await web.TCPSite(runner, ip, 0, ssl_context=ctx, backlog=8).start()
             self.host = f"{ip}:{runner.addresses[0][1]}"
             emit("scan", qr=qr("https://" + self.host + "/#" + self.token), fingerprint=fingerprint)
-            return await self.done
+            return await asyncio.wait_for(self.done, 300)
         finally:
             await runner.cleanup()
 
@@ -358,20 +391,22 @@ async def identify(ip, port, *, local_addr=None):
 
 async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None):
     import aiohttp
-    name, size, _ = source
+    sources = [source] if isinstance(source, tuple) else source
+    name, size = summary(sources)
     base = f"https://{ip}:{port}" + API
     tls = aiohttp.Fingerprint(bytes.fromhex(pin))
     identity, fingerprint = certificate("127.0.0.1", client=True)
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls, local_addr=local_addr), auto_decompress=False,
-                                     timeout=aiohttp.ClientTimeout(total=180, sock_connect=6)) as client:
-        fid = secrets.token_hex(16)
+                                     timeout=aiohttp.ClientTimeout(total=None, sock_connect=6, sock_read=120)) as client:
+        by_id = {secrets.token_hex(16): item for item in sources}
         info = dict(alias="kuwai", version="2.1", deviceType="desktop", protocol="https", port=53317,
                     fingerprint=fingerprint.upper(), download=False)
-        meta = dict(id=fid, fileName=name, size=size, fileType=mimetypes.guess_type(name)[0] or "application/octet-stream")
+        meta = {fid: dict(id=fid, fileName=n, size=length, fileType=mimetypes.guess_type(n)[0] or "application/octet-stream")
+                for fid, (n, length, _) in by_id.items()}
         params = {}
         for attempt in range(2):
             emit("waiting", name=name, total=size)
-            async with client.post(base + "prepare-upload", ssl=identity, params=params, json=dict(info=info, files={fid: meta}),
+            async with client.post(base + "prepare-upload", ssl=identity, params=params, json=dict(info=info, files=meta),
                                    allow_redirects=False) as response:
                 if response.status == 401 and not attempt:
                     emit("pin")
@@ -387,18 +422,32 @@ async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None):
                 raw = bytearray()
                 async for part in response.content.iter_chunked(8192):
                     raw.extend(part)
-                    if len(raw) > 8192:
+                    if len(raw) > 131072:
                         raise Stop("incomplete")
                 result = json.loads(raw)
                 break
-        token, session = result["files"][fid], result["sessionId"]
-        if not all(isinstance(v, str) and 0 < len(v) <= 512 for v in (token, session)):
+        tokens, session = result["files"], result["sessionId"]
+        if not isinstance(tokens, dict) or tokens.keys() != by_id.keys() or not all(
+                isinstance(v, str) and 0 < len(v) <= 512 for v in (session, *tokens.values())):
             raise Stop("incomplete")
-        params = dict(sessionId=session, fileId=fid, token=token)
-        async with client.post(base + "upload", ssl=identity, params=params, data=chunks(source), allow_redirects=False,
-                               headers={"Content-Length": str(size), "Content-Type": "application/octet-stream"}) as response:
-            if response.status not in (200, 204):
+        meter = Progress("sending", size)
+        try:
+            for fid, item in by_id.items():
+                params = dict(sessionId=session, fileId=fid, token=tokens[fid])
+                async with client.post(base + "upload", ssl=identity, params=params, data=chunks(item, meter), allow_redirects=False,
+                                       headers={"Content-Length": str(item[1]), "Content-Type": "application/octet-stream"}) as response:
+                    if response.status not in (200, 204):
+                        raise Stop("incomplete")
+            if meter.count != size:
                 raise Stop("incomplete")
+        except (Exception, asyncio.CancelledError):
+            try:
+                async with asyncio.timeout(2):
+                    async with client.post(base + "cancel", ssl=identity, params=dict(sessionId=session), allow_redirects=False):
+                        pass
+            except Exception:
+                pass
+            raise
     return {"state": "done"}
 
 
@@ -574,8 +623,8 @@ async def run(job, answer):
             expected = network(choices[index])
             device, local, _, label = expected
             description = f"{label} · {device}" if device != label else device
-            emit("trust", network=f"{description} · {local.network}", name=source[0] if source else "",
-                 total=source[1] if source else 0, countFiles=len(job.get("paths", [])),
+            emit("trust", network=f"{description} · {local.network}", name=summary(source)[0] if source else "",
+                 total=summary(source)[1] if source else 0, countFiles=len(job.get("paths", [])),
                  wifi=mode == "receive" and wifi(expected), position=index + 1, connections=1 if control else len(choices))
             action = (await answer()).get("action")
             if action == "next" and not control and len(choices) > 1:
@@ -604,6 +653,7 @@ async def run(job, answer):
 
 
 async def main():
+    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
     stream = asyncio.StreamReader(limit=512000)
     await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(stream), sys.stdin)
 
@@ -617,6 +667,8 @@ async def main():
         async with asyncio.timeout(86400):
             result = await run(await answer(), answer)
             emit(**result)
+    except asyncio.CancelledError:
+        return
     except Stop as e:
         emit("failed", reason=str(e))
     except TimeoutError:

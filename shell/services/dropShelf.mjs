@@ -6,7 +6,7 @@
  * @typedef {FileKind | "many" | "none"} DropKind
  */
 
-export const MAX_DROP = 20;
+export const MAX_DROP = 200;
 const IMAGE = /\.(png|jpe?g|webp|bmp|gif|tiff?|avif|heic)$/i;
 const PDF = /\.pdf$/i;
 

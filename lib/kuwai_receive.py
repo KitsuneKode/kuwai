@@ -7,7 +7,7 @@ import shutil
 import subprocess
 from contextlib import suppress
 
-from kuwai_phone import API, Stop, certificate, clean, emit, peer_ip, save, size_check
+from kuwai_phone import API, MAX_FILES, Progress, Stop, certificate, clean, emit, peer_ip, room, save, size_check
 from kuwai_local_tls import GROUP, PORT, Listener, multicast, parse, tls_context
 
 
@@ -71,7 +71,7 @@ class Receiver:
 
     def metadata(self, body):
         info, files = body.get("info"), body.get("files")
-        if not isinstance(info, dict) or info.get("protocol") != "https" or not isinstance(files, dict) or len(files) != 1:
+        if not isinstance(info, dict) or info.get("protocol") != "https" or not isinstance(files, dict) or not 1 <= len(files) <= MAX_FILES:
             raise ValueError
         who = clean(info.get("alias"))[:40]
         items = {}
@@ -101,10 +101,16 @@ class Receiver:
                 await req.reply(403)
                 self.done.set_result(dict(state="refused"))
                 return
+        try:
+            room(self.folder, total)
+        except Stop as error:
+            await req.reply(507)
+            self.done.set_exception(error)
+            return
         self.session = secrets.token_urlsafe(24)
         self.tickets = {fid: secrets.token_urlsafe(32) for fid in items}
         self.deadline = asyncio.get_running_loop().time() + 45
-        emit("receiving", count=0, total=total, speed=0)
+        self.meter = Progress("receiving", total)
         await req.reply(200, dict(sessionId=self.session, files=self.tickets))
 
     async def handle(self, req):
@@ -142,11 +148,11 @@ class Receiver:
         task = asyncio.current_task()
         self.active.add(task)
         try:
-            path = await save(req, self.folder, name, size, digest=digest)
+            path = await save(req, self.folder, name, size, digest=digest, meter=self.meter)
             self.completed.append(path)
             await req.reply(200)
             if len(self.completed) == len(self.files) and not self.done.done():
-                self.done.set_result(dict(state="done", path=path, name=Path(path).name))
+                self.done.set_result(dict(state="done", path=path, name=Path(path).name if len(self.files) == 1 else f"{len(self.files)} files", countFiles=len(self.files)))
         except Exception as exc:
             try:
                 await req.reply(422 if str(exc) == "checksum" else 400)

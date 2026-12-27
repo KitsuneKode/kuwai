@@ -79,7 +79,7 @@ Item {
         hot = false;
         if (!acceptsDrop) return false;
         const offer = DropShelfLogic.offer(urls, text);
-        if (!offer) { note = "Drop up to 20 files or a shorter note"; phase = "note"; return false; }
+        if (!offer) { note = "Drop up to 200 files or a shorter note"; phase = "note"; return false; }
         const paths = offer.paths;
         if (mode === "phone" || mode === "nearby" || !paths.length) {
             share(paths, offer.text, mode === "keep" ? "note" : mode);

@@ -39,8 +39,8 @@ async function post(path, secret, body) {
 send.onclick = async () => {
     const sender = byId("sender").value.trim(), file = pick.files[0];
     if (!sender) { message.textContent = "Enter a name for the computer to show."; return; }
-    if (upload && (!file || !file.size || file.size > 250000000)) {
-        message.textContent = "Choose one nonempty file up to 250 MB."; return;
+    if (upload && (!file || !file.size)) {
+        message.textContent = "Choose one nonempty file."; return;
     }
     byId("form").hidden = true;
     message.textContent = "Waiting for approval on the computer…";
@@ -48,14 +48,21 @@ send.onclick = async () => {
         const body = JSON.stringify({sender, name:file?.name, size:file?.size});
         const offer = await (await post("/offer", invitation, body)).json();
         message.textContent = "Transferring…";
-        const response = await post("/file", offer.ticket, upload ? file : null);
+
         if (upload) {
-            await response.text();
+            await (await post("/file", offer.ticket, file)).text();
             message.textContent = "Saved on the computer.";
         } else {
-            save.href = URL.createObjectURL(await response.blob());
-            save.download = offer.name;
-            save.hidden = false;
+            let ticket = offer.ticket;
+            for (const name of offer.names) {
+                const response = await post("/file", ticket, null);
+                ticket = response.headers.get("X-Next");
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(await response.blob());
+                link.download = name;
+                link.textContent = "Save " + name;
+                save.before(link);
+            }
             message.textContent = offer.name;
         }
     } catch {

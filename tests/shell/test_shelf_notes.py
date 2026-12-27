@@ -19,14 +19,14 @@ def helper(name, *args, body="", ok=True):
 
 def test_private_shelf_hides_missing_and_keeps_folders(tmp_path):
     state = tmp_path / "state" / "kuwai" / "shelf.json"
-    paths = [tmp_path / f"file #{i}" for i in range(23)]
+    paths = [tmp_path / f"file #{i}" for i in range(203)]
     for path in paths:
         path.touch()
     saved = [*map(str, paths), str(tmp_path), str(paths[-1]), "../unsafe", None, 1]
     helper("shelf", "save", state, body=json.dumps(saved))
     assert state.stat().st_mode & 0o777 == 0o600
     assert state.parent.stat().st_mode & 0o777 == 0o700
-    assert len(json.loads(state.read_text())) == 20
+    assert len(json.loads(state.read_text())) == 200
     previous = state.stat().st_ino
     paths[-1].unlink()
     assert json.loads(helper("shelf", "load", state)) == [*map(str, paths[4:-1]), str(tmp_path)]

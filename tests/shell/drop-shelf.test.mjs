@@ -23,10 +23,10 @@ describe("parseDrop", () => {
     expect(parseDrop([], "/tmp/a\n/tmp//b")).toEqual(["/tmp/a", "/tmp/b"]);
   });
   test("at most MAX_DROP", () => {
-    const many = Array.from({ length: 30 }, (_, i) => "file:///tmp/f" + i);
+    const many = Array.from({ length: 230 }, (_, i) => "file:///tmp/f" + i);
     const got = parseDrop(many);
-    expect(MAX_DROP).toBe(20);
-    expect(got.length).toBe(20);
+    expect(MAX_DROP).toBe(200);
+    expect(got.length).toBe(200);
     expect(got[19]).toBe("/tmp/f19");
   });
   test("a single URL that isn't in an array", () => {
@@ -73,9 +73,9 @@ describe("what the shelf says and does", () => {
     expect(preview("one  \n\n two\nthree\nfour")).toBe("one\n two\nthree");
     expect(preview("")).toBe("");
   });
-  test("keep: new after old, once each, the newest 20", () => {
+  test("keep: new after old, once each, the newest 200", () => {
     expect(keep(["/a", "/b"], ["/b", "/c"])).toEqual(["/a", "/b", "/c"]);
-    const lots = Array.from({ length: 25 }, (_, i) => "/f" + i);
+    const lots = Array.from({ length: 205 }, (_, i) => "/f" + i);
     expect(keep([], lots)).toEqual(lots.slice(5));
   });
   test("parentDir, revealDirs and pathsText support multi-file shelf actions", () => {
@@ -123,7 +123,7 @@ test("plain text cannot turn into a request for a local file", () => {
   }
   expect(offer(["file:///tmp/mine"], "/also/steal")).toEqual({ paths: ["/tmp/mine"], text: "" });
   expect(offer(["https://example.org"], "")?.text).toBe("https://example.org");
-  expect(offer(Array.from({ length: 21 }, (_, i) => "file:///tmp/" + i), "")).toBeNull();
+  expect(offer(Array.from({ length: 201 }, (_, i) => "file:///tmp/" + i), "")).toBeNull();
 });
 
 test("trust, consent and a complete byte stream come before success", () => {
