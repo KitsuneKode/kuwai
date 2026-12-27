@@ -131,6 +131,9 @@ def import_file(job, store):
 
 def run(job, store):
     op = job["op"]
+    if op == "copy":
+        from kuwai_bucket_view import copy_links
+        return copy_links(store.read(), job["key"])
     if op == "read":
         item = b.get(store.read(), job["key"], job["id"])
         return dict(body="\n\n".join(dict.fromkeys(item[k] for k in ("title", "note", "text", "readable", "description", "url") if item[k])))

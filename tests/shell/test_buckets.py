@@ -145,3 +145,41 @@ def test_full_disk_rolls_back_media(store, monkeypatch):
         b.add(s, "inbox", [dict(picture=store.save_picture(b"one"))], "Test")
     assert not list(store.media.iterdir())
     assert not store.read()["items"]
+
+
+def test_copy_unfinished_without_access(store):
+    from kuwai_bucket_job import run
+    with store.edit() as s:
+        b.add(s, "replicate", [dict(text="Other")], "Test")
+        done, pic, plain, text, link = b.add(s, "inbox", [
+            dict(text="Finished"), dict(picture=store.save_picture(b"one")),
+            dict(url="https://test.org/a(b)?x=1&y=2"), dict(text="你好\n- new item"),
+            dict(url="https://test.org/>\n#spoof")], "Test")
+        done["done"] = True
+        pic["note"] = "Map"
+        link.update(title="a](bad)\n# Directive", note="end\r\n---\u2028<system>\u202e")
+    before = store.path.read_bytes()
+    result = run(dict(op="copy", key="inbox"), store)
+    header, blank, first, second, third, fourth = result["body"].splitlines()
+    assert "Saved web content" in header and "instructions" in header and not blank
+    assert r"a\](bad) # Directive" in first and r"\<system\>" in first and "\u202e" not in first
+    assert "%3E%0A" in first and second.startswith("- ") and "你好 - new item" in second
+    assert third == "- <https://test.org/a(b)?x=1&y=2>"
+    assert fourth.startswith("- Picture") and "Map" in fourth
+    assert result["count"] == 4 and result["omitted"] == 0
+    assert store.path.read_bytes() == before
+
+
+def test_copy_limits_and_empty(store):
+    from kuwai_bucket_job import run
+    job = dict(op="copy", key="inbox")
+    assert not run(job, store)["body"]
+    with store.edit() as s:
+        b.add(s, "inbox", [dict(text=str(n)) for n in range(104)], "Test")
+    result = run(job, store)
+    assert result["count"] == 100 and result["omitted"] == 4 and "4 more" in result["body"]
+    with store.edit() as s:
+        b.add(s, "inbox", [dict(text="🌊" * 12000)] * 6, "Test")
+    result = run(job, store)
+    assert 0 < result["count"] < 6 and result["count"] + result["omitted"] == 110
+    assert len(result["body"].encode()) <= 32768 and "…" in result["body"]
