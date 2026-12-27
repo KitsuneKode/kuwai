@@ -507,7 +507,20 @@ async def transfer(job, source, local, answer):
         from kuwai_shelf import save as remember
         remember(pairing(), dict(ip=ip, pin=pin))
     else:
-        ip, pin = peer_ip(known["ip"], local), known["pin"]
+        pin = known["pin"]
+        try:
+            ip = peer_ip(known["ip"], local)
+            actual = await asyncio.wait_for(identify(ip, 53317, local_addr=(str(local.ip), 0)), 1.5)
+            if not secrets.compare_digest(actual, pin):
+                raise Stop("identity")
+        except (OSError, TimeoutError, Stop):
+            from kuwai_receive import discover
+            from kuwai_shelf import save as remember
+            emit("finding")
+            if (await answer()).get("action") != "find":
+                raise Stop("address")
+            ip = await discover(local, pin)
+            remember(pairing(), dict(known, ip=ip))
     import aiohttp
     try:
         return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0))

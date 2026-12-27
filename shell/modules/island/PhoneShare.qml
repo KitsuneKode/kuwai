@@ -24,7 +24,7 @@ Column {
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
     readonly property string title: ({
         empty: "Send to phone", choose: "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
-        pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
+        finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
         ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
         pin: "Enter the PIN from LocalSend", sending: "Sending", receiving: "Receiving",
         refused: "Transfer declined", failed: "Transfer stopped", done: saved ? "Saved to Downloads" : "Sent",
@@ -40,13 +40,13 @@ Column {
         file: "Choose up to 200 readable files. Folders and shortcuts can’t be sent.",
         size: "Choose nonempty files or a shorter note.",
         space: "Free up space in Downloads and try again.",
-        address: "Use the phone’s address on this network. Forget the phone if its address changed.",
+        address: "Check the address in LocalSend on this network.",
         folder: "Check the permissions and free space in Downloads.",
         pin: "The phone didn’t accept the PIN.", expired: "The invitation expired. Start again for a new code.",
         busy: "The phone isn’t ready. Open LocalSend and try again.",
         device: "Connect just one paired device in KDE Connect.",
         incomplete: "The transfer was interrupted. Try again from the start.",
-        identity: "The phone’s certificate changed. Check the device before pairing again."
+        identity: "No matching phone found. Open LocalSend and check the network."
     })[detail.reason] || "Couldn’t connect. Check the phone, network and free space."
     function description() {
         if (stage === "failed") return problem;
@@ -61,6 +61,7 @@ Column {
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
         if (stage === "listening") return "Choose kuwai in LocalSend · " + detail.minutes + " min left\n" + detail.ip + (detail.firewall ? " · Check your firewall. Allow TCP and UDP port 53317 on this network." : " · If missing, allow TCP and UDP port 53317 on this network.");
+        if (stage === "finding") return "Keep LocalSend open while the certificate is checked.";
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
         if (stage === "scan") return "Use the same Wi-Fi. Check the phone browser’s SHA-256 fingerprint. Cancel if you can’t verify it.";

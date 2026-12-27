@@ -193,3 +193,60 @@ class Receiver:
                 await asyncio.gather(announce, return_exceptions=True)
             await listener.close()
 
+
+async def discover(local, expected, seconds=4, announce=None):
+    from kuwai_phone import identify
+    loop = asyncio.get_running_loop()
+    ip = str(local.ip)
+    context, fingerprint = certificate(ip, factory=tls_context)
+    found = loop.create_future()
+    tried = set()
+    probes = set()
+
+    async def confirm(address):
+        with suppress(OSError, TimeoutError):
+            pin = await asyncio.wait_for(identify(address, PORT, local_addr=(ip, 0)), 2)
+            if secrets.compare_digest(pin, expected) and not found.done():
+                found.set_result(address)
+
+    def consider(address, data, pin=""):
+        if data.get("protocol") != "https" or data.get("port", PORT) != PORT:
+            return
+        if pin and pin != expected or address in tried or len(tried) >= 12:
+            return
+        if not pin and str(data.get("fingerprint", "")).lower() != expected:
+            return
+        tried.add(peer_ip(address, local))
+        probes.add(asyncio.create_task(confirm(address)))
+
+    async def register(req):
+        if req.method != b"POST" or req.path != API + "register":
+            return await req.reply(403)
+        consider(req.ip, await req.json(), req.pin)
+        await req.reply(200, info)
+
+    async def exchange():
+        with multicast(ip) as sock:
+            await loop.sock_sendto(sock, json.dumps(dict(info, announce=True)).encode(), (GROUP, PORT))
+            while True:
+                raw, address = await loop.sock_recvfrom(sock, 4097)
+                with suppress(Stop, ValueError, RecursionError):
+                    if len(raw) <= 4096:
+                        consider(address[0], parse(raw))
+                await asyncio.sleep(.01)
+
+    listener = Listener(local, context, register)
+    async with await asyncio.start_server(listener.accept, ip, 0, backlog=8) as server:
+        info = dict(alias="kuwai", version="2.2", protocol="https", port=server.sockets[0].getsockname()[1],
+                    deviceType="desktop", fingerprint=fingerprint.upper(), download=False)
+        sender = asyncio.create_task(announce(info) if announce else exchange())
+        try:
+            return await asyncio.wait_for(found, seconds)
+        except TimeoutError:
+            raise Stop("identity") from None
+        finally:
+            sender.cancel()
+            for task in probes:
+                task.cancel()
+            await asyncio.gather(sender, *probes, return_exceptions=True)
+            await listener.close()

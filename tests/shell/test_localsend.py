@@ -247,3 +247,36 @@ def test_outbound_peer(mode, monkeypatch):
         finally:
             await runner.cleanup()
     asyncio.run(asyncio.wait_for(scenario(), 12))
+
+
+def test_changed_address(tmp_path, monkeypatch):
+    from kuwai_receive import discover
+    from aiohttp import web
+
+    async def scenario():
+        ctx, pin = phone.certificate("127.0.0.3")
+        runner = web.AppRunner(web.Application(), access_log=None)
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, "127.0.0.3", 0, ssl_context=ctx).start()
+            port = runner.addresses[0][1]
+            monkeypatch.setattr("kuwai_receive.PORT", port)
+
+            async def announce(info):
+                endpoint = f"https://127.0.0.1:{info['port']}" + API + "register"
+                tls = aiohttp.Fingerprint(bytes.fromhex(info["fingerprint"]))
+                connector = aiohttp.TCPConnector(local_addr=("127.0.0.3", 0), ssl=tls)
+                async with aiohttp.ClientSession(connector=connector) as client:
+                    async with client.post(endpoint, json=dict(protocol="https", alias="Phone", port=port,
+                                                               fingerprint=claimed)) as reply:
+                        assert reply.status == 200
+
+            claimed = "0" * 64
+            with pytest.raises(phone.Stop, match="identity"):
+                await discover(LOCAL, claimed, .4, announce)
+            claimed = pin
+            assert await discover(LOCAL, pin, 2, announce) == "127.0.0.3"
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(scenario())

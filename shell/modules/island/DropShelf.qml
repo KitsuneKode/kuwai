@@ -98,7 +98,7 @@ Item {
     }
     function close() {
         if (phase === "computer" && phone) phone.reset();
-        if (phase === "phone" && !PhoneTransfer.running && !PhoneTransfer.terminal) PhoneTransfer.cancel();
+        if (phase === "phone" && (PhoneTransfer.stage === "finding" || (!PhoneTransfer.running && !PhoneTransfer.terminal))) PhoneTransfer.cancel();
         phase = "";
         dragPaths = [];
         stagedTarget = "";

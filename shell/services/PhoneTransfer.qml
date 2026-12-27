@@ -98,6 +98,10 @@ Singleton {
         if (event.state === "listening" && job.persist) always = true;
         if (event.state === "changed" && job.mode === "disable") always = false;
         detail = event;
+        if (stage === "finding") {
+            if (Island.shelfOpenOn && !hidden) answer("find", "");
+            else cancel();
+        }
         if (terminal && (["phone", "nearby", "receive", "browser"].includes(job.mode) || (job.mode === "ready" && stage !== "failed"))) linger.restart();
     }
     Timer { id: linger; interval: Theme.undoMs * 2 }
