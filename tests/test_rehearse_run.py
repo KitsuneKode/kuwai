@@ -144,7 +144,8 @@ def test_a_shared_file_rehearses_everything_and_says_why(path):
 
 
 def test_a_change_outside_the_shell_rehearses_nothing():
-    assert changed.plan(ROOT, scenes(), "base", ["docs/design/REHEARSAL.md", "hypr/kuwai/binds.lua", changed.KNOWN]).ids == []
+    assert changed.plan(ROOT, scenes(), "base", ["docs/design/REHEARSAL.md", "hypr/kuwai/binds.lua", changed.KNOWN,
+                                                     "tests/ui/pillstates.qml", "tests/ui/lock-keys.qml"]).ids == []
 
 
 def test_a_comment_that_names_a_file_is_not_a_dependency():
@@ -181,6 +182,43 @@ def test_changed_files_and_scene_edits_come_from_git(tmp_path):
     (repo / changed.SCENES).write_text(json.dumps(doc))
     p = changed.plan(repo, doc["scenes"], base, [changed.SCENES])
     assert p.everything and "seed" in p.why
+
+
+def test_a_fixture_picks_what_stands_on_it_and_an_unknown_one_picks_everything():
+    p = changed.plan(ROOT, scenes(), "base", ["tests/ui/fixtures/phone-peer.py"])
+    assert not p.everything and 0 < len(p.ids) < len(scenes()) / 2
+    assert any("phone" in i for i in p.ids)
+    assert changed.plan(ROOT, scenes(), "base", ["tests/ui/fixtures/wall-busy.jpg"]).everything
+
+
+def test_one_new_preference_picks_its_readers_and_a_wider_edit_picks_everything(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "tests/ui").mkdir(parents=True)
+    (repo / "shell/modules/island").mkdir(parents=True)
+    (repo / "shell/config").mkdir(parents=True)
+    schema = {"version": 1, "settings": [{"key": "old", "default": True}], "additionalRows": []}
+    head, tail = 'Singleton {\n    readonly property bool old: value("old")\n', "}\n"
+    (repo / changed.SCENES).write_text(json.dumps({"seed": {}, "scenes": []}))
+    (repo / changed.SCHEMA).write_text(json.dumps(schema))
+    (repo / changed.SETTINGS).write_text(head + tail)
+    (repo / "shell/modules/island/APanel.qml").write_text("Item { visible: Settings.calm }\n")
+    (repo / "shell/modules/island/BPanel.qml").write_text("Item { visible: Settings.old }\n")
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "base")
+    three = [{"id": "a/one", "panel": "APanel"}, {"id": "b/one", "panel": "BPanel"},
+             {"id": "c/one", "panel": "CPanel", "set": [["@setting", "calm", False]]}]
+    schema["settings"].append({"key": "calm", "default": True})
+    (repo / changed.SCHEMA).write_text(json.dumps(schema))
+    (repo / changed.SETTINGS).write_text(head + '    readonly property bool calm: value("calm")\n' + tail)
+    files = [changed.SCHEMA, changed.SETTINGS]
+    p = changed.plan(repo, three, "HEAD", files)
+    assert not p.everything and p.ids == ["a/one", "c/one"]
+    (repo / changed.SETTINGS).write_text(head + "    function value(k) { return 1; }\n" + tail)
+    assert changed.plan(repo, three, "HEAD", files).everything
+    (repo / changed.SETTINGS).write_text(head + tail)
+    (repo / changed.SCHEMA).write_text(json.dumps({**schema, "version": 2}))
+    assert changed.plan(repo, three, "HEAD", files).everything
 
 
 LOG = "\n".join([
