@@ -265,6 +265,13 @@ start_unit() {
             exit 1
         fi
         if loaded "$log" && systemctl --user -q is-active "$UNIT"; then
+            if [ -f "$KUWAI/.git/kuwai-update-pending" ]; then
+                main=$(unit_pid)
+                sleep "${KUWAI_SHELL_SETTLE:-5}"
+                [[ $main =~ ^[1-9][0-9]*$ ]] && [ "$(unit_pid)" = "$main" ] &&
+                    timeout -k 1s 3s qs ipc -p "$SHELL_DIR" call lock state 2>/dev/null |
+                    grep -qxE 'locked|locking|unlocked' || exit 1
+            fi
             [ "$(owner_pid)" = "$(unit_pid)" ] || echo "kuwai-shell: running; notifications stay with pid $(owner_pid) until it exits" >&2
             "$KUWAI/bin/kuwai-handoff-log" "${KUWAI_HANDOFF_ID:-unknown}" shell-loaded 2>/dev/null
             exit 0
