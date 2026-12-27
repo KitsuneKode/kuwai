@@ -1,3 +1,4 @@
+import fcntl
 import hashlib
 import json
 import os
@@ -5,7 +6,10 @@ import re
 import shutil
 import stat
 import subprocess
+import tempfile
 import tomllib
+
+from kuwai_suite import state_home
 
 AGENTS = {"codex": "launch /usr/bin/env codex", "claude": "launch /usr/bin/env claude",
           "opencode": "launch /usr/bin/env opencode"}
@@ -93,31 +97,131 @@ def read_file(root, name):
         os.close(fd)
 
 
-def inspect(path, branch, head):
+MAX_PROJECTS = 128
+MAX_BYTES = 2 << 20
+STORE = "projects.json"
+
+
+def checksum(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+
+
+def load(folder):
+    try:
+        fd = os.open(STORE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid()
+                    or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > MAX_BYTES):
+                return {}
+            raw = stream.read(MAX_BYTES + 1)
+        records = json.loads(raw) if len(raw) <= MAX_BYTES else {}
+        if not isinstance(records, dict) or len(records) > MAX_PROJECTS:
+            return {}
+        for path, record in records.items():
+            identity, files, agent = record["identity"], record["files"], record["agent"]
+            if (not isinstance(files, dict) or not files.keys() <= CUES.keys()
+                    or agent != "" and agent not in AGENTS
+                    or record["digest"] != checksum([path, identity, files, agent])):
+                return {}
+        return records
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return {}
+
+
+def state(path, update=False, record=None):
+    directory = state_home() / "kuwai"
+    if update:
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+    try:
+        info = os.fstat(folder)
+        if info.st_uid != os.getuid() or info.st_mode & 0o022:
+            raise ValueError("Couldn’t access saved projects.")
+        if not update:
+            return load(folder).get(path)
+        fcntl.flock(folder, fcntl.LOCK_EX)
+        records = load(folder)
+        records.pop(path, None)
+        if record:
+            records[path] = record
+        while len(records) > MAX_PROJECTS:
+            del records[next(iter(records))]
+        with tempfile.NamedTemporaryFile(dir=f"/proc/self/fd/{folder}", delete=False) as tmp:
+            try:
+                tmp.write(json.dumps(records).encode())
+                tmp.flush()
+                os.fsync(tmp.fileno())
+                os.replace(tmp.name, STORE, dst_dir_fd=folder)
+            finally:
+                if os.path.exists(tmp.name):
+                    os.unlink(tmp.name)
+    finally:
+        os.close(folder)
+
+
+def forget(path):
+    state(path, update=True)
+
+
+def inspect(path):
     root = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
         info = os.fstat(root)
-        fingerprint = [path, info.st_dev, info.st_ino, branch, head]
+        identity = [info.st_dev, info.st_ino]
+        files = {}
         tools = []
         for name in CUES:
             raw = read_file(root, name)
             if raw is None:
                 continue
-            fingerprint.append([name, hashlib.sha256(raw).hexdigest()])
+            files[name] = hashlib.sha256(raw).hexdigest()
             label = describe_file(name, raw)
             if label not in tools:
                 tools.append(label)
     finally:
         os.close(root)
     agents = [name for name in AGENTS if shutil.which(name)]
-    digest = hashlib.sha256(json.dumps(fingerprint).encode()).hexdigest()
-    return dict(tools=tools, digest=digest, agents=agents, ready=bool(shutil.which("kitty") and shutil.which("nvim")))
+    try:
+        saved = state(path)
+    except (OSError, ValueError):
+        saved = None
+    known = bool(saved and saved["identity"] == identity)
+    agent = saved["agent"] if known else ""
+    changes = []
+    if known:
+        before = saved["files"]
+        for name, cue in CUES.items():
+            if files.get(name) == before.get(name):
+                continue
+            verb = "added" if name not in before else "removed" if name not in files else "changed"
+            label = cue if cue.endswith(("settings", "instructions", "versions")) else cue + " settings"
+            change = label + " " + verb
+            if change not in changes:
+                changes.append(change)
+    available = not agent or agent in agents
+    if not available:
+        changes.append("Your last agent isn’t installed")
+    return dict(tools=tools, digest=checksum([path, identity, files]), agents=agents,
+                ready=bool(shutil.which("kitty") and shutil.which("nvim")), known=known,
+                remembered=known and not changes, agent=agent if available else "", changes=changes,
+                _record=dict(identity=identity, files=files))
 
 
-def start(path, ident, review, approved, agent, hypr, read):
-    plan = review(path)
-    if not plan["ready"] or approved != plan["digest"] or (agent and agent not in plan["agents"]):
-        raise ValueError("Review the project again.")
+def remember(path, plan, agent):
+    record = plan["_record"]
+    digest = checksum([path, record["identity"], record["files"], agent])
+    state(path, update=True, record=dict(record, agent=agent, digest=digest))
+
+
+def start(path, ident, review, approved, agent, hypr, read, remembered=False):
+    def checked():
+        plan = review(path)
+        if (not plan["ready"] or approved != plan["digest"] or (agent and agent not in plan["agents"])
+                or remembered and (not plan["remembered"] or agent != plan["agent"])):
+            raise ValueError("The project changed. Review it again.")
+        return plan
+    plan = checked()
     clients = hypr("clients", list)
     if clients is None:
         raise ValueError("Couldn’t check open projects.")
@@ -129,14 +233,15 @@ def start(path, ident, review, approved, agent, hypr, read):
             raise ValueError("Couldn’t find the project window.")
         if (read("hyprctl", "dispatch", "hl.dsp.focus({window = 'address:" + addr + "'})") or b"").strip() != b"ok":
             raise ValueError("Couldn’t focus the project.")
+        if not remembered:
+            remember(path, plan, agent)
         return
     session = ["launch --cwd=.", "new_tab Editor", "launch /usr/bin/env nvim -- ."]
     if agent:
         session.extend(["new_tab Agent", AGENTS[agent], "focus"])
     if (read("hyprctl", "dispatch", "kuwai.run('a:SUPER+CTRL+DOWN')") or b"").strip() != b"ok":
         raise ValueError("Couldn’t switch workspace.")
-    if review(path)["digest"] != approved:
-        raise ValueError("The project changed. Review it again.")
+    plan = checked()
     env = dict(os.environ, PATH=os.pathsep.join(d for d in os.get_exec_path() if os.path.isabs(d)))
     child = subprocess.Popen(["kitty", "--class", ident, "--directory", ".", "--session", "-"],
                              cwd=path, env=env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
@@ -148,3 +253,5 @@ def start(path, ident, review, approved, agent, hypr, read):
             raise ValueError("The project window didn’t open.")
     except subprocess.TimeoutExpired:
         pass
+    if not remembered:
+        remember(path, plan, agent)

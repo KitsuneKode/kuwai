@@ -148,7 +148,7 @@ def review(path):
     row = select(worktrees(path), None, path)
     if row["path"] != path:
         raise ValueError("Choose the root of the checkout.")
-    plan = kuwai_project.inspect(path, row["branch"], row["head"])
+    plan = kuwai_project.inspect(path)
     plan["branch"] = row["branch"] or "Detached " + row["head"]
     if not plan["branch"].isprintable():
         raise ValueError("Check the branch name.")
@@ -251,9 +251,11 @@ def main():
         sub.add_parser(name).add_argument("--json", action="store_true")
     sub.add_parser("launcher", help="List checkouts for the launcher")
     sub.add_parser("review", help="Show project tools without running them")
+    sub.add_parser("forget", help="Forget the saved project choice")
     start = sub.add_parser("start", help="Open a reviewed project in Kitty")
     start.add_argument("--approved", required=True)
     start.add_argument("--agent", choices=list(kuwai_project.AGENTS), default="")
+    start.add_argument("--remembered", action="store_true")
     start.add_argument("--notify", action="store_true")
     pick_cmd = sub.add_parser("pick", help="Choose a worktree with fzf")
     pick_cmd.add_argument("--preview", action="store_true")
@@ -264,12 +266,16 @@ def main():
     size.add_argument("mode", choices=FIT)
     size.add_argument("--preview", action="store_true")
     args = p.parse_args()
+    if args.action == "forget":
+        return kuwai_project.forget(args.directory)
     if args.action in ("review", "start"):
         try:
             if args.action == "review":
-                return print(json.dumps(review(args.directory)))
+                plan = review(args.directory)
+                del plan["_record"]
+                return print(json.dumps(plan))
             return kuwai_project.start(args.directory, app_id(args.directory) + "-project", review,
-                                       args.approved, args.agent, hypr, read)
+                                       args.approved, args.agent, hypr, read, args.remembered)
         except (OSError, ValueError):
             if getattr(args, "notify", False):
                 read(str(HERE / "kuwai-notify"), "Couldn’t open the project", "Check your tools and review the project again.")

@@ -216,3 +216,87 @@ def test_project_changed_during_workspace_switch_never_starts(tmp_path, dev, mon
         return b"ok"
     with pytest.raises(ValueError, match="changed"):
         dev["kuwai_project"].start(str(root), "test", dev["review"], plan["digest"], "", lambda *_: [], switch)
+
+
+@pytest.fixture
+def checkout(tmp_path, dev, monkeypatch):
+    root, env = project_world(tmp_path)
+    helpers = tmp_path / "bin"
+    helpers.mkdir()
+    for name in ("git", "codex", "nvim"):
+        (helpers / name).symlink_to("/usr/bin/git" if name == "git" else "/usr/bin/true")
+    (helpers / "kitty").write_text("#!/bin/sh\n/usr/bin/cat >/dev/null\n")
+    (helpers / "kitty").chmod(0o755)
+    monkeypatch.setenv("PATH", str(helpers))
+    monkeypatch.setenv("HOME", env["HOME"])
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    for name in ("VISUAL", "EDITOR", "KUWAI_EDITOR"):
+        monkeypatch.delenv(name, raising=False)
+    return root, dev["kuwai_project"]
+
+
+def test_project_remembers_only_the_checkout_and_setup(checkout, dev, tmp_path):
+    root, project = checkout
+    def review():
+        return dev["review"](str(root))
+    def git(*args):
+        subprocess.run(["git", "-C", root, "-c", "user.name=test", "-c", "user.email=test@example.org",
+                        "-c", "commit.gpgsign=false", *args], check=True, capture_output=True)
+    mise = root / "mise.toml"
+    mise.write_text('[tools]\nnode="20"')
+    first = review()
+    assert not first["remembered"]
+    project.start(str(root), "sample", dev["review"], first["digest"], "codex", lambda *_: [], lambda *_: b"ok")
+    project.start(str(root), "sample", dev["review"], first["digest"], "codex", lambda *_: [], lambda *_: b"ok", True)
+    git("add", "mise.toml")
+    git("commit", "-m", "initial")
+    git("switch", "-c", "fix")
+    assert review()["branch"] == "fix" and review()["remembered"] and review()["agent"] == "codex"
+    assert review()["digest"] == first["digest"]
+    git("worktree", "add", "--detach", tmp_path / "other")
+    assert not dev["review"](str(tmp_path / "other"))["remembered"]
+    mise.write_text('[tools]\nnode="22"')
+    with pytest.raises(ValueError):
+        project.start(str(root), "sample", dev["review"], review()["digest"], "codex", lambda *_: [], lambda *_: b"ok", True)
+    assert not review()["remembered"] and "mise settings changed" in review()["changes"]
+    mise.unlink()
+    (root / ".envrc").touch()
+    assert set(review()["changes"]) == {"mise settings removed", "direnv settings added"}
+    root.rename(tmp_path / "old")
+    root.mkdir()
+    git("init")
+    mise.write_text('[tools]\nnode="20"')
+    assert not review()["remembered"]
+
+
+def test_project_state_is_private_bounded_and_fails_closed(checkout, dev, tmp_path, monkeypatch):
+    root, project = checkout
+    def review():
+        return dev["review"](str(root))
+    def start():
+        project.start(str(root), "sample", dev["review"], review()["digest"], "", lambda *_: [], lambda *_: b"ok")
+    start()
+    store = tmp_path / "state/kuwai/projects.json"
+    assert store.stat().st_mode & 0o777 == 0o600
+    assert review()["remembered"] and review()["agent"] == ""
+    original = store.read_bytes()
+    store.write_bytes(b"{")
+    assert not review()["remembered"]
+    store.write_bytes(original)
+    copy = tmp_path / "copy"
+    copy.hardlink_to(store)
+    assert not review()["remembered"]
+    store.unlink()
+    store.symlink_to(copy)
+    assert not review()["remembered"]
+    store.unlink()
+    start()
+    project.forget(str(root))
+    assert not review()["remembered"]
+    monkeypatch.setattr(project, "MAX_PROJECTS", 2)
+    for i in range(3):
+        start()
+        (tmp_path / str(i)).mkdir()
+        root = tmp_path / str(i)
+        subprocess.run(["git", "init", "-q", root], check=True)
+    assert len(json.loads(store.read_bytes())) == 2
