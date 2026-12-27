@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { headline, headlineOf, sessions, withResets, limitedItems, failedOf, stackList, target, merge, until, t3Agent, stateGlyph, stackMarks, providerId, warm, backAt, doneSince } from "../../shell/services/agents.mjs";
+import { headline, headlineOf, sessions, withResets, limitedItems, failedOf, stackList, target, merge, until, t3Agent, stateGlyph, stackMarks, providerId, warm, backAt } from "../../shell/services/agents.mjs";
 
 const now = Date.parse("2026-11-22T12:00:00Z");
 const pane = (o) => Object.assign({ key: "p", agent: "claude", state: "working", working: true, since: 0 }, o);
@@ -225,21 +225,6 @@ describe("rows say more, quietly", () => {
     expect(backAt(windows, providerId("claudeAgent_2"), now)).toBe(now + 3600000);
     expect(backAt(windows, "grok", now)).toBe(0);
     expect(backAt(null, "claude", now)).toBe(0);
-  });
-});
-
-describe("the ✓ counts until you've looked", () => {
-  const looked = Date.parse("2026-11-26T12:00:00.000Z");
-  test("only what finished after you last opened the Agents panel", () => {
-    expect(doneSince([looked - 60000, looked + 60000, looked + 120000], looked)).toBe(2);
-    expect(doneSince([looked / 1000 + 30, looked / 1000 - 30], looked)).toBe(1);
-  });
-  test("never looked: everything counts, an unknown time too", () => {
-    expect(doneSince([0, looked], 0)).toBe(2);
-  });
-  test("an unknown time doesn't keep the ✓ once you've looked", () => {
-    expect(doneSince([0, 0], looked)).toBe(0);
-    expect(doneSince([], looked)).toBe(0);
   });
 });
 

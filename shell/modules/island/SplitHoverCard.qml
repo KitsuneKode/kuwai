@@ -47,7 +47,7 @@ Item {
         : isShelf ? split.shelfPill
         : isCustom ? split.customPill
         : split.limitsPill
-    readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 40) : ({ rows: [], more: 0 })
+    readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.privateView ? [] : Agents.sessions, Agents.now, 40) : ({ rows: [], more: 0 })
     readonly property string headTitle: isHidden ? "Hidden capsules" : isStack ? "" : split.nameFor(kind)
     readonly property string headIcon: isHidden ? "eye-slash" : isStack ? "" : split.iconFor(kind)
     readonly property string headChipText: {
@@ -247,7 +247,7 @@ Item {
                         });
                     }
                 } else if (k === "agents") {
-                    const af = IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 3);
+                    const af = IslandCarousel.agentFanRows(Agents.privateView ? [] : Agents.sessions, Agents.now, 3);
                     for (const r of af.rows) {
                         out.push({
                             nested: true,

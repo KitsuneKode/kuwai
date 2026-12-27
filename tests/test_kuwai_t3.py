@@ -317,3 +317,16 @@ def test_stopped_deleted_follow_up_and_clock_jump(tmp_path):
     assert items["t-done"]["status"] == "stopped" and items["t-done"]["run"] == "new"
     assert "t-limit" not in items and "t-limit-at" not in items
     assert "testExit" not in items["t-done"] and not items["t-done"].get("reply")
+
+
+def test_finished_state_is_private_bounded_and_replaced(tmp_path):
+    path = tmp_path / "kuwai" / "finished.json"
+    def save(keys):
+        subprocess.run(["python3", str(ROOT / "lib/kuwai_finished.py")], input=json.dumps(keys),
+                       text=True, check=True, env={"PATH": os.environ["PATH"], "XDG_STATE_HOME": str(tmp_path)})
+    save(["a"])
+    with path.open() as previous:
+        save([str(i) for i in range(600)])
+        assert json.load(previous) == ["a"]
+    assert json.loads(path.read_text()) == [str(i) for i in range(88, 600)]
+    assert path.stat().st_mode & 0o777 == 0o600
