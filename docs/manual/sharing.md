@@ -87,8 +87,8 @@ Check who is asking and approve on the computer. Tap each Save link on the phone
 ## If it doesn’t work
 
 - **The phone isn’t found.** Check whether guest isolation or a VPN separates the devices. LocalSend needs incoming TCP and UDP on port 53317. kuwai changes firewall rules only when you ask.
-- **Firewall blocks LocalSend.** On a password-protected Wi-Fi network you trust, check the address range shown, then choose **Allow on this network** and approve the password request. Canceling leaves the receiver listening. Allowing connections doesn’t accept a transfer.
-- **Take permission back.** While connected, choose **Phone controls → More → Remove rule** for that address range. The rule applies to the Wi-Fi adapter with ufw or the network zone with firewalld. Another network using the same range can match too. Remove the rule before leaving if you don’t want that. A firewalld rule also expires when the firewall restarts.
+- **Your firewall blocks the phone.** On a password-protected Wi-Fi network you trust, check the address range shown, then choose **Allow on this network** and approve the password request. Canceling leaves the receiver listening. Allowing connections doesn’t accept a transfer.
+- **Take permission back.** While connected, choose **Phone controls → More → Block again** for that address range. The rule applies to the Wi-Fi adapter with ufw or the network zone with firewalld. Another network using the same range can match too. Block it again before leaving if you don’t want that. A firewalld rule also expires when the firewall restarts.
 - **LocalSend doesn’t answer.** Keep it in front on the phone and check that encryption is on. Restart the receive window if it expired.
 - **Phone sharing needs packages.** The optional Arch packages are `python-aiohttp`, `python-pyopenssl`, `python-h11` and `qrencode`.
 

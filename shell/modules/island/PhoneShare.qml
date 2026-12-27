@@ -35,7 +35,7 @@ Column {
     readonly property bool authorizing: detail.permission === "asking" || (stage === "loading" && job.mode === "revoke")
     readonly property string outcome: ({
         cancelled: "Password request canceled.", failed: "Couldn’t confirm the firewall change.",
-        removed: "Firewall permission removed.", allowed: "LocalSend is allowed."
+        removed: "The firewall blocks the phone again.", allowed: "Your phone can get through now."
     })[detail.permission] || ""
     readonly property bool moreControls: options && !managing && (tools || detail.ready || devices.length || !!detail.rules?.length)
     readonly property bool showDetails: ask || !!candidate
@@ -49,7 +49,7 @@ Column {
     })[detail.reason] || (backToList ? "Other ways to send" : "Start over")
     readonly property bool tools: options && !managing && !!detail.kde
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
-    readonly property string title: authorizing ? "Waiting for your password" : blocked ? "Firewall blocks LocalSend"
+    readonly property string title: authorizing ? "Waiting for your password" : blocked ? "Your firewall blocks the phone"
         : batch ? batch.label : detail.remembered ? "Remembered " + detail.remembered : ({
         trusted: "Connecting…", selected: "Screenshot selected", empty: "Send to phone", choose: summary || "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
         picker: "Choose a phone", finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
@@ -83,14 +83,14 @@ Column {
     function description() {
         if (authorizing) return "Approve or cancel in the password window.";
         if (blocked) {
-            const change = detail.subnet ? "Allow incoming TCP and UDP on port 53317 from " + detail.subnet
-                + (detail.temporary ? " until the firewall restarts." : " until you remove the rule.")
-                + "\nOther networks using this address range may also match."
-                : "Check the firewall on a trusted network. LocalSend needs TCP and UDP on port 53317.";
+            const change = detail.subnet ? "Let devices on this Wi-Fi reach LocalSend on this computer? "
+                + (detail.temporary ? "This lasts until the firewall restarts." : "This stays on until you remove it.")
+                + "\nPort 53317 from " + detail.subnet + ", also on other networks with these addresses."
+                : "Use a Wi-Fi you trust. Its devices need TCP and UDP port 53317 on this computer.";
             return (outcome ? outcome + "\n" : "") + change;
         }
         if (options && outcome && !managing) return outcome;
-        if (options && detail.rules?.length && !managing) return "To remove LocalSend’s firewall permission, choose More.";
+        if (options && detail.rules?.length && !managing) return "Your firewall lets phones through on this Wi-Fi. Choose More to stop that.";
         if (stage === "failed") return problem;
         if (stage === "empty") return "Drop files or text on the notch to send them.";
         if (stage === "choose") return "";
@@ -387,7 +387,7 @@ Column {
                     const list = card.devices.slice(1).map(p => ({ text: p.name, triggered: () => card.choose(p.name) }));
                     if (card.options) {
                         for (const rule of card.detail.rules || [])
-                            list.push({ text: "Remove rule · " + rule.subnet,
+                            list.push({ text: "Block again · " + rule.subnet,
                                 triggered: () => card.start("revoke", rule) });
                         if (card.devices.length) list.push({ text: "New identity", triggered: () => card.start("rotate") });
                         if (card.detail.ready) list.push({ text: "Turn off always ready", triggered: () => card.start("disable") });
