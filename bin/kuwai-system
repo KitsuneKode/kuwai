@@ -217,7 +217,11 @@ def resolve_target(mode: str, tag_ref: str, for_sync: bool):
         if not tag_ref:
             raise RuntimeError("--tag requires a ref or release tag")
         rel_dir = sysroot_path(f"/usr/local/lib/kuwai/releases/{tag_ref}")
-        if RELEASE_TAG_RE.fullmatch(tag_ref) and rel_dir.is_dir():
+        current = lib_current_dir()
+        newer = (current.is_symlink() and RELEASE_TAG_RE.fullmatch(tag_ref)
+                 and RELEASE_TAG_RE.fullmatch(current.resolve().name)
+                 and tuple(map(int, tag_ref[1:].split("."))) > tuple(map(int, current.resolve().name[1:].split("."))))
+        if RELEASE_TAG_RE.fullmatch(tag_ref) and rel_dir.is_dir() and not (for_sync and newer):
             return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": str(rel_dir), "git_repo": ""}
         if for_sync and RELEASE_TAG_RE.fullmatch(tag_ref):
             return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": "", "git_repo": "", "fetch_release": True}
@@ -237,8 +241,16 @@ def resolve_target(mode: str, tag_ref: str, for_sync: bool):
             raise RuntimeError(f"--trust-clone: {real} has uncommitted changes in root-owned sources")
         return {"channel": "checkout", "ref": "HEAD", "rev": rev, "short": rev[:8], "source": str(real), "git_repo": str(real)}
 
+    if lib_current_dir().is_symlink() and sdir.is_dir():
+        refs = git(sdir, "for-each-ref", "--points-at=HEAD", "--format=%(refname:strip=3)", "refs/kuwai/release/")
+        for name in refs.stdout.splitlines():
+            if RELEASE_TAG_RE.fullmatch(name):
+                if for_sync:
+                    return resolve_target("tag", name, True)
+                return dict(channel="tag", ref=name, rev=name, short=name, source=str(sdir), git_repo="")
+
     if not for_sync:
-        if sdir.is_dir():
+        if sdir.is_dir() and not lib_current_dir().is_symlink():
             real = sdir.resolve()
             rev = git_head(real)
             if rev:
@@ -984,8 +996,24 @@ def sync_release(target, drifted, install_release):
         else:
             verifier = sysroot_path("/usr/lib/kuwai/bin/kuwai-verify")
         staging.secure(verifier, top, uid)
-        if not verifier.is_file() or b"kuwai-verify sync CHANNEL" not in verifier.read_bytes():
-            raise RuntimeError("Install the current signed system tools with kuwai setup --system first.")
+        if top != Path("/") and "NoNewPrivs:\t1" not in Path("/proc/self/status").read_text():
+            raise RuntimeError("A test root requires privileges to be disabled.")
+        if not verifier.is_file():
+            raise RuntimeError("Missing installed verifier")
+        if b"kuwai-verify sync CHANNEL" not in verifier.read_bytes():
+            name = target["rev"]
+            if not current.is_symlink() or not install_release or not RELEASE_TAG_RE.fullmatch(name):
+                raise RuntimeError("Install a newer signed release first.")
+            if len(install_release) != 8 or install_release[::2] != ["--from", "--tag-file", "--name", "--digest"] or install_release[5] != name:
+                raise RuntimeError("Invalid release information")
+            if set(drifted) - {"greeter", "auth", "units", "updater"}:
+                raise RuntimeError("Invalid system components")
+            pieces = ",".join(drifted) or "''"
+            post = f"/usr/bin/python3 -I {current}/bin/kuwai-verify sync tag {pieces} --name {name}"
+            cmd = [*as_root_prefix(), "/usr/bin/systemd-run", "--service-type=oneshot", "--wait", "--pipe",
+                   "--collect", "--quiet", "--expand-environment=no", "--property=ExecStartPost=" + post,
+                   "--", "/usr/bin/python3", "-I", str(verifier), "install", *install_release]
+            return subprocess.run(cmd, stdout=sys.stderr, check=False).returncode
         cmd = [*as_root_prefix(), "/usr/bin/python3", "-I", str(verifier), "sync", target["channel"],
                ",".join(drifted), *(install_release or ["--name", target["rev"]])]
         return subprocess.run(cmd, check=False).returncode
@@ -1022,7 +1050,7 @@ def install_pieces(target, drifted, work, install_release) -> int:
 def sync_target(args, target, work, install_release) -> int:
     report = compute_status(target)
     drifted = report["drifted"]
-    if not drifted and report["service_ok"] and not cut_short():
+    if not drifted and not install_release and report["service_ok"] and not cut_short():
         if args.json:
             print(json.dumps(dict(report, synced=[])))
         else:
@@ -1039,7 +1067,7 @@ def sync_target(args, target, work, install_release) -> int:
             print(f"system: would sync {', '.join(post_sync)} to {report['target']['channel']} ({report['target']['short']})")
         return 0
 
-    if drifted or cut_short():
+    if drifted or install_release or cut_short():
         result = install_pieces(target, drifted, work, install_release)
         if result:
             return result

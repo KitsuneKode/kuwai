@@ -382,6 +382,84 @@ def test_system_status_no_installed_pieces_is_clean(tmp_path):
     assert data["pieces"]["units"]["state"] == "not_installed"
 
 
+@pytest.mark.parametrize("previous", ["v0.4.0", "v0.5.0"])
+@pytest.mark.parametrize("automatic", [False, True])
+def test_signed_sync_from_installed_verifier(tmp_path, release_keys, previous, automatic):
+    old = subprocess.run(["git", "-C", ROOT, "show", previous + ":bin/kuwai-verify"],
+                         env=GIT_ENV, capture_output=True)
+    if old.returncode:
+        pytest.skip("release history unavailable")
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    lib = sysroot / "usr/local/lib/kuwai"
+    installed = lib / "releases" / previous
+    (installed / "bin").mkdir(parents=True)
+    (installed / "bin/kuwai-verify").write_bytes(old.stdout)
+    release_keys.signers(installed / "release-signers", release_keys.mine)
+    (lib / "signers").mkdir()
+    (lib / "signers/fingerprints").write_text(release_keys.mine + "\n")
+    current = lib / "current"
+    current.symlink_to("releases/" + previous)
+    release_keys.signers(repo / "release-signers", release_keys.mine)
+    for path in ("bin/kuwai-system", "bin/kuwai-verify", "greeter/stage.py"):
+        shutil.copy2(ROOT / path, repo / path)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "new release")
+    release_keys.release(repo, "v9.8.7")
+    git(repo, "update-ref", "refs/kuwai/release/v9.8.7", "refs/tags/v9.8.7")
+    tools = tmp_path / "setup/bin"
+    tools.mkdir(parents=True)
+    release_keys.signers(tools.parent / "release-signers", release_keys.mine)
+    shutil.copy2(ROOT / "bin/kuwai-setup", tools / "setup")
+    shutil.copy2(ROOT / "bin/kuwai-verify", tools / "kuwai-verify")
+    make_stub(tools / "kuwai-setup", 'exec "$(dirname "$0")/setup" "$@" --source "$TEST_REPO"')
+    make_stub(tools / "systemctl", "exit 0")
+    make_stub(tools / "sudo", "exit 99")
+    make_stub(tools / "pkexec", """set -eu
+echo call >> "$HOME/prompts"
+[ "$1" = /usr/bin/systemd-run ]
+while [ "$1" != -- ]; do
+    case $1 in --property=ExecStartPost=*) post=${1#*=ExecStartPost=} ;; esac
+    shift
+done
+shift
+[ "$3" = "$KUWAI_SYSROOT/usr/local/lib/kuwai/$(readlink "$KUWAI_SYSROOT/usr/local/lib/kuwai/current")/bin/kuwai-verify" ]
+[ "$4" = install ]
+"$@"
+set -- $post
+[ "$3" = "$KUWAI_SYSROOT/usr/local/lib/kuwai/current/bin/kuwai-verify" ]
+[ "$4" = sync ]
+exec "$@"
+""")
+    env = dict(GIT_ENV, PATH=f"{tools}:/usr/bin:/bin", HOME=str(tmp_path), KUWAI_ROOT=str(tools.parent),
+               KUWAI_SYSROOT=str(sysroot), WAYLAND_DISPLAY="wayland-test", TEST_REPO=str(repo),
+               KUWAI_STABLE_DIR=str(repo))
+    args = [ROOT / "bin/kuwai-system", "sync", "--json"]
+    if automatic:
+        status = subprocess.run([args[0], "status", "--json"], env=env, capture_output=True, text=True, check=True)
+        report = json.loads(status.stdout)
+        assert report["target"]["channel"] == "tag" and report["target"]["rev"] == "v9.8.7"
+        assert "greeter" in report["drifted"]
+    else:
+        (lib / "releases/v9.8.7").mkdir()
+        args += ["--tag", "v9.8.7"]
+    if automatic:
+        (lib / "signers/fingerprints").write_text(release_keys.theirs + "\n")
+        denied = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+        assert denied.returncode and current.resolve() == installed
+        assert not (lib / "releases/v9.8.7").exists()
+        assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().strip() == rev1
+        (lib / "signers/fingerprints").write_text(release_keys.mine + "\n")
+        (tmp_path / "prompts").unlink()
+    sync = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    assert sync.returncode == 0, sync.stderr
+    assert json.loads(sync.stdout)["in_sync"]
+    assert (tmp_path / "prompts").read_text().splitlines() == ["call"]
+    assert current.resolve().name == "v9.8.7"
+    assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().strip() == "v9.8.7"
+
+
 def test_signed_release_sync_prepares_without_installing_and_prompts_once(tmp_path, release_keys):
     repo, rev1, _ = make_stable_repo(tmp_path)
     release_keys.signers(repo / "release-signers", release_keys.mine)
