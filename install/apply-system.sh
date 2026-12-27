@@ -122,7 +122,7 @@ rm_cut_stage() {
 undo() {
     step "Putting back what kuwai's installer changed${ROOT:+ in $ROOT}"
     if [ ! -f "$RECEIPT" ]; then ok "nothing to put back: no receipt in $RECEIPT_DIR"; return 0; fi
-    local trust=() rootargs=() dry=() rc=0 c kind name was
+    local trust=() rootargs=() dry=() rc=0 rebuild=0 c kind name was
     [ $TRUST = 0 ] || trust=(--trust-clone)
     [ -z "$ROOT" ] || rootargs=(--root "$ROOT")
     [ $DRY = 0 ] || dry=(--dry-run)
@@ -133,8 +133,8 @@ undo() {
             session)
                 if [ $DRY = 1 ]; then act "$REPO/system/session" --undo "${trust[@]}"
                 else KUWAI_SYSROOT=$ROOT "$REPO/system/session" --undo "${trust[@]}" || rc=1; fi ;;
-            plymouth) "$REPO/system/plymouth/install" --undo "${trust[@]}" "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
-            tune) "$REPO/system/tune/install" --undo "${trust[@]}" "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
+            plymouth) rebuild=1; "$REPO/system/plymouth/install" --undo --no-initramfs "${trust[@]}" "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
+            tune) rebuild=1; "$REPO/system/tune/install" --undo --no-initramfs "${trust[@]}" "${rootargs[@]}" "${dry[@]}" || rc=1 ;;
         esac
     done
     while IFS=$'\t' read -r kind name was; do
@@ -143,6 +143,7 @@ undo() {
         live systemctl disable "$name" || rc=1
     done <"$RECEIPT"
     restore_files || rc=1
+    if [ "$rebuild" = 1 ]; then initramfs || rc=1; fi
     rm_cut_stage
     local pkgs
     pkgs=$(awk -F'\t' 'NR == FNR { here[$1] = 1; next } $1 == "pkg" && $2 in here { printf "%s ", $2 }' <(pkg_installed) "$RECEIPT")

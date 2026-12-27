@@ -109,6 +109,9 @@ def test_install_inside_a_root_and_undo_it(sysroot, fakes, tmp_path):
     assert not (sysroot / "usr/local/bin/kuwai-session").exists()
     assert not (sysroot / "usr/share/plymouth/themes/kuwai").exists()
     assert receipt(sysroot) is None
+    for output in (out, u.stdout):
+        assert output.count("not run under --root: mkinitcpio -P") == 1
+        assert output.index("mkinitcpio -P") < output.index("not run under --root: sync -f -- /boot")
     assert not any(p.name.startswith("90-kuwai") for p in (sysroot / "etc").rglob("*"))
 
 
@@ -189,6 +192,7 @@ def test_undo_tells_every_part_that_the_clone_is_trusted(tmp_path, fakes):
     lines = asked.read_text().splitlines()
     assert [l.split()[0] for l in lines] == ["system/session", "system/plymouth/install", "system/tune/install"]
     assert all("--undo" in l and "--trust-clone" in l for l in lines)
+    assert all("--no-initramfs" in line for line in lines[1:])
 
 
 def test_undo_removes_what_a_cut_login_screen_install_left(sysroot, fakes, tmp_path):

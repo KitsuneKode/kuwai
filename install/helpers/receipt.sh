@@ -17,6 +17,16 @@ live() {
     act "$@"
 }
 
+initramfs() {
+    step "Boot image (once, for everything above)"
+    if command -v limine-update >/dev/null 2>&1 && [ -z "$KUWAI_TARGET" ]; then
+        live limine-update || return 1
+    else
+        live mkinitcpio -P || return 1
+    fi
+    live sync -f -- /boot
+}
+
 private_path() {
     local p=$1 owner mode
     while [ -n "$p" ] && [ "$p" != "$KUWAI_TARGET" ]; do
