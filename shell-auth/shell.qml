@@ -10,13 +10,83 @@ ShellRoot {
     id: root
     readonly property string runtime: (Quickshell.env("XDG_RUNTIME_DIR") || (Quickshell.env("HOME") + "/.cache/kuwai/runtime")).replace(/\/+$/, "")
 
-    PolkitAgent {
-        id: agent
-        onAuthenticationRequestStarted: root.begin()
-        onIsActiveChanged: if (!isActive && !root.succeeded) root.finish()
-        onFlowChanged: if (flow && !root.open && !hold.running) root.begin()
+    property bool fallback: false
+    property bool registered: false
+    property bool asking: false
+    property bool requested: false
+    property int serial: 0
+    property int current: 0
+    property int generation: 0
+    property int queued: 0
+    property var facts: ({})
+    property string notice: ""
+    readonly property var agent: fallback ? nativeAgent.item : null
+    readonly property var flow: agent ? agent.flow : asking ? listener : null
+    readonly property string listenerPath: Theme.pinnedRoot ? "/usr/local/share/kuwai/shell-auth/listener.py" : Quickshell.shellDir + "/listener.py"
+    LazyLoader {
+        id: nativeAgent
+        active: root.fallback
+        PolkitAgent {
+            onAuthenticationRequestStarted: if (!hold.running) root.begin()
+            onIsActiveChanged: if (!isActive && !root.succeeded) root.finish()
+            onFlowChanged: if (flow && !root.open && !hold.running) root.begin()
+        }
     }
-    readonly property var flow: agent.flow
+    Process {
+        id: listener
+        stdinEnabled: true
+        running: true
+        command: ["/usr/bin/setpriv", "--pdeathsig", "KILL", "--", "/usr/bin/python3", "-I", "-B", "-u", root.listenerPath]
+        onExited: {
+            if (root.registered) { root.finish(); Qt.exit(1); }
+            else root.fallback = true;
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                let e;
+                try { e = JSON.parse(line); } catch (_) { Qt.exit(1); return; }
+                root.receive(e);
+            }
+        }
+    }
+    function receive(e) {
+        if (e.event === "ready") { registered = true; return; }
+        if (e.event === "begin") {
+            hold.stop();
+            open = false;
+            asking = true;
+            requested = false;
+            current = serial = e.serial;
+            queued = e.count;
+            actionId = e.action;
+            message = e.message;
+            facts = e.facts;
+            who = e.who;
+            notice = promptText = "";
+            echo = false;
+            begin();
+        } else if (e.event === "queue") queued = e.count;
+        else if (e.event === "prompt") {
+            serial = e.serial;
+            promptText = e.prompt.replace(/[\s:]+$/, "");
+            echo = e.echo;
+            requested = true;
+            busy = false;
+        } else if (e.event === "notice") notice = e.text;
+        else if (e.event === "wrong") failed();
+        else if (e.event === "success") { asking = false; approved(); }
+        else if (e.event === "cancel") { asking = false; finish(); }
+    }
+    function failed() {
+        wrong = true;
+        busy = false;
+        if (meValid && who === me) faillock.running = true;
+    }
+    function approved() {
+        succeeded = true;
+        busy = false;
+        hold.restart();
+    }
 
     property bool open: false
     property bool tucked: false
@@ -49,17 +119,24 @@ ShellRoot {
     }
 
     function begin() {
-        const f = agent.flow;
+        const f = agent ? agent.flow : null;
+        generation++;
         used = true;
         tucked = false;
         openedAt = Date.now();
         succeeded = false; wrong = false; busy = false;
-        message = f ? (f.message || "") : "";
-        actionId = f ? (f.actionId || "") : "";
+        if (f) {
+            message = (f.message || "").slice(0, 513);
+            actionId = f.actionId || "";
+            facts = {};
+        }
+        fails = 0;
+        lockedPermanent = false;
+        lockedUntil = 0;
         Theme.reloadColors();
         selectMe();
         syncPrompt();
-        if (root.meValid) faillock.running = true;
+        if (root.meValid && who === me) faillock.running = true;
         capsProbe.running = true;
         where.running = true;
     }
@@ -77,10 +154,13 @@ ShellRoot {
     }
     function finish() {
         open = false;
+        requested = false;
+        facts = {};
+        message = notice = "";
         tucked = false;
         busy = false;
         syncPending();
-        Qt.callLater(() => { if (agent.flow && !agent.flow.isCompleted && !root.open) root.begin(); });
+        Qt.callLater(() => { if (agent && agent.flow && !agent.flow.isCompleted && !root.open) root.begin(); });
     }
     readonly property string ctlBin: Theme.pinnedRoot
         ? "/usr/local/share/kuwai/shell-auth/kuwai-auth-ctl"
@@ -146,7 +226,7 @@ ShellRoot {
         if (tucked) { uiWarm = true; uiCool.stop(); } else if (!open) uiCool.restart();
     }
     function syncPrompt() {
-        const f = agent.flow;
+        const f = agent ? agent.flow : null;
         if (!f) return;
         const id = f.selectedIdentity;
         who = id && id.string ? id.string : me;
@@ -154,7 +234,7 @@ ShellRoot {
         echo = !!f.responseVisible;
     }
     function selectMe() {
-        const f = agent.flow;
+        const f = agent ? agent.flow : null;
         if (!f || !f.identities || f.identities.length < 2 || !me) return;
         for (let i = 0; i < f.identities.length; i++) {
             const id = f.identities[i];
@@ -165,32 +245,35 @@ ShellRoot {
         }
     }
     function submit(value) {
-        const f = agent.flow;
-        if (!f || !f.isResponseRequired || !value || busy || lockLeft > 0 || lockedPermanent) return false;
+        const f = agent ? agent.flow : null;
+        if (!open || tucked || sessionLocked || succeeded || !value || busy || lockLeft > 0 || lockedPermanent) return false;
+        if (f ? !f.isResponseRequired : !asking || !requested) return false;
         busy = true;
         wrong = false;
-        f.submit(value);
+        if (f) f.submit(value);
+        else {
+            requested = false;
+            listener.write(JSON.stringify({serial, reply: value}) + "\n");
+        }
         return true;
     }
     function cancel() {
-        const f = agent.flow;
+        const f = agent ? agent.flow : null;
+        if (asking) {
+            listener.write(JSON.stringify({cancel: current}) + "\n");
+            asking = false;
+        }
         if (f && !f.isCompleted) f.cancelAuthenticationRequest();
         finish();
     }
     Connections {
-        target: root.flow
+        target: root.agent ? root.agent.flow : null
         ignoreUnknownSignals: true
         function onAuthenticationFailed() {
             if (root.switching) return;
-            root.wrong = true;
-            root.busy = false;
-            if (root.meValid) faillock.running = true;
+            root.failed();
         }
-        function onAuthenticationSucceeded() {
-            root.succeeded = true;
-            root.busy = false;
-            hold.restart();
-        }
+        function onAuthenticationSucceeded() { root.approved(); }
         function onAuthenticationRequestCancelled() { root.finish(); }
         function onIsResponseRequiredChanged() { root.syncPrompt(); if (root.flow && root.flow.isResponseRequired) root.busy = false; }
         function onInputPromptChanged() { root.syncPrompt(); }
@@ -201,7 +284,7 @@ ShellRoot {
 
     Timer {
         interval: 6000; running: true
-        onTriggered: if (!agent.isRegistered) { console.warn("kuwai-auth: another polkit agent owns this session"); Qt.exit(3); }
+        onTriggered: if (!root.registered && (!agent || !agent.isRegistered)) { console.warn("kuwai-auth: another polkit agent owns this session"); Qt.exit(3); }
     }
 
     Process {
@@ -214,7 +297,7 @@ ShellRoot {
                 if (!Quickshell.screens.some(s => s.name === name))
                     name = Quickshell.screens.length ? Quickshell.screens[0].name : "";
                 root.screenName = name;
-                root.open = !!agent.flow;
+                root.open = !!root.flow;
             }
         }
     }
@@ -253,6 +336,7 @@ ShellRoot {
         command: ["faillock", "--user", root.me]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.who !== root.me) return;
                 const t = Date.now();
                 let n = 0, last = 0;
                 for (const l of text.split("\n")) {
@@ -285,7 +369,7 @@ ShellRoot {
             "org.kuwai.update.repo": "Add a package repository",
             "org.kuwai.update.cache": "Clean the package cache",
             "org.kuwai.update.undo": "Undo the last update",
-            "org.freedesktop.policykit.exec": "Run as administrator",
+            "org.freedesktop.policykit.exec": "Run a command as administrator",
             "org.freedesktop.packagekit.package-install": "Install software",
             "org.freedesktop.packagekit.system-update": "Update the system",
             "org.freedesktop.udisks2.filesystem-mount-system": "Mount a drive",
@@ -297,27 +381,8 @@ ShellRoot {
             "org.freedesktop.timedate1.set-time": "Change the date and time",
             "org.freedesktop.hostname1.set-hostname": "Rename this computer"
         };
-        if (id === "org.freedesktop.policykit.exec") {
-            const m = /^Authentication is needed to run `\/usr\/local\/lib\/kuwai\/kuwai-update-root ((?:[^\s'`";|&<>\\]+(?:\s+[^\s'`";|&<>\\]+)*))' as the super user$/.exec(root.message);
-            if (!m) return "Run a command as administrator";
-            const tokens = m[1].trim().split(/\s+/);
-            const okToken = tok => /^(?:upgrade(?:=\d{1,4}:[0-9a-f]{64})?|steady=\d{4}\/\d{2}\/\d{2}|(?:hold|security|deps|install|aurdeps|add|remove)(?:=[a-z0-9@._+,-]+)?|repo=[a-z0-9][a-z0-9_-]{0,39}|server=https:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:\/(?:[A-Za-z0-9._~%+-]|\$repo|\$arch)*)*|key=[0-9A-F]{40}|clean-cache(?:=[0-5])?|pacnew|undo=\d{1,4}:[0-9a-f]{64}|fetch=\d{1,4})$/.test(tok);
-            if (!tokens.length || !tokens.every(okToken)) return "Run a command as administrator";
-            const kinds = tokens.map(tok => tok.split("=")[0]);
-            return kinds.some(o => o === "upgrade" || o === "install" || o === "deps" || o === "aurdeps" || o === "add" || o === "remove" || o === "repo") ? "Install updates"
-                : kinds.indexOf("undo") >= 0 ? "Undo the last update" : kinds.indexOf("pacnew") >= 0 ? "Replace config files" : "Clean the package cache";
-        }
-        return m[id] || "Administrator access";
+        return Object.prototype.hasOwnProperty.call(m, id) ? m[id] : "Administrator access";
     }
-    property string facePng: ""
-    readonly property string faceOut: root.runtime + "/kuwai/face.png"
-    Process {
-        running: true
-        command: ["sh", "-c", 'f="$HOME/.face"; o="$1"; [ -r "$f" ] || exit 1; [ "$o" -nt "$f" ] && { echo ok; exit; }; m="$o.mask.png"; magick -size 132x132 xc:none -fill white -draw "circle 66,66 66,0" "png:$m" && magick "$f[0]" -resize 132x132^ -gravity center -extent 132x132 "$m" -compose DstIn -composite "png:$o"; rm -f "$m"; [ -s "$o" ] && echo ok', "face", root.faceOut]
-        stdout: StdioCollector { onStreamFinished: if (text.trim() === "ok") root.facePng = root.faceOut }
-    }
-    function mmss(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
-    function onAccent(c) { return Theme.contrastInk(c); }
 
     LazyLoader {
         active: root.uiWarm
@@ -352,12 +417,12 @@ ShellRoot {
                 }
             }
             onHereChanged: {
-                field.text = "";
+                content.reset();
                 pullY = 0;
                 swiping = false;
                 wheelSum = 0;
                 wheelSnap.stop();
-                if (here) field.forceActiveFocus();
+                if (here) content.forceActiveFocus();
             }
 
             Spring {
@@ -379,9 +444,7 @@ ShellRoot {
                     enabled: win.here
                     onClicked: root.tuck()
                 }
-                Accessible.role: Accessible.Button
-                Accessible.name: "Hide password prompt to notch"
-                Accessible.onPressAction: root.tuck()
+                Accessible.ignored: true
             }
 
             Repeater {
@@ -411,8 +474,8 @@ ShellRoot {
 
             Item {
                 id: card
-                readonly property real fullW: Math.min(win.width - Theme.s6 * 2, Theme.sp(432))
-                readonly property real fullH: content.implicitHeight + Theme.s5 * 2 + Theme.s2
+                readonly property real fullW: Math.min(win.width - Theme.s6 * 2, content.implicitWidth)
+                readonly property real fullH: content.implicitHeight
                 width: win.rest.w + (fullW - win.rest.w) * win.p
                 height: Math.max(win.rest.h, win.rest.h + (fullH - win.rest.h) * win.p - win.pullY)
                 x: Math.round((win.width - width) / 2)
@@ -444,10 +507,7 @@ ShellRoot {
                         const raw = phased ? (wheel.pixelDelta.y || 0) : (wheel.pixelDelta.y !== 0 ? wheel.pixelDelta.y : (wheel.angleDelta.y || 0) / 3);
                         const up = (wheel.inverted || Theme.trackpadNatural ? -1 : 1) * raw;
                         if (up === 0) { wheel.accepted = win.wheelSum > 0; return; }
-                        if (win.wheelSum === 0 && msgFlick.contentHeight > msgFlick.height + 1 && !msgFlick.atYEnd) {
-                            const mp = msgFlick.mapFromItem(authWheel, wheel.x, wheel.y);
-                            if (mp.x >= 0 && mp.y >= 0 && mp.x <= msgFlick.width && mp.y <= msgFlick.height) { wheel.accepted = false; return; }
-                        }
+                        if (content.overDetails(authWheel, wheel.x, wheel.y)) { wheel.accepted = false; return; }
                         if (up > 0 || win.wheelSum > 0) {
                             const next = Math.max(0, win.wheelSum + up);
                             win.wheelSum = next;
@@ -529,289 +589,41 @@ ShellRoot {
                     NumberAnimation { target: shake; property: "x"; to: 3; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
                     NumberAnimation { target: shake; property: "x"; to: 0; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
                 }
-                Connections {
-                    target: root
-                    function onWrongChanged() {
-                        if (!root.wrong || !win.here) return;
-                        field.text = "";
-                        if (!Theme.reduceMotion) shaker.restart();
-                        field.forceActiveFocus();
-                    }
-                }
-
-                Column {
+                AuthCard {
                     id: content
-                    Keys.onEscapePressed: root.cancel()
-                    x: Theme.s5; y: Theme.s5
-                    width: card.fullW - Theme.s5 * 2
-                    spacing: 0
+                    width: card.fullW
+                    room: Math.min(Theme.panelMaxH, win.height - win.rest.top - Theme.s6)
+                    showing: win.here
+                    actionId: root.actionId
+                    facts: root.facts
+                    message: root.message
+                    who: root.who
+                    prompt: root.promptText
+                    echo: root.echo
+                    busy: root.busy
+                    done: root.succeeded
+                    wrong: root.wrong
+                    caps: root.caps
+                    sharing: Theme.sharing
+                    queued: root.queued
+                    ready: root.agent ? !!root.flow && root.flow.isResponseRequired : root.requested
+                    locked: root.lockedPermanent
+                    seconds: root.lockLeft
+                    tries: root.who === root.me ? root.left : -1
+                    notice: root.agent && root.flow ? root.flow.supplementaryMessage || "" : root.notice
                     opacity: (win.here ? Math.max(0, Math.min(1, (win.p - 0.55) / 0.4))
                                        : Math.max(0, Math.min(1, (win.p - 0.7) / 0.3))) * (1 - win.dragK * 0.75)
-                    transform: Translate { y: (1 - content.opacity) * 6 - Math.min(10, win.pullY * 0.14) }
-
-                    Row {
-                        width: parent.width
-                        spacing: Theme.s3 + Theme.s1 / 2
-                        Item {
-                            id: avatarSlot
-                            width: Theme.sp(44); height: width
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: width / 2
-                                color: Theme.wash(2)
-                                Image {
-                                    id: face
-                                    anchors.fill: parent
-                                    source: root.facePng ? "file://" + root.facePng : ""
-                                    sourceSize: Qt.size(88, 88)
-                                    asynchronous: true
-                                    cache: false
-                                }
-                                Text {
-                                    textFormat: Text.PlainText
-                                    visible: face.status !== Image.Ready
-                                    anchors.centerIn: parent
-                                    text: (root.who || "?").charAt(0).toUpperCase()
-                                    font.family: Theme.fontRounded; font.pixelSize: Theme.sp(Theme.tTitle3); font.weight: Theme.wSemibold
-                                    color: Theme.textPrimary
-                                }
-                            }
-                            Rectangle {
-                                anchors { right: parent.right; bottom: parent.bottom; rightMargin: -3; bottomMargin: -3 }
-                                width: Theme.sp(20); height: width; radius: width / 2
-                                color: Theme.surfaceDark
-                                Rectangle {
-                                    anchors.centerIn: parent
-                                    width: Theme.sp(16); height: width; radius: width / 2
-                                    color: root.succeeded ? Theme.green : Theme.accent
-                                    Behavior on color { ColorAnimation { duration: Theme.uiMs } }
-                                    Text {
-                                        textFormat: Text.PlainText
-                                        anchors.centerIn: parent
-                                        text: root.succeeded ? "\u{f012c}" : "\u{f033e}"
-                                        font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tCaption)
-                                        color: root.succeeded ? Theme.surfaceDark : root.onAccent(Theme.accent)
-                                    }
-                                }
-                            }
-                        }
-                        Column {
-                            width: parent.width - avatarSlot.width - (tuckBtn.visible ? tuckBtn.width + (Theme.s3 + Theme.s1 / 2) * 2 : (Theme.s3 + Theme.s1 / 2))
-                            spacing: 3
-                            anchors.verticalCenter: parent.verticalCenter
-                            Label {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                text: root.succeeded ? "Done" : root.describe(root.actionId)
-                                size: Theme.tHeadline; weight: Theme.wSemibold
-                            }
-                            Flickable {
-                                id: msgFlick
-                                width: parent.width
-                                height: Math.min(contentHeight, Theme.sp(120))
-                                contentHeight: whole.implicitHeight
-                                clip: true
-                                boundsBehavior: Flickable.StopAtBounds
-                                Label {
-                                    id: whole
-                                    width: parent.width
-                                    wrapMode: Text.WrapAnywhere
-                                    text: root.message.replace(/[\u202A-\u202E\u2066-\u2069\u200E\u200F]/g, "")
-                                    size: Theme.tFootnote; color: Theme.textSecondary
-                                }
-                            }
-                        }
-                        Rectangle {
-                            id: tuckBtn
-                            width: Theme.sp(28); height: width; radius: width / 2
-                            anchors.top: parent.top
-                            visible: !root.succeeded && !root.busy
-                            activeFocusOnTab: visible
-                            color: tuckArea.containsMouse ? Theme.pillHover : Theme.wash(2)
-                            border.width: 1; border.color: Theme.edge(1)
-                            scale: tuckArea.pressed ? Theme.pressScaleSmall : 1
-                            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                            Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
-                            Behavior on scale { NumberAnimation { duration: tuckArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                            Keys.onReturnPressed: root.tuck()
-                            Keys.onEnterPressed: root.tuck()
-                            Keys.onSpacePressed: root.tuck()
-                            Text {
-                                textFormat: Text.PlainText
-                                anchors.centerIn: parent
-                                text: "\u{f0143}"
-                                font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tBody)
-                                color: Theme.textSecondary
-                            }
-                            MouseArea {
-                                id: tuckArea
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.tuck()
-                            }
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Hide to notch"
-                            Accessible.description: "Keeps the password request waiting in the island so you can pull it back later"
-                            Accessible.onPressAction: root.tuck()
-                            FocusRing {}
-                        }
-                    }
-
-                    Item { width: 1; height: Theme.s4 + Theme.s1 / 2 }
-
-                    Rectangle {
-                        id: box
-                        width: parent.width; height: Theme.sp(44); radius: height / 2
-                        color: field.activeFocus ? Theme.wash(2) : Theme.wash(1)
-                        border.width: 1
-                        border.color: root.wrong ? Qt.alpha(Theme.red, 0.7)
-                                    : field.activeFocus ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.75)
-                                    : Theme.edge(1)
-                        Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
-                        opacity: root.lockLeft > 0 ? 0.5 : 1
-
-                        Text {
-                            id: keyGlyph
-                            anchors { left: parent.left; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-                            text: "\u{f0306}"
-                            font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tCallout)
-                            color: Theme.textTertiary
-                        }
-                        TextInput {
-                            id: field
-                            anchors { left: keyGlyph.right; leftMargin: Theme.s2 + Theme.s1 / 2; right: capsTag.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                            height: parent.height
-                            verticalAlignment: TextInput.AlignVCenter
-                            readOnly: root.busy || root.succeeded || root.lockLeft > 0 || root.lockedPermanent
-                            echoMode: root.echo ? TextInput.Normal : TextInput.NoEcho
-                            Accessible.role: Accessible.EditableText
-                            Accessible.passwordEdit: !root.echo
-                            Accessible.name: root.promptText || "Password"
-                            inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhHiddenText | Qt.ImhNoAutoUppercase
-                            font.family: Theme.fontText
-                            font.pixelSize: Theme.sp(Theme.tCallout)
-                            onTextChanged: if (!root.echo && text.length) keyPulse.hit()
-                            color: Theme.textPrimary
-                            selectByMouse: false
-                            focus: true
-                            Keys.onReturnPressed: win.submit()
-                            Keys.onEnterPressed: win.submit()
-                            Keys.onEscapePressed: root.cancel()
-                            Keys.onPressed: event => {
-                                if (event.key === Qt.Key_CapsLock) { root.caps = !root.caps; capsProbe.running = true; }
-                            }
-                            Row {
-                                visible: !root.echo && !!field.text
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.s1 + Theme.s1 / 2
-                                Repeater {
-                                    model: 5
-                                    Rectangle {
-                                        id: dot
-                                        required property int index
-                                        width: Theme.sp(7); height: width; radius: width / 2
-                                        color: Theme.textPrimary
-                                        opacity: 0.55
-                                        SequentialAnimation {
-                                            id: wave
-                                            PauseAnimation { duration: dot.index * Theme.dotWaveMs }
-                                            ParallelAnimation {
-                                                NumberAnimation { target: dot; property: "opacity"; to: 1; duration: Theme.pulseFastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                                                NumberAnimation { target: dot; property: "scale"; to: 1.25; duration: Theme.pulseFastMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                                            }
-                                            ParallelAnimation {
-                                                NumberAnimation { target: dot; property: "opacity"; to: 0.55; duration: Theme.pulseFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                                                NumberAnimation { target: dot; property: "scale"; to: 1; duration: Theme.pulseFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                                            }
-                                        }
-                                        Connections { target: keyPulse; function onHit() { if (!Theme.reduceMotion) wave.restart(); } }
-                                    }
-                                }
-                            }
-                            QtObject { id: keyPulse; signal hit() }
-                            Label {
-                                visible: !field.text
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: root.lockLeft > 0 ? "Locked" : (root.promptText && !/^password$/i.test(root.promptText) ? root.promptText : "Password for " + root.who)
-                                size: Theme.tBody; color: Theme.textTertiary
-                            }
-                        }
-                        Rectangle {
-                            id: capsTag
-                            anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                            width: root.caps ? capsRow.implicitWidth + Theme.s4 : 0
-                            height: Theme.sp(28); radius: height / 2
-                            visible: width > 0
-                            color: Qt.alpha(Theme.orange, 0.16)
-                            clip: true
-                            Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.uiMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                            Row {
-                                id: capsRow
-                                anchors.centerIn: parent
-                                spacing: Theme.s1
-                                Text { anchors.verticalCenter: parent.verticalCenter; text: "\u{f0632}"; font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.tFootnote); color: Theme.orange }
-                                Label { anchors.verticalCenter: parent.verticalCenter; text: "Caps Lock"; size: Theme.tCaption; weight: Theme.wMedium; color: Theme.orange }
-                            }
-                        }
-                        Rectangle {
-                            visible: root.busy
-                            anchors { bottom: parent.bottom; bottomMargin: 1 }
-                            height: 2; radius: 1
-                            width: parent.width * 0.28
-                            color: Theme.accent
-                            SequentialAnimation on x {
-                                running: root.busy && !Theme.reduceMotion
-                                loops: Animation.Infinite
-                                NumberAnimation { from: 22; to: box.width * 0.72 - 22; duration: Theme.sweepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-                                NumberAnimation { from: box.width * 0.72 - 22; to: 22; duration: Theme.sweepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-                            }
-                        }
-                    }
-
-                    Item { width: 1; height: Theme.s2 + Theme.s1 / 2 }
-
-                    AuthFoot {
-                        id: foot
-                        width: parent.width
-                        readonly property string pam: root.flow && root.flow.supplementaryMessage ? root.flow.supplementaryMessage : ""
-                        note: {
-                            if (root.lockedPermanent) return "Too many tries. Account locked until reset by an administrator.";
-                            if (root.lockLeft > 0) return `Too many tries. Locked for ${root.mmss(root.lockLeft)}.`;
-                            if (pam && root.flow.supplementaryIsError) return pam;
-                            const n = root.left;
-                            const tries = n === 1 ? "1 try left" : `${n} tries left`;
-                            if (root.wrong) return n === 1 ? `Wrong password · last try before a ${Math.round(root.unlockTime / 60)}-minute lock` : `Wrong password · ${tries}`;
-                            if (n === 1) return `Last try before a ${Math.round(root.unlockTime / 60)}-minute lock · cancelling counts too`;
-                            return pam || `${tries} · cancelling counts as one`;
-                        }
-                        tone: root.lockLeft > 0 || root.wrong ? "error" : root.left === 1 ? "warn" : ""
-                        actionId: root.actionId
-                        message: root.message
-                        busy: root.busy
-                        canSubmit: !!field.text && !root.busy && root.lockLeft === 0 && !root.lockedPermanent
-                        onCancelled: root.cancel()
-                        onSubmitted: win.submit()
+                    transform: Translate { y: (1 - content.opacity) * Theme.s1 - Math.min(Theme.s3, win.pullY * 0.14) }
+                    onSubmitted: value => root.submit(value)
+                    onCancelled: root.cancel()
+                    onTucked: root.tuck()
+                    onCapsPressed: { root.caps = !root.caps; capsProbe.running = true; }
+                    Connections {
+                        target: root
+                        function onGenerationChanged() { content.reset(); }
+                        function onWrongChanged() { if (root.wrong && win.here && !Theme.reduceMotion) shaker.restart(); }
                     }
                 }
-            }
-
-            readonly property string news: {
-                if (!here) return "";
-                if (root.succeeded) return "Allowed";
-                if (root.busy) return "Checking";
-                if (root.lockedPermanent) return foot.note;
-                if (root.lockLeft > 0) return "Too many tries. Locked for about " + Math.ceil(root.unlockTime / 60) + " minutes.";
-                if (root.wrong) return foot.note;
-                return [root.describe(root.actionId), foot.explain(root.actionId, root.message), "Password for " + root.who, foot.pam || (root.left === 1 ? foot.note : ""), root.caps ? "Caps Lock is on" : "", "Escape cancels"].filter(Boolean).join(". ").replace(/\.\. /g, ". ");
-            }
-            onNewsChanged: if (news) tell.restart(); else tell.stop()
-            Timer { id: tell; interval: Theme.settleMs; onTriggered: field.Accessible.announce(win.news, Accessible.Assertive) }
-
-            function submit() {
-                const v = field.text;
-                field.text = "";
-                if (!root.submit(v)) field.forceActiveFocus();
             }
         }
     }

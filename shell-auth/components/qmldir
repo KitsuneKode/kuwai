@@ -1,0 +1,10 @@
+module qs.components
+AuthCard 1.0 AuthCard.qml
+FocusRing 1.0 FocusRing.qml
+GlassCard 1.0 GlassCard.qml
+Label 1.0 Label.qml
+NotchShape 1.0 NotchShape.qml
+PromptControl 1.0 PromptControl.qml
+PromptIcon 1.0 PromptIcon.qml
+RaisedButton 1.0 RaisedButton.qml
+Spring 1.0 Spring.qml

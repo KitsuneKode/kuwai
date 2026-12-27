@@ -12,8 +12,8 @@ Notice {
     visible: !!Updates.pendingStart && !Updates.running
     icon: "wrench"
     tone: failed && !mismatch ? Theme.orange : Theme.accent
-    title: mismatch ? "Updates here wait for kuwai’s next release" : failed ? "The updater wasn't updated" : "Update the updater"
-    detail: working ? "Waiting for your password…"
+    title: working ? "Software Update needs permission" : mismatch ? "Updates here wait for kuwai’s next release" : failed ? "The updater wasn't updated" : "Update the updater"
+    detail: working ? "Enter your password in the prompt to continue."
         : mismatch ? "This kuwai doesn’t match the signed release on this computer, and only signed parts may install packages. That’s normal between releases. You can update in Terminal now."
         : failed ? (Updates.helperError || "Cancelled at the password prompt. Nothing was changed.")
         : "The part of Software Update that installs as root changed since it was set up. It asks for your password once, then this update carries on."

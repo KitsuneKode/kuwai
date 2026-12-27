@@ -41,9 +41,9 @@ test("the password prompt can be pulled back on the same screen and refreshes li
   expect(authQml).toContain("(root.tucked || n !== root.screenName)");
   expect(authQml).toContain("root.tucked = false;");
   expect(authQml).toContain("id: tuckGrabber");
-  expect(authQml).toContain("id: tuckBtn");
+  expect(readFileSync(resolve(root, "shell-auth/components/AuthCard.qml"), "utf8")).toContain("id: tuckBtn");
   expect(authQml).toContain("mask: Region { item: win.here ? backdrop : null }");
-  expect(authQml).toContain("activeFocusOnTab: visible");
+  expect(readFileSync(resolve(root, "shell-auth/components/PromptControl.qml"), "utf8")).toContain("activeFocusOnTab: visible");
   expect(authQml).toContain('ev.event === "summon"');
   expect(authTheme).toContain("function reloadColors()");
   expect(authTheme).toContain("kuwai/look/state.json");

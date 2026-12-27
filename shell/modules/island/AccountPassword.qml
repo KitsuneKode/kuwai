@@ -37,7 +37,7 @@ SettingsGroup {
         target: Account
         function onPasswordAnswered(state) {
             g.wrongShown = state === "wrong";
-            if (state === "wrong") { current.take(); return; }
+            if (state === "wrong") { current.take(); current.Accessible.announce("Wrong current password", Accessible.Assertive); return; }
             next.clear(); confirm.clear();
             if (state === "weak") next.take();
         }
@@ -52,7 +52,7 @@ SettingsGroup {
     SettingsRow {
         label: "Login password"
         detail: "For logging in, unlocking and approving changes"
-        Button { id: changeBtn; height: Theme.sp(30); size: Theme.tSub; text: "Change…"; label: "Change password"; visible: !Account.pwOpen; onClicked: { Account.dismissPassword(); Account.pwOpen = true; } }
+        Button { id: changeBtn; height: Theme.sp(30); size: Theme.tSub; text: "Change password…"; label: "Change password"; visible: !Account.pwOpen; onClicked: { Account.dismissPassword(); Account.pwOpen = true; } }
     }
     Item {
         visible: !Account.pwOpen && !!g.out && g.out.state === "done"
@@ -94,7 +94,7 @@ SettingsGroup {
             visible: g.wrongShown
             x: Theme.s3 + 2; width: formCol.inner
             wrapMode: Text.Wrap
-            text: "That's not your current password"
+            text: "Wrong current password"
             size: Theme.tFootnote; weight: Theme.wMedium
             color: Theme.redText
         }
@@ -175,7 +175,7 @@ SettingsGroup {
             x: formCol.width - width - Theme.s3 - 2
             spacing: Theme.s2
             Button { height: Theme.sp(30); size: Theme.tSub; text: "Cancel"; enabled: !Account.pwBusy; onClicked: g.close() }
-            Button { height: Theme.sp(30); size: Theme.tSub; kind: "primary"; text: Account.pwBusy ? "Changing…" : "Change Password"; enabled: g.check.canSend && !Account.pwBusy; onClicked: g.send() }
+            Button { height: Theme.sp(30); size: Theme.tSub; kind: "primary"; text: Account.pwBusy ? "Changing…" : "Change password"; enabled: g.check.canSend && !Account.pwBusy; onClicked: g.send() }
         }
     }
 }

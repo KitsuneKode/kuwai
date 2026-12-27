@@ -28,7 +28,7 @@ def has_runtime_failure(log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion'], default='primitives')
+    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'auth-keys', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion'], default='primitives')
     parser.add_argument('--compile-components', action='store_true', help='requires a real PanelWindow backend; otherwise UNQUALIFIED')
     parser.add_argument('--self-test-isolation', action='store_true')
     parser.add_argument('--text-scale', type=float, choices=[1, 1.2, 1.5, 2], default=1)
@@ -61,7 +61,13 @@ def main():
         private = leftovers.claim(private)
         app, home = private/'app', private/'home'
         home.mkdir()
-        shutil.copytree(root/'shell', app/'shell')
+        if args.case == 'auth-keys':
+            shutil.copytree(root/'shell-auth', app/'shell')
+            shutil.copytree(root/'shell/assets/fonts', app/'shell/assets/fonts')
+            (home/'state/kuwai').mkdir(parents=True)
+            (home/'state/kuwai/prefs.json').write_text(json.dumps({'textScale':args.text_scale}))
+        else:
+            shutil.copytree(root/'shell', app/'shell')
         (app/'lib').mkdir()
         for helper in ('kuwai_notes.py', 'kuwai_shelf.py', 'kuwai_job_hold.py'):
             shutil.copy2(root/'lib'/helper, app/'lib'/helper)
@@ -103,6 +109,8 @@ def main():
         subprocess.run([sys.executable, root/'bin/kuwai-qmldir', '--write', '--shell', app/'shell'])
         (app/'qml').mkdir()
         (app/'qml/qs').symlink_to('../shell')
+        if args.case == 'auth-keys':
+            (app/'qml/shell').symlink_to('../shell')
         fixture=(root/'tests/ui'/(args.case + '.qml')).read_text()
         if args.compile_components:
             imports='\n'.join(line for line in (root/'shell/shell.qml').read_text().splitlines() if line.startswith('import qs.') and line not in fixture)
@@ -257,7 +265,7 @@ echo '{reply}'
             print(json.dumps({'status':'FAIL','reason':'native fixture assertion failed','log':str(output/'runtime.log')}))
             return 1
         image = {'rendering': 'smooth.png', 'island': 'island.png', 'gestures': 'gestures.png', 'clock-ground': 'lock-sky.png', 'saver': 'flow-0.png'}.get(args.case, 'primitives.png')
-        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion') or (output/image).is_file())
+        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'auth-keys', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion') or (output/image).is_file())
         print(json.dumps({'status':'PASS' if ok else 'UNQUALIFIED','scope':args.backend + (' island layout/input' if args.case == 'island' else ' ' + args.case),
                           'compiledComponents':len(json.loads(env['KUWAI_UI_COMPILE'])), 'output':str(output)}))
         return 0 if ok else 2
