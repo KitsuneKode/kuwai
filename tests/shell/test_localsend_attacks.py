@@ -115,6 +115,48 @@ def test_a_refused_stranger_does_not_end_the_window(tmp_path, monkeypatch):
     live(tmp_path, monkeypatch, scenario, "refuse", "accept")
 
 
+def test_only_remembered_phones_can_ask_when_always_ready(tmp_path, monkeypatch):
+    owner = phone.certificate(PHONE, client=True)
+
+    async def scenario(receiver, task, person):
+        async with Peer(receiver, STRANGER) as stranger, Peer(receiver, identity=owner) as known:
+            for _ in range(12):
+                assert (await stranger.post("prepare-upload", json=offer())).status == 403
+            assert not person.asks() and not receiver.claimed
+            assert (await known.send(b"mine")).status == 200
+            assert (await task)["state"] == "done" and len(person.asks()) == 1
+    live(tmp_path, monkeypatch, scenario, "accept", paired={owner[1]: "My phone"}, familiar=True)
+
+
+def test_an_offer_that_cannot_be_received_is_said_once(tmp_path, monkeypatch):
+    async def scenario(receiver, task, person):
+        async with Peer(receiver) as owner:
+            for _ in range(3):
+                assert (await owner.post("prepare-upload", json=offer(b""))).status == 400
+            said = [e["unfit"] for e in person.events if e["state"] == "listening"]
+            assert said == [False, True] and not person.asks()
+            assert (await owner.send(b"mine")).status == 200
+            assert (await task)["state"] == "done"
+    live(tmp_path, monkeypatch, scenario, "accept")
+
+
+def test_downloads_on_another_disk(tmp_path, monkeypatch):
+    (tmp_path / "home").mkdir()
+    (tmp_path / "disk").mkdir()
+    (tmp_path / "home/Downloads").symlink_to(tmp_path / "disk")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    folder = phone.downloads()
+    assert folder == tmp_path / "disk/kuwai"
+
+    async def scenario(receiver, task, person):
+        receiver.folder = folder
+        async with Peer(receiver) as owner:
+            assert (await owner.send(b"mine")).status == 200
+            assert (await task)["state"] == "done"
+        assert [p.read_bytes() for p in folder.iterdir()] == [b"mine"]
+    live(tmp_path, monkeypatch, scenario, "accept")
+
+
 def test_questions_run_out(tmp_path, monkeypatch):
     async def scenario(receiver, task, person):
         with pytest.raises(aiohttp.ClientConnectionError):

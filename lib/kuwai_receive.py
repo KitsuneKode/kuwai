@@ -41,10 +41,12 @@ def sender(alias):
 
 
 class Receiver:
-    def __init__(self, local, folder, answer, trusted=(), paired=None):
+    def __init__(self, local, folder, answer, trusted=(), paired=None, familiar=False):
         self.local, self.folder, self.answer = local, folder, answer
         self.trusted = trusted
         self.paired = paired or {}
+        self.familiar = familiar
+        self.unfit = False
         self.ip = str(local.ip)
         self.done = asyncio.get_running_loop().create_future()
         self.session = self.peer = self.holder = None
@@ -142,7 +144,15 @@ class Receiver:
 
     async def prepare(self, req):
         body = await req.json()
-        who, items, total = self.metadata(body)
+        if self.familiar and req.pin not in self.paired:
+            return await req.reply(403)
+        try:
+            who, items, total = self.metadata(body)
+        except (Stop, ValueError):
+            if not self.unfit and not self.claimed:
+                self.unfit, self.minutes = True, 0
+                self.listening()
+            raise
         item = next(iter(body["files"].values()))
         text = len(items) == 1 and item.get("fileType") == "text/plain" and item.get("preview") is not None
         if text and (total > 65536 or not isinstance(item["preview"], str)):
@@ -155,7 +165,7 @@ class Receiver:
             return await req.reply(409)
         self.text = text
         self.claimed = True
-        self.contested = False
+        self.contested = self.unfit = False
         self.peer, self.holder = (req.ip, req.pin), req
         self.listener.keep = req.ip
         self.files = items
@@ -263,7 +273,7 @@ class Receiver:
         minutes = int((self.deadline - asyncio.get_running_loop().time()) / 60) + 1
         if not self.claimed and minutes != self.minutes:
             self.minutes = minutes
-            emit("listening", ip=self.ip, minutes=max(1, minutes), firewall=self.firewall)
+            emit("listening", ip=self.ip, minutes=max(1, minutes), firewall=self.firewall, unfit=self.unfit)
 
     def stalled(self, now):
         progress = (self.meter.count // 65536, len(self.completed)) if self.session and self.active else None

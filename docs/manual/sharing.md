@@ -59,7 +59,7 @@ Install [LocalSend](https://localsend.org) on the phone. Allow local network acc
 
 Files go to **Downloads → kuwai**. A repeated name gets a number. Choose **Show in folder** to find them. Text stays in the panel until you choose **Copy** or dismiss it. A web link also offers **Open**. Nothing opens by itself.
 
-**Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It isn’t offered on Wi-Fi without a password, where anyone could set up a network with the same name. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → More → Turn off always ready** removes this permission for all networks. The choice to accept files automatically is separate.
+**Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It isn’t offered on Wi-Fi without a password, where anyone could set up a network with the same name. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → More → Turn off always ready** removes this permission for all networks. Only phones you remembered can ask to send this way. For any other phone, open **Receive from phone** first. The choice to accept files automatically is separate.
 
 ## Pair and send
 

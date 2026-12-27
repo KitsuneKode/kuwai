@@ -87,7 +87,7 @@ Column {
             const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
-        if (stage === "listening") return "On the phone, open the LocalSend app and choose kuwai · " + detail.minutes + " min left\n" + detail.ip + (detail.firewall ? " · Your firewall blocks this. Allow TCP and UDP port 53317 on this network." : " · Not listed? Use the same Wi-Fi, not a guest one, and allow TCP and UDP port 53317 on this computer.");
+        if (stage === "listening") return "On the phone, open the LocalSend app and choose kuwai · " + detail.minutes + " min left\n" + detail.ip + (detail.unfit ? " · That couldn’t be received. Send single files, not folders or empty files, up to 200 at once." : detail.firewall ? " · Your firewall blocks this. Allow TCP and UDP port 53317 on this network." : " · Not listed? Use the same Wi-Fi, not a guest one, and allow TCP and UDP port 53317 on this computer.");
         if (stage === "finding") return "Keep LocalSend open while the certificate is checked.";
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";

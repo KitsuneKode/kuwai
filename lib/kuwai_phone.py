@@ -679,15 +679,19 @@ def wifi(expected):
     return kind in ("wpa-psk", "sae", "wpa-eap", "wpa-eap-suite-b-192")
 
 
+def downloads():
+    return (Path.home() / "Downloads").resolve() / "kuwai"
+
+
 async def transfer(job, source, local, answer):
     if job["mode"] in ("receive", "ready"):
         from kuwai_receive import Receiver
         known = phones()
         pins = [p["pin"] for p in known.values() if p["auto"]]
         paired = {pin: item["name"] for pin, item in known.items()}
-        return await Receiver(local, Path.home() / "Downloads" / "kuwai", answer, pins, paired).serve(device=job["device"])
+        return await Receiver(local, downloads(), answer, pins, paired, job["mode"] == "ready").serve(device=job["device"])
     if job["mode"] in ("nearby", "browser"):
-        return await Nearby(local, source, answer, Path.home() / "Downloads" / "kuwai").serve()
+        return await Nearby(local, source, answer, downloads()).serve()
     if job["mode"] not in ("phone", "add"):
         raise Stop("file")
     items = phones()
