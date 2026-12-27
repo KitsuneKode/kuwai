@@ -505,7 +505,7 @@ Singleton {
         if (helperProc.running) return;
         if (helperInfo.trust === "mismatch") {
             helperState = "failed";
-            helperError = "Your copy of kuwai-update-root differs from the signed release on this computer. Run 'kuwai update install-helper --trust-clone' in a terminal if you edited it on purpose.";
+            helperError = "This kuwai doesn’t match the signed release on this computer. Update in Terminal, or wait for kuwai’s next release.";
             return;
         }
         helperState = "working";
