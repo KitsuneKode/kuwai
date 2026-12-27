@@ -477,7 +477,8 @@ FocusScope {
                         Rectangle {
                             id: aurCheck
                             activeFocusOnTab: canPick
-                            Keys.onPressed: e => { Island.noteKey(); Nav.press(e, () => Updates.setExcluded(aurRow.modelData.name, aurCheck.picked)); }
+                            Keys.forwardTo: [aurCheckKeys]
+                            PressKeys { id: aurCheckKeys; command: e => { Island.noteKey(); Nav.press(e, () => Updates.setExcluded(aurRow.modelData.name, aurCheck.picked)); return e.accepted; } }
                             FocusRing { cornerRadius: aurCheck.radius }
                             readonly property bool canPick: Updates.selectable(aurRow.modelData.name)
                             readonly property bool picked: Updates.selected(aurRow.modelData.name)

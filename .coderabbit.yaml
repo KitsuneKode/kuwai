@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+tone_instructions: Be brief. Report bugs, security holes, races and leaks with the exact line. Skip praise and style taste.
+reviews:
+  profile: chill
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - main
+  path_filters:
+    - "!refs/**"
+    - "!**/*.qsb"
+    - "!**/*.png"
+    - "!**/*.webp"
+    - "!tests/ui/scenes.json"
+  path_instructions:
+    - path: "shell/**/*.qml"
+      instructions: >-
+        Quickshell and Qt 6 QML, not web code. Look for bindings that break or loop, timers or animations that run
+        while nothing is visible, loaders that keep hidden windows alive, outside text shown without
+        Text.PlainText, values joined into shell commands, and sizes, colours or durations that skip Theme.
+    - path: "{greeter,system}/**"
+      instructions: >-
+        Privileged code. Root must never run or trust anything a normal user can write. Look for unsafe paths,
+        races between check and use, and unquoted values.
+    - path: "bin/**"
+      instructions: >-
+        Helpers for the desktop. Look for child processes that outlive their parent, missing timeouts, unsafe
+        temporary files, and secrets in logs or arguments.
+    - path: "hypr/**/*.lua"
+      instructions: >-
+        Runs inside the Hyprland 0.57 compositor, where a callback over 50 ms is stopped. Look for blocking calls.
+    - path: "tests/**"
+      instructions: >-
+        Tests must never reach the live session, its bus or its input. Look for tests that would still pass if
+        the feature were broken.

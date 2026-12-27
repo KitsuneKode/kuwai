@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5177,
+  "total_comment_lines": 5131,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 15,
@@ -104,7 +104,7 @@
     "shell/modules/island/SysMarks.qml": 24,
     "shell/modules/island/SystemPanel.qml": 44,
     "shell/modules/island/TrayRow.qml": 10,
-    "shell/modules/island/UpdatesPanel.qml": 40,
+    "shell/modules/island/UpdatesPanel.qml": 23,
     "shell/modules/island/UsagePanel.qml": 37,
     "shell/modules/lock/ClockGround.qml": 20,
     "shell/modules/lock/Farewell.qml": 24,
@@ -176,7 +176,7 @@
     "shell/services/Switcher.qml": 33,
     "shell/services/SystemStats.qml": 25,
     "shell/services/T3Code.qml": 39,
-    "shell/services/Updates.qml": 87,
+    "shell/services/Updates.qml": 58,
     "shell/services/WallFx.qml": 52,
     "shell/services/Weather.qml": 16,
     "shell/services/Wellbeing.qml": 11,
