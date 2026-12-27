@@ -15,6 +15,7 @@ ShellRoot {
         Settings.set("bar","island");
         Settings.set("islandRest","minimal");
         Settings.set("islandSplit",true);
+        Settings.set("onlyNeeded",false);
         Settings.set("quietPills",true);
         Settings.set("pillRotation","changes");
         const s = w.split;

@@ -54,6 +54,7 @@ ShellRoot {
         Component.onCompleted: {
             Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1));
             Settings.set("islandSplit", true);
+            Settings.set("onlyNeeded", false);
             Settings.set("restMedia", true);
             Settings.set("limitAlerts", true);
             Agents.desktopPinned = true;
