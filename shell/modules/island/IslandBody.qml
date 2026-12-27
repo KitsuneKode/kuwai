@@ -183,12 +183,12 @@ Item {
         id: peekLoader
         enabled: win.peekHere
         active: win.peekHere || nv.value > 0.01
-        x: Math.round((body.width - Math.min(Theme.cardW, body.width)) / 2)
-        width: Math.min(Theme.cardW, Math.max(body.width, 1))
+        x: Math.round((body.width - width) / 2)
+        width: Math.min(Theme.cardW, Math.max(win.peekHere ? body.width : win.exitW, 1))
         height: body.height + win.lift
         transform: Translate { y: -win.lift }
         readonly property real k: win.reveal(nv.value, win.peekHere)
-        readonly property real fit: Math.min(1, body.width / Theme.cardW)
+        readonly property real fit: Math.min(1, (win.peekHere ? body.width : win.exitW) / Theme.cardW)
         opacity: k * (win.peekHere ? win.fitIn(Theme.cardW, win.peekH).shown : 1) * Math.max(0, 1 - Math.max(m.value, pv.value, mv.value, bv.value) * 3)
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         scale: (0.92 + 0.08 * fit) * (win.peekHere ? 1 : win.exitScale(width, win.peekH))
