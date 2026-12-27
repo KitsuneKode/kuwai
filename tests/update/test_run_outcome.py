@@ -263,3 +263,33 @@ def test_interruption_survives_losing_the_runtime_directory(m, monkeypatch):
     assert m.interrupted()
     job.emit(e="done", ok=True)
     assert not m.interrupted()
+
+
+def test_local_preflight_rechecks_the_installer_without_a_package_or_network_call(m, monkeypatch, capsys):
+    monkeypatch.setattr(m, "sh", lambda *args, **kwargs: pytest.fail("not a local check"))
+    monkeypatch.setattr(m, "helper_state", lambda: {"state": "stale", "trust": "mismatch"})
+    monkeypatch.setattr(m, "package_busy", lambda: True)
+    assert m.main(["preflight"]) == 0
+    status = json.loads(capsys.readouterr().out)
+    assert status["locked"] and status["helper"]["trust"] == "mismatch"
+
+
+def test_flatpak_partial_check_preserves_one_installation_and_reports_the_other(m, monkeypatch):
+    monkeypatch.setattr(m.shutil, "which", lambda name: "fixture")
+    def fake(cmd, **kwargs):
+        target = "app/org.example.App/x86_64/stable"
+        if "--system" in cmd:
+            return SimpleNamespace(returncode=1, stdout="", stderr="/secret")
+        if "remote-ls" in cmd:
+            return SimpleNamespace(returncode=0, stdout=target+"\torg.example.App\t2\tremote")
+        return SimpleNamespace(returncode=0, stdout="org.example.App/x86_64/stable\tExample\t1")
+    monkeypatch.setattr(m, "sh", fake)
+    rows, failed = m.flatpak_updates()
+    assert failed and [r["name"] for r in rows] == ["Example"]
+
+
+def test_cancel_and_authorization_failure_are_different(m, monkeypatch):
+    monkeypatch.setattr(m, "agent_missing", lambda: False)
+    assert "Cancelled" in m.cancelled_msg(rc=126)
+    assert "permission" in m.cancelled_msg(rc=127)
+    assert "Cancelled" not in m.cancelled_msg(rc=127)
