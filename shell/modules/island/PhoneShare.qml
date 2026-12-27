@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs.config
 import qs.components
 import qs.components.ui as Ui
@@ -10,8 +9,8 @@ import "../../services/sizes.mjs" as Sizes
 
 Column {
     id: card
-    property var job: ({})
-    property var detail: ({})
+    property var job: PhoneTransfer.job
+    property var detail: PhoneTransfer.detail
     readonly property string stage: detail.state || ""
     readonly property bool busy: stage === "sending" || stage === "receiving"
     readonly property bool entry: stage === "pair" || stage === "pin"
@@ -28,7 +27,7 @@ Column {
         pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
         ask: "Accept a file?", allow: "Share with this person?", waiting: "Waiting for your phone",
         pin: "Enter the PIN from LocalSend", sending: "Sending", receiving: "Receiving",
-        refused: "Transfer declined", failed: "Transfer stopped", done: saved ? "Saved to Downloads" : "Transfer complete",
+        refused: "Transfer declined", failed: "Transfer stopped", done: saved ? "Saved to Downloads" : "Sent",
         plugins: "Paired phone features", changed: "Phone settings updated", options: "Phone controls", requested: "Request sent", battery: "Phone battery",
         forgot: "Phone forgotten", loading: "Getting ready…"
     })[stage] || ""
@@ -74,37 +73,19 @@ Column {
     signal kept(var paths)
     spacing: Theme.s2
 
-    function show(paths, text) {
-        job = { paths: paths, text: text };
-        detail = { state: selected ? "choose" : "empty" };
-    }
-    function start(mode) {
-        if (worker.running || !visible) return;
-        submitted = false;
-        job = { mode: mode, paths: job.paths || [], text: job.text || "" };
-        detail = { state: "loading" };
-        worker.running = true;
-    }
+    readonly property bool submitted: PhoneTransfer.submitted
+    function show(paths, text) { PhoneTransfer.show(paths, text); }
+    function start(mode) { if (visible) PhoneTransfer.start(mode); }
     function answer(action) {
-        if (!worker.running || !visible || submitted) return;
-        submitted = true;
-        worker.write(JSON.stringify({ action: action, ip: field.text.trim(), pin: field.text }) + "\n");
+        if (!visible) return;
+        PhoneTransfer.answer(action, field.text);
         field.clear();
     }
-    function reset() {
-        detail = {};
-        job = {};
-        field.clear();
-        worker.running = false;
+    Connections {
+        target: PhoneTransfer
+        function onKept(paths) { if (card.visible) card.kept(paths); }
     }
-    property bool submitted: false
-    function update(event) {
-        if (!visible || !Shelf.phoneStep(stage, event.state)) return;
-        submitted = false;
-        if (event.state === "kept") { kept(event.paths); return; }
-        if (event.state === "choose") { show(event.paths, ""); return; }
-        detail = event;
-    }
+    Component.onCompleted: Qt.callLater(focusFirst)
     function focusFirst() {
         if (!visible) return;
         if (stage === "trust" || stage === "verify" || stage === "plugins" || saved) cancel.forceActiveFocus(Qt.TabFocusReason);
@@ -113,22 +94,6 @@ Column {
     onStageChanged: if (stage) Qt.callLater(focusFirst)
     readonly property alias keys: nav
     PanelKeys { id: nav; scope: card }
-    Process {
-        id: worker
-        command: ["setpriv", "--pdeathsig", "KILL", "--", "python3", Island.shelfHelper, "phone"]
-        stdinEnabled: true
-        onStarted: write(JSON.stringify(card.job) + "\n")
-        stdout: SplitParser {
-            onRead: line => {
-                try { card.update(JSON.parse(line)); }
-                catch (e) { card.update({ state: "failed" }); }
-            }
-        }
-        onExited: Qt.callLater(() => {
-            if (!worker.running && card.visible && !card.terminal && !card.options && !card.ready)
-                card.update({ state: "failed" });
-        })
-    }
     Timer {
         interval: Theme.undoMs
         running: card.terminal && card.stage !== "failed" && !card.saved && !hover.hovered
@@ -261,8 +226,8 @@ Column {
             onClicked: { Apps.open(card.detail.path); card.closed(); }
         }
         Ui.Button {
-            visible: card.saved; text: "Show in folder"
-            onClicked: { Apps.open(Shelf.parentDir(card.detail.path)); card.closed(); }
+            visible: card.saved || (card.stage === "done" && !!card.job.paths?.length && card.job.mode !== "receive"); text: "Show in folder"
+            onClicked: { Apps.run([Paths.bin + "/kuwai-reveal", card.detail.path || card.job.paths[0]]); card.closed(); }
         }
         Ui.Button {
             visible: card.stage === "failed" || card.stage === "refused"
@@ -283,7 +248,7 @@ Column {
             id: cancel
             visible: !card.ask
             kind: "quiet"; text: card.terminal || card.ready || card.options ? "Done" : "Cancel"
-            onClicked: card.closed()
+            onClicked: { PhoneTransfer.cancel(); card.closed(); }
         }
     }
 }

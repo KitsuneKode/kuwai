@@ -97,7 +97,8 @@ Item {
         phase = "kept";
     }
     function close() {
-        if (phone) phone.reset();
+        if (phase === "computer" && phone) phone.reset();
+        if (phase === "phone" && !PhoneTransfer.running && !PhoneTransfer.terminal) PhoneTransfer.cancel();
         phase = "";
         dragPaths = [];
         stagedTarget = "";
@@ -209,6 +210,7 @@ Item {
     function share(paths, text, mode) {
         if (blocked || talking) return;
         phase = "phone";
+        if (PhoneTransfer.running || mode === "resume") return;
         phone.show(paths, text);
         if (mode) phone.start(mode);
     }
@@ -244,7 +246,7 @@ Item {
             id: phoneCard
             PhoneShare {
                 onClosed: shelf.close()
-                onKept: paths => { shelf.close(); shelf.keep(paths); }
+                onKept: paths => { shelf.close(); shelf.reopen(); }
             }
         }
         Component { id: computerCard; ComputerSend { onClosed: shelf.close() } }

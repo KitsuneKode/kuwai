@@ -98,7 +98,11 @@ describe("the shelf uses it", () => {
     expect(src).toContain("CommitPill");
     expect(src).toContain('shelf.files.length > 1 ? "Copy paths" : "Copy path"');
     expect(src).toContain("shelf.revealFiles()");
-    const card = read("shell/modules/island/PhoneShare.qml");
+    const card = read("shell/services/PhoneTransfer.qml");
+    expect(read("shell/modules/island/PhoneShare.qml")).not.toContain("Process {");
+    expect(card).toContain("if (hidden && !accepted) cancel()");
+    expect(card).toContain("Shelf.phoneStep(stage, event.state)");
+    expect(src).toContain('if (phase === "computer" && phone) phone.reset()');
     expect(card).toContain('"--pdeathsig", "KILL", "--", "python3", Island.shelfHelper, "phone"');
     expect(src).toContain("Saver.sessionAway || Notifs.sharing");
     expect(src).toContain("if (blocked && open) close()");
