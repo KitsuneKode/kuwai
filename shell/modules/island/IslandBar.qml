@@ -604,13 +604,10 @@ Scope {
                           glanceLoader.item ? Math.min(glanceLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(52))
                 : Qt.size(hoverLoader.item ? Math.min(hoverLoader.item.implicitWidth, maxWinW - 40) : Math.min(720, maxWinW - 40),
                           hoverLoader.item ? Math.min(hoverLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(148) + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0))
-            // A warning grows the island too (below panels and hover in priority).
             readonly property bool bannerHere: Alerts.banner !== null && !Alerts.yields && Notifs.fullscreenLevelOk(Alerts.banner.level, screenFullscreen) && screenName === (Screens.present(Alerts.bannerOn) ? Alerts.bannerOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown
             Spring { id: bv; tier: win.bannerHere ? win.grow : win.shrink; epsilon: 0.001; target: win.bannerHere ? 1 : 0 }
-            // A notification that matters peeks the same way (below a warning).
             readonly property bool peekHere: Notifs.peek !== null && !Notifs.peek.discard && !Notifs.peekWaits && Notifs.fullscreenRankOk(Notifs.peek, screenFullscreen) && screenName === (Screens.present(Notifs.peekOn) ? Notifs.peekOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown && !bannerHere
             Spring { id: nv; tier: win.peekHere ? win.grow : win.shrink; epsilon: 0.001; target: win.peekHere ? 1 : 0 }
-            // A device connecting or going (Moments.card), below both.
             readonly property bool deviceHere: Moments.card !== null && Notifs.fullscreenCardOk(Moments.card, screenFullscreen) && screenName === (Screens.present(Moments.cardOn) ? Moments.cardOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere
             Spring { id: dv; tier: win.deviceHere ? win.grow : win.shrink; epsilon: 0.001; target: win.deviceHere ? 1 : 0 }
 
@@ -678,8 +675,6 @@ Scope {
                 if (Agents.go(Agents.next)) return;
                 if (OllamaService.pendingRequest) OllamaService.openSession(OllamaService.draftSessionId);
             }
-            // Lit at rest, glancing and in the hover view; a panel over it says enough.
-            // What's out in a capsule (IslandSplit) lights its capsule instead.
             readonly property int waitingHere: waitingCount - (split.agentsHold ? Agents.needN : 0)
             readonly property real needTarget: waitingHere > 0 && !panelHere && !notchMenuOpen ? 1 : 0
             property real needGlow: 0
@@ -857,6 +852,31 @@ Scope {
                 }
             }
             SectionKeys { win: win }
+            readonly property bool rowVisible: visible && frame.visible && frame.opacity > 0 && restRow.visible && restRow.opacity > 0 && restRow.chromeReveal > 0
+            readonly property var corner: RecordSeat.privacyMarks({
+                awake: !Saver.locked && !Saver.showing && !Saver.isOutputOff(screenName),
+                row: rowVisible, mic: Activities.micInUse, cam: Activities.camInUse,
+                known: Notifs.shareKnown, sharing: Notifs.dndMute, recording: Clipboard.recSince > 0,
+                clean: Clipboard.reaperRecording && (recHere || Clipboard.recMode === "follow"),
+                recorded: (rowVisible && restRow.recDot) || (visible && recSat.visible && recSat.out)
+            })
+            LazyLoader {
+                active: win.corner.cam || win.corner.mic || win.corner.share || win.corner.rec
+                PanelWindow {
+                    screen: win.modelData
+                    anchors { top: true; right: true }
+                    margins { top: Theme.s2; right: Theme.s2 }
+                    implicitWidth: dots.implicitWidth
+                    implicitHeight: dots.implicitHeight
+                    exclusionMode: ExclusionMode.Ignore
+                    color: "transparent"
+                    WlrLayershell.namespace: "kuwai.privacy"
+                    WlrLayershell.layer: WlrLayer.Overlay
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                    mask: Region {}
+                    PrivacyOverFilm { id: dots; marks: win.corner }
+                }
+            }
             IslandSurface {
                 id: surface
                 anchors.fill: parent

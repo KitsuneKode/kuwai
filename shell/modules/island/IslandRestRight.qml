@@ -91,7 +91,7 @@ Row {
             width: 6; height: 6; radius: height / 2
             color: Theme.purple
             HoverHandler { id: shareHover; margin: 6 }
-            Tip { text: "Your screen is being shared or recorded · notifications are held"; shown: shareHover.hovered; below: true }
+            Tip { text: "Your screen is being shared · notifications are held"; shown: shareHover.hovered; below: true }
         }
     }
     readonly property bool statusAny: Settings.restStatus && (

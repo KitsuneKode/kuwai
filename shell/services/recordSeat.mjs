@@ -60,3 +60,13 @@ export function pauseArgs(want, file, bin) {
     ].join("\n");
     return ["sh", "-c", script, "sh", file, want ? "1" : "0", bin];
 }
+
+export function privacyMarks(o) {
+    const corner = o.awake && !o.row;
+    return {
+        cam: !!(corner && o.cam),
+        mic: !!(corner && o.mic),
+        share: !!(corner && o.known && o.sharing),
+        rec: !!(o.awake && o.recording && !o.clean && !o.recorded)
+    };
+}

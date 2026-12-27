@@ -192,7 +192,6 @@ ShellRoot {
     Blank {}
     Overview {}
     VoxtypeHost { id: voxHost; kuu: companion.dock }
-    PrivacyOverFilm {}
     VoxTarget { host: voxHost; kuu: companion.dock }
     VoiceCompanion { id: companion }
     KuuPoint {}

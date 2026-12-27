@@ -201,10 +201,12 @@ describe("every surface asks the same question", () => {
     });
     test("over a film the corner says a screen recording is running", () => {
         const dot = read("shell/modules/island/PrivacyOverFilm.qml");
-        expect(dot).toContain("Island.filmOn(modelData)");
-        expect(dot).toContain("Clipboard.recSince > 0");
+        const bar = read("shell/modules/island/IslandBar.qml");
+        expect(bar).toContain("row: rowVisible");
+        expect(bar).toContain("recording: Clipboard.recSince > 0");
+        expect(dot).toContain("Screen sharing active");
         expect(dot).toContain("Theme.red");
         expect(dot).toContain('Accessible.name: "Screen recording active"');
-        expect(dot).toMatch(/wanted: \(mic \|\| cam \|\| rec\) && film/);
+        expect(bar).toContain("win.corner.cam || win.corner.mic || win.corner.share || win.corner.rec");
     });
 });

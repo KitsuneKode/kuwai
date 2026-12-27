@@ -134,3 +134,15 @@ test("a Reaper without resume gets its pause toggle, and only on a paused take",
   expect(called("0", true, OLD_REAPER)).toBe("pause");
   expect(called("1", true, OLD_REAPER)).toBe("");
 });
+
+test("each hidden safety mark gets one fallback, never guesses or covers Reaper", async () => {
+    const { privacyMarks } = await import("../../shell/services/recordSeat.mjs");
+    const live = { awake: true, mic: true, cam: true, recording: true, sharing: true, known: true };
+    for (const row of [false, true]) for (const recorded of [false, true]) {
+        expect(privacyMarks({ ...live, row, recorded })).toEqual({ mic: !row, cam: !row, share: !row, rec: !recorded });
+    }
+    expect(privacyMarks({ ...live, known: false }).share).toBeFalse();
+    expect(privacyMarks({ ...live, clean: true }).rec).toBeFalse();
+    for (const s of [{ awake: true }, { ...live, awake: false }])
+        expect(Object.values(privacyMarks(s)).some(Boolean)).toBeFalse();
+});
