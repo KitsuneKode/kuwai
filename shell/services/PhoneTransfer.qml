@@ -62,12 +62,12 @@ Singleton {
         job = { paths, text };
         detail = { state: text || paths?.length ? "choose" : "empty" };
     }
-    function start(mode) {
+    function start(mode, target) {
         if (running || hidden || !mode) return;
         linger.stop();
         submitted = false;
         if (["receive", "browser", "ready"].includes(mode)) job = {};
-        job = { mode, paths: job.paths || [], text: job.text || "" };
+        job = { mode, target, paths: job.paths || [], text: job.text || "" };
         detail = { state: "loading" };
         worker.running = true;
     }
@@ -75,7 +75,7 @@ Singleton {
         if (!running || hidden || submitted) return;
         if (action === "always") job = Object.assign({}, job, { persist: true });
         submitted = true;
-        worker.write(JSON.stringify({ action, ip: value.trim(), pin: value }) + "\n");
+        worker.write(JSON.stringify({ action, name: value.trim(), ip: value.trim(), pin: value }) + "\n");
     }
     function cancel() {
         pending = null;

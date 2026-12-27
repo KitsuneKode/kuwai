@@ -280,3 +280,35 @@ def test_changed_address(tmp_path, monkeypatch):
             await runner.cleanup()
 
     asyncio.run(scenario())
+
+
+def test_two_phones(tmp_path, monkeypatch):
+    from kuwai_shelf import save
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    save(phone.pairing(), dict(pin="1" * 64, ip="127.0.0.2"))
+    assert next(iter(phone.phones().values()))["name"] == "My phone"
+
+    async def identify(ip, *args, **kwargs):
+        return "2" * 64
+
+    async def send(source, ip, pin, *args, **kwargs):
+        assert ip == "127.0.0.3" and pin == "2" * 64
+        return {"state": "done"}
+
+    monkeypatch.setattr(phone, "emit", lambda *a, **kw: None)
+    monkeypatch.setattr(phone, "identify", identify)
+    monkeypatch.setattr(phone, "send_phone", send)
+    answers = iter([dict(ip="127.0.0.3"), dict(action="pair", name="Pixel"), dict(action="Pixel")])
+
+    async def answer():
+        return next(answers)
+
+    asyncio.run(phone.transfer({"mode": "add"}, None, LOCAL, answer))
+    assert len(phone.phones()) == 2
+    assert not any(p["auto"] for p in phone.phones().values())
+    assert asyncio.run(phone.transfer({"mode": "phone"}, None, LOCAL, answer))["state"] == "done"
+    asyncio.run(phone.run(dict(mode="auto", target="Pixel"), None))
+    assert phone.phones()["2" * 64]["auto"]
+    asyncio.run(phone.run(dict(mode="forget", target="My phone"), None))
+    assert list(phone.phones()) == ["2" * 64]
+    assert phone.pairing().stat().st_mode & 0o777 == 0o600

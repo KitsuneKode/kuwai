@@ -20,15 +20,16 @@ Column {
     readonly property bool ready: stage === "choose" || stage === "empty"
     readonly property bool options: stage === "options"
     readonly property bool terminal: ["done", "refused", "failed", "battery", "requested", "forgot", "changed"].includes(stage)
-    readonly property bool tools: options && !!detail.kde
+    property var managing: null
+    readonly property bool tools: options && !managing && !!detail.kde
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
     readonly property string title: ({
         empty: "Send to phone", choose: "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
-        finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
+        picker: "Choose a phone", finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
         ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
         pin: "Enter the PIN from LocalSend", sending: "Sending", receiving: "Receiving",
         refused: "Transfer declined", failed: "Transfer stopped", done: saved ? "Saved to Downloads" : "Sent",
-        plugins: "Paired phone features", changed: "Phone settings updated", options: "Phone controls", requested: "Request sent", battery: "Phone battery",
+        plugins: "Paired phone features", changed: "Phone settings updated", options: managing?.name || "Phone controls", requested: "Request sent", battery: "Phone battery",
         forgot: "Phone forgotten", loading: "Getting ready…"
     })[stage] || ""
     readonly property string problem: ({
@@ -40,6 +41,8 @@ Column {
         file: "Choose up to 200 readable files. Folders and shortcuts can’t be sent.",
         size: "Choose nonempty files or a shorter note.",
         space: "Free up space in Downloads and try again.",
+        full: "Forget a phone before adding another.",
+        duplicate: "That phone or name is already paired.",
         address: "Check the address in LocalSend on this network.",
         folder: "Check the permissions and free space in Downloads.",
         pin: "The phone didn’t accept the PIN.", expired: "The invitation expired. Start again for a new code.",
@@ -54,9 +57,11 @@ Column {
         if (stage === "choose") return summary;
         if (stage === "plugins") return detail.device + " · Changes persist in KDE Connect. Clipboard sync can share passwords.";
         if (stage === "changed") return detail.name + (detail.enabled ? " enabled" : " disabled");
+        if (stage === "picker") return summary;
+        if (stage === "options" && managing) return managing.auto ? "Files are accepted automatically." : "Ask before accepting files.";
         if (stage === "options") return tools ? "Choose a one-time action or manage paired phone features." : "For battery, ring, notifications, media and clipboard, install KDE Connect on both devices.";
         if (stage === "trust") {
-            const purpose = ({ plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive for ten minutes", browser: "Receive in a browser" })[job.mode];
+            const purpose = ({ add: "Pair another phone", plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive for ten minutes", browser: "Receive in a browser" })[job.mode];
             const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
@@ -80,7 +85,7 @@ Column {
 
     readonly property bool submitted: PhoneTransfer.submitted
     function show(paths, text) { PhoneTransfer.show(paths, text); }
-    function start(mode) { if (visible) PhoneTransfer.start(mode); }
+    function start(mode, target) { if (visible) PhoneTransfer.start(mode, target); }
     function answer(action) {
         if (!visible) return;
         PhoneTransfer.answer(action, field.text);
@@ -166,11 +171,12 @@ Column {
     Ui.Field {
         id: field
         width: parent.width
-        visible: card.entry
+        visible: card.entry || card.stage === "verify"
+        agentHidden: true
         secret: card.stage === "pin"
-        maximumLength: secret ? 12 : 15
-        placeholder: secret ? "PIN" : "Phone IP address"
-        onAccepted: if (text.length) card.answer("enter")
+        maximumLength: secret ? 12 : card.stage === "verify" ? 18 : 15
+        placeholder: card.stage === "verify" ? "Phone name" : secret ? "PIN" : "Phone IP address"
+        onAccepted: if (card.entry && text.length) card.answer("enter")
     }
     Ui.LevelBar {
         visible: card.busy
@@ -208,9 +214,24 @@ Column {
             text: "Manage plugins"
             onClicked: { card.closed(); Apps.run(["kdeconnect-settings"]); }
         }
-        Ui.Button { visible: card.options && !!card.detail.ready; text: "Turn off always ready"; agentHidden: true; onClicked: card.start("disable") }
-        Ui.Button { visible: card.options && !!card.detail.paired; text: card.detail.auto ? "Ask every time" : "Auto-accept paired phone"; agentHidden: true; onClicked: card.start("auto") }
-        Ui.Button { visible: card.options && !!card.detail.paired; text: "Forget phone"; onClicked: card.start("forget") }
+        Repeater {
+            model: (card.options && !card.managing) || card.stage === "picker" ? card.detail.phones || [] : []
+            Ui.Button {
+                required property var modelData
+                text: modelData.name
+                agentHidden: true
+                enabled: !card.submitted
+                onClicked: {
+                    if (card.options) card.managing = modelData;
+                    else card.answer(modelData.name);
+                }
+            }
+        }
+        Ui.Button { visible: card.options && !card.managing && (card.detail.phones || []).length < 4; text: "Pair a phone"; onClicked: card.start("add") }
+        Ui.Button { visible: card.options && !card.managing && !!card.detail.ready; text: "Turn off always ready"; agentHidden: true; onClicked: card.start("disable") }
+        Ui.Button { visible: card.options && !!card.managing; text: card.managing?.auto ? "Ask every time" : "Accept automatically"; agentHidden: true; onClicked: card.start("auto", card.managing.name) }
+        Ui.Button { visible: card.options && !!card.managing; text: "Forget phone"; agentHidden: true; onClicked: card.start("forget", card.managing.name) }
+        Ui.Button { visible: card.options && !!card.managing; text: "Back"; onClicked: card.managing = null }
         Ui.Button { visible: card.entry; text: "Continue"; enabled: !!field.text && !card.submitted; onClicked: card.answer("enter") }
         Ui.Button {
             visible: card.stage === "trust" && card.detail.connections > 1

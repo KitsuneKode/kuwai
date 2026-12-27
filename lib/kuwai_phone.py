@@ -456,15 +456,29 @@ def pairing():
     return root / "phone.json"
 
 
-def remembered():
+def phones():
     try:
         with os.fdopen(os.open(pairing(), os.O_NOFOLLOW | os.O_RDONLY | os.O_NONBLOCK)) as src:
-            item = json.load(src)
-        if isinstance(item, dict) and re.fullmatch("[a-f0-9]{64}", str(item.get("pin"))) and isinstance(item.get("ip"), str):
-            return item
-    except (ValueError, OSError):
-        pass
-    return {}
+            saved = json.loads(src.read(16384))
+        result = {}
+        for item in (saved if isinstance(saved, list) else [saved])[:4]:
+            if not isinstance(item, dict) or not re.fullmatch("[a-f0-9]{64}", str(item.get("pin"))):
+                continue
+            name = clean(item.get("name", "My phone"))[:18]
+            result[item["pin"]] = dict(ip=str(ipaddress.IPv4Address(item["ip"])), pin=item["pin"],
+                                        name=name, auto=item.get("auto") is True)
+        return result
+    except (ValueError, KeyError, OSError, Stop):
+        return {}
+
+
+def store_phones(items):
+    from kuwai_shelf import save as remember
+    remember(pairing(), list(items.values()))
+
+
+def choices_for(items):
+    return [dict(name=p["name"], auto=p["auto"]) for p in items.values()]
 
 
 def readiness():
@@ -489,23 +503,40 @@ def wifi(expected):
 async def transfer(job, source, local, answer):
     if job["mode"] in ("receive", "ready"):
         from kuwai_receive import Receiver
-        known = remembered()
-        pins = [known["pin"]] if known.get("auto") is True else []
+        pins = [p["pin"] for p in phones().values() if p["auto"]]
         return await Receiver(local, Path.home() / "Downloads" / "kuwai", answer, pins).serve(device=job["device"])
     if job["mode"] in ("nearby", "browser"):
         return await Nearby(local, source, answer, Path.home() / "Downloads" / "kuwai").serve()
-    if job["mode"] != "phone":
+    if job["mode"] not in ("phone", "add"):
         raise Stop("file")
-    known = remembered()
+    items = phones()
+    known = None
+    if job["mode"] != "add" and items:
+        if len(items) == 1:
+            known = next(iter(items.values()))
+        else:
+            emit("picker", phones=choices_for(items))
+            choice = (await answer()).get("action")
+            known = next((item for item in items.values() if item["name"] == choice), None)
+            if not known:
+                raise Stop("device")
     if not known:
+        if len(items) >= 4:
+            raise Stop("full")
         emit("pair")
         ip = peer_ip((await answer()).get("ip", ""), local)
         pin = await asyncio.wait_for(identify(ip, 53317, local_addr=(str(local.ip), 0)), 7)
         emit("verify", ip=ip, fingerprint=pin)
-        if (await answer()).get("action") != "pair":
+        reply = await answer()
+        if reply.get("action") != "pair":
             return {"state": "refused"}
-        from kuwai_shelf import save as remember
-        remember(pairing(), dict(ip=ip, pin=pin))
+        name = clean(reply.get("name") or f"Phone {len(items) + 1}")
+        if len(name) > 18 or pin in items or any(p["name"].casefold() == name.casefold() for p in items.values()):
+            raise Stop("duplicate")
+        items[pin] = dict(ip=ip, pin=pin, name=name, auto=False)
+        store_phones(items)
+        if job["mode"] == "add":
+            return dict(state="changed", name=name, enabled=True)
     else:
         pin = known["pin"]
         try:
@@ -515,12 +546,12 @@ async def transfer(job, source, local, answer):
                 raise Stop("identity")
         except (OSError, TimeoutError, Stop):
             from kuwai_receive import discover
-            from kuwai_shelf import save as remember
             emit("finding")
             if (await answer()).get("action") != "find":
                 raise Stop("address")
             ip = await discover(local, pin)
-            remember(pairing(), dict(known, ip=ip))
+            known["ip"] = ip
+            store_phones(items)
     import aiohttp
     try:
         return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0))
@@ -594,19 +625,20 @@ async def run(job, answer):
     if mode == "disable":
         readiness().unlink(missing_ok=True)
         return dict(state="changed", name="Always ready", enabled=False)
-    if mode == "auto":
-        item = remembered()
+    if mode in ("auto", "forget"):
+        items = phones()
+        item = next((item for item in items.values() if item["name"] == job.get("target")), None)
         if not item:
             raise Stop("device")
-        from kuwai_shelf import save as remember
-        item["auto"] = not item.get("auto", False)
-        remember(pairing(), item)
-        return dict(state="changed", name="Automatic acceptance", enabled=item["auto"])
-    if mode == "forget":
-        pairing().unlink(missing_ok=True)
-        return {"state": "forgot"}
+        if mode == "forget":
+            del items[item["pin"]]
+            store_phones(items)
+            return {"state": "forgot"}
+        item["auto"] = not item["auto"]
+        store_phones(items)
+        return dict(state="changed", name="Auto-accept from " + item["name"], enabled=item["auto"])
     if mode == "options":
-        return dict(state="options", paired=bool(remembered()), auto=bool(remembered().get("auto")), ready=bool(enabled_wifi()), kde=bool(shutil.which("kdeconnect-cli")),
+        return dict(state="options", phones=choices_for(phones()), ready=bool(enabled_wifi()), kde=bool(shutil.which("kdeconnect-cli")),
                     settings=bool(shutil.which("kdeconnect-settings")))
     if mode == "shot":
         return dict(state="choose", paths=[newest()])
@@ -621,7 +653,7 @@ async def run(job, answer):
         return dict(state="kept", paths=[note.name])
     with ExitStack() as stack:
         control = mode in ("ring", "clipboard", "battery", "plugins")
-        source = None if control or mode in ("receive", "ready", "browser") else payload(job, stack)
+        source = None if control or mode in ("receive", "ready", "browser", "add") else payload(job, stack)
         choices = links()
         index = 0
         if mode == "ready":

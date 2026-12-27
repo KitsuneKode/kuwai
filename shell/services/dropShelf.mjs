@@ -170,9 +170,9 @@ export function offer(urls, text) {
 export function phoneStep(state, next) {
     const edges = {
         loading: ["trust", "kept", "choose", "forgot", "options", "changed", "offline", "listening"],
-        trust: ["trust", "scan", "listening", "finding", "pair", "waiting", "requested", "battery", "plugins"],
-        finding: ["waiting"], plugins: ["changed"], listening: ["listening", "ask", "receiving"],
-        pair: ["verify"], verify: ["waiting"], waiting: ["pin", "sending"],
+        trust: ["trust", "scan", "listening", "picker", "finding", "pair", "waiting", "requested", "battery", "plugins"],
+        picker: ["finding", "waiting"], finding: ["waiting"], plugins: ["changed"], listening: ["listening", "ask", "receiving"],
+        pair: ["verify"], verify: ["waiting", "changed"], waiting: ["pin", "sending"],
         pin: ["waiting"], scan: ["ask", "allow"], ask: ["receiving"],
         allow: ["sending"], sending: ["sending", "done"], receiving: ["receiving", "done"]
     };
