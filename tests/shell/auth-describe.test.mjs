@@ -45,6 +45,8 @@ test("the message, icon and path alone cannot supply an identity", () => {
   expect(describe(exec, fake).risk).toContain("anything");
   expect(describe(exec, {user:"guest"}).risk).toBe("");
   expect(describe(exec).risk).toStartWith("If run as root");
+  expect(describe(exec).title).toEndWith("run a command as administrator");
+  expect(describe(exec, {user:"guest"}).title).toEndWith("run a command as another user");
 });
 
 test("verified updater operations and firewall scope", () => {
@@ -100,4 +102,22 @@ test("the first attempt is quiet and feedback has a single owner", () => {
   expect(note(false,true,true,1)).toBe("Approved");
   expect(note(false,false,true,0,true)).toContain("locked");
   expect(note(false,false,true,0,false,65)).toContain("1:05");
+});
+
+test("a program found by name keeps the message that says which file runs", () => {
+  const message = "Authentication is needed to run `/tmp/x/pacman -Syu' as the super user";
+  expect(details(exec, {argv:["pkexec","pacman","-Syu"], program:"pacman"}, message)).toContain("/tmp/x/pacman");
+  expect(details(exec, {argv:["pkexec"]}, message)).toContain("/tmp/x/pacman");
+  expect(details(exec, {argv:["pkexec","/usr/bin/pacman"], program:"/usr/bin/pacman"}, message)).not.toContain("/tmp/x/pacman");
+});
+
+test("a huge command line is cut and says so", () => {
+  const one = details(exec, {argv:["pkexec","/usr/bin/true", ...Array(15).fill("\udcff".repeat(100000))]}, "");
+  expect(one.length).toBeLessThan(20000);
+  expect(one).toContain('"/usr/bin/true"');
+  expect(one).toContain("15 of 17 arguments not fully shown");
+  const many = details(exec, {argv:Array(90000).fill("a")}, "");
+  expect(many.length).toBeLessThan(20000);
+  expect(many).toContain("[shortened");
+  expect(details(exec, {command_line:"a".repeat(900000)}, "").length).toBeLessThan(20000);
 });

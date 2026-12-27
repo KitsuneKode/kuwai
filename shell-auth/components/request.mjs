@@ -58,8 +58,8 @@ export function describe(id, f = {}) {
     let pair = own(actions, id) || ["use administrator access", "Continue"];
     let risk = "";
     if (id === "org.freedesktop.policykit.exec") {
-        pair = f.user === "root" ? ["run a command as administrator", "Continue"]
-            : ["run a command as another user", "Continue"];
+        pair = f.user && f.user !== "root" ? ["run a command as another user", "Continue"]
+            : ["run a command as administrator", "Continue"];
         if (f.user === "root") risk = "It can change anything on this computer.";
         else if (!f.user) risk = "If run as root, it can change anything on this computer.";
     }
@@ -88,10 +88,21 @@ export function describe(id, f = {}) {
     return { title: name + " wants to " + pair[0], verb: pair[1], risk, icon, update: !!f.operation };
 }
 
+function command(args) {
+    let line = "";
+    for (const [i, arg] of args.entries()) {
+        const next = (i ? " " : "") + quote(String(arg).slice(0, 8192));
+        if (line.length + next.length > 16384 || String(arg).length > 8192)
+            return line + " … [shortened, " + (args.length - i) + " of " + args.length + " arguments not fully shown]";
+        line += next;
+    }
+    return line;
+}
+
 export function details(id, f, message) {
     const rows = [];
-    if (f.argv && f.argv.length) rows.push("Command · one quoted string per argument\n" + f.argv.map(quote).join(" "));
-    else if (f.command_line) rows.push("Reported command · argument boundaries unknown\n" + quote(f.command_line));
+    if (f.argv && f.argv.length) rows.push("Command · one quoted string per argument\n" + command(f.argv));
+    else if (f.command_line) rows.push("Reported command · argument boundaries unknown\n" + command([f.command_line]));
     else rows.push("Command unavailable");
     if (f.program) rows.push("Program   " + quote(f.program));
     rows.push("Asked by  " + (f.exe ? quote(f.exe) : "Unknown") + (f.pid ? " (PID " + f.pid + ")" : ""));
@@ -100,7 +111,7 @@ export function details(id, f, message) {
     if (f.unit) rows.push("Service   " + quote(f.unit));
     if (f.verb) rows.push("Action    " + quote(f.verb));
     rows.push("Run as    " + (f.user ? quote(f.user) : "Not specified"));
-    if (message && !f.argv) {
+    if (message && (!f.argv || !String(f.program || "").startsWith("/"))) {
         const line = clean(message.slice(0, 512));
         if (line) rows.push("App message (unverified)\n" + quote(line) + (message.length > 512 ? " … [shortened]" : ""));
     }
