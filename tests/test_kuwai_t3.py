@@ -374,3 +374,79 @@ def test_nonlive_or_unsupported_requests_are_open_only(tmp_path):
                    ("t-ask", "pending", "auth_refresh", "auth", NOW, json.dumps({"responseCapability": {"type": "live"}})))
     asks = [r for r in read(tmp_path)["items"] if r["thread"] == "t-ask"]
     assert len(asks) == 2 and all(r["ask"] == "request" and r["request"] is None for r in asks)
+
+
+def child(db, name, parent="t-wait", run_id="r-wait", status="running", **lineage):
+    thread(db, name, name.title(), lineage={"parentThreadId": parent, "relationshipToParent": "subagent", **lineage})
+    run(db, "child-" + name, name, status, NOW if status in ("completed", "failed") else None)
+    db.execute("insert into orchestration_v2_projection_turn_items values (?,?,?,?,?,?)",
+               (parent, run_id, "subagent", status, json.dumps({"childThreadId": name, "origin": "app_owned"}), NOW))
+
+
+def test_families_only_current_direct_links_and_explicit_wait(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        for n in range(28):
+            child(db, f"review{n}")
+        child(db, "nested", "review0", "child-review0", "completed")
+        db.execute("insert into orchestration_v2_projection_turn_items select * from orchestration_v2_projection_turn_items where run_id='r-wait' and type='subagent' limit 2")
+        child(db, "old", run_id="past")
+        child(db, "side", sideChat=True)
+        child(db, "fork", relationshipToParent="fork")
+        child(db, "wrong", parentThreadId="other")
+        child(db, "remote")
+        db.execute("""update orchestration_v2_projection_turn_items set payload_json=json_set(payload_json,'$.remoteChild.environmentId','other')
+                      where json_extract(payload_json,'$.childThreadId')='remote'""")
+        db.execute("""update orchestration_v2_projection_turn_items set payload_json=json_set(payload_json,'$.input.threadId','review0')
+                      where run_id='r-wait' and type='dynamic_tool'""")
+    row = next(i for i in read(tmp_path)["items"] if i["thread"] == "t-wait")
+    assert len(row["helpers"]) == 28
+    assert row["awaited"] == "review0"
+    helper = next(h for h in row["helpers"] if h["thread"] == "review0")
+    assert helper["helpers"][0]["status"] == "completed"
+    assert helper["at"] == NOW
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        db.execute("insert into orchestration_v2_projection_turn_items values ('t-wait','r-wait','command_execution','running','{}',?)", (NOW,))
+    assert not next(i for i in read(tmp_path)["items"] if i["thread"] == "t-wait").get("awaited")
+
+
+def test_families_requests_keep_parent_and_identity_or_open_only(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        child(db, "review")
+        child(db, "inner", "review", "child-review")
+        child(db, "orphan", "missing")
+        child(db, "loop", "back")
+        child(db, "back", "loop")
+        for name in ("inner", "orphan", "loop"):
+            for suffix in ("a", "b"):
+                rid = name + suffix
+                db.execute("insert into orchestration_v2_projection_runtime_requests values (?,'pending','command',?,?)", (name, rid, NOW))
+                db.execute("insert into orchestration_v2_projection_turn_items values (?,?,'approval_request','running',?,?)",
+                           (name, "child-" + name, json.dumps({"requestId": rid, "prompt": suffix}), NOW))
+    rows = [i for i in read(tmp_path)["items"] if i["thread"] in ("inner", "orphan", "loop")]
+    assert len(rows) == 6 and all(i["request"] is None for i in rows)
+    assert [(i["parentTitle"], i["openThread"], i["askId"], i["question"]) for i in rows if i["thread"] == "inner"] == [
+        ("Review", "t-wait", "innera", "a"), ("Review", "t-wait", "innerb", "b")]
+    assert all("parentTitle" not in i for i in rows if i["thread"] != "inner")
+
+
+def test_families_terminal_failure_once_and_recovery(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        child(db, "check", status="failed")
+        child(db, "second", status="failed")
+    def parent():
+        rows = [i for i in read(tmp_path)["items"] if i["thread"] in ("t-wait", "check", "second")]
+        assert len(rows) == 1 and rows[0]["thread"] == "t-wait"
+        return rows[0]
+    assert parent()["helperFailed"]
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        run(db, "retry", "check", "queued", ordinal=2)
+        run(db, "resumed", "second", "running", ordinal=2)
+    row = parent()
+    assert not row.get("helperFailed")
+    assert {h["status"] for h in row["helpers"]} == {"queued", "running"}
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        run(db, "recovered", "check", "completed", LATER, 3)
+    assert not parent().get("helperFailed")

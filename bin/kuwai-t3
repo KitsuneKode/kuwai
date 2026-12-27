@@ -130,6 +130,83 @@ def requests(db, thread, guests, capability):
         yield dict(askId="guest:" + str(guest["id"]), at=guest["at"], ask="request", request=None)
 
 
+def ancestry(db, thread):
+    seen = set()
+    parent = None
+    while thread and thread not in seen and len(seen) < 64:
+        seen.add(thread)
+        row = db.execute("""
+            select substr(title,1,180),json_extract(payload_json,'$.lineage.parentThreadId'),
+                   json_extract(payload_json,'$.lineage.relationshipToParent'),
+                   json_extract(payload_json,'$.lineage.sideChat')
+            from orchestration_v2_projection_threads
+            where thread_id=? and archived_at is null and deleted_at is null""", (thread,)).fetchone()
+        if not row or row[3]:
+            break
+        if len(seen) == 2:
+            parent = row[0]
+        if row[2] != "subagent":
+            return dict(parentTitle=parent, openThread=thread) if parent else {}
+        thread = row[1]
+    return {}
+
+
+def helpers(db, thread, run, order, pending, visited, depth=0):
+    if not run or depth >= 32:
+        return []
+    children = []
+    for link in db.execute(f"""
+            select json_extract(payload_json,'$.childThreadId'), status, updated_at
+            from orchestration_v2_projection_turn_items
+            where thread_id=? and run_id=? and type='subagent'
+              and json_extract(payload_json,'$.remoteChild') is null
+            order by {order} desc""", (thread, run)):
+        child, phase, at = link
+        if not isinstance(child, str) or not child or child in visited:
+            continue
+        row = db.execute("""
+            select substr(t.title,1,180),r.run_id,r.status,r.completed_at,r.requested_at
+            from orchestration_v2_projection_threads t
+            left join orchestration_v2_projection_runs r on r.run_id=(
+                select run_id from orchestration_v2_projection_runs
+                where thread_id=t.thread_id and coalesce(json_extract(payload_json,'$.silent'),0)!=1
+                order by ordinal desc limit 1)
+            where t.thread_id=? and t.deleted_at is null and t.archived_at is null
+              and json_extract(t.payload_json,'$.lineage.relationshipToParent')='subagent'
+              and json_extract(t.payload_json,'$.lineage.parentThreadId')=?
+              and coalesce(json_extract(t.payload_json,'$.lineage.sideChat'),0)=0""", (child, thread)).fetchone()
+        if not row:
+            continue
+        visited.add(child)
+        title, rid, status, completed, requested = row
+        state = "needs" if child in pending else status or phase
+        info = dict(thread=child, title=title, status=state, at=max(at or "", completed or requested or ""))
+        if state == "failed" and phase == "failed" and rid and completed:
+            info["terminal"] = rid
+        nested = helpers(db, child, rid, order, pending, visited, depth + 1)
+        if nested:
+            info["helpers"] = nested
+            if state in ("running", "waiting") and any(h.get("terminal") for h in nested):
+                info["terminal"] = rid
+        children.append(info)
+    return children
+
+
+def wait_target(db, thread, run, env, children):
+    waits = db.execute("""
+        select json_extract(payload_json,'$.input.threadId'),json_extract(payload_json,'$.input.environmentId'),
+               json_extract(payload_json,'$.input.runId'),json_extract(payload_json,'$.toolName')
+        from orchestration_v2_projection_turn_items
+        where thread_id=? and run_id=? and status in ('running','waiting') and type='dynamic_tool'
+        limit 2""", (thread, run)).fetchall()
+    if len(waits) == 1:
+        target, remote, rid, tool = waits[0]
+        if tool in ("t3_thread_wait", "mcp__t3_code__t3_thread_wait") and (not remote or remote == env) and not rid:
+            if any(h["thread"] == target and h["status"] in ("running", "waiting", "needs", "starting", "preparing") for h in children):
+                return target
+    return None
+
+
 def snapshot(db):
     tables = {x[0][len(PREFIX):] for x in db.execute("select name from sqlite_master where type='table'")}
     columns = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_turn_items)")}
@@ -168,7 +245,7 @@ def snapshot(db):
                  where pending.thread_id=t.thread_id and pending.status='pending')))
   select th.thread, substr(th.title,1,180) title,
          json_extract(th.pj, '$.branch') as branch, json_extract(th.pj, '$.worktreePath') as worktree,
-         a.status as active, coalesce(json_extract(a.payload_json, '$.workStartedAt'), json_extract(a.payload_json, '$.startedAt'), a.requested_at) as active_at, coalesce(a.provider, l.provider) as provider,
+         a.run_id as active_run, a.status as active, coalesce(json_extract(a.payload_json, '$.workStartedAt'), json_extract(a.payload_json, '$.startedAt'), a.requested_at) as active_at, coalesce(a.provider, l.provider) as provider,
          l.status as latest, l.completed_at as latest_at,
          exists(select 1 from orchestration_v2_projection_runtime_requests q where q.thread_id=th.thread and q.status='pending') asks,
          (select json_group_array(json_object('id',coalesce(json_extract(g.value,'$.id'),g.key),'at',json_extract(g.value,'$.createdAt')))
@@ -234,14 +311,51 @@ def snapshot(db):
                          and coalesce(json_extract(n.payload_json,'$.silent'),0)!=1)
          and l.completed_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'))"""
     wait, running, ended, providers = [], [], [], {}
-    for r in db.execute(sql):
+    try:
+        env = re.sub("[^A-Za-z0-9-]", "", read_text("environment-id"))
+    except OSError:
+        env = ""
+    rows = list(db.execute(sql))
+    pending = {r["thread"] for r in rows if r["asks"]}
+    family = {"thread_id", "run_id", "type", "status", "payload_json", "updated_at"} <= columns
+    for r in rows:
         active = r["active"]
         item = {k: r[k] for k in ("thread", "title", "provider", "model", "effort", "project", "branch", "worktree")}
         item.update(projectId=r["project_id"], ctx=r["ctx"] or 0, win=r["win"] or 0, cacheUntil=r["cache_until"] or "")
-        if r["asks"] or r["guests"] != "[]":
-            wait.extend(dict(item, status="waiting", **ask) for ask in requests(db, r["thread"], r["guests"], capability))
+        if env:
+            item["env"] = env
+        tid = r["thread"]
+        rid = r["active_run"] or r["run"]
+        asking = r["asks"] or r["guests"] != "[]"
+        delegated = False
+        if asking:
+            delegated = db.execute("""
+                select thread_id like 'thread:%' or json_extract(payload_json,'$.delegatedFrom') is not null
+                    or json_extract(payload_json,'$.lineage.relationshipToParent')='subagent'
+                    or json_extract(payload_json,'$.lineage.sideChat')=1
+                from orchestration_v2_projection_threads where thread_id=?""", (tid,)).fetchone()[0]
+            if delegated:
+                item.update(ancestry(db, tid))
+                item["openOnly"] = True
+        if family and not delegated:
+            children = helpers(db, tid, rid, order, pending, {tid})
+            if children:
+                item["helpers"] = children
+                if any(h.get("terminal") for h in children):
+                    item["helperFailed"] = True
+                    item["failureRun"] = rid
+                if r["blocked"]:
+                    target = wait_target(db, tid, rid, env, children)
+                    if target:
+                        item["awaited"] = target
+        if asking:
+            for ask in requests(db, tid, r["guests"], capability):
+                if delegated and ask["request"]:
+                    ask["question"] = ask["request"]["prompt"]
+                    ask["request"] = None
+                wait.append(dict(item, status="waiting", **ask))
             continue
-        if active or r["holding"]:
+        if active or r["holding"] or any(h["status"] in ("running", "starting", "preparing", "waiting", "needs", "queued") for h in item.get("helpers", ())):
             item.update(status="running", blocked=bool(r["blocked"] or not active), held=not active, at=r["active_at"] or r["latest_at"])
             running.append(item)
             if item["blocked"]:
@@ -259,10 +373,6 @@ def snapshot(db):
             key = "finished"
         counts = providers.setdefault(r["provider"] or "", {})
         counts[key] = counts.get(key, 0) + 1
-    try:
-        env = re.sub("[^A-Za-z0-9-]", "", read_text("environment-id"))
-    except OSError:
-        env = ""
     wait.sort(key=lambda i: (not i["request"], i["at"] or ""))
     running.sort(key=lambda i: i["at"] or "", reverse=True)
     ended.sort(key=lambda i: i["at"], reverse=True)
@@ -280,6 +390,7 @@ def main():
             db.row_factory = sqlite3.Row
             deadline = time.monotonic() + 2
             db.set_progress_handler(lambda: time.monotonic() > deadline, 10000)
+            db.execute("pragma query_only=on")
             db.execute("begin")
             return reply(db, sys.argv[2] if len(sys.argv) > 2 else "") if preview else snapshot(db)
     except (sqlite3.Error, ValueError, TypeError, KeyError):
