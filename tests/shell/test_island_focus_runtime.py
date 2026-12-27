@@ -228,3 +228,29 @@ def test_qt_focus_and_timer_semantics_the_fixes_rely_on(tmp_path):
 
 def test_island_bar_gives_a_hidden_controls_keyboard_back(tmp_path):
     run_qml(tmp_path, "island", HARNESS % {"parts": island_bar_parts()})
+
+
+def test_removed_island_cannot_adopt_the_surviving_screens_name(tmp_path):
+    source = (ROOT / "shell/modules/island/IslandBar.qml").read_text()
+    binding = next(line for line in source.splitlines() if "property string screenName:" in line)
+    run_qml(tmp_path, "unplug", """
+import QtQuick
+import QtTest
+
+Item {
+    property var modelData: ({ name: "External" })
+    property var screen: modelData || ({ name: "Laptop" })
+    %s
+    TestCase {
+        name: "UnplugIsland"
+        when: windowShown
+        function test_removal() {
+            compare(screenName, "External");
+            modelData = null;
+            compare(screenName, "");
+            modelData = { name: "Dock" };
+            compare(screenName, "Dock");
+        }
+    }
+}
+""" % binding)
