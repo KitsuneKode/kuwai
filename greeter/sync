@@ -32,7 +32,14 @@ flock -w 5 9 || exit 1
 umask 027
 find "$H" -type d ! -perm 2750 -exec chmod u=rwx,g=rxs,o= -- {} +
 
-id -un >"$H/.kuwai-user"
+account=$(mktemp "$H/.account.XXXXXXXX")
+trap 'rm -f -- "$account"' EXIT
+id -un >"$account"
+chmod 640 "$account"
+sync -- "$account"
+mv -fT -- "$account" "$H/.kuwai-user"
+trap - EXIT
+sync -- "$H"
 if [ -f "$HOME/.face" ]; then cp -fL "$HOME/.face" "$H/.face"; else rm -f "$H/.face"; fi
 
 copy() {

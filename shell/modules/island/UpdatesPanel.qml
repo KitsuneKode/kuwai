@@ -143,9 +143,9 @@ FocusScope {
 
         Column {
             id: listCol
-            x: Theme.s4; y: Theme.s4
+            x: Theme.s4; y: Theme.s3
             width: up.width - Theme.s4 * 2
-            spacing: 12
+            spacing: Theme.s2
 
             // Header
             Item {
@@ -189,7 +189,7 @@ FocusScope {
             }
             UpdaterNotice {}
             Notice {
-                visible: Updates.systemHasDrift && !Updates.running && up.phase !== "error"
+                visible: Updates.systemHasDrift && !Updates.running
                 icon: "shield-check"; tone: Theme.orange
                 title: "System files need syncing"
                 detail: Updates.systemDriftDetail
@@ -238,7 +238,7 @@ FocusScope {
                         Label {
                             width: parent.width; wrapMode: Text.Wrap
                             text: Updates.repo.length > Updates.repoLive.length ? (Updates.repo.length - Updates.repoLive.length) + " held at the version you have; the rest together, the way Arch supports"
-                                : "Updated together, the way Arch supports · clear a check to hold one"
+                                : "Updated together · uncheck a package to hold it"
                             size: Theme.tFootnote; color: Theme.textTertiary
                         }
                     }
@@ -506,15 +506,15 @@ FocusScope {
             Card {
                 visible: Updates.flatpak.length > 0
                 Item {
-                    width: parent.width; height: Math.max(Theme.sp(34), fpHead.implicitHeight)
+                    width: parent.width; height: Math.max(flatpakMark.height, fpHead.implicitHeight)
                     Icon { id: flatpakMark; anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c4}"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
-                    Column {
+                    Flow {
                         id: fpHead
                         x: Math.max(Theme.s5 + Theme.s2, flatpakMark.width + Theme.s3); anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x
-                        spacing: 1
+                        spacing: Theme.s2
                         Label { text: "Flatpak · " + Updates.flatpak.length + (Updates.flatpak.length === 1 ? " update" : " updates"); size: Theme.tCallout; weight: Theme.wSemibold }
-                        Label { width: parent.width; wrapMode: Text.Wrap; text: "Sandboxed and signed: pick any, no review needed"; size: Theme.tFootnote; color: Theme.textTertiary }
+                        Label { width: Math.min(implicitWidth, parent.width); wrapMode: Text.Wrap; text: "Sandboxed and signed · No review needed"; size: Theme.tFootnote; color: Theme.textTertiary }
                     }
                 }
                 Repeater {
@@ -524,7 +524,7 @@ FocusScope {
                         required property var modelData
                         required property int index
                         readonly property bool chosen: !Updates.flatpakOff[modelData.id]
-                        width: parent.width; height: Math.max(Theme.sp(42), fpWords.implicitHeight + Theme.s2)
+                        width: parent.width; height: Math.max(Theme.sp(34), fpWords.implicitHeight + Theme.s2)
                         Rectangle { visible: fpRow.index > 0; width: parent.width; height: 1; color: Theme.cardEdge }
                         activeFocusOnTab: true
                         Keys.onPressed: e => {
@@ -625,7 +625,7 @@ FocusScope {
         id: listFoot
         visible: up.view === "list" && Updates.total > 0
         opacity: up.enter
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: 18 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: Theme.s4 }
         height: visible ? Math.max(footBtns.implicitHeight, footLine.implicitHeight) : 0
         Icon {
             id: blockMark

@@ -331,7 +331,7 @@ login_session() {
 
 pin_prompt() {
     step "Password prompt"
-    if [ -f /usr/local/share/kuwai/shell-auth/shell.qml ]; then ok "runs from root's copy (/usr/local/share/kuwai/shell-auth)"
+    if [ -f "${KUWAI_SYSROOT:-}/usr/local/share/kuwai/shell-auth/shell.qml" ]; then ok "runs from root's copy (/usr/local/share/kuwai/shell-auth)"
     elif [ ! -d "$LIB/current/shell-auth" ]; then warn "the password prompt is pinned from root's checked copy of a signed release, which isn't installed: kuwai setup puts it in place"
     elif [ $DRY = 1 ]; then say "  would: kuwai auth pin (a root-owned copy of the password prompt; sudo, once)"
     elif at_keyboard && command -v sudo >/dev/null; then
@@ -370,6 +370,19 @@ default_wallpaper() {
     ok "kuwai Night's wallpaper ($name), set at your first login; credits beside it"
 }
 
+clone_stable() (
+    mkdir -p -- "$DATA" || exit 1
+    stage=$(mktemp -d "$DATA/.kuwai-install.XXXXXXXX") || exit 1
+    trap 'rm -rf -- "$stage"' EXIT
+    git clone -q --branch stable "$REPO" "$stage" || exit 1
+    up=$(git -C "$REPO" remote get-url origin 2>/dev/null || true)
+    if [ -n "$up" ]; then git -C "$stage" remote set-url origin "$up" || exit 1; fi
+    sync -f -- "$stage" || exit 1
+    mv -T -- "$stage" "$STABLE" || exit 1
+    trap - EXIT
+    sync -- "$DATA"
+)
+
 install_all() {
     check_deps
     trap 'if (( $? != 0 )); then echo "Setup stopped. Your backup records are kept. Fix the error above and rerun setup to resume." >&2; fi' EXIT
@@ -379,10 +392,9 @@ install_all() {
     else do_ git -C "$REPO" branch stable HEAD; [ $DRY = 1 ] || ok "branch stable made at $(git -C "$REPO" rev-parse --short HEAD)"; fi
     if [ -e "$STABLE/hypr/init.lua" ]; then ok "checkout exists ($(git -C "$STABLE" rev-parse --short HEAD 2>/dev/null))"
     else
-        do_ git clone -q --branch stable "$REPO" "$STABLE" || stop_install "Could not copy the desktop. Your configuration is unchanged. Check free space and access to the install folder."
-        if [ $DRY = 0 ]; then
-            up=$(git -C "$REPO" remote get-url origin 2>/dev/null || true)
-            if [ -n "$up" ]; then git -C "$STABLE" remote set-url origin "$up"; fi
+        if [ $DRY = 1 ]; then do_ git clone -q --branch stable "$REPO" "$STABLE"
+        else
+            clone_stable || stop_install "Could not copy the desktop. Your configuration is unchanged. Check free space and access to the install folder."
             ok "checkout cloned (its own copy: moving or deleting $REPO doesn't break it)"
         fi
     fi
@@ -480,6 +492,7 @@ install_all() {
             else links+=("$src" "$dst"); fi
         done
         if (( ${#links[@]} )); then ORIG links "${links[@]}"; fi
+        pin_prompt
         local nsvc=$DATA/dbus-1/services/org.freedesktop.Notifications.service nsrc=$STABLE/systemd/org.freedesktop.Notifications.service
         [ -f "$nsrc" ] || nsrc=$REPO/systemd/org.freedesktop.Notifications.service
         do_ mkdir -p "$DATA/dbus-1/services"
@@ -522,7 +535,7 @@ install_all() {
     else
         login_session
     fi
-    pin_prompt
+    if [ $NO_SERVICES = 1 ]; then pin_prompt; fi
 
     [ $DRY = 1 ] || { step "Original state"; ok "kept in $STATE/original (./install.sh --uninstall puts it back)"; }
 

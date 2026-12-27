@@ -89,7 +89,7 @@ KEYS_LAUNCHER = b'#!/bin/sh\nexec "$(readlink -f -- "$(dirname -- "$0")/current/
 ENTRIES = (*CODE, STAMP)
 
 
-def active_code(dest, top, uid):
+def generation_dir(dest, top, uid):
     secure(dest, top, uid)
     secure(dest / "generations", top, uid)
     link = dest / "current"
@@ -104,6 +104,13 @@ def active_code(dest, top, uid):
     secure(base, top, uid)
     if not base.is_dir():
         raise RuntimeError("Missing greeter generation")
+    return base
+
+
+def active_code(dest, top, uid):
+    base = generation_dir(dest, top, uid)
+    if base == dest:
+        return dest
     for name in ENTRIES:
         path = dest / name
         if name == "keys":
@@ -116,10 +123,24 @@ def active_code(dest, top, uid):
 
 
 def check_dest(dest, top, uid):
-    base = active_code(dest, top, uid)
+    marker = dest / ".migrating"
+    secure(marker, top, uid)
+    if marker.is_file():
+        base = generation_dir(dest, top, uid)
+        for name in ENTRIES:
+            path = dest / name
+            if not os.path.lexists(path):
+                continue
+            if name != "keys" and path.is_symlink() and path.lstat().st_uid == uid and os.readlink(path) == "current/" + name:
+                continue
+            secure(path, top, uid)
+            if path.is_dir():
+                inventory(path, ["."], uid, verify_paths_only=True)
+    else:
+        base = active_code(dest, top, uid)
     for name in ENTRIES:
         path = base / name
-        if os.path.lexists(path):
+        if os.path.lexists(path) and not (base == dest and marker.is_file() and path.is_symlink()):
             secure(path, top, uid)
             if path.is_dir() != (name in ("lib", "shell")):
                 raise RuntimeError(f"Unexpected type: {path}")
@@ -163,11 +184,13 @@ def swap(src, dest):
         raise OSError(error, os.strerror(error), dest)
 
 
-def migrate_entries(dest, top, uid, work, rollback):
+def preserve_legacy(dest, top, uid, work, rollback):
     old = work / "previous"
     old.mkdir()
     for name in ENTRIES:
         path = dest / name
+        if path.is_symlink() or (name == "keys" and path.is_file() and path.read_bytes() == KEYS_LAUNCHER):
+            continue
         if path.is_dir():
             shutil.copytree(path, old / name)
         elif path.exists():
@@ -184,6 +207,9 @@ def migrate_entries(dest, top, uid, work, rollback):
                 raise RuntimeError("Invalid previous greeter generation")
         (dest / "current").symlink_to(previous.relative_to(dest))
         rollback.callback((dest / "current").unlink)
+
+
+def migrate_entries(dest, work, rollback):
     for name in ENTRIES:
         path = dest / name
         entry = work / name
@@ -207,7 +233,7 @@ def publish(src, dest, top, expected):
     with ExitStack() as stack:
         lock = os.open(dest, os.O_DIRECTORY | os.O_NOFOLLOW)
         stack.callback(os.close, lock)
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         base = check_dest(dest, top, uid)
         with tempfile.TemporaryDirectory(dir=dest) as tmp, ExitStack() as rollback:
             work = Path(tmp)
@@ -217,8 +243,13 @@ def publish(src, dest, top, expected):
                 raise RuntimeError("Invalid greeter manifest")
             generations = dest / "generations"
             generations.mkdir(mode=0o755, exist_ok=True)
+            marker = dest / ".migrating"
             if base == dest:
-                migrate_entries(dest, top, uid, work, rollback)
+                marker.touch(mode=0o600)
+                preserve_legacy(dest, top, uid, work, rollback)
+            if marker.is_file():
+                on_disk(top)
+                migrate_entries(dest, work, rollback)
             on_disk(top)
             generation = generations / expected
             secure(generation, top, uid)
@@ -227,6 +258,10 @@ def publish(src, dest, top, expected):
             if not generation.exists() or digest(generation, ["."]) != expected:
                 swap(fresh, generation)
                 rollback.callback(swap, generation, fresh)
+            with ExitStack() as publication:
+                directory = os.open(generations, os.O_DIRECTORY | os.O_NOFOLLOW)
+                publication.callback(os.close, directory)
+                os.fsync(directory)
             current = dest / "current"
             pending = work / "next"
             pending.symlink_to(generation.relative_to(dest))
@@ -240,7 +275,10 @@ def publish(src, dest, top, expected):
                 rollback.callback(current.unlink)
             if digest(active_code(dest, top, uid), ["."]) != expected:
                 raise RuntimeError("Installed greeter failed verification")
+            os.fsync(lock)
             rollback.pop_all()
+            marker.unlink(missing_ok=True)
+            os.fsync(lock)
 
 
 def install_paths(top):

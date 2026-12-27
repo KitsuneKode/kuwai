@@ -156,7 +156,7 @@ def test_a_shell_that_cannot_load_gives_the_first_lock_up_at_once(tmp_path):
     (repo / "shell").mkdir()
     shutil.copy2(ROOT / "shell/qml-cache.sh", repo / "shell/qml-cache.sh")
     make_stub(repo / "bin/kuwai-rescue", "true")
-    for name in ("systemctl", "gdbus", "busctl", "notify-send", "qs", "waybar", "hyprctl", "pkill", "systemd-run"):
+    for name in ("systemctl", "hypridle", "gdbus", "busctl", "notify-send", "qs", "waybar", "hyprctl", "pkill", "systemd-run"):
         make_stub(tmp_path / "tools" / name, "exit 1")
     flag.touch()
     fifo = first_lock(run)
@@ -184,7 +184,7 @@ def test_a_notification_nobody_answers_never_holds_up_the_rescue(tmp_path):
     shutil.copy2(ROOT / "shell/qml-cache.sh", repo / "shell/qml-cache.sh")
     order = tmp_path / "order"
     make_stub(repo / "bin/kuwai-rescue", f"echo rescue >>{order}")
-    for name in ("systemctl", "busctl", "notify-send", "qs", "waybar", "hyprctl", "pkill", "systemd-run"):
+    for name in ("systemctl", "hypridle", "busctl", "notify-send", "qs", "waybar", "hyprctl", "pkill", "systemd-run"):
         make_stub(tmp_path / "tools" / name, "exit 1")
     make_stub(tmp_path / "tools/gdbus", "exec sleep 8")
     make_stub(tmp_path / "tools/setsid", f"echo watch >>{order}")
@@ -303,3 +303,17 @@ def test_confirmed_requires_session_and_readiness(tmp_path):
     environ.unlink()
     assert not confirmed()
     assert not trace.exists()
+
+
+def test_fallback_has_no_idle_gap_after_two_hours_or_a_failed_service(tmp_path):
+    script = (ROOT / "bin/kuwai-shell").read_text()
+    body = script[script.index("spare_idle() {"):script.index("WATCH=")]
+    config = tmp_path / ".config/hypr/hypridle.conf"
+    config.parent.mkdir(parents=True)
+    config.touch()
+    make_stub(tmp_path / "systemctl", "exit 1")
+    make_stub(tmp_path / "hypridle", 'echo "$@" > "$HOME/started"')
+    subprocess.run(["bash", "-c", body + "\ninside_unit() { return 0; }\nspare_idle; wait"],
+                   env={"HOME": str(tmp_path), "KUWAI": str(ROOT), "PATH": f"{tmp_path}:/usr/bin"}, timeout=5)
+    assert (tmp_path / "started").read_text().strip() == f"-c {ROOT}/hypr/hypridle.conf"
+    assert "seq 3600" not in script.split("WATCH=", 1)[1].split("relock()", 1)[0]

@@ -341,3 +341,23 @@ def test_sync_copies_per_screen_wallpapers_and_uses_flock(tmp_path):
         assert "DP-3" in copied.read_text(encoding="utf-8")
     finally:
         dest.chmod(0o755)
+
+
+def test_power_cut_before_account_publication_preserves_the_name(tmp_path, monkeypatch):
+    home = home_with_data(tmp_path)
+    dest = tmp_path / "greeter"
+    (dest / "home").mkdir(parents=True)
+    name = dest / "home/.kuwai-user"
+    name.write_text("previous\n")
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    fail = tools / "sync"
+    fail.write_text("#!/bin/sh\nexit 1\n")
+    fail.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tools}:/usr/bin:/bin")
+    dest.chmod(0o555)
+    try:
+        result = run(dest, home)
+        assert result.returncode and name.read_text() == "previous\n"
+    finally:
+        dest.chmod(0o755)

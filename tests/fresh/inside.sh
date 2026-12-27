@@ -128,7 +128,7 @@ as_user "cd '$K' && ./install.sh --deps --yes" 2>&1 | tee "$OUT/install.log"
 check "install --deps --yes exits 0" [ "${PIPESTATUS[0]}" -eq 0 ]
 check "Hyprland and quickshell installed" as_user "command -v Hyprland && command -v qs"
 check "Hyprland version gate (0.57 or later) passed" grep -q 'Hyprland [0-9.]* (0.57 or later)' "$OUT/install.log"
-check "every core package installed" as_user "[ -z \"\$(cd '$K' && ./install.sh --print-missing)\" ]"
+check "every core package installed" as_user "cd '$K' && missing=\$(./install.sh --print-missing) && [ -z \"\$missing\" ]"
 check "the stable channel is checked out" as_user "[ -f '$STABLE/hypr/init.lua' ] && [ \"\$(git -C '$STABLE' rev-parse --abbrev-ref HEAD)\" = stable ]"
 check "migrations recorded, none pending" as_user "'$STABLE/bin/kuwai-migrations' --list | grep -q done && ! '$STABLE/bin/kuwai-migrations' --list | grep -q pending"
 check "kuwai's Hyprland entry is in ~/.config/kuwai/hypr; ~/.config/hypr is untouched" as_user "cmp -s ~/.config/kuwai/hypr/hyprland.lua '$K/hypr/templates/hyprland.lua' && [ ! -e ~/.config/hypr/hyprland.lua ]"
@@ -498,12 +498,12 @@ check "a repeated auth unpin exits 0" [ $? -eq 0 ]
 check "kuwai auth unpin removes root's copy" bash -c "[ ! -e $PINNED ]"
 as_user "sudo '$K/system/session' --undo --trust-clone" >"$OUT/session-undo.log" 2>&1
 check "the login entry is gone" bash -c "[ ! -e /usr/share/wayland-sessions/kuwai.desktop ] && [ ! -e /usr/local/bin/kuwai-session ]"
-as_user "rm -rf ~/.local/share/kuwai"
 after=$(snap)
+check "the stable checkout stays intact after uninstall" as_user "test -x ~/.local/share/kuwai/bin/kuwai && git -C ~/.local/share/kuwai diff --quiet HEAD --"
 norm() { LC_ALL=C sort; }
-left=$(LC_ALL=C comm -13 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$after" | norm) | grep -vE '^\./\.(config|local/state)/kuwai/' || true)
-changed=$(LC_ALL=C comm -23 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$after" | norm) | grep -vE '^\./\.(config|local/state)/kuwai/' || true)
-placed=$(LC_ALL=C comm -13 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$installed_snap" | norm) | grep -vE '^\./\.(config|local/state)/kuwai/' | awk '{print $1}')
+left=$(LC_ALL=C comm -13 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$after" | norm) | grep -vE '^\./\.(config|local/state|local/share)/kuwai/' || true)
+changed=$(LC_ALL=C comm -23 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$after" | norm) | grep -vE '^\./\.(config|local/state|local/share)/kuwai/' || true)
+placed=$(LC_ALL=C comm -13 <(printf '%s\n' "$before" | norm) <(printf '%s\n' "$installed_snap" | norm) | grep -vE '^\./\.(config|local/state|local/share)/kuwai/' | awk '{print $1}')
 mine=""
 for f in $placed; do grep -qxF -- "$f" < <(awk '{print $1}' <<<"$left") && mine="$mine $f"; done
 check "everything install placed is gone (left:${mine:- none})" [ -z "$mine" ]

@@ -87,7 +87,7 @@ Flickable {
 
         UpdaterNotice {}
         Notice {
-            visible: Updates.systemHasDrift && !Updates.running && panel.phase !== "error"
+            visible: Updates.systemHasDrift && !Updates.running
             icon: "shield-check"; tone: Theme.orange
             title: "System files need syncing"
             detail: Updates.systemDriftDetail

@@ -308,3 +308,37 @@ def test_every_hint_to_run_a_root_script_names_one_root_will_run():
                 if hint.search(line) and not any(o in line for o in ok):
                     stale.append(f"{path.relative_to(ROOT)}:{n}")
     assert stale == [], "these point at a copy root refuses to install from"
+
+
+@pytest.mark.parametrize("piece", ["release", "prompt"])
+def test_reinstall_never_unlinks_the_running_release_or_password_prompt(world, monkeypatch, piece):
+    import runpy
+    k, _, stage, info, sysroot, lib = world
+    assert install(sysroot, stage, info, signers=[k.mine]).returncode == 0
+    current = lib / "current"
+    code = runpy.run_path(str(VERIFY))
+    monkeypatch.setenv("KUWAI_SYSROOT", str(sysroot))
+    code["place"]("auth-prompt")
+    dest = sysroot / "usr/local/share/kuwai/shell-auth"
+    rename = os.rename
+
+    def observe(src, target):
+        rename(src, target)
+        assert dest.is_dir() and current.is_dir()
+
+    monkeypatch.setattr(os, "rename", observe)
+    if piece == "prompt":
+        code["place"]("auth-prompt")
+    else:
+        code["install"](str(stage), info["tagFile"], info["name"], info["digest"], [], False)
+
+
+def test_a_pipe_in_place_of_the_tag_cannot_stall_verification(world):
+    k, _, stage, info, sysroot, lib = world
+    tag = Path(info["tagFile"])
+    tag.unlink()
+    os.mkfifo(tag)
+    r = subprocess.run([VERIFY, "install", "--from", stage, "--tag-file", tag, "--name", info["name"],
+                        "--digest", info["digest"], "--signer", k.mine], env={**GIT_ENV, "KUWAI_SYSROOT": str(sysroot)},
+                       capture_output=True, text=True, timeout=3)
+    assert r.returncode and "not a plain file" in r.stderr and nothing_installed(lib)

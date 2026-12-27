@@ -22,6 +22,7 @@ def staged(ur, tmp_path, monkeypatch, codes):
     stage.mkdir()
     calls, said, slept = [], [], []
     monkeypatch.setattr(ur, "DBPATH", str(db))
+    monkeypatch.setattr(ur, "ROOT_UID", db.stat().st_uid)
     monkeypatch.setattr(ur, "staging_dir", lambda: str(stage))
     monkeypatch.setattr(ur, "pacman", lambda args, conf=None: calls.append(args) or codes[len(calls) - 1])
     monkeypatch.setattr(ur, "say", lambda **m: said.append(m))

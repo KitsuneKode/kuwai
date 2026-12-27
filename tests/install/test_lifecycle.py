@@ -868,3 +868,56 @@ def test_install_never_writes_through_linked_preferences(install_env, name):
         result = subprocess.run([i.repo / "install.sh", "--clipboard"], env=i.env, text=True, capture_output=True)
         assert result.returncode and "linked file" in result.stderr
     assert source.read_text() == "unchanged" and link.is_symlink()
+
+
+def test_first_enable_already_targets_the_pinned_prompt(install_env, tmp_path):
+    i = install_env
+    sysroot = tmp_path / "root"
+    i.env["KUWAI_SYSROOT"] = str(sysroot)
+    (sysroot / "usr/local/lib/kuwai/current/shell-auth").mkdir(parents=True)
+    unit = sysroot / "etc/systemd/user/kuwai-auth.service"
+    unit.parent.mkdir(parents=True)
+    stable = i.home / ".local/share/kuwai"
+    (stable / "bin").mkdir()
+    pin = stable / "bin/kuwai"
+    pin.write_text(f"""#!/bin/sh
+[ "$*" = 'auth pin' ] || exit 0
+unlink "$XDG_CONFIG_HOME/systemd/user/kuwai-auth.service"
+touch "{unit}"
+""")
+    pin.chmod(0o755)
+    tools = tmp_path / "tools"
+    (tools / "sudo").write_text("#!/bin/sh\nexit 99\n")
+    (tools / "sudo").chmod(0o755)
+    service = tools / "systemctl"
+    log = tmp_path / "enabled"
+    service.write_text(service.read_text() + f"""
+if a[:2] == ['enable', 'kuwai-auth.service']:
+    with open('{log}', 'a') as f:
+        print('root' if os.path.isfile('{unit}') else 'user', file=f)
+""")
+    for _ in range(2):
+        subprocess.run(["script", "-qefc", "bash ./install.sh --yes --no-clipboard --no-feeds", "/dev/null"], env=i.env,
+                       cwd=i.repo, stdin=subprocess.DEVNULL, capture_output=True, timeout=30, check=True)
+    assert log.read_text().splitlines() == ["root", "root"]
+
+
+def test_interrupted_clone_never_occupies_the_live_checkout(install_env, tmp_path):
+    i = install_env
+    stable = i.home / ".local/share/kuwai"
+    stable.rename(tmp_path / "original")
+    git = tmp_path / "tools/git"
+    git.write_text("""#!/bin/bash
+if [ "$1" = clone ]; then
+    dest=${!#}
+    mkdir -p "$dest/hypr" || exit 1
+    echo partial > "$dest/data"
+    [ -z "$FAIL_CLONE" ] || exit 1
+    echo complete > "$dest/hypr/init.lua"
+fi
+exit 0
+""")
+    result = subprocess.run([i.repo / "install.sh"], env=dict(i.env, FAIL_CLONE="1"), capture_output=True)
+    assert result.returncode and not stable.exists()
+    i.run()
+    assert (stable / "hypr/init.lua").read_text().strip() == "complete"

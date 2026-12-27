@@ -63,8 +63,9 @@ notify_critical() {
 
 spare_idle() {
     if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hypridle.conf" ] || ! inside_unit; then
-        systemctl --user start hypridle.service 2>/dev/null
-    elif command -v hypridle >/dev/null; then
+        timeout -k 1s 3s systemctl --user start hypridle.service 2>/dev/null && return 0
+    fi
+    if command -v hypridle >/dev/null; then
         hypridle -c "$KUWAI/hypr/hypridle.conf" >/dev/null 2>&1 </dev/null &
     fi
 }
@@ -73,7 +74,7 @@ WATCH='
 dir=$1 kuwai=$2
 stamp() { find "$dir" \( -name "*.qml" -o -name "*.js" -o -name "*.mjs" -o -name qmldir \) -printf "%T@\n" 2>/dev/null | sort -n | tail -1; }
 was=$(stamp)
-for _ in $(seq 3600); do
+while :; do
     sleep 2
     now=$(stamp)
     if [ "$now" != "$was" ]; then
@@ -264,6 +265,13 @@ start_unit() {
             exit 1
         fi
         if loaded "$log" && systemctl --user -q is-active "$UNIT"; then
+            if [ -f "$KUWAI/.git/kuwai-update-pending" ]; then
+                main=$(unit_pid)
+                sleep "${KUWAI_SHELL_SETTLE:-5}"
+                [[ $main =~ ^[1-9][0-9]*$ ]] && [ "$(unit_pid)" = "$main" ] &&
+                    timeout -k 1s 3s qs ipc -p "$SHELL_DIR" call lock state 2>/dev/null |
+                    grep -qxE 'locked|locking|unlocked' || exit 1
+            fi
             [ "$(owner_pid)" = "$(unit_pid)" ] || echo "kuwai-shell: running; notifications stay with pid $(owner_pid) until it exits" >&2
             "$KUWAI/bin/kuwai-handoff-log" "${KUWAI_HANDOFF_ID:-unknown}" shell-loaded 2>/dev/null
             exit 0

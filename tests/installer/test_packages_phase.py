@@ -83,3 +83,30 @@ def test_the_default_lists_name_only_packages_arch_has():
     offered = {line.split()[1] for line in listed.stdout.splitlines()}
     lists = [ROOT / "packages/core.txt", ROOT / "packages/fonts.txt", *(ROOT / "packages/profiles").glob("*.txt")]
     assert not set(names(*lists)) - offered
+
+
+def test_sync_package_payload_before_retiring_the_recovery_record(phase):
+    record = phase.keep / "original/receipt"
+    record.write_text("pacman\tstarted\tinterrupted\n")
+    before = phase.keep / "queue/before"
+    before.parent.mkdir()
+    before.touch()
+    script = r'''
+set -eu
+. "$1"
+sync() {
+    if [ "$1" = -f ]; then
+        [ "$*" = "-f -- /usr /etc /var/lib/pacman" ] || exit 99
+        [ "$(receipt_field pacman started 3)" = interrupted ] && [ -f "$KUWAI_KEEP/queue/before" ] || exit 98
+        return "$FAIL"
+    fi
+}
+finish_packages
+'''
+    for fail in ("1", "0"):
+        result = subprocess.run(["bash", "-c", script, "sh", INSTALL / "helpers/receipt.sh"],
+                                env={"PATH": "/usr/bin:/bin", "FAIL": fail, "KUWAI_KEEP": str(phase.keep)},
+                                capture_output=True, text=True)
+        assert result.returncode == int(fail), result.stderr
+        assert before.exists() == (fail == "1")
+        assert ("interrupted" in record.read_text()) == (fail == "1")
