@@ -48,9 +48,15 @@ PanelWindow {
         if (!cardHover.hovered) linger.restart();
     }
 
-    function dismiss() { linger.stop(); tug.lose(); leave.start(); }
+    function dismiss() {
+        linger.stop();
+        tug.lose();
+        enter.stop();
+        leave.start();
+    }
 
     function doStretch(direction) {
+        if (Theme.reduceMotion) return;
         trackScale.origin.x = direction > 0 ? 0 : track.width;
         rubber.restart();
     }
@@ -66,27 +72,28 @@ PanelWindow {
 NumberAnimation { id: enter; target: card; property: "reveal"; to: 1; duration: Theme.hudInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
 NumberAnimation {
     id: leave; target: card; property: "reveal"; to: 0; duration: Theme.hudOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
-    onFinished: hudState.mapped = false
+    onFinished: { rubber.stop(); trackScale.xScale = 1; hudState.mapped = false; }
 }
-Timer { id: linger; interval: 1600; onTriggered: if (tug.held) restart(); else leave.start() }
+Timer { id: linger; interval: 1600; onTriggered: if (tug.held) restart(); else win.dismiss() }
 
 GlassCard {
     id: card
     property real reveal: 0
+    readonly property real growth: Theme.reduceMotion ? 1 : reveal
     onRevealChanged: if (reveal <= 0.01) tug.drop()
     Pull {
         id: tug
         along: "y"
-        whole: win.inIsland ? 34 + (win.cardH - 34) * card.reveal : win.cardH
+        whole: win.inIsland ? 34 + (win.cardH - 34) * card.growth : win.cardH
         room: Math.max(0, whole - 34)
         line: Theme.swipeShort
         onTaken: if (leave.running) { leave.stop(); enter.start(); }
         onWent: (way, speed) => { fly(win.cardH, Math.max(0, speed)); hudState.dismiss(); }
     }
     PullHandler { pull: tug }
-    width: win.inIsland ? win.islandW + (win.cardW - win.islandW) * reveal : win.cardW
+    width: win.inIsland ? win.islandW + (win.cardW - win.islandW) * growth : win.cardW
     height: Math.max(34, tug.whole - tug.at)
-    radius: win.inIsland ? 14 + (30 - 14) * reveal : height / 2.9
+    radius: win.inIsland ? Theme.rNotch + (Theme.rIsland - Theme.rNotch) * growth : height / 2.9
     tint: win.notch ? "transparent" : win.inIsland ? Theme.floatFill : Theme.glassTint
     rimColor: win.notch ? "transparent" : spec.rim
     sheen: win.notch ? 0 : spec.sheen
@@ -101,14 +108,14 @@ GlassCard {
         ear: 9 + 5 * grownT
         radius: Theme.rNotch + (Theme.rIsland - Theme.rNotch) * grownT
         fill: Theme.satelliteFill
-        expand: card.reveal
+        expand: card.growth
         capH: 34
     }
     x: (win.width - width) / 2
     y: win.inIsland ? (win.notch ? 0 : 6) : 10 - (1 - reveal) * (Theme.reduceMotion ? 0 : 6)
-    opacity: win.inIsland ? Math.min(1, reveal * 4) : Math.min(1, reveal * 1.4)
-    readonly property real inner: win.inIsland ? Math.max(0, Math.min(1, (reveal - 0.45) / 0.45)) : 1
-    scale: (Theme.reduceMotion ? 1 : 0.97 + 0.03 * reveal) * (cardArea.pressed && !cardArea.dragging ? 0.98 : 1)
+    opacity: Theme.reduceMotion ? reveal : win.inIsland ? Math.min(1, reveal * 4) : Math.min(1, reveal * 1.4)
+    readonly property real inner: win.inIsland ? Math.max(0, Math.min(1, (growth - 0.45) / 0.45)) : 1
+    scale: Theme.reduceMotion ? 1 : (0.97 + 0.03 * reveal) * (cardArea.pressed && !cardArea.dragging ? Theme.pressScaleRow : 1)
     transformOrigin: Item.Top
     Behavior on scale { enabled: !Theme.reduceMotion && !enter.running && !leave.running; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 

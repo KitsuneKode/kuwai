@@ -538,7 +538,7 @@ FocusScope {
             id: foot
             visible: panel.view !== "read"
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-            height: panel.browsing && !panel.page.names ? 0 : hand.height
+            height: Math.max(buttons.visible ? buttons.implicitHeight : 0, status.text ? status.implicitHeight : 0)
             Row {
                 id: buttons
                 visible: panel.browsing && !!panel.page.names
@@ -550,6 +550,7 @@ FocusScope {
                 Ui.Button { id: hand; visible: list.count > 0 || panel.granted; text: "Hand to an agent"; kind: "primary"; agentHidden: true; onClicked: panel.handoff() }
             }
             Label {
+                id: status
                 anchors { left: parent.left; right: buttons.visible ? buttons.left : parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                 size: Theme.tSub
                 color: Theme.textSecondary

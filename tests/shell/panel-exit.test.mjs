@@ -44,10 +44,10 @@ describe('the content leaves with the shape', () => {
   });
 
   test('closing, it fades on its spring alone and shrinks with the shape instead of being cut when the shape clips it', () => {
-    expect(bar).toMatch(/readonly property real k: !leaving \? [^\n]* : PanelSwipe\.exitReveal\(pv\.value\)/);
-    expect(bar).toMatch(/opacity: leaving \? k : k \* fit\.shown/);
+    expect(bar).toMatch(/leaving \? PanelSwipe\.exitReveal\(pv\.value\)/);
+    expect(bar).toMatch(/opacity: byKey \|\| leaving \? k : k \* fit\.shown/);
     expect(bar).toMatch(/leaving \? Math\.min\(0\.95 \+ 0\.05 \* k, win\.exitScale\(width, height\)\)/);
-    expect(bar).toMatch(/\(panelScope\.leaving \? 0 : -8\) \* \(1 - panelScope\.k\)/);
+    expect(bar).toMatch(/\(panelScope\.byKey \|\| panelScope\.leaving \? 0 : -Theme\.s2\) \* \(1 - panelScope\.k\)/);
   });
 
   test('a drag is dropped when a surface opens and handed to the shape when it leaves', () => {

@@ -123,7 +123,7 @@ Item {
             ]
             Rectangle {
                 anchors.fill: parent
-                radius: 6
+                radius: height / 2
                 color: "transparent"
                 border.width: 2.2
                 border.color: pad.ink
@@ -266,7 +266,7 @@ Item {
                 StatRing {
                     visible: island.drawn === "timer"
                     anchors.verticalCenter: parent.verticalCenter
-                    size: 18; stroke: 2.5
+                    size: Theme.glyphM; stroke: 2.5
                     value: island.done ? 1 : Timers.fraction(island.last)
                     color: island.done ? Theme.positive : Theme.orange
                     text: ""; label: ""
