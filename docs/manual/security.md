@@ -17,6 +17,8 @@ kuwai runs as your normal user session (Hyprland, Quickshell, systemd user units
 
 Read the action before entering your login password. **Show details** opens below the field. Tab to the details to select the text or scroll with the arrow keys, Page Up, Page Down, Home and End. The system message may include the program path and arguments. The system can shorten the command or leave it out. The card quotes the message, escapes control and non-ASCII characters, and marks text it shortens. A title describes the action. It does not identify who started it. Only trust a new software source if you have checked its signing key.
 
+If the screen goes dark or disconnects, the password field clears and releases the keyboard. Choose **Resume** on the remaining screen to start again, or **Cancel** to stop. Reconnecting a display never resumes typing.
+
 Escape and Cancel close the request and can cost a password try. To set it aside instead, use the up arrow. This clears the field. Select the lock in the notch to bring it back. Show password is unavailable while sharing or when the sharing state is unknown.
 
 The standalone prompt sends your answer directly to Quickshell’s built-in polkit agent. The island receives only a fixed action label and window state. Pin a reviewed version with `kuwai auth pin`.

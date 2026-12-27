@@ -23,6 +23,8 @@ At rest the notch keeps to **Only what needs you**: a question from an agent, a 
 finished tasks. Working agents, limits and updates wait inside until you open it. Turn that off in **Settings → Island** to
 see every activity, as described below.
 
+By default, a waiting question follows the active screen in this mode. Open Agents and the mark clears while you read. Your per-screen activity choices still apply. If T3 Code stops answering, its last list shows the time it was checked. Decisions wait for a fresh list.
+
 Background activity floats beside the notch in separate capsules (Settings → Island → *Separate pills*):
 
 - **Agents** on the left use a blue dot for work in progress, amber for a request, red for a failure and green for completion. Hover to read the list. Grouping keeps the status colors and softens the border.
@@ -159,7 +161,7 @@ row. Deleting a song removes its row.
 
 ## Privacy dots and cards
 
-- **Privacy dots** beside status show active microphone (orange), camera (green), and screen share/recording (purple), naming the process on hover.
+- **Privacy dots** show microphone use (orange), camera use (green), sharing (purple) and recording (red). When the notch is hidden or busy, look in the top right. Reaper keeps its recorded screen clear of recording controls and dots.
 - **Cards** for ringing alarms, due reminders, finished timers, and connecting audio devices grow out of the notch. Answer them from the keyboard with `Super+Ctrl+Enter` (the same key reaches the toasts and the capsules when no card shows; see [KEYBOARD.md](../KEYBOARD.md)), or dismiss the newest with `Super+Shift+Backspace`.
 - **Settings**: open with `Super+Ctrl+I`, from the launcher, or `kuwai settings`.
 

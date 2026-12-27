@@ -7,6 +7,12 @@ is listed here.
 
 ## Unreleased
 
+### More than one screen
+- Calls, alerts and device cards stay where they appeared. If that screen goes dark, they move once. A battery update leaves the card’s time alone.
+- A displaced password prompt clears what you typed and waits for Resume or Cancel. Moving between screens cancels an unfinished Allow press.
+- Screen sharing stays visible over films and games. A purple dot means sharing and a red one means recording.
+- An old T3 Code list shows when it was last checked. You can read it, but answers wait for a fresh check.
+
 ### Your phone
 - Send pictures, files, text and links from an iPhone or Android phone with the LocalSend app.
   Choose **Receive from phone** in Search, or keep a home network **Always ready**. You say yes

@@ -4,11 +4,13 @@
 
 | Surface | When | Dismiss |
 | --- | --- | --- |
-| **Island peek** | Critical, warning, or replyable alerts (default **One place**) | **Swipe up**, `×`, or Open |
+| **Island peek** | Calls, critical alerts and system warnings | **Swipe up**, `×`, or Open |
 | **Toast** (top-right) | Normal/low alerts (or **Both** in settings) | **Swipe right/up**, right-click, or `×` |
 | **Notification Centre** (`Super+N`) | Grouped history, search, inline Reply | `Delete` dismisses a row (`Ctrl+Z` undoes) |
 
-In the default **One place** mode, chat alerts that can be replied to peek from the notch rather than also showing a corner toast.
+In **One place**, a message with Reply usually appears in the corner. If allowed over a full-screen window, it appears in the notch. **Both** still lets you choose a second copy.
+
+An alert stays where it first appeared. If that screen goes dark or disconnects, the alert moves to an awake screen and stays there. Open Reply again to continue an unfinished draft. Drafts stay in memory only.
 
 ## Privacy (sensitive apps and screen sharing)
 
