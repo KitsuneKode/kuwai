@@ -155,3 +155,24 @@ test("the quick look never drops what the full score would keep", () => {
     for (const q of words) for (const floor of [0, 280, 550])
         expect([q, floor, searchIndex(index, q, floor).map(x => x.e.text).sort()]).toEqual([q, floor, list.filter(e => matchScore(e, q) > floor).map(e => e.text).sort()]);
 });
+
+test("send to phone offers exactly one local search result without touching the shelf", () => {
+    const path = "/home/test/Summer report.pdf";
+    const file = { kind: "file", dir: false, path };
+    const indexed = { kind: "kura", onDisk: true, hit: { onDisk: true, path, kind: "pdf" } };
+    const calls = [];
+    const ui = functions("shell/modules/island/LauncherPanel.qml", ["offerFile"], {
+        LK, Island: { screen: "test", close: () => calls.push("close"), phoneFile: (name, p) => calls.push([name, p]) },
+        Saver: { sessionAway: false }, Clipboard: { recSince: 0 }, Notifs: { sharing: false },
+    });
+    for (const row of [null, { ...file, dir: true }, { ...indexed, onDisk: false },
+        { ...file, kind: "vault" }, { ...file, path: "/home/test/.secret" }, { ...file, path: "https://example.org" },
+        { ...file, path: "/tmp/a\n/tmp/b" }, { ...file, path: "/home/test/../file" }]) ui.offerFile(row);
+    ui.Notifs.sharing = true;
+    ui.offerFile(file);
+    ui.Notifs.sharing = false;
+    expect(calls).toEqual([]);
+    ui.offerFile(file);
+    ui.offerFile(indexed);
+    expect(calls).toEqual(["close", ["test", path], "close", ["test", path]]);
+});

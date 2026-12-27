@@ -128,9 +128,21 @@ def networks():
                 yield device, local
 
 
-def network():
+def links():
     try:
-        device, local = next(networks())
+        found = list(dict.fromkeys(networks()))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        raise Stop("network") from None
+    if not found:
+        raise Stop("network")
+    return found
+
+
+def network(link):
+    try:
+        device, local = link
+        if link not in links():
+            raise Stop("network")
         label, uuid = device, ""
         if shutil.which("nmcli"):
             fields = cli("nmcli", "-e", "no", "-g", "GENERAL.CON-UUID,GENERAL.CONNECTION", "device", "show", device).splitlines()
@@ -157,7 +169,7 @@ def peer_ip(address, local):
 async def guard(expected):
     while True:
         await asyncio.sleep(1)
-        if await asyncio.to_thread(network) != expected:
+        if await asyncio.to_thread(network, expected[:2]) != expected:
             raise Stop("network")
 
 
@@ -327,9 +339,9 @@ class Nearby:
             await runner.cleanup()
 
 
-async def identify(ip, port):
+async def identify(ip, port, *, local_addr=None):
     ctx, _ = certificate("127.0.0.1", client=True)
-    _, writer = await asyncio.open_connection(ip, port, ssl=ctx)
+    _, writer = await asyncio.open_connection(ip, port, ssl=ctx, local_addr=local_addr)
     try:
         cert = writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
         return hashlib.sha256(cert).hexdigest()
@@ -337,13 +349,13 @@ async def identify(ip, port):
         writer.close()
 
 
-async def send_phone(source, ip, pin, answer, port=53317):
+async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None):
     import aiohttp
     name, size, _ = source
     base = f"https://{ip}:{port}" + API
     tls = aiohttp.Fingerprint(bytes.fromhex(pin))
     identity, fingerprint = certificate("127.0.0.1", client=True)
-    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls), auto_decompress=False,
+    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls, local_addr=local_addr), auto_decompress=False,
                                      timeout=aiohttp.ClientTimeout(total=180, sock_connect=6)) as client:
         fid = secrets.token_hex(16)
         info = dict(alias="kuwai", version="2.1", deviceType="desktop", protocol="https", port=53317,
@@ -408,7 +420,7 @@ async def transfer(job, source, local, answer):
     if not known:
         emit("pair")
         ip = peer_ip((await answer()).get("ip", ""), local)
-        pin = await asyncio.wait_for(identify(ip, 53317), 7)
+        pin = await asyncio.wait_for(identify(ip, 53317, local_addr=(str(local.ip), 0)), 7)
         emit("verify", ip=ip, fingerprint=pin)
         if (await answer()).get("action") != "pair":
             return {"state": "refused"}
@@ -418,7 +430,7 @@ async def transfer(job, source, local, answer):
         ip, pin = peer_ip(known["ip"], local), known["pin"]
     import aiohttp
     try:
-        return await send_phone(source, ip, pin, answer)
+        return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0))
     except aiohttp.ServerFingerprintMismatch:
         raise Stop("identity") from None
 
@@ -506,12 +518,22 @@ async def run(job, answer):
     with ExitStack() as stack:
         control = mode in ("ring", "clipboard", "battery", "plugins")
         source = None if control or mode == "receive" else payload(job, stack)
-        expected = network()
-        device, local, _, label = expected
-        emit("trust", network=f"{label} · {device} · {local.network}" if device != label else f"{device} · {local.network}", name=source[0] if source else "",
-             total=source[1] if source else 0, countFiles=len(job.get("paths", [])))
-        if (await answer()).get("action") != "trust" or expected != network():
-            raise Stop("network")
+        choices = links()
+        index = 0
+        while True:
+            expected = network(choices[index])
+            device, local, _, label = expected
+            description = f"{label} · {device}" if device != label else device
+            emit("trust", network=f"{description} · {local.network}", name=source[0] if source else "",
+                 total=source[1] if source else 0, countFiles=len(job.get("paths", [])),
+                 position=index + 1, connections=1 if control else len(choices))
+            action = (await answer()).get("action")
+            if action == "next" and not control and len(choices) > 1:
+                index = (index + 1) % len(choices)
+                continue
+            if action != "trust" or expected != network(choices[index]):
+                raise Stop("network")
+            break
         if control and mode != "plugins":
             return kde(mode)
         watch = asyncio.create_task(guard(expected))

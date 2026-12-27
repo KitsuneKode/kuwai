@@ -286,6 +286,13 @@ FocusScope {
     }
     readonly property var verbs: Modes.VERBS
     property int menuAt: -1
+    function offerFile(row) {
+        const path = LK.shareableFile(row);
+        const target = Island.screen;
+        if (!target || !path || Saver.sessionAway || Notifs.sharing || Clipboard.recSince > 0) return;
+        Island.close();
+        Island.phoneFile(target, path);
+    }
     function fileFolder(r) { Apps.open(r.dir ? r.path : r.path.slice(0, r.path.lastIndexOf("/"))); Island.close(); }
     function copyPath(r) { Quickshell.execDetached(["wl-copy", "--", r.path]); Island.close(); }
     function kuraFolder(r) { if (r.onDisk) Kura.reveal(r.hit); }

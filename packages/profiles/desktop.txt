@@ -23,5 +23,6 @@ wtype
 github-cli
 python-aiohttp
 qrencode
+dnsmasq
 fwupd
 noto-fonts-cjk

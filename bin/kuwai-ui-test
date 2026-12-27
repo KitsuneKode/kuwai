@@ -134,6 +134,10 @@ def main():
                 stub.write_text('#!/bin/sh\nexit 99\n')
                 stub.chmod(0o755)
         shutil.copy2(root/'bin/kuwai-settings', helpers/'kuwai-settings')
+        if args.case == 'center-controls':
+            fixture_path = root/'tests/ui/fixtures/wifi-sharing'
+            shutil.copyfile(fixture_path, helpers/'kuwai-wifi-share')
+            (helpers/'kuwai-wifi-share').chmod(0o755)
         if args.case == 'sleep-choice':
             reply = json.dumps({"state":"agents", "ticket":"42", "message":"Sleep may interrupt work."})
             (helpers/'kuwai-sleep').write_text(f"""#!/bin/sh

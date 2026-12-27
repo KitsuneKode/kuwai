@@ -55,7 +55,8 @@ Column {
         if (stage === "options") return tools ? "Choose a one-time action or manage paired phone features." : "For battery, ring, notifications, media and clipboard, install KDE Connect on both devices.";
         if (stage === "trust") {
             const purpose = ({ plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive one file" })[job.mode];
-            return detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
+            const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
+            return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
@@ -238,6 +239,13 @@ Column {
         }
         Ui.Button { visible: card.options && !!card.detail.paired; text: "Forget phone"; onClicked: card.start("forget") }
         Ui.Button { visible: card.entry; text: "Continue"; enabled: !!field.text && !card.submitted; onClicked: card.answer("enter") }
+        Ui.Button {
+            visible: card.stage === "trust" && card.detail.connections > 1
+            text: "Next network"
+            enabled: !card.submitted
+            agentHidden: true
+            onClicked: card.answer("next")
+        }
         Ui.Button { visible: card.ask; text: "Refuse"; enabled: !card.submitted; agentHidden: true; onClicked: card.answer("refuse") }
         Ui.Button {
             visible: card.ask || card.stage === "trust" || card.stage === "verify"
@@ -260,6 +268,16 @@ Column {
             visible: card.stage === "failed" || card.stage === "refused"
             text: "Start over"
             onClicked: card.start(card.job.mode)
+        }
+        Ui.Button {
+            visible: card.stage === "failed" && card.detail.reason === "network"
+            text: "Wi-Fi settings"
+            onClicked: { card.closed(); Notifs.openControls("wifi"); }
+        }
+        Ui.Button {
+            visible: card.stage === "failed" && card.selected && ["phone", "nearby"].includes(card.job.mode)
+            text: "Other ways to send"
+            onClicked: card.show(card.job.paths, card.job.text)
         }
         Ui.Button {
             id: cancel

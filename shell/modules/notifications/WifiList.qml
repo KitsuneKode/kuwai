@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Networking
 import qs.config
+import qs.services
 import qs.components
 import qs.components.ui
 import "../../services/readline.mjs" as Readline
@@ -64,6 +65,7 @@ Column {
     onFailedChanged: { const why = Object.keys(failed).filter(n => failed[n]).pop(); if (why) Announce.say(why + ". " + failed[why], { key: "wifi" }); }
     property var failed: ({})                  // network name → why it didn't join
     function back() {
+        if (sharing.back()) return true;
         if (asking) { asking = null; if (askingRow) askingRow.forceActiveFocus(Qt.TabFocusReason); return true; }
         return false;
     }
@@ -93,6 +95,14 @@ Column {
         .filter(n => center.matchesText(n.name))
         .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
     function secured(n) { return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe; }
+    function personal(n) {
+        return [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(n.security);
+    }
+    function advanced() {
+        if (stage || !open) return;
+        Notifs.setCenter(false, "key");
+        Apps.run(["sh", "-c", 'if command -v nm-connection-editor >/dev/null; then exec nm-connection-editor; fi; exec "$1" --title "Network settings" -- nmtui edit', "sh", Paths.bin + "/kuwai-term"]);
+    }
     function whyNot(reason) {
         switch (reason) {
         case ConnectionFailReason.NoSecrets: return "Check the password and try again";
@@ -105,12 +115,33 @@ Column {
     function join(n) {
         failed = Object.assign({}, failed, { [n.name]: "" });
         if (n.known || !secured(n)) { asking = null; n.connect(); }
-        else asking = n;
+        else if (personal(n)) asking = n;
+        else {
+            asking = null;
+            failed = Object.assign({}, failed, { [n.name]: "Use Advanced to set up this network." });
+        }
+    }
+
+    WifiSharing {
+        id: sharing
+        visible: wifi.radio && wifi.present && !wifi.asking && (!wifi.stage || !!wifi.stage.sharing) && !wifi.center.query
+        open: wifi.open && wifi.radio && wifi.present && !wifi.asking && !wifi.center.query
+        network: wifi.around.find(n => n.connected)?.name || ""
+        stage: wifi.stage ? wifi.stage.sharing || {} : null
     }
 
     Item {
         width: wifi.width
-        height: Theme.sp(26)
+        height: advancedButton.visible ? advancedButton.implicitHeight : Theme.sp(26)
+        Button {
+            id: advancedButton
+            anchors.right: parent.right
+            visible: wifi.radio && wifi.present && !wifi.asking && (!wifi.status || wifi.empty)
+            kind: "quiet"
+            text: "Advanced"
+            label: "Edit connections and hidden networks"
+            onClicked: wifi.advanced()
+        }
         Label { x: 4; anchors.verticalCenter: parent.verticalCenter; text: "Networks"; size: Theme.tBody; weight: Theme.wSemibold; color: Theme.textSecondary }
         Row {
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
@@ -165,7 +196,10 @@ Column {
                 target: wifi.stage ? null : row.net
                 function onConnectionFailed(reason) {
                     wifi.failed = Object.assign({}, wifi.failed, { [row.net.name]: wifi.whyNot(reason) });
-                    if (reason === ConnectionFailReason.NoSecrets) wifi.asking = row.net;
+                    if (reason === ConnectionFailReason.NoSecrets) {
+                        if (wifi.personal(row.net)) wifi.asking = row.net;
+                        else wifi.failed = Object.assign({}, wifi.failed, { [row.net.name]: "Check sign-in settings in Advanced." });
+                    }
                 }
                 function onConnectedChanged() { if (row.net.connected && wifi.asking === row.net) wifi.asking = null; }
             }
@@ -300,7 +334,7 @@ Column {
                     font.pixelSize: Theme.sp(13)
                     renderType: Text.NativeRendering
                     clip: true
-                    onVisibleChanged: if (visible) { text = ""; forceActiveFocus(); }
+                    onVisibleChanged: { text = ""; if (visible) forceActiveFocus(); }
                     Label { visible: psk.text === ""; anchors.verticalCenter: parent.verticalCenter; text: "Password"; size: Theme.tBody; color: Theme.textTertiary }
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { joinBtn.join(); event.accepted = true; }

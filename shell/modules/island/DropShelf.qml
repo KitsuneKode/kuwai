@@ -258,6 +258,9 @@ Item {
         target: Island
         function onShelfShow(name) { if (!shelf.talking && (!name || name === shelf.screenName)) shelf.reopen(); }
         function onPanelChanged() { if (Island.panel && shelf.talking) shelf.close(); }
+        function onPhoneFile(name, path) {
+            if (name && name === shelf.screenName && path) shelf.share([path], "", "");
+        }
         function onPhoneShow(name, mode) {
             if (name ? name !== shelf.screenName : Hyprland.focusedMonitor && Hyprland.focusedMonitor.name !== shelf.screenName) return;
             shelf.share(shelf.files, "", mode);
@@ -271,7 +274,7 @@ Item {
             const paths = Array.isArray(st.paths) ? st.paths.map(String) : [];
             if (st.mode === "keep") { if (paths.length) shelf.keep(DropShelfLogic.parseDrop(paths, "")); }
             else if (st.mode === "targets") { shelf.stagedTarget = st.target || ""; shelf.dragPaths = paths; shelf.phase = "targets"; }
-            else if (st.mode === "phone") { shelf.share(paths, "", ""); phone.detail = st.detail; }
+            else if (st.mode === "phone") { shelf.share(paths, "", ""); if (st.action) phone.job = { paths: paths, mode: st.action }; phone.detail = st.detail; }
             else if (st.mode === "computer") { shelf.phase = "computer"; phone.paths = paths; phone.name = st.target || ""; phone.detail = st.detail; }
             else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }
             else if (st.mode === "read") { shelf.readPaths = paths; shelf.readText = String(st.text || ""); shelf.showRead(); }

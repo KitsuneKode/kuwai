@@ -193,12 +193,12 @@ def test_pinned_localsend(monkeypatch):
         try:
             await web.TCPSite(runner, ip, 0, ssl_context=ctx).start()
             port = runner.addresses[0][1]
-            assert await phone.identify(ip, port) == pin
+            assert await phone.identify(ip, port, local_addr=(ip, 0)) == pin
             source = ("test.txt", 5, io.BytesIO(b"hello"))
             with pytest.raises(aiohttp.ServerFingerprintMismatch):
                 await phone.send_phone(source, ip, "ff" * 32, answer, port)
             assert received == []
-            assert await phone.send_phone(source, ip, pin, answer, port) == {"state": "done"}
+            assert await phone.send_phone(source, ip, pin, answer, port, local_addr=(ip, 0)) == {"state": "done"}
             assert received == [b"hello"]
         finally:
             await runner.cleanup()
@@ -207,6 +207,7 @@ def test_pinned_localsend(monkeypatch):
 
 def test_network_must_be_trusted_and_unchanged(monkeypatch):
     expected = ("test", LOCAL, "one", "LAN")
+    monkeypatch.setattr(phone, "links", lambda: [expected[:2]])
     events = []
     monkeypatch.setattr(phone, "emit", lambda state, **fields: events.append(state))
     monkeypatch.setattr(phone, "transfer", lambda *a: pytest.fail("transfer started without trust"))
@@ -215,11 +216,11 @@ def test_network_must_be_trusted_and_unchanged(monkeypatch):
         return {"action": "cancel"}
 
     async def change():
-        monkeypatch.setattr(phone, "network", lambda: ("test", LOCAL, "two", "LAN"))
+        monkeypatch.setattr(phone, "network", lambda link: ("test", LOCAL, "two", "LAN"))
         return {"action": "trust"}
 
     for answer in [refuse, change]:
-        monkeypatch.setattr(phone, "network", lambda: expected)
+        monkeypatch.setattr(phone, "network", lambda link: expected)
         with pytest.raises(phone.Stop, match="network"):
             asyncio.run(phone.run({"mode": "receive"}, answer))
     assert events == ["trust", "trust"]
@@ -306,3 +307,37 @@ def test_invitation_expires_and_closes_listener(tmp_path, monkeypatch):
             await asyncio.open_connection("127.0.0.1", int(share.host.split(":")[1]))
 
     asyncio.run(asyncio.wait_for(scenario(), 7))
+
+
+def test_select_private_link_then_trust(monkeypatch):
+    first, second = ("ethernet", LOCAL), ("wifi", ipaddress.ip_interface("10.42.0.1/24"))
+    available = [first, second]
+    events = []
+    monkeypatch.setattr(phone, "networks", lambda: iter(available))
+    monkeypatch.setattr(phone.shutil, "which", lambda _: None)
+    monkeypatch.setattr(phone, "emit", lambda state, **fields: events.append((state, fields)))
+
+    async def deliver(job, source, local, answer):
+        assert local == second[1]
+        assert [item["position"] for _, item in events] == [1, 2]
+        return {"state": "done"}
+
+    monkeypatch.setattr(phone, "transfer", deliver)
+
+    async def choose():
+        return {"action": "next" if len(events) == 1 else "trust"}
+
+    assert asyncio.run(phone.run({"mode": "receive"}, choose)) == {"state": "done"}
+    assert [e for e, _ in events] == ["trust", "trust"]
+    assert all(item["connections"] == 2 for _, item in events)
+    events.clear()
+
+    async def drop():
+        if len(events) == 2:
+            available.pop()
+        return await choose()
+
+    with pytest.raises(phone.Stop, match="network"):
+        asyncio.run(phone.run({"mode": "receive"}, drop))
+    with pytest.raises(phone.Stop, match="network"):
+        phone.network(second)

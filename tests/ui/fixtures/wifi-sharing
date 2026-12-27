@@ -1,0 +1,10 @@
+#!/usr/bin/env sh
+case "$1" in
+    status|stop) echo '{"ok":true,"ssid":"Studio","canShare":true,"hotspot":"ready","band":"5 GHz","signal":73}' ;;
+    qr)
+        [ "$2" = Studio ] || exit 1
+        sleep 0.05
+        echo '{"ok":true,"ssid":"Studio","canShare":true,"hotspot":"ready","png":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="}' ;;
+    start) echo '{"ok":true,"ssid":"Example","canShare":true,"hotspot":"active"}' ;;
+    *) exit 1 ;;
+esac
