@@ -53,7 +53,7 @@ if live_run; then
         if [[ $(receipt_field pacman started 3) =~ ^[0-9a-f-]{36}$ && -f $before ]]; then
             replay=1
         else
-            find /usr -xdev -print0 >"$before"
+            find /usr /var/lib/pacman/local -xdev -print0 >"$before"
             sync -- "$before" "$KUWAI_KEEP/queue"
         fi
         receipt_set pacman started "$(< /proc/sys/kernel/random/boot_id)"
@@ -94,6 +94,10 @@ if [ "$replay" = 1 ]; then
     done <<<"$matches"
 fi
 for p in "${new[@]}"; do record_pkg "$p"; done
+if [ "$EUID" = 0 ]; then
+    "$KUWAI_PACMAN" -Suw --needed --noconfirm "${kept[@]}" || die "Package download failed. Check your connection and resume."
+    sync -f -- /var/cache/pacman/pkg
+fi
 "$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}" || die "pacman didn't finish the transaction, so nothing after it ran (kuwai-installer --resume tries again)"
 if [ "$EUID" = 0 ]; then receipt_set pacman started -; rm -f -- "$before"; fi
 summary_add installed "${#new[@]} packages (profile $KUWAI_PROFILE)"
