@@ -34,10 +34,10 @@ Card {
             Label {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: ag.agents.trouble || (ag.agents.unreachable ? "Release pages unavailable. Showing saved versions until the next daily check."
+                text: ag.agents.trouble || (ag.agents.offline ? "Connect to the internet to update agents." : ag.agents.unreachable ? "Release pages unavailable. Showing saved versions until the next daily check."
                     : ag.count ? "Update each agent separately after closing it" : "No separate updates found")
                 size: Theme.tFootnote
-                color: ag.agents.trouble || ag.agents.unreachable ? Theme.orange : Theme.textTertiary
+                color: ag.agents.trouble || ag.agents.offline || ag.agents.unreachable ? Theme.orange : Theme.textTertiary
             }
         }
         Button {
@@ -107,7 +107,7 @@ Card {
                 agentHidden: true
                 visible: agentRow.modelData.canUpdate
                 busy: agentRow.applying
-                enabled: agentRow.modelData.reached !== false && !agentRow.busy && !Updates.agents.busy && !Updates.running
+                enabled: !ag.agents.offline && agentRow.modelData.reached !== false && !agentRow.busy && !Updates.agents.busy && !Updates.running
                 text: agentRow.applying ? "Updating…" : "Update"
                 label: "Update " + agentRow.modelData.name
                 onClicked: Updates.agents.check(agentRow.modelData)

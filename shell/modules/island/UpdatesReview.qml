@@ -8,6 +8,7 @@ import "../../services/links.mjs" as Links
 Item {
     id: reviewView
     required property var panel
+    readonly property real wantH: r?.error ? reviewError.y + reviewError.height + rvFoot.height + Theme.s5 * 2 : panel.ceiling
     readonly property Item approveButton: approveBtn
     readonly property var r: Updates.reviewOf(panel.pkg)
     readonly property var p: Updates.aur.find(a => a.name === panel.pkg) || null
@@ -19,12 +20,14 @@ Item {
         width: parent.width - Theme.s4 * 2; height: Math.max(Theme.sp(44), rvTitle.implicitHeight)
         Column {
             id: rvTitle
+            width: rvHead.width - reviewActions.width - Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-            Label { text: panel.pkg; size: Theme.tTitle3; weight: Theme.wSemibold }
-            UpdateVersion { visible: !!reviewView.p; from: reviewView.p ? reviewView.p.old : ""; to: reviewView.p ? reviewView.p.new : "" }
+            Label { width: parent.width; wrapMode: Text.Wrap; text: panel.pkg; size: Theme.tTitle3; weight: Theme.wSemibold }
+            UpdateVersion { width: parent.width; visible: !!reviewView.p; from: reviewView.p ? reviewView.p.old : ""; to: reviewView.p ? reviewView.p.new : "" }
         }
         Row {
+            id: reviewActions
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             spacing: 8
             Chip {
@@ -88,8 +91,8 @@ Item {
         Flow {
             width: parent.width
             spacing: 6
-            readonly property var waiting: reviewView.r && reviewView.r.aurDeps
-                ? reviewView.r.aurDeps.filter(d => !d.pkg).concat(reviewView.r.aurDeps.filter(d => d.pkg && !(d.trusted || d.approved))) : []
+            id: dependencies
+            readonly property var waiting: Updates.waitingDeps(reviewView.r)
             visible: waiting.length > 0
             Button {
                 readonly property var first: parent.waiting.length ? parent.waiting[0] : null
@@ -153,11 +156,13 @@ Item {
         radius: Theme.r2
     }
     Notice {
+        id: reviewError
         visible: !!(reviewView.r && reviewView.r.error)
         anchors { top: diff.top; left: diff.left; right: diff.right }
         icon: "warning"; tone: Theme.red
         title: "Couldn't review this package"
-        detail: reviewView.r ? (reviewView.r.error || "") : ""
+        detail: "The recipe couldn’t be read. Check your connection and review it again before approving."
+        detailLines: 5
         action: "Review again"
         onActed: Updates.review(panel.pkg, true)
     }
@@ -165,32 +170,35 @@ Item {
     Item {
         id: rvFoot
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: 18 }
-        height: Theme.sp(34)
+        height: Theme.sp(34) + (installWarning.visible ? installWarning.implicitHeight + Theme.s2 : 0)
         Label {
-            visible: Updates.mutationError !== ""
-            text: Updates.mutationError
+            id: installWarning
+            width: parent.width; wrapMode: Text.Wrap
+            visible: !!text
+            text: Updates.mutationError || (panel.installing ? Updates.blockedLine || Updates.safety.issue(false, true) : "")
             color: Theme.orange
-            anchors { bottom: parent.top; bottomMargin: 8 }
+            anchors.top: parent.top
             size: Theme.tSub
         }
         Row {
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 10
+            anchors.bottom: parent.bottom
+            spacing: Theme.s2
             Toggle {
                 anchors.verticalCenter: parent.verticalCenter
+                enabled: !!reviewView.r && !reviewView.r.error
                 label: "Trust " + panel.pkg
                 on: Updates.trusted.indexOf(panel.pkg) >= 0
                 onToggled: Updates.setTrusted(panel.pkg, !on)
             }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                Label { text: "Trust " + panel.pkg; size: Theme.tSub; weight: Theme.wMedium }
-                Label { text: "Skip reviewing its future updates"; size: Theme.tFootnote; color: Theme.textTertiary }
+                Label { text: "Trust this package"; size: Theme.tSub; weight: Theme.wMedium }
+                Label { text: "Skip future reviews"; size: Theme.tFootnote; color: Theme.textTertiary }
             }
         }
         Row {
-            anchors.right: parent.right
-            spacing: 8
+            anchors { right: parent.right; bottom: parent.bottom }
+            spacing: Theme.s2
             Button {
                 visible: Updates.aurState(panel.pkg) === "approved"
                 text: "Withdraw"
@@ -200,9 +208,9 @@ Item {
                 id: approveBtn
                 primary: true
                 readonly property bool done: Updates.aurState(panel.pkg) === "approved" || Updates.aurState(panel.pkg) === "trusted"
-                enabled: !!reviewView.r && !reviewView.r.error && (panel.installing ? !Updates.running && Updates.installPending === "" : !done)
+                enabled: !dependencies.waiting.length && !!reviewView.r?.head && !reviewView.r.error && Updates.aurState(panel.pkg) !== "loading" && (panel.installing ? !Updates.running && !Updates.blocked && !Updates.safety.issue(false, true) && Updates.installPending === "" : !done)
                 icon: done && !panel.installing ? "check" : ""
-                text: panel.installing ? (done ? "Install" : "Approve and install") : done ? "Approved" : "Approve this change"
+                text: dependencies.waiting.length ? "Needs review" : panel.installing ? (Updates.helperStale ? "Set up first" : done ? "Install" : "Approve and install") : done ? "Approved" : "Approve this change"
                 onClicked: panel.approveHere()
             }
         }

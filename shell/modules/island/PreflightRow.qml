@@ -120,7 +120,7 @@ Rectangle {
                     id: act
                     anchors.right: parent.right
                     visible: noteRow.modelData.action !== ""
-                    enabled: pf.open
+                    enabled: pf.open && (noteRow.modelData.id !== "handoff" || Updates.safety.terminalReady)
                     text: noteRow.modelData.action
                     height: Theme.sp(28)
                     onClicked: pf.acted(noteRow.modelData)
