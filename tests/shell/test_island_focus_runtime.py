@@ -254,3 +254,85 @@ Item {
     }
 }
 """ % binding)
+
+
+def test_panel_grab_rearms_only_while_still_wanted(tmp_path):
+    src = (ROOT / "shell/components/PanelGrab.qml").read_text()
+    (tmp_path / "PanelGrab.qml").write_text(src.replace("import Quickshell.Hyprland", "").replace("WindowUnmap.active", "host.unmapping"))
+    (tmp_path / "HyprlandFocusGrab.qml").write_text("""
+import QtQuick
+QtObject {
+    property bool active
+    property list<QtObject> windows
+    signal cleared()
+}
+""")
+    run_qml(tmp_path, "grab", """
+import QtQuick
+import QtTest
+Item {
+    id: host
+    property bool unmapping: false
+    property bool open: true
+    PanelGrab { id: panel; windows: [host]; active: host.open; onCleared: host.open = false }
+    TestCase {
+        name: "UnmapGrab"
+        when: windowShown
+        function test_unmap_then_click() {
+            host.open = true;
+            verify(panel.grab.active);
+            host.unmapping = true;
+            panel.grab.cleared();
+            verify(host.open && !panel.grab.active);
+            host.unmapping = false;
+            verify(panel.grab.active);
+            panel.grab.cleared();
+            verify(!host.open && !panel.grab.active);
+        }
+        function test_leave_during_unmap() {
+            host.open = true;
+            host.unmapping = true;
+            panel.grab.cleared();
+            host.open = false;
+            host.unmapping = false;
+            verify(!panel.grab.active);
+        }
+    }
+}
+""")
+
+
+def test_key_opening_does_not_leave_an_unprotected_interval(tmp_path):
+    source = (ROOT / "shell/modules/island/IslandBar.qml").read_text()
+    assert "armPanel(keyed);" in source
+    arms = source[source.index("property bool armed:"):source.index("PanelGrab {")]
+    run_qml(tmp_path, "opening", """
+import QtQuick
+import QtTest
+Item {
+    id: win
+    property bool keyed: true
+    property bool received: false
+    property bool panelHere: true
+    QtObject { id: approval; property bool keyboard: false }
+    %s
+    TestCase {
+        name: "PanelOpening"
+        when: windowShown
+        function test_arm() {
+            win.armPanel(true);
+            verify(!win.armed);
+            win.received = true;
+            verify(win.armed);
+            approval.keyboard = true;
+            verify(!win.armed);
+            approval.keyboard = false;
+            verify(!win.armed);
+            win.keyed = false;
+            win.armPanel(false);
+            verify(!win.armed);
+            tryCompare(win, "armed", true);
+        }
+    }
+}
+""" % arms.replace("ActConfirm.keyboard", "approval.keyboard").replace("keyUse.Window.active", "win.received"))

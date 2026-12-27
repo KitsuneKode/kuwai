@@ -105,7 +105,7 @@ test("the scratchpad saves on a debounce, flushes on close and hands off to Neov
     expect(src).toMatch(/e\.key === Qt\.Key_E\) handoff\(\)/);
     expect(src).toMatch(/e\.key === Qt\.Key_L\) checklist\(\)/);
     expect(src).toMatch(/WlrLayershell\.namespace: "kuwai-notes"/);
-    expect(src).toMatch(/HyprlandFocusGrab \{[\s\S]*?onCleared: Notes\.hide\(\)/);
+    expect(src).toMatch(/PanelGrab \{[\s\S]*?onCleared: Notes\.hide\(\)/);
     expect(src).toMatch(/function flush\(\) \{[\s\S]*?collect\(\);/);
     expect(src).toMatch(/NoteEditor \{[\s\S]*?keys: e => root\.key\(e\)/);
 });

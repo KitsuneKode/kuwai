@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.config
 import qs.components
 import qs.components.ui as Ui
@@ -343,7 +342,7 @@ Scope {
                     Region { item: tug.held ? dragMask : null }
                 }
 
-                HyprlandFocusGrab {
+                PanelGrab {
                     windows: [win]
                     active: root.open && root.g > 0.5 && tug.claims && !Island.authShowing
                     onCleared: Notes.hide()

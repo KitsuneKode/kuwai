@@ -16,7 +16,6 @@
 //                                         { isSeparator: true }, { text: "…", keepOpen: true, … }] }
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.config
 import qs.components.ui
@@ -107,7 +106,7 @@ Item {
             running: tm.open && !tm.pinned && !tm.byKeys && !pop.pointed
             onTriggered: if (!pop.pointed && !tm.pinned && !tm.byKeys) tm.close()
         }
-        HyprlandFocusGrab {
+        PanelGrab {
             windows: [pop, ...(tm.window ? [tm.window] : [])]
             active: tm.open && !tm.preview && pop.visible
             onCleared: if (tm.open && !tm.preview) tm.close()

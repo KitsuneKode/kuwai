@@ -353,7 +353,7 @@ Scope {
 
             mask: Region { item: win.up ? frame : null }
 
-            HyprlandFocusGrab {
+            PanelGrab {
                 windows: [win]
                 active: win.up && root.open && root.armed && !root.capturing && !root.peeking && !Island.authShowing
                 onCleared: root.grabCleared()

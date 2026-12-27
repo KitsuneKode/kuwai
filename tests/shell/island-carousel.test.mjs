@@ -70,7 +70,7 @@ describe("islandCarousel", () => {
 
     test("the notch menu gives the keyboard back when you click another window", () => {
         const bar = surface("shell/modules/island/IslandBar.qml");
-        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && drag\.claims && !win\.panelHere/);
+        expect(bar).toMatch(/PanelGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && drag\.claims && !win\.panelHere/);
     });
 
     test("NotchMenu offers curated actions with keyboard and Esc support inside the notch", () => {
