@@ -170,7 +170,7 @@ ShellRoot {
                 secret.text = "sample";
                 if (!login.ready) { scene.fail("sign-in form not ready"); return; }
                 login.submit();
-                t.wait(500);
+                for (let i = 0; i < 25 && !login.done; i++) t.wait(200);
                 if (!login.done || secret.text) { scene.fail("sign-in did not clear the password or finish"); return; }
                 console.log("UI_SMOKE_CAPTURED");
                 Qt.quit();

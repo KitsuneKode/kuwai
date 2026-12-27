@@ -4,7 +4,7 @@ case "$1" in
         [ "$#" -eq 1 ] || exit 1
         IFS= read -r request || exit 1
         case "$request" in
-            *'"ssid":"Campus"'*'"method":"peap"'*'"domain":"login.example.edu"'*'"identity":"student"'*'"password":"sample"'*) echo '{"ok":true}' ;;
+            *'"ssid":"Campus"'*'"method":"peap"'*'"domain":"login.example.edu"'*'"identity":"student"'*'"password":"sample"'*) echo '{"ok":true,"remembered":true}' ;;
             *) exit 1 ;;
         esac ;;
     status|stop) echo '{"ok":true,"ssid":"Studio","canShare":true,"hotspot":"ready","band":"5 GHz","signal":73}' ;;
