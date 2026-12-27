@@ -637,13 +637,24 @@ def phones():
         return {}
 
 
-def store_phones(items):
+def store_phones(items, *, previous=None):
     from kuwai_shelf import save as remember
-    if items:
-        ensure_identity()
-    remember(pairing(), list(items.values()))
-    if not items:
-        shutil.rmtree(identity_file().parent, ignore_errors=True)
+    path = pairing()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if phones() != (previous or {}):
+            raise Stop("device")
+        if items:
+            ensure_identity()
+        remember(path, list(items.values()))
+        if not items:
+            shutil.rmtree(identity_file().parent, ignore_errors=True)
+    except BlockingIOError:
+        raise Stop("busy") from None
+    finally:
+        os.close(directory)
 
 
 def remember_phone(items, ip, pin, name):
@@ -654,8 +665,8 @@ def remember_phone(items, ip, pin, name):
         raise Stop("identity")
     if len(name) > 18 or pin in items or any(p["name"].casefold() == name.casefold() for p in items.values()):
         raise Stop("duplicate")
-    items[pin] = dict(ip=ip, pin=pin, name=name, auto=False)
-    store_phones(items)
+    added = dict(ip=ip, pin=pin, name=name, auto=False)
+    store_phones({**items, pin: added}, previous=items)
     return dict(state="changed", name=name, enabled=True)
 
 
@@ -753,8 +764,7 @@ async def transfer(job, source, local, answer):
                 raise Stop("address")
             verified = None
             ip = await discover(local, pin)
-            known["ip"] = ip
-            store_phones(items)
+            store_phones({**items, pin: dict(known, ip=ip)}, previous=items)
     import aiohttp
     try:
         return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0), text=job.get("text", ""),
@@ -843,11 +853,10 @@ async def run(job, answer):
         if not item:
             raise Stop("device")
         if mode == "forget":
-            del items[item["pin"]]
-            store_phones(items)
+            store_phones({k: v for k, v in items.items() if k != item["pin"]}, previous=items)
             return {"state": "forgot"}
-        item["auto"] = not item["auto"]
-        store_phones(items)
+        item = dict(item, auto=not item["auto"])
+        store_phones({**items, item["pin"]: item}, previous=items)
         return dict(state="changed", name="Auto-accept from " + item["name"], enabled=item["auto"])
     if mode == "list":
         return dict(state="choose", phones=choices_for(phones()))
