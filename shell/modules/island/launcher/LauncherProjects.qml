@@ -35,13 +35,13 @@ Scope {
         else if (!r.plan) header("Checking project tools…");
         else if (!r.plan.ready) header("Kitty and Neovim are required");
         else {
+            list[0].sub = "Kitty and Neovim · Free workspace";
             let line = "";
             for (const part of r.plan.tools.join(" · ").split(" · ").filter(Boolean)) {
-                if (line && line.length + part.length > 28) { header(line); line = ""; }
+                if (line && line.length + part.length > 34) { header(line); line = ""; }
                 line = line ? line + " · " + part : part;
             }
             header(line || "No tool settings found");
-            header("Free workspace · Kitty and Neovim");
             header("Allow project settings to run code?");
             const names = { codex: "Codex", claude: "Claude Code", opencode: "opencode" };
             for (const agent of ["", ...r.plan.agents]) {
