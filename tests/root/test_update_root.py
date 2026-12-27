@@ -329,6 +329,7 @@ def dbs(ur, tmp_path, monkeypatch):
     (live / "sync" / "core.db").write_text("old core")
     (live / "sync" / "extra.db").write_text("old extra")
     monkeypatch.setattr(ur, "DBPATH", str(live))
+    monkeypatch.setattr(ur, "ROOT_UID", os.getuid())
     stage = tmp_path / "stage"
     stage.mkdir()
     monkeypatch.setattr(ur, "staging_dir", lambda: str(stage))
@@ -625,3 +626,36 @@ def test_scm_rights_fd_passing_copies_and_verifies_without_path_reopen(ur, tmp_p
         with pytest.raises(ValueError, match="digest changed"):
             ur.taken_fds([(fds[0], sender.manifest[0]["name"], bad_sha)], str(into2), uid)
     assert list(into2.iterdir()) == []
+
+
+def test_staging_does_not_write_through_existing_names(ur, dbs, tmp_path):
+    live, stage = dbs
+    ages = two_new(live, stage)
+    original = tmp_path / "untouched"
+    original.write_text("original")
+    (live / "sync/.core.db.new").symlink_to(original)
+    ur.adopt(str(stage))
+    assert original.read_text() == "original"
+    assert ages() == ["new", "new"]
+
+
+def test_adoption_refuses_a_redirected_sync_directory(ur, dbs):
+    live, stage = dbs
+    ages = two_new(live, stage)
+    (live / "sync").rename(live / "other")
+    (live / "sync").symlink_to("other")
+    with pytest.raises(ValueError):
+        ur.adopt(str(stage))
+    assert ages() == ["old", "old"]
+
+
+def test_take_never_transfers_loose_permissions_to_package_defaults(ur, etc, monkeypatch, tmp_path):
+    monkeypatch.setattr(ur, "backup_dir", lambda: str(tmp_path))
+    d, _ = etc
+    path = d / "loose"
+    path.write_text("old")
+    path.chmod(0o666)
+    (d / "loose.pacnew").write_text("new")
+    with pytest.raises(ValueError):
+        ur.pacnew_one(str(path), "take")
+    assert path.read_text() == "old"
