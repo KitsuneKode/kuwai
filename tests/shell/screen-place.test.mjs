@@ -21,5 +21,7 @@ test("Settings offers a place for every screen but the one the others sit beside
   expect(placeDetail("mirror", two)).toBe("Shows the same picture as Built-in");
   expect(placeDetail("left", two)).toBe("To the left of Built-in");
   expect(placeDetail("right", [...two, { name: "DP-4" }])).toBe("To the right of your other screens");
-  expect(PLACES.map(p => p.id)).toEqual(["extend", "left", "right", "mirror"]);
+  expect(placeDetail("above", two)).toBe("Above Built-in");
+  expect(placeDetail("below", two)).toBe("Below Built-in");
+  expect(PLACES.map(p => p.id)).toEqual(["extend", "left", "right", "above", "below", "mirror"]);
 });

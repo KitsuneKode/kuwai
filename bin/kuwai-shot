@@ -29,6 +29,7 @@ umask 077
 BIN=$(dirname "$(readlink -f "$0")")
 NOTIFY="$BIN/kuwai-notify"
 show() { "$BIN/kuwai-uncover" "$@"; }
+take() { show "$BIN/kuwai-shot-cut" "$@"; }
 notify() {
     if [ -x "$NOTIFY" ]; then "$NOTIFY" "$@"
     elif command -v notify-send >/dev/null; then notify-send "$@"
@@ -108,8 +109,8 @@ if [ "$mode" = area ] || [ "$mode" = annotate ] || [ "$mode" = quick ] || [ "$mo
     if [ -n "$frz" ]; then kill "$frz" 2>/dev/null || true; frz=""; fi
     [ $ok -eq 0 ] && [ -n "$geo" ] || exit 0
     unlocked
-    if ! show grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
-        rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture $geo"; exit 0
+    if ! take region "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
+        rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "That part of the screen couldn’t be captured."; exit 0
     fi
     unlocked "$out"
     case "$mode" in quick) saved; wl-copy --type image/png < "$out"; exit 0 ;; esac
@@ -123,8 +124,17 @@ if [ "$mode" = window ]; then
     [ -n "$addr" ] || exit 0
     geo=$(jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$win")
     unlocked
-    if ! show grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
-        rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture the window"; exit 0
+    id=$(jq -r '.stableId // empty' <<<"$win")
+    inside=$(hyprctl -j monitors 2>/dev/null | jq -r --argjson w "$win" '
+        any(.[]; select(.id == $w.monitor)
+            | (if (.transform // 0) % 2 == 1 then [.height, .width] else [.width, .height] end) as $s
+            | $w.at[0] >= .x and $w.at[1] >= .y
+                and $w.at[0] + $w.size[0] <= .x + $s[0] / .scale + 0.01
+                and $w.at[1] + $w.size[1] <= .y + $s[1] / .scale + 0.01)' 2>/dev/null)
+    part=(region "$geo")
+    if [ "$inside" = false ] && [ -n "$id" ]; then part=(window "$id"); fi
+    if ! take "${part[@]}" "$out" 2>/dev/null || [ ! -s "$out" ]; then
+        rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "The window couldn’t be captured."; exit 0
     fi
     if [ "$(jq -r '.fullscreen' <<<"$win")" = 0 ]; then
         r=$(hyprctl getprop "address:$addr" rounding 2>/dev/null)
@@ -143,11 +153,11 @@ focused_output() { hyprctl -j monitors 2>/dev/null | jq -r 'map(select(.focused)
 
 case "$mode" in
     area|annotate|quick|freeze) ;;
-    delay)   sleep 3; shoot=(show grim -o "$(focused_output)") ;;
+    delay)   sleep 3; shoot=(take screen "$(focused_output)") ;;
     ocr)
         command -v tesseract >/dev/null || { notify -a "Screenshot" "Reading text needs Tesseract" "Install tesseract and tesseract-data-eng, then try again."; exit 0; }
         tmp=$(mktemp --suffix=.png)
-        if geo=$(slurp 2>/dev/null) && unlocked "$tmp" && show grim -g "$geo" "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        if geo=$(slurp 2>/dev/null) && unlocked "$tmp" && take region "$geo" "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
             text=$(tesseract "$tmp" - 2>/dev/null | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
             unlocked "$tmp"
             if [ -n "$text" ]; then
@@ -157,8 +167,8 @@ case "$mode" in
             fi
         fi
         rm -f -- "$tmp"; exit 0 ;;
-    monitor) shoot=(show grim -o "$(focused_output)") ;;
-    all)     shoot=(show grim) ;;
+    monitor) shoot=(take screen "$(focused_output)") ;;
+    all)     shoot=(take all) ;;
     scroll)
         notify -a "Screenshot" "Scrolling screenshot needs Reaper" "Install Reaper or unset KUWAI_SHOT_ENGINE=grim to capture scrolling windows."
         exit 0 ;;

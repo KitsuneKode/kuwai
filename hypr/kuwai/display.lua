@@ -78,6 +78,7 @@ local rules = {}
 local function key_of(output)
 	return "screen." .. tostring(output):lower():gsub("[^%w]+", "-")
 end
+local placement = { left = "auto-left", right = "auto-right", above = "auto-center-up", below = "auto-center-down" }
 function D.override(spec, m, key_override)
 	local k = key_override or key_of(spec.output)
 	local scale = tonumber(K.state[k .. ".scale"] or "")
@@ -93,8 +94,8 @@ function D.override(spec, m, key_override)
 		spec.mode = ("%sx%s@%s"):format(w, h, K.state[k .. ".rate"])
 	end
 	local place = K.state[k .. ".place"] or ""
-	if place == "left" or place == "right" then
-		spec.position, spec.mirror = "auto-" .. place, nil
+	if placement[place] then
+		spec.position, spec.mirror = placement[place], nil
 	elseif place:find("^mirror:") then
 		spec.mirror = place:sub(8)
 	end
@@ -981,7 +982,7 @@ function kuwai.screen(name, field, value)
 	elseif field == "preview" then
 		return preview_mode({ place = before.place })
 	elseif field == "place" then
-		local place = (value == "left" or value == "right") and value or nil
+		local place = placement[value] and value or nil
 		if value == "mirror" then
 			local source = mirror_source(m)
 			if not source then
@@ -989,7 +990,7 @@ function kuwai.screen(name, field, value)
 			end
 			place = "mirror:" .. source
 		elseif not place and value ~= "extend" then
-			return "place takes left, right, mirror or extend"
+			return "place takes left, right, above, below, mirror or extend"
 		elseif not m.is_mirror and not mirror_source(m) then
 			return "a side needs another screen"
 		end
@@ -1030,7 +1031,7 @@ function kuwai.screen(name, field, value)
 		end
 		return name .. ": profile " .. (want and "in SDR presets except Game" or "in Accurate presets only")
 	else
-		return "usage: scale N | rate HZ | place left|right|mirror|extend | preview | reset | confirm | revert | icc always|creator"
+		return "usage: scale N | rate HZ | place left|right|above|below|mirror|extend | preview | reset | confirm | revert | icc always|creator"
 	end
 end
 
@@ -1082,7 +1083,7 @@ local function adopt_later(m, k)
 	local n, hz, picked = tonumber(scale), tonumber(rate), choices(k)
 	if n and n >= 0.5 and n <= 3 then picked.scale = ("%.12g"):format(n) end
 	if hz and has_rate(m, hz) then picked.rate = D.hz_text(hz) end
-	if place == "left" or place == "right" then picked.place = place end
+	if placement[place] then picked.place = place end
 	choose(k, picked)
 	for _, field in ipairs(CHOICES) do
 		if K.state[id .. "." .. field] then K.set_state(id .. "." .. field, nil) end

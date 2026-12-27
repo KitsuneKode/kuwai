@@ -182,6 +182,15 @@ do
 end
 
 do
+	local top = { name = "top", x = 0, y = 0, width = 1920, height = 1080 }
+	local bottom = { name = "bottom", x = 240, y = 1080, width = 1440, height = 900 }
+	local right = { name = "right", x = 1920, y = 0, width = 1440, height = 900 }
+	local s = world({ monitors = { top, bottom, right } })
+	check(name(s.A.screen_in_dir(top, 1)) == "right", "an offset screen below does not steal Right")
+	check(name(s.A.screen_in_dir(top, 1, "y")) == "bottom", "Down reaches the offset stack")
+end
+
+do
 	local mid = dp3()
 	local near = { name = "HDMI-A-1", x = 4480, y = 0, width = 1920, height = 1080, active_workspace = { id = 21 } }
 	local far = { name = "DP-2", x = 6400, y = 0, width = 1920, height = 1080, active_workspace = { id = 31 } }
@@ -235,15 +244,22 @@ do
 	check(w.at.x == 16 and w.at.y == 376, "windowed: centred stays centred inside the laptop's area")
 	check(w.at.x >= 0 and w.at.x + w.size.x <= 1920 and w.at.y >= 360 and w.at.y + w.size.y <= 1440, "windowed: fully on the laptop")
 	check(s.focus == "0xf", "windowed: focus stays on the moved window")
+	w.monitor = mons[1]
+	s.A.window_to_screen(1)()
+	check(w.size.x == 2400 and w.size.y == 1300, "moving back restores the size before the laptop fitted it")
 end
 
 do
 	local mons = { edp(), dp3() }
+	mons[1].width, mons[1].height, mons[1].scale = 2560, 1440, 4 / 3
 	local w = { address = "0xc", floating = true, workspace = { id = 11 }, monitor = mons[2], at = { 3680, 840 }, size = { 800, 600 } }
 	local s = world({ monitors = mons, windows = { w }, active = w, focused = "DP-3" })
 	s.A.window_to_screen(1)()
 	check(#ops(s.log, "dsp.window.resize") == 0, "small windowed: no resize")
 	check(w.at.x == 1120 and w.at.y == 840, "small windowed: bottom-right corner stays bottom-right")
+	w.size = { x = 1910, y = 1070 }
+	local _, _, _, _, resized = s.A.remap_floating_rect(w, mons[2], mons[1])
+	check(not resized, "a window that fits needs no resize for a margin")
 end
 
 do

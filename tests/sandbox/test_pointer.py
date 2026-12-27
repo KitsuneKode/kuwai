@@ -234,3 +234,41 @@ def test_a_two_finger_swipe_is_a_touchpads_and_adds_up(monkeypatch):
         raw = raw[size:]
     assert moved == 160
     assert ops == [3, 5, 4, 3, 5, 4, 6, 5, 4], "it ends with the fingers lifted"
+
+
+def test_a_push_moves_by_distance_and_lets_the_button_go():
+    sent = []
+
+    class Sock:
+        def sendall(self, data):
+            sent.append(data)
+
+    pointer = vinput.VirtualPointer.__new__(vinput.VirtualPointer)
+    pointer.sock, pointer.vp_id = Sock(), 7
+    pointer._roundtrip = lambda: None
+    assert pointer.push(-300, 40, duration_ms=20, button_name="left") == 5
+    moves, buttons = [], []
+    for data in sent:
+        opcode = struct.unpack("<I", data[4:8])[0] & 0xFFFF
+        if opcode == 0:
+            _, dx, dy = struct.unpack("<Iii", data[8:20])
+            moves.append((dx / 256, dy / 256))
+        elif opcode == 2:
+            buttons.append(struct.unpack("<III", data[8:20])[2])
+    assert moves == [(-60, 8)] * 5
+    assert buttons == [1, 0]
+
+
+@pytest.mark.parametrize("side,dx,dy", [("left", -1, 0), ("right", 1, 0), ("top", 0, -1), ("bottom", 0, 1)])
+def test_edge_needs_continued_pressure_not_arrival_or_a_glance(side, dx, dy):
+    from kuwai_edges import Push
+
+    push = Push(side)
+    assert not push.move(0, 100 * dx, 100 * dy)
+    assert not push.move(4000, 10 * dx, 10 * dy)
+    assert not push.move(8000, dy, dx)
+    assert not push.move(12000, 20 * dx, 20 * dy)
+    assert not push.move(220000, 20 * dx, 20 * dy)
+    assert not push.move(224000, 6 * dx, 6 * dy)
+    assert push.move(228000, 6 * dx, 6 * dy)
+    assert not push.move(232000, 20 * dx, 20 * dy)

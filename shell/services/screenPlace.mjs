@@ -25,6 +25,8 @@ export const PLACES = [
     { id: "extend", label: "Auto" },
     { id: "left", label: "Left" },
     { id: "right", label: "Right" },
+    { id: "above", label: "Above" },
+    { id: "below", label: "Below" },
     { id: "mirror", label: "Mirror" }
 ];
 
@@ -50,6 +52,8 @@ export function placeDetail(place, screens) {
     const base = anchor(screens);
     const other = screens.length === 2 && base ? base.description || base.name : "your other screens";
     if (place === "mirror") return "Shows the same picture as " + (base ? base.description || base.name : "your other screen");
+    if (place === "above") return "Above " + other;
+    if (place === "below") return "Below " + other;
     if (place === "left") return "To the left of " + other;
     if (place === "right") return "To the right of " + other;
     return "Its saved place, or to the right";

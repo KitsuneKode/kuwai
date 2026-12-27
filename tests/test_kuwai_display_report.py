@@ -462,3 +462,18 @@ def test_game_signal_reports_facts_without_a_window_address(tmp_path):
     assert screen["hdrAdvertised"] and "wire" not in screen
     assert screen["sdrMaxNits"] == 140 and screen["vrrCapable"] and not screen["vrr"]
     assert screen["directScanout"] and not screen["tearing"] and "abcd11aa" not in result.stdout
+
+
+def test_blocked_edges_count_only_uncovered_spans(tmp_path):
+    def edges(rows):
+        result = _run(tmp_path, "--input", "-", "--json", stdin_text=json.dumps(rows))
+        assert result.returncode == 0, result.stderr
+        return json.loads(result.stdout)["blockedEdges"]
+
+    assert edges(DUAL_FIXTURE) == [{"screen": "DP-3", "side": "left", "offset": 0, "length": 360}]
+    third = dict(DUAL_FIXTURE[0], name="HDMI-A-1", width=1920, height=360, x=0, y=0, scale=1)
+    assert edges([*DUAL_FIXTURE, third]) == []
+    assert edges([*DUAL_FIXTURE, dict(third, mirrorOf="DP-3")]) == edges(DUAL_FIXTURE)
+    assert edges([dict(third, x=-360, y=-1920, transform=1), dict(third, x=-360, y=0)]) == [
+        {"screen": "HDMI-A-1", "side": "top", "offset": 360, "length": 1560}
+    ]

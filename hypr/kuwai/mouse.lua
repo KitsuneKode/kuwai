@@ -8,6 +8,7 @@ local MOUSE = {
 	thumb = { default = "app", one_of = { app = true, ["per-app"] = true, workspace = true, columns = true, overview = true, volume = true, media = true } },
 	tilt = { default = "app", one_of = { app = true, columns = true, workspace = true, volume = true } },
 	["edge-tile"] = { default = "on", one_of = { on = true, off = true } },
+	["edge-slide"] = { default = "on", one_of = { on = true, off = true } },
 	["gap-double-click"] = { default = "off", one_of = { off = true, overview = true, launcher = true, maximize = true } },
 	["middle-paste"] = { default = "on", one_of = { on = true, off = true } },
 	["corner-tl"] = { default = "off", one_of = { off = true, overview = true, launcher = true, notifs = true, controls = true, lock = true, scratchpad = true } },
@@ -312,6 +313,8 @@ local function now_sec()
 end
 
 local watch, watched, shown, wanted = nil, 0, nil, nil
+local drag_stays
+local held = {}
 
 local function preview(zone, c, w)
 	if zone == shown then
@@ -346,7 +349,20 @@ function M.watch_tick()
 		return nil
 	end
 	local c = hl.get_cursor_pos()
-	local zone = M.edge_zone(c, A.usable(monitor_under(c, w)))
+	local u = A.usable(monitor_under(c, w))
+	if c and opt("edge-slide") == "on" and held[272] and not drag_stays() then
+		local edge = math.min(c.x - u.mx, c.y - u.my, u.mx + u.mw - c.x, u.my + u.mh - c.y) <= 2
+		if edge and not M.corner_at(c, hl.get_monitors()) then
+			if d.edge == 1 then
+				pcall(hl.dispatch, hl.dsp.event(("kuwai:carry:%d,%d"):format(math.floor(c.x), math.floor(c.y))))
+			end
+			d.edge = (d.edge or 0) + 1
+		else
+			d.edge = nil
+		end
+	end
+	if d.tiled or opt("edge-tile") ~= "on" then return nil end
+	local zone = M.edge_zone(c, u)
 	if zone == wanted then
 		preview(zone, c, w)
 	end
@@ -365,16 +381,12 @@ end
 
 function M.on_press(t)
 	local c = hl.get_cursor_pos and hl.get_cursor_pos() or nil
-	if opt("edge-tile") == "on" then
-		local w = hl.get_active_window()
-		if w and w.floating and not w.pinned and not is_pip_window(w) and w.at then
-			drag_start = { address = w.address, x = w.at.x or w.at[1] or 0, y = w.at.y or w.at[2] or 0 }
-			watch_start()
-		else
-			drag_start = nil
-		end
-	else
-		drag_start = nil
+	local w = hl.get_active_window()
+	drag_start = nil
+	if w and w.at and not w.pinned and not is_pip_window(w)
+			and ((w.floating and opt("edge-tile") == "on") or (opt("edge-slide") == "on" and #(hl.get_monitors() or {}) > 1)) then
+		drag_start = { address = w.address, tiled = not w.floating, x = w.at.x or w.at[1] or 0, y = w.at.y or w.at[2] or 0 }
+		watch_start()
 	end
 	local gap_act = opt("gap-double-click")
 	if gap_act ~= "off" and c and not K.locked() then
@@ -401,7 +413,7 @@ function M.on_release()
 	if d then
 		watch_stop()
 	end
-	if not d or opt("edge-tile") ~= "on" or K.locked() then
+	if not d or d.tiled or opt("edge-tile") ~= "on" or K.locked() then
 		return nil
 	end
 	local w = hl.get_active_window()
@@ -527,11 +539,106 @@ local function sync_middle()
 	K.config({ misc = { middle_click_paste = opt("middle-paste") == "on" } })
 end
 
+_G.kuwai = _G.kuwai or {}
+
+local QUIET_SEC = 0.25
+local quiet_from
+
+local function moved_by_itself()
+	quiet_from = now_sec()
+end
+
+local function under_pointer(l)
+	local c = hl.get_cursor_pos and hl.get_cursor_pos() or nil
+	if not c or not l or not l.x or tostring(l.namespace or ""):match("^kuwai%.edge$") then
+		return false
+	end
+	return c.x >= l.x and c.x < l.x + (l.w or 0) and c.y >= l.y and c.y < l.y + (l.h or 0)
+end
+
+local function hold(button)
+	local w = hl.get_active_window()
+	held[button] = w and w.at and { address = w.address, floating = w.floating, x = w.at.x or w.at[1], y = w.at.y or w.at[2],
+		w = w.size and (w.size.x or w.size[1]), h = w.size and (w.size.y or w.size[2]) } or {}
+end
+
+local function let_go(button)
+	held[button] = nil
+	moved_by_itself()
+end
+
+drag_stays = function()
+	for button in pairs(held) do
+		if button ~= 272 then return true end
+	end
+	local d = held[272]
+	if not d then
+		return false
+	end
+	local w = hl.get_active_window()
+	if not w or not d.address or w.address ~= d.address or not w.floating or not w.at then
+		return true
+	end
+	if not d.floating then
+		return false
+	end
+	local size = w.size or {}
+	local moved = (w.at.x or w.at[1]) ~= d.x or (w.at.y or w.at[2]) ~= d.y
+	return not moved or (size.x or size[1]) ~= d.w or (size.y or size[2]) ~= d.h
+end
+
+for _, name in ipairs({ "window.fullscreen", "window.close", "workspace.active", "workspace.special_active", "monitor.layout_changed" }) do
+	pcall(hl.on, name, moved_by_itself)
+end
+pcall(hl.on, "layer.closed", function(l)
+	if under_pointer(l) then
+		moved_by_itself()
+	end
+end)
+for button = 272, 279 do
+	local plain = { transparent = true, ignore_mods = true, non_consuming = true }
+	pcall(hl.bind, "mouse:" .. button, function() hold(button) end, plain)
+	pcall(hl.bind, "mouse:" .. button, function() let_go(button) end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })
+end
+
+function kuwai.edge_slide(from, x, y, t, carry)
+	x, y = tonumber(x), tonumber(y)
+	if opt("edge-slide") ~= "on" or not x or not y or K.locked() then
+		return false
+	end
+	if quiet_from and (t or now_sec()) - quiet_from < QUIET_SEC then
+		return false
+	end
+	local c = hl.get_cursor_pos and hl.get_cursor_pos() or nil
+	local m = c and hl.get_monitor_at and hl.get_monitor_at(c.x, c.y) or nil
+	local target = m and hl.get_monitor_at(x, y) or nil
+	if not m or m.name ~= from or not target or target.name == from or drag_stays() then
+		return false
+	end
+	if monitor_has_fullscreen(m) or monitor_has_fullscreen(target) then
+		return false
+	end
+	if carry then
+		if not held[272] or not drag_start then return false end
+		local dest = A.usable(target)
+		x = math.max(dest.x + EDGE_PX + 2, math.min(x, dest.x + dest.w - EDGE_PX - 2))
+		y = math.max(dest.y + EDGE_PX + 2, math.min(y, dest.y + dest.h - EDGE_PX - 2))
+	end
+	local u = A.usable(m)
+	if math.min(c.x - u.mx, c.y - u.my, u.mx + u.mw - c.x, u.my + u.mh - c.y) > 2 then
+		return false
+	end
+	local corner = M.corner_at(c, { m })
+	if corner and opt(corner) ~= "off" then
+		return false
+	end
+	hl.dispatch(hl.dsp.cursor.move({ x = x, y = y }))
+	return true
+end
+
 sync_buttons()
 sync_corners()
 sync_middle()
-
-_G.kuwai = _G.kuwai or {}
 
 function kuwai.mouse(key, value)
 	local spec = MOUSE[key]

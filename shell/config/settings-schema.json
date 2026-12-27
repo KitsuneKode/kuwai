@@ -2630,6 +2630,13 @@
     },
     {
       "page": "pointer",
+      "label": "Slide onto the next screen",
+      "detail": "",
+      "group": "Mouse",
+      "words": "uneven edges move pointer slide between screens displays monitors mouse"
+    },
+    {
+      "page": "pointer",
       "label": "Double-click empty gap",
       "detail": "",
       "group": "Mouse",
@@ -2655,9 +2662,9 @@
     {
       "page": "displays",
       "label": "Arrangement",
-      "detail": "Put a second screen left or right, or show the same picture",
+      "detail": "Put a screen beside, above or below another, or mirror it",
       "group": "",
-      "words": "arrangement mirror duplicate extend second screen projector tv position left right",
+      "words": "arrangement mirror duplicate extend second screen projector tv position left right above below stacked",
       "asks": [
         "mirror my screen",
         "duplicate the screen",

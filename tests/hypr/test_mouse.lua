@@ -12,7 +12,9 @@ local function load_mouse(opts)
 	local ws_steps = {}
 
 	_G.kuwai = {}
+	local heard = {}
 	_G.hl = {
+		on = function(name, fn) heard[name] = heard[name] or {}; table.insert(heard[name], fn) end,
 		bind = function(keys, fn, o)
 			local h = { keys = keys, fn = fn, opts = o or {}, alive = true }
 			h.remove = function(self) self.alive = false end
@@ -26,7 +28,12 @@ local function load_mouse(opts)
 		get_windows = function() return windows end,
 		get_monitors = function() return monitors end,
 		get_active_monitor = function() return monitors[1] end,
-		get_monitor_at = function() return monitors[1] end,
+		get_monitor_at = function(x, y)
+			for _, m in ipairs(monitors) do
+				if x and x >= m.x and x < m.x + m.width / m.scale and y >= m.y and y < m.y + m.height / m.scale then return m end
+			end
+			return monitors[1]
+		end,
 		timer = function(cb, cfg)
 			local t = { cb = cb, timeout = cfg.timeout, type = cfg.type, enabled = true }
 			t.set_enabled = function(self, on) self.enabled = on end
@@ -35,6 +42,7 @@ local function load_mouse(opts)
 		end,
 		dsp = {
 			global = function(n) return { kind = 'global', name = n } end,
+			cursor = { move = function(s) return { kind = 'cursor', x = s.x, y = s.y } end },
 			event = function(n) return { kind = 'event', text = n } end,
 			layout = function(a) return { kind = 'layout', arg = a } end,
 			send_shortcut = function(s) return { kind = 'send_shortcut', spec = s } end,
@@ -93,12 +101,18 @@ local function load_mouse(opts)
 		set_windows = function(ws) windows = ws end,
 		set_locked = function(v) locked = v end,
 		monitors = monitors,
+		say = function(name, what) for _, fn in ipairs(heard[name] or {}) do fn(what) end end,
+		press = function(key, up)
+			for _, b in ipairs(binds) do
+				if b.alive and b.keys == key and (b.opts.release == true) == (up == true) then b.fn() end
+			end
+		end,
 	}
 end
 
 local function live_bind(binds, key)
 	for i = #binds, 1, -1 do
-		if binds[i].alive and binds[i].keys == key then
+		if binds[i].alive and binds[i].keys == key and not binds[i].opts.non_consuming then
 			return binds[i]
 		end
 	end
@@ -243,5 +257,93 @@ assert(r.timers[2].enabled == false, 'disabling all corners stops timer for 0% i
 
 assert(kuwai.mouse('nope', 'on'):find('unknown mouse setting'))
 assert(kuwai.mouse('thumb', 'bogus'):find('not a choice'))
+
+local LATER = 1e9
+local two = {
+	{ name = 'eDP-1', x = 0, y = 360, width = 1920, height = 1080, scale = 1, active_workspace = { id = 1 } },
+	{ name = 'DP-3', x = 1920, y = 0, width = 2560, height = 1440, scale = 1, active_workspace = { id = 11 } },
+}
+r = load_mouse({ monitors = two, cursor = { x = 1921, y = 100 } })
+local function slid(t)
+	local n = #r.dispatches
+	local said = kuwai.edge_slide('DP-3', 1916, 364, t or LATER)
+	local last = r.dispatches[#r.dispatches]
+	assert(said == (#r.dispatches > n), 'it says whether it moved the pointer')
+	return said and last.kind == 'cursor' and last.x == 1916 and last.y == 364
+end
+assert(slid(), 'a push at the wall slides the pointer over')
+r.set_cursor(2000, 100)
+assert(not slid(), 'a delayed request after leaving the edge stays')
+r.set_cursor(1921, 100)
+two[1].active_workspace.has_fullscreen = true
+assert(not slid(), 'a fullscreen window at the destination stays undisturbed')
+two[1].active_workspace.has_fullscreen = false
+r.press('mouse:275')
+assert(not slid(), 'a held side button stays')
+r.press('mouse:275', true)
+assert(not kuwai.edge_slide('DP-3', 'os.exit()', 3, LATER), 'only numbers')
+assert(not kuwai.edge_slide('eDP-1', 1, 1, LATER), 'the pointer is on another screen by now')
+r.set_locked(true)
+assert(not slid(), 'not while locked')
+r.set_locked(false)
+kuwai.mouse('edge-slide', 'off')
+assert(not slid(), 'not when switched off')
+kuwai.mouse('edge-slide', 'on')
+
+r.set_active({ address = '0x1', floating = false, at = { x = 2000, y = 50 }, size = { x = 900, y = 600 } })
+r.press('mouse:273')
+assert(not slid(), 'a resize stays')
+r.press('mouse:273', true)
+r.press('mouse:272')
+assert(not slid(), 'a selection stays')
+r.set_active({ address = '0x1', floating = true, at = { x = 1930, y = 60 }, size = { x = 700, y = 500 } })
+assert(slid(), 'a window lifted out of the tiles comes along')
+r.press('mouse:272', true)
+r.press('mouse:272')
+assert(not slid(), 'a held button on a still window stays')
+r.set_active({ address = '0x1', floating = true, at = { x = 1900, y = 60 }, size = { x = 700, y = 500 } })
+assert(slid(), 'a window in hand comes along')
+r.set_active({ address = '0x1', floating = true, at = { x = 1900, y = 60 }, size = { x = 730, y = 500 } })
+assert(not slid(), 'pulling its left edge stays')
+r.press('mouse:272', true)
+assert(slid())
+
+local up = io.open('/proc/uptime'):read('n')
+r.say('window.fullscreen')
+assert(not slid(up), 'a film that closes under a resting pointer sends it nowhere')
+assert(slid(up + 1))
+r = load_mouse({ monitors = two, cursor = { x = 1921, y = 100 } })
+r.say('layer.closed', { namespace = 'kuwai-notifs', x = 4000, y = 40, w = 380, h = 90 })
+assert(slid(up), 'a card that closes elsewhere changes nothing')
+r.say('layer.closed', { namespace = 'selection', x = 1920, y = 0, w = 2560, h = 1440 })
+assert(not slid(up), 'nor does the end of a region pick under the pointer')
+
+r = load_mouse({ monitors = two, cursor = { x = 1921, y = 3 }, state = { ['mouse.corner-tl'] = 'overview' } })
+assert(not slid(), 'a hot corner keeps the pointer')
+r.set_cursor(1921, 60)
+assert(slid())
+
+local carried = { address = '0x4', floating = true, at = { x = 2100, y = 60 }, size = { x = 640, y = 480 } }
+r = load_mouse({ monitors = two, cursor = { x = 2220, y = 100 }, active = carried })
+r.press('mouse:272')
+carried.at.x = 1801
+r.set_cursor(1921, 100)
+r.M.watch_tick()
+local function carries()
+	local count = 0
+	for _, d in ipairs(r.dispatches) do
+		if d.text == 'kuwai:carry:1921,100' then count = count + 1 end
+	end
+	return count
+end
+assert(carries() == 0, 'grazing a blocked edge does not move a window')
+r.M.watch_tick()
+r.M.watch_tick()
+assert(carries() == 1, 'only one crossing while the drag rests on the edge')
+assert(kuwai.edge_slide('DP-3', 1916, 364, LATER, true))
+local drop = r.dispatches[#r.dispatches]
+assert(drop.x < 1906 and drop.y > 374, 'land beyond both snap bands')
+r.press('mouse:272', true)
+assert(not kuwai.edge_slide('DP-3', 1916, 364, LATER, true), 'never follow a finished drag')
 
 print('mouse controls pass')

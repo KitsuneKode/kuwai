@@ -232,3 +232,37 @@ def test_real_pointer_scenarios(name, tmp_path):
     rc, res, _ = call_sbx("scenario", name, "--worktree", str(ROOT), "--out", str(tmp_path / name), timeout=240)
     assert rc == 0 and res["ok"], json.dumps(res)[:2000]
     assert all(step["ok"] and Path(step["png"]).is_file() for step in res["steps"])
+
+
+@needs_sandbox
+def test_mixed_scale_push_distinguishes_a_touch_a_hold_and_a_crossing():
+    layout = "2560x1440@165:1.333333+0+360,2560x1440@200:1+1920+0"
+    rc, start, _ = call_sbx("start", "--worktree", str(ROOT), "--monitors", layout, timeout=100)
+    assert rc == 0 and start["ok"]
+    sid = start["id"]
+
+    def run(cmd, *args):
+        code, reply, _ = call_sbx(cmd, sid, *args)
+        assert code == 0 and reply["ok"]
+        return reply
+
+    def position():
+        time.sleep(0.15)
+        return run("hypr", "cursorpos")["data"]
+
+    try:
+        run("selftest")
+        run("input", "move", "1921", "1")
+        assert position()["x"] >= 1920
+        run("input", "move", "2050", "180")
+        run("input", "push", "-200", "0", "--ms", "180", "--button", "left")
+        assert position()["x"] >= 1920
+        run("input", "move", "2050", "180")
+        time.sleep(0.3)
+        run("input", "push", "-200", "0", "--ms", "180")
+        crossed = position()
+        assert crossed["x"] < 1920 and 360 <= crossed["y"] <= 370
+        run("input", "push", "200", "0", "--ms", "180")
+        assert position()["x"] > 1920
+    finally:
+        run("stop")

@@ -203,6 +203,7 @@ ShellRoot {
         onDisarmedChanged: if (disarmed) Hyprland.dispatch("kuwai.draw_config(false,'',false)")
         DrawGestures {}
     }
+    ScreenEdges {}
     AssistantOverlay {}
     Shortcuts {}
     LauncherRemote {}

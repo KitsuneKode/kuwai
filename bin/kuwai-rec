@@ -97,12 +97,39 @@ resolve_audio() {
     esac
 }
 
+fit_region() {
+    [[ $1 =~ ^([0-9]+)x([0-9]+)\+(-?[0-9]+)\+(-?[0-9]+)$ ]] || return 1
+    hyprctl monitors -j | jq -er \
+        --argjson w "${BASH_REMATCH[1]}" --argjson h "${BASH_REMATCH[2]}" \
+        --argjson x "${BASH_REMATCH[3]}" --argjson y "${BASH_REMATCH[4]}" '
+        def filled($pw; $ph): ($ph / $pw * $pw | floor) == $ph;
+        map(select(.disabled != true and ((.mirrorOf // "none") | IN("none", "")) and .scale > 0)
+            | (if (.transform // 0) % 2 == 1 then {pw: .height, ph: .width} else {pw: .width, ph: .height} end) as $p
+            | {x, y, w: ($p.pw / .scale | round), h: ($p.ph / .scale | round), pw: $p.pw}
+            | .s = .pw / .w
+            | .left = ([.x, $x] | max) | .top = ([.y, $y] | max)
+            | .right = ([.x + .w, $x + $w] | min) | .bottom = ([.y + .h, $y + $h] | min)
+            | select(.right - .left >= 8 and .bottom - .top >= 8)
+            | .area = (.right - .left) * (.bottom - .top))
+        | max_by(.area) // empty
+        | . as $m
+        | first([range(0; 7) as $dw | range(0; 7) as $dh | {dw: $dw, dh: $dh}] | sort_by(.dw + .dh)[]
+            | (($m.right - $m.left - .dw) * $m.s | floor) as $pw
+            | (($m.bottom - $m.top - .dh) * $m.s | floor) as $ph
+            | select($pw > 0 and $ph > 0 and $pw % 2 == 0 and $ph % 2 == 0 and filled($pw; $ph))
+            | "\($m.right - $m.left - .dw)x\($m.bottom - $m.top - .dh)+\($m.left)+\($m.top)")'
+}
+
 resolve_window() {
     local target=$1
     args=()
     if [ "$target" = region ]; then
         local geo
         geo=$(slurp -f '%wx%h+%x+%y' 2>/dev/null) || exit 0
+        geo=$(fit_region "$geo") || {
+            echo "kuwai-rec: that region is too small or off the screens" >&2
+            return 1
+        }
         window=region
         args=(-region "$geo")
     elif [ "$target" = monitor ]; then
@@ -111,6 +138,10 @@ resolve_window() {
         local geo
         geo=$(hyprctl activewindow -j | jq -er 'select(.size[0] > 0 and .size[1] > 0) | "\(.size[0])x\(.size[1])+\(.at[0])+\(.at[1])"') || {
             echo "kuwai-rec: no focused window found" >&2
+            return 1
+        }
+        geo=$(fit_region "$geo") || {
+            echo "kuwai-rec: the focused window is off the screens" >&2
             return 1
         }
         window=region

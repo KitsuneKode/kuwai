@@ -42,6 +42,17 @@ local function fresh(state)
 	return D, K
 end
 
+do
+    local _, state = fresh()
+    kuwai.screen("DP-3", "place", "above")
+    assert(sides["DP-3"] == "auto-center-up")
+    kuwai.screen("DP-3", "confirm")
+    kuwai.screen("DP-3", "place", "below")
+    assert(sides["DP-3"] == "auto-center-down")
+    kuwai.screen("DP-3", "revert")
+    assert(sides["DP-3"] == "auto-center-up" and state.state["screen.dp-3.place"] == "above")
+end
+
 local D, K = fresh()
 assert(kuwai.screen("DP-3", "scale", "1.25"):find("scale 1.25"), "scale applied")
 assert(scales["DP-3"] == 1.25 and K.state["screen.dp-3.scale"] == "1.25", "scale saved under the rule's output")
@@ -211,7 +222,7 @@ hl.get_monitors = function(o) return o and o.all and all or live end
 timers = {}
 assert(kuwai.screens_json():find('"name":"HDMI%-A%-1".-"place":"extend","met":false'), "a screen nobody chose for is new")
 assert(kuwai.screens_json():find('"name":"DP%-3".-"met":true'), "one with its own rule is not")
-assert(kuwai.screen("HDMI-A-1", "place", "above"):find("^place takes"), "an unknown side is refused")
+assert(kuwai.screen("HDMI-A-1", "place", "diagonal"):find("^place takes"), "an unknown side is refused")
 assert(kuwai.screen("HDMI-A-1", "place", "mirror"):find("HDMI"), "mirror applies")
 assert(K12.state["screen.hdmi-a-1.place"] == "mirror:eDP-1", "a mirror shows the built-in screen")
 assert(mirrors["HDMI-A-1"] == "eDP-1", "Hyprland is told what to mirror")
