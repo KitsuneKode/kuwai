@@ -49,6 +49,9 @@ import json
 import os
 import re
 import secrets
+import select
+import signal
+import time
 import shutil
 import stat
 import subprocess
@@ -166,9 +169,52 @@ def git_env(extra=None):
     return env
 
 
+def network_git(cmd, env, *, connect=5, total=45, attempts=3):
+    """Allow five seconds for Git's first packet and a separate limit for the whole transfer."""
+    env = dict(env, GIT_TERMINAL_PROMPT="0", GIT_HTTP_LOW_SPEED_LIMIT="1", GIT_HTTP_LOW_SPEED_TIME="8")
+    for _ in range(attempts):
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            reader, writer = os.pipe()
+            with os.fdopen(reader, "rb"):
+                try:
+                    start = time.monotonic()
+                    child = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                             env=dict(env, GIT_TRACE_PACKET=f"/proc/self/fd/{writer}"),
+                                             pass_fds=(writer,), start_new_session=True)
+                finally:
+                    os.close(writer)
+                deadline = start + min(connect, total)
+                try:
+                    while True:
+                        remaining = deadline - time.monotonic()
+                        if remaining <= 0 or not select.select([reader], [], [], remaining)[0]:
+                            raise subprocess.TimeoutExpired(cmd, connect)
+                        if not os.read(reader, 65536):
+                            break
+                        deadline = start + total
+                    rc = child.wait(timeout=max(0, deadline - time.monotonic()))
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    child.wait()
+                    rc = 124
+            out.seek(0)
+            err.seek(0)
+            error = b"The release server timed out. Check your connection and try again." if rc == 124 else err.read()
+            result = subprocess.CompletedProcess(cmd, rc, out.read() if rc == 0 else b"", error)
+            if not rc or b"no space left" in error.lower() or b"disk quota exceeded" in error.lower():
+                break
+    return result
+
+
 def git(repo, *args, env=None, check=False):
-    r = subprocess.run(["git", *GIT_SAFE, "-C", repo, *args], env=git_env(env), stdin=subprocess.DEVNULL,
-                       capture_output=True)
+    cmd = ["git", *GIT_SAFE, "-C", repo, *args]
+    if args[0] == "fetch":
+        r = network_git(cmd, git_env(env))
+    else:
+        r = subprocess.run(cmd, env=git_env(env), stdin=subprocess.DEVNULL, capture_output=True)
     if check and r.returncode != 0:
         reason = r.stderr.decode("utf-8", "replace").strip()
         if any(message in reason.lower() for message in ("no space left", "disk quota exceeded", "out of diskspace")):
@@ -326,8 +372,8 @@ def plain_source(source):
 
 
 def newest(source):
-    r = subprocess.run(["git", *GIT_SAFE, "ls-remote", "--tags", "--refs", plain_source(source), "refs/tags/v*"],
-                       env=git_env(), stdin=subprocess.DEVNULL, capture_output=True)
+    r = network_git(["git", *GIT_SAFE, "ls-remote", "--tags", "--refs", plain_source(source), "refs/tags/v*"],
+                    git_env(), total=10)
     if r.returncode != 0:
         raise Refused("couldn't list the releases there (offline?)")
     names = [line.split("refs/tags/", 1)[1] for line in r.stdout.decode().splitlines() if "refs/tags/" in line]
@@ -780,6 +826,10 @@ def main(argv):
     os.umask(0o022)
     ap = argparse.ArgumentParser(prog="kuwai-verify", add_help=False)
     sub = ap.add_subparsers(dest="cmd")
+    p = sub.add_parser("remote")
+    p.add_argument("repo")
+    p.add_argument("operation", choices=("ls-remote", "fetch"))
+    p.add_argument("args", nargs=argparse.REMAINDER)
     p = sub.add_parser("manifest")
     p.add_argument("dir")
     p = sub.add_parser("manifest-rev")
@@ -817,7 +867,14 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     try:
-        if a.cmd == "manifest":
+        if a.cmd == "remote":
+            r = network_git(["git", "-C", a.repo, a.operation, *a.args], os.environ,
+                            total=10 if a.operation == "ls-remote" else 45)
+            if r.returncode:
+                print(r.stderr.decode(errors="replace").strip(), file=sys.stderr)
+                return 1
+            sys.stdout.buffer.write(r.stdout)
+        elif a.cmd == "manifest":
             print(manifest_dir(a.dir))
         elif a.cmd == "manifest-rev":
             print(manifest_rev(a.repo, a.rev))

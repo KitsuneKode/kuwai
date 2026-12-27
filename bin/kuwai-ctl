@@ -199,13 +199,14 @@ notifs() {
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai"
 STABLE="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai"
 
-net_git() {
+net_git() (
     if [ -n "${GIT_SSH_COMMAND:-}${GIT_SSH:-}" ] || git -C "$STABLE" config core.sshCommand >/dev/null 2>&1; then
-        git -C "$STABLE" "$@"
+        :
     else
-        GIT_SSH_COMMAND="ssh -o ConnectTimeout=5 -o ConnectionAttempts=6 -o ServerAliveInterval=15" git -C "$STABLE" "$@"
+        export GIT_SSH_COMMAND="ssh -o ConnectTimeout=5 -o ConnectionAttempts=1 -o ServerAliveInterval=5 -o ServerAliveCountMax=1"
     fi
-}
+    exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-verify" remote "$STABLE" "$@"
+)
 on_disk() { sync -f -- "$STABLE" 2>/dev/null || sync; }
 drop_empty_objects() {
     local objects found
@@ -754,15 +755,15 @@ PY
         [ -n "${KUWAI_UPDATE_REF:-}" ] && [ -z "$follow" ] && echo "kuwai: KUWAI_UPDATE_REF is ignored now (any program can set it); say kuwai update-self --ref $KUWAI_UPDATE_REF" >&2
         if [ -n "$follow" ]; then
             ref="$follow"
-            net_git fetch --quiet origin || { echo "kuwai: git fetch origin failed" >&2; exit 1; }
+            net_git fetch --quiet origin || { echo "kuwai: could not fetch the update. Check the connection and repeat the same command." >&2; exit 1; }
             echo "kuwai: following $ref because you asked (--ref): not a release, not signature-checked" >&2
             target=$(git -C "$STABLE" rev-parse --verify -q "$ref^{commit}") || { echo "kuwai: $ref is not a commit" >&2; exit 1; }
         else
-            remote=$(net_git ls-remote --tags --refs origin 'refs/tags/v[0-9]*') || { echo "kuwai: can't list origin's release tags. Your desktop is unchanged. Retry when the connection returns." >&2; exit 1; }
+            remote=$(net_git ls-remote --tags --refs origin 'refs/tags/v[0-9]*') || { echo "kuwai: can't list origin's release tags. Your desktop is unchanged. Retry with kuwai update-self when the connection returns." >&2; exit 1; }
             ref=$(printf '%s\n' "$remote" | awk 'NF == 2 { sub("^refs/tags/", "", $2); if ($2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/) print $2 }' | sort -V | tail -n1)
             [ -n "$ref" ] || { echo "kuwai: origin has no release tag (v*); to follow a branch on purpose: kuwai update-self --ref origin/main" >&2; exit 1; }
             want=$(printf '%s\n' "$remote" | awk -v t="refs/tags/$ref" '$2 == t { print $1 }')
-            fetch_release "$ref" || { echo "kuwai: git fetch of $ref failed. Your desktop is unchanged. Retry when the connection returns." >&2; exit 1; }
+            fetch_release "$ref" || { echo "kuwai: git fetch of $ref failed. Your desktop is unchanged. Retry with kuwai update-self when the connection returns." >&2; exit 1; }
             [ "$(git -C "$STABLE" rev-parse "refs/kuwai/release/$ref")" = "$want" ] || { echo "kuwai: $ref changed while it was fetched; staying on $prev" >&2; exit 1; }
             pins="$STATE_DIR/release-pins"
             pinned=""
