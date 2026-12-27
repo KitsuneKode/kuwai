@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../components" as Base
 import "../../services/readline.mjs" as Readline
 
 FocusScope {
@@ -40,7 +41,7 @@ FocusScope {
         size: Theme.sp(Theme.glyphS)
         color: Theme.textTertiary
     }
-    LineInput {
+    Base.LineInput {
         id: input
         anchors { left: mark.visible ? mark.right : parent.left; right: parent.right; leftMargin: mark.visible ? Theme.s2 : Theme.s3; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
         focus: true

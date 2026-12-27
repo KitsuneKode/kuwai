@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import ".." as Base
 import "../../services/change.mjs" as Change
 import "../../services/controlsRegistry.mjs" as ControlRegistry
 import "../../services/readline.mjs" as Readline
@@ -81,7 +82,7 @@ FocusScope {
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
     }
-    LineInput {
+    Base.LineInput {
         id: input
         anchors { left: parent.left; right: tools.left; leftMargin: Theme.s3; rightMargin: Theme.s1; verticalCenter: parent.verticalCenter }
         focus: true

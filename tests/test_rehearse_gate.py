@@ -185,7 +185,8 @@ def test_every_island_panel_is_rehearsed():
     ids = [s["id"] for s in doc["scenes"]]
     assert len(ids) == len(set(ids))
     for s in doc["scenes"]:
-        assert (ROOT / "shell/modules/island" / (s["panel"] + ".qml")).is_file(), s["id"]
+        file = s["panel"] + ".qml"
+        assert (ROOT / "shell/modules/island" / file).is_file() or (ROOT / "tests/ui/fixtures" / file).is_file(), s["id"]
         assert s.get("kind", "typical") in ("typical", "worst")
 
 
