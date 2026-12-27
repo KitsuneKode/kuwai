@@ -109,6 +109,9 @@ def test_install_inside_a_root_and_undo_it(sysroot, fakes, tmp_path):
     assert not (sysroot / "usr/local/bin/kuwai-session").exists()
     assert not (sysroot / "usr/share/plymouth/themes/kuwai").exists()
     assert receipt(sysroot) is None
+    for output in (out, u.stdout):
+        assert output.count("not run under --root: mkinitcpio -P") == 1
+        assert output.index("mkinitcpio -P") < output.index("not run under --root: sync -f -- /boot")
     assert not any(p.name.startswith("90-kuwai") for p in (sysroot / "etc").rglob("*"))
 
 
@@ -189,6 +192,7 @@ def test_undo_tells_every_part_that_the_clone_is_trusted(tmp_path, fakes):
     lines = asked.read_text().splitlines()
     assert [l.split()[0] for l in lines] == ["system/session", "system/plymouth/install", "system/tune/install"]
     assert all("--undo" in l and "--trust-clone" in l for l in lines)
+    assert all("--no-initramfs" in line for line in lines[1:])
 
 
 def test_undo_removes_what_a_cut_login_screen_install_left(sysroot, fakes, tmp_path):
@@ -230,3 +234,59 @@ def test_as_root_no_override_from_the_callers_environment_survives():
                  "KUWAI_INSTALL_LOG", "KUWAI_SUMMARY_FILE", "KUWAI_SYSROOT"):
         assert f" {name} " in block.replace("\\\n", " ") + " ", name
     assert text.index("unset KUWAI_PACMAN") < text.index("from_release \"$REPO\"")
+
+
+def test_undo_cannot_remove_an_unrecorded_edit_after_a_cut(sysroot, fakes, tmp_path):
+    dest = write(sysroot / "etc/edited", "edited after the crash")
+    record = write(sysroot / "var/lib/kuwai/installer/original/receipt", "orig\t/etc/edited\tabsent\n")
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert r.returncode and record.exists() and dest.read_text() == "edited after the crash"
+
+
+def test_an_undo_retry_accepts_an_original_it_already_restored(sysroot, fakes, tmp_path):
+    dest = write(sysroot / "etc/edited", "original")
+    record = write(sysroot / "var/lib/kuwai/installer/original/receipt",
+                   "orig\t/etc/edited\t0123456789abcdef\nwrote\t/etc/edited\tother\n")
+    write(record.parent / "files/0123456789abcdef", "original")
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert r.returncode == 0 and not record.exists() and dest.read_text() == "original"
+
+
+@pytest.mark.parametrize("unsafe", ["files", "parent", "receipt"])
+def test_undo_refuses_a_redirected_or_writable_receipt(sysroot, fakes, tmp_path, unsafe):
+    dest = write(sysroot / "etc/edited", "keep")
+    record = write(sysroot / "var/lib/kuwai/installer/original/receipt", "orig\t/etc/edited\tabsent\n")
+    if unsafe == "files":
+        (record.parent / "files").symlink_to(tmp_path)
+    elif unsafe == "parent":
+        record.parent.parent.parent.chmod(0o777)
+    else:
+        record.chmod(0o666)
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert r.returncode and record.exists() and dest.read_text() == "keep"
+
+
+@pytest.mark.parametrize("owner", ["torn", "same-boot", "active", "unmarked", "linked", "multiple", "named", "ordinary"])
+def test_only_an_old_installer_package_lock_is_reclaimed(tmp_path, owner):
+    import subprocess
+    root = tmp_path / "root"
+    lock = root / "var/lib/pacman/db.lck"
+    lock.parent.mkdir(parents=True)
+    lock.write_text("someone else's lock" if owner == "named" else "")
+    lock.chmod(0o644 if owner == "ordinary" else 0)
+    if owner == "linked":
+        lock.rename(root / "outside")
+        lock.symlink_to(root / "outside")
+    if owner == "multiple":
+        os.link(lock, root / "outside")
+    current, previous = "a" * 36, "b" * 36
+    marker = current if owner == "same-boot" else previous
+    receipt = root / "var/lib/kuwai/installer/original/receipt"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text("" if owner == "unmarked" else f"pacman\tstarted\t{marker}\n")
+    since = int(lock.lstat().st_ctime) + (-1 if owner == "active" else 10)
+    result = subprocess.run(["bash", "-c", '. "$1"; recover_package_lock "$2" "$3"', "test",
+                             INSTALL / "helpers/receipt.sh", current, str(since)],
+                            env={"PATH": "/usr/bin:/bin", "KUWAI_TARGET": str(root)}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert os.path.lexists(lock) == (owner != "torn")

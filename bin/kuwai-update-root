@@ -84,6 +84,7 @@ import ctypes
 import datetime
 import errno
 import filecmp
+import fcntl
 import hashlib
 import json
 import os
@@ -216,6 +217,13 @@ SYNC_RETRY_S = (5, 15)
 NO_EXCHANGE = (errno.EINVAL, errno.ENOSYS, errno.EOPNOTSUPP, errno.EBUSY)
 
 
+def live_sync():
+    live = os.path.join(DBPATH, "sync")
+    if not all(private_to_root(path, folder=True) for path in (DBPATH, live)):
+        raise ValueError("Only root may change the package database folders")
+    return live
+
+
 def staged_sync(conf=None):
     """Sync a copy of the package databases, beside the live ones: (folder, pacman's code).
     The live databases change only once what the copy resolves is what the prompt named."""
@@ -225,7 +233,7 @@ def staged_sync(conf=None):
         sync_sub = os.path.join(d, "sync")
         os.mkdir(sync_sub, 0o755)
         os.chmod(sync_sub, 0o755)
-        for name, path in db_files(os.path.join(DBPATH, "sync")):
+        for name, path in db_files(live_sync()):
             shutil.copy2(path, os.path.join(d, "sync", name))
     except OSError:
         discard(d)
@@ -254,12 +262,20 @@ def drop_own_lock():
     path = os.path.join(DBPATH, "db.lck")
     try:
         with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if not os.path.samestat(os.fstat(f.fileno()), os.lstat(path)):
+                return
             words = f.read(200).split()
+            boot, pid = lock_line().split()[1:]
+            if len(words) == 3 and words[0] == LOCK_OURS and (words[1] != boot or words[2] != pid and not os.path.exists(f"/proc/{words[2]}")):
+                marker = os.path.join(DBPATH, ".kuwai-publishing")
+                if os.path.lexists(marker):
+                    if not os.path.samestat(os.fstat(f.fileno()), os.lstat(marker)):
+                        return
+                    finish_publication(live_sync(), marker)
+                os.unlink(path)
     except OSError:
         return
-    boot, pid = lock_line().split()[1:]
-    if len(words) == 3 and words[0] == LOCK_OURS and (words[1] != boot or words[2] != pid and not os.path.exists(f"/proc/{words[2]}")):
-        os.unlink(path)
 
 
 def synced(path):
@@ -277,12 +293,26 @@ def exchange(a, b):
         raise OSError(ctypes.get_errno(), "couldn't exchange the package databases", b)
 
 
+def finish_publication(live, marker):
+    spare = live + ".kuwai"
+    if not private_to_root(spare, folder=True):
+        raise ValueError("Cannot finish replacing the package databases safely")
+    for name, path in db_files(spare):
+        os.replace(path, os.path.join(live, name))
+    synced(live)
+    synced(spare)
+    os.unlink(marker)
+    synced(DBPATH)
+    shutil.rmtree(spare, ignore_errors=True)
+
+
 def adopt(d):
-    """The checked databases replace the live ones, all of them at once, under pacman's own lock: a
-    complete folder is made beside the live one, written out, and the two trade names. A cut leaves
-    the whole old set or the whole new one, and a spare folder the next update removes."""
+    """Exchange directories when possible. Otherwise hold pacman's lock across recovery."""
     lock = os.path.join(DBPATH, "db.lck")
     drop_own_lock()
+    marker = os.path.join(DBPATH, ".kuwai-publishing")
+    if os.path.lexists(marker):
+        raise ValueError("The previous database replacement needs attention")
     fd, named = tempfile.mkstemp(prefix=".lock-", dir=DBPATH)
     with os.fdopen(fd, "w") as f:
         f.write(lock_line())
@@ -295,29 +325,32 @@ def adopt(d):
     finally:
         os.unlink(named)
     try:
-        live = os.path.realpath(os.path.join(DBPATH, "sync"))
+        live = live_sync()
         spare = live + ".kuwai"
         shutil.rmtree(spare, ignore_errors=True)
         shutil.copytree(live, spare, symlinks=True, copy_function=os.link)
-        fresh = []
         for name, path in db_files(os.path.join(d, "sync")):
-            tmp, dest = os.path.join(spare, f".{name}.new"), os.path.join(spare, name)
+            fd, tmp = tempfile.mkstemp(dir=spare)
+            os.close(fd)
+            dest = os.path.join(spare, name)
             shutil.copy2(path, tmp)
             synced(tmp)
             os.replace(tmp, dest)
-            fresh.append(name)
         synced(spare)
         try:
             exchange(spare, live)
         except OSError as ex:
             if ex.errno not in NO_EXCHANGE:
                 raise
-            for name in fresh:
-                os.replace(os.path.join(spare, name), os.path.join(live, name))
+            os.link(lock, marker)
+            synced(DBPATH)
+            finish_publication(live, marker)
+            return
         synced(os.path.dirname(live))
         shutil.rmtree(spare, ignore_errors=True)
     finally:
-        os.unlink(lock)
+        if not os.path.lexists(marker):
+            os.unlink(lock)
 
 
 def discard(d):
@@ -907,6 +940,7 @@ def backup(path, opened=None):
             shutil.copyfileobj(i, o)
             o.flush()
             os.fsync(o.fileno())
+        synced(os.path.dirname(dest))
         return dest
     finally:
         os.close(src)
@@ -967,6 +1001,8 @@ def pacnew_one(path, action):
         saved = ""
         if old is not None:
             st = os.fstat(old)
+            if not roots_own(st) or os.fstat(fd).st_nlink != 1:
+                raise ValueError(f"Unsafe owner, permissions or links: {path!r}")
             saved = backup(path, old)
             os.fchown(fd, st.st_uid, st.st_gid)
             os.fchmod(fd, stat.S_IMODE(st.st_mode))

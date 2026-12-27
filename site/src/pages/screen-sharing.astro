@@ -8,18 +8,18 @@ const updated = "2026-12-24";
 ---
 <BaseLayout
   title="Hide private windows while screen sharing on Hyprland"
-  description="One Hyprland rule, no_screen_share, turns a window black for everyone watching while you still see it. The Lua to copy, how to test it, and what it misses."
+  description="One Hyprland rule, no_screen_share, covers selected windows in supported captures while you still see it. The Lua to copy, how to test it, and what it misses."
   canonicalPath="/screen-sharing/"
   crumbs={[{ name: "Hide windows while sharing", path: "/screen-sharing/" }]}
   updated={updated}
   ogImage="/og-sharing.jpg"
-  ogAlt="They see your work. Only you see your messages. The same desktop as you see it and as others see it, with the chat black."
+  ogAlt="A supported screen share on Hyprland. The same desktop as you see it and as others see it, with the chat black."
 >
   <main>
     <header class="page-head">
       <div class="container">
         <h1>Hide private windows while sharing on Hyprland</h1>
-        <p class="lead">On Hyprland, a window rule with <code>no_screen_share = true</code> does it. Everyone watching sees a black box where the window is. You still see the window.</p>
+        <p class="lead">On Hyprland, a window rule with <code>no_screen_share = true</code> does it. In supported captures, viewers see a black box where a listed window is. You still see the window.</p>
         <p class="lead">The rule belongs to Hyprland and works without kuwai. kuwai comes with it set up for chats, password managers and notifications.</p>
       </div>
     </header>
@@ -79,10 +79,10 @@ const updated = "2026-12-24";
           <p>We tried it on one laptop with Intel and NVIDIA graphics and Hyprland 0.57.2, through the share dialog and in a call in Chrome.</p>
         </div>
         <dl>
-          <div><dt>A chat in a browser tab</dt><dd>The rule covers a whole window. It can’t tell one tab from another, so keep private tabs in a window you don’t share.</dd></div>
+          <div><dt>Browser tabs and unlisted apps such as Teams</dt><dd>The rule covers a whole window. It can’t tell one tab from another, so keep private tabs in a window you don’t share.</dd></div>
           <div><dt>Recorders that read the graphics card</dt><dd><code>gpu-screen-recorder</code> recording a whole screen reads the picture straight from the card, where there is no box.</dd></div>
-          <div><dt>Some menus</dt><dd>On a screen that isn’t at the top left of your layout, Hyprland 0.57.2 puts the box for a window’s menu in the wrong place. The menu can be seen.</dd></div>
-          <div><dt>Sound, and real screens</dt><dd>A projector or a TV you plug in shows everything. So does a photo of your desk.</dd></div>
+          <div><dt>Some menus</dt><dd>On a screen that isn’t at the top left of your layout, Hyprland 0.57.2 puts the box for a window’s menu in the wrong place. The menu can be seen. A tooltip outside a panel can also show on any screen. A thin edge or rounded corner may reveal a few pixels of color.</dd></div>
+          <div><dt>Sound, and real screens</dt><dd>Sound and files, links or text you send are outside the rule. A projector, TV or camera shows the actual screen.</dd></div>
         </dl>
       </div>
     </section>
@@ -97,7 +97,7 @@ const updated = "2026-12-24";
         <dl>
           <div><dt>A list that is already filled in</dt><dd>Telegram, Signal, Discord, Slack, Element, Bitwarden, KeePassXC, 1Password and more, with notifications and the notch.</dd></div>
           <div><dt>Quiet while somebody watches</dt><dd>Ordinary notifications wait until the share ends. The notch says when it starts and when it is over.</dd></div>
-          <div><dt>Your own screenshots stay whole</dt><dd>The screenshot keys lift the cover for up to 4 seconds. If somebody is watching, it stays on.</dd></div>
+          <div><dt>Your own screenshots stay whole</dt><dd>The screenshot keys lift the cover for up to 4 seconds. A long page can take up to a minute. The cover stays on during a detected share. A recorder starting without the dialog during a screenshot or Mission Control can catch uncovered frames. After a minute without a frame from an unknown recorder, your next screenshot can lift the cover again.</dd></div>
         </dl>
       </div>
       <div class="container foot-note">

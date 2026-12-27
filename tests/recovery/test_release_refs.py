@@ -392,7 +392,7 @@ def test_update_self_redials_a_connection_that_hangs_unless_you_set_your_own_ssh
     env = {**env, "PATH": f"{tmp_path / 'ssh-bin'}:{env['PATH']}"}
     assert ctl(env, "update-self").returncode != 0
     said = log.read_text()
-    assert "ConnectTimeout=5" in said and "ConnectionAttempts=6" in said
+    assert "ConnectTimeout=5" in said and "ConnectionAttempts=1" in said and said.count("ConnectTimeout=5") >= 3
     log.unlink()
     git(stable, "config", "core.sshCommand", str(tmp_path / "ssh-bin/my-ssh"))
     ctl(env, "update-self")
@@ -565,7 +565,8 @@ def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_ke
     assert git(stable, "rev-parse", "HEAD") == a
 
 
-def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys):
+@pytest.mark.parametrize("damage", ["empty", "missing", "tag", "blob", "refs"])
+def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys, damage):
     env, dev, stable, a, _ = make_world(tmp_path)
     git(dev, "worktree", "remove", "--force", str(stable))
     git(tmp_path, "clone", "-q", str(dev), str(stable))
@@ -579,10 +580,22 @@ def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys)
     git(stable, "-c", "fetch.unpackLimit=1000", "fetch", "-q", "--no-tags", "origin", "+refs/tags/v0.2.0:refs/kuwai/release/v0.2.0")
     objects = stable / ".git/objects"
     want = git(dev, "rev-parse", "v0.2.0^{commit}")
-    for name in (want, git(dev, "rev-parse", "v0.2.0^{tree}"), git(dev, "rev-parse", "v0.2.0:hypr/extra.lua")):
+    targets = (want, git(dev, "rev-parse", "v0.2.0^{tree}"), git(dev, "rev-parse", "v0.2.0:hypr/extra.lua"))
+    if damage == "refs":
+        targets = ()
+        for path in ("refs/kuwai/release/v0.2.0", "refs/tags/v0.2.0"):
+            (stable / ".git" / path).write_bytes(b"")
+    elif damage == "tag":
+        targets = (git(dev, "rev-parse", "v0.2.0"),)
+    elif damage == "blob":
+        targets = targets[-1:]
+    for name in targets:
         path = objects / name[:2] / name[2:]
         path.chmod(0o644)
-        path.write_bytes(b"")
+        if damage == "empty":
+            path.write_bytes(b"")
+        else:
+            path.unlink()
     r = ctl(env, "update-self")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "cut off" in r.stderr
@@ -613,7 +626,7 @@ def test_an_update_is_on_the_disk_before_its_note_and_before_it_goes_on(tmp_path
     shim.write_text(f'#!/bin/sh\n[ -e "{pending}" ] && p=noted || p=before\necho "$p $(git -C "{stable}" rev-parse HEAD)" >>"{calls}"\n')
     shim.chmod(0o755)
     assert ctl(env, "update-self", "--ref", "origin/main").returncode == 0
-    assert calls.read_text().splitlines() == [f"before {a}", f"noted {b}"]
+    assert calls.read_text().splitlines() == [f"before {a}", f"noted {a}", f"noted {b}", f"noted {b}"]
 
 
 def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
@@ -666,3 +679,81 @@ exit 0
     else:
         assert r.returncode == 1 and git(stable, "rev-parse", "HEAD") == a
         assert seen == ["old hold", "new reload", "new hold", "old reload", "old watch"]
+
+
+@pytest.mark.parametrize("step", ["ls-remote", "fetch"])
+def test_self_update_redials_without_accepting_partial_output(tmp_path, step):
+    env, dev, stable, a, b = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    count = tmp_path / "count"
+    shim = tmp_path / "stubs/git"
+    shim.write_text(f"""#!/bin/sh
+case " $* " in
+  *" {step} "*)
+    echo x >> "{count}"
+    if [ "$(wc -l < "{count}")" -lt 3 ]; then
+      echo 'bad refs/tags/v99.0.0'
+      exit 1
+    fi ;;
+esac
+exec /usr/bin/git "$@"
+""")
+    shim.chmod(0o755)
+    result = ctl(env, "update-self", *(["--ref", "origin/main"] if step == "fetch" else []))
+    assert count.read_text().splitlines() == ["x"] * 3
+    assert "v99.0.0" not in result.stderr
+    assert git(stable, "rev-parse", "HEAD") == (b if step == "fetch" else a)
+
+
+@pytest.mark.parametrize("connected", [True, False])
+def test_git_stalls_end_at_the_connection_or_transfer_deadline(tmp_path, connected):
+    import runpy
+    import time
+    verifier = runpy.run_path(str(ROOT / "bin/kuwai-verify"))
+    fake = tmp_path / "git"
+    fake.write_text("#!/bin/sh\n" + ('echo packet > "$GIT_TRACE_PACKET"\n' if connected else '') + "sleep 20\n")
+    fake.chmod(0o755)
+    started = time.monotonic()
+    r = verifier["network_git"]([str(fake), "fetch"], {"PATH": "/usr/bin"}, connect=0.15, total=0.6, attempts=1)
+    elapsed = time.monotonic() - started
+    assert r.returncode and b"timed out" in r.stderr
+    assert (0.55 <= elapsed < 2) if connected else (0.12 <= elapsed < 0.55)
+
+
+def test_a_damaged_update_note_does_not_stash_local_changes(tmp_path):
+    env, dev, stable, a, _ = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    path = stable / "hypr/init.lua"
+    path.write_text("owner's edit")
+    journal = Path(git(stable, "rev-parse", "--absolute-git-dir")) / "kuwai-update-pending"
+    journal.write_text(f"{a} truncated\n")
+    assert ctl(env, "update-self").returncode
+    assert path.read_text() == "owner's edit"
+    assert not git(stable, "stash", "list")
+
+
+@pytest.mark.parametrize("failure", ["empty", "old-lock", "live-lock", "unrelated-lock"])
+def test_cut_while_saving_rollback_point_can_finish(tmp_path, failure):
+    env, dev, stable, prior, target = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    git(stable, "merge", "--ff-only", "-q", target)
+    gd = Path(git(stable, "rev-parse", "--absolute-git-dir"))
+    marker = gd / "kuwai-update-pending"
+    marker.write_text(f"{prior} {target} -\n")
+    ref = Path(git(stable, "rev-parse", "--path-format=absolute", "--git-path", "refs/heads/stable-prev"))
+    if failure == "empty":
+        ref.write_bytes(b"")
+    else:
+        lock = ref.with_suffix(".lock")
+        lock.write_text((target if failure == "unrelated-lock" else prior) + "\n")
+        if failure != "live-lock":
+            awk = tmp_path / "stubs/awk"
+            awk.write_text('#!/bin/sh\ncase "$*" in *"/proc/stat") echo 4102444800 ;; *) exec /usr/bin/awk "$@" ;; esac\n')
+            awk.chmod(0o755)
+    result = ctl(env, "update-self")
+    if failure in ("live-lock", "unrelated-lock"):
+        assert result.returncode and marker.exists() and lock.exists()
+        return
+    assert result.returncode == 0, result.stderr
+    assert prev_of(stable) == prior and git(stable, "rev-parse", "HEAD") == target
+    assert not marker.exists()

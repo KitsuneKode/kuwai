@@ -29,3 +29,8 @@ def test_undo_takes_root_s_copy_of_the_login_screen_with_it():
     undo = SRC[SRC.index("if [ $MODE = undo ]"):SRC.index("was=$(basename")]
     assert undo.rstrip().endswith("exit 0\nfi") and 'rm -rf -- "$DEST"\n    exit 0' in undo
     assert undo.index('done <"$RECEIPT"') < undo.index('rm -rf -- "$DEST"'), "the saved originals are read first"
+
+
+def test_account_and_configuration_are_durable_before_login_is_enabled():
+    install = SRC[SRC.index("install_code\nsync_greeter"):]
+    assert install.index("test -s") < install.index("sync -f") < install.index("systemctl enable greetd.service")

@@ -37,3 +37,15 @@ test("an answer nobody can read claims nothing", () => {
   c.take({ error: "no stable copy" });
   expect(c.s.systemDrift).toEqual({ drifted: ["auth"] });
 });
+
+test("a failed package check cannot hide the signed system update", async () => {
+  for (const view of ["UpdatesPanel", "UpdatesRun"]) {
+    const qml = await Bun.file(new URL(`../../shell/modules/island/${view}.qml`, import.meta.url)).text();
+    const expression = qml.match(/visible: (Updates\.systemHasDrift[^\n]+)/)[1];
+    const visible = new Function("Updates", "up", "panel", "return " + expression);
+    const failed = { phase: "error" };
+    for (const running of [true, false]) {
+      expect(visible({ systemHasDrift: true, running }, failed, failed)).toBe(!running);
+    }
+  }
+});

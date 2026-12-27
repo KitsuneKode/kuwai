@@ -71,10 +71,11 @@ def clip(tmp_path, recorder, sound="game", streams="[]", stop=False, tree=((4242
     rows = "\n".join(f"{pid} {up}" for pid, up in tree)
     for name, script in {
         "hyprctl": """case "$2" in
-activewindow) echo '{"stableId":"abc","pid":4242,"tags":["kuwai-playing"]}' ;;
+activewindow) if [ -f "$HOME/focus-changed" ]; then echo '{"stableId":"def","pid":99,"tags":[]}'; exit; fi
+echo '{"stableId":"abc","pid":4242,"tags":["kuwai-playing"]}' ;;
 monitors) echo '[{"name":"DP-3","focused":true}]' ;;
 esac""",
-        "pactl": f"cat <<'E'\n{streams}\nE",
+        "pactl": 'if [ -e "$HOME/change" ]; then touch "$HOME/focus-changed"; fi\n' + f"cat <<'E'\n{streams}\nE",
         "ps": f"cat <<'E'\n{rows}\nE",
         "gpu-screen-recorder": f'printf "%s\\n" "$@" > "$HOME/args"\nfor file; do :; done\n{recorder}',
     }.items():
@@ -126,3 +127,15 @@ def test_stopping_a_clip_early_keeps_it(tmp_path):
 : > "$HOME/ready"
 while :; do sleep 0.05; done"""
     assert clip(tmp_path, recorder, "none", stop=True) == (0, "saved", [], [5])
+
+def test_a_game_clip_rechecks_focus_after_looking_up_sound(tmp_path):
+    (tmp_path / "change").touch()
+    assert clip(tmp_path, 'echo film > "$file"', streams=STREAMS) == (1, "", [], [])
+    assert not (tmp_path / "args").exists()
+
+
+def test_game_sound_declines_shared_names_and_conflicting_process_ids(tmp_path):
+    streams = json.dumps([{"properties": {"application.name": "Game", "application.process.id": "77"}},
+                          {"properties": {"application.name": "Game", "application.process.id": "99"}},
+                          {"properties": {"application.name": "Call", "pipewire.sec.pid": "99", "application.process.id": "77"}}])
+    assert clip(tmp_path, 'echo film > "$file"', streams=streams) == (0, "silent", [], [5])

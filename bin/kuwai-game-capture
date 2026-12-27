@@ -4,20 +4,26 @@ umask 077
 [[ ${2:-} =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && ${3:-} =~ ^[a-f0-9]+$ ]] || exit 2
 flag="${XDG_RUNTIME_DIR:?}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
 [[ ! -e "$flag" ]] || exit 1
-hyprctl -j activewindow | jq -e --arg id "$3" '.stableId == $id and (.tags | index("kuwai-playing") != null)' > /dev/null
-hyprctl -j monitors | jq -e --arg name "$2" 'any(.[]; .name == $name and .focused)' > /dev/null
+game_pid() {
+    timeout -k 1 3 hyprctl -j activewindow | jq -er --arg id "$1" '
+        select(.stableId == $id and (.tags | index("kuwai-playing") != null)) | (.pid // 0)'
+}
+on_screen() {
+    timeout -k 1 3 hyprctl -j monitors | jq -e --arg name "$1" 'any(.[]; .name == $name and .focused)' > /dev/null
+}
+pid=$(game_pid "$3") || exit 1
+on_screen "$2" || exit 1
 [[ ! -e "$flag" ]] || exit 1
 game_sound() {
-    local pid
-    pid=$(hyprctl -j activewindow | jq -r '.pid | select(type == "number" and . > 1)')
-    [[ -n $pid ]] || return 1
+    [[ $pid =~ ^[0-9]+$ && $pid -gt 1 ]] || return 1
     jq -rn --argjson root "$pid" \
-        --slurpfile streams <(pactl -f json list sink-inputs 2> /dev/null || echo '[]') \
+        --slurpfile streams <(timeout -k 1 3 pactl -f json list sink-inputs 2> /dev/null || echo '[]') \
         --slurpfile parents <(ps -e -o pid=,ppid= | jq -Rn '[inputs | [scan("[0-9]+") | tonumber]] | map({key: (.[0] | tostring), value: .[1]}) | from_entries') '
         def ours: . as $pid | $pid == $root or (($parents[0][$pid | tostring] // 0) as $up | $up > 1 and ($up | ours));
-        [$streams[0][] | .properties
-            | select([.["pipewire.sec.pid"], .["application.process.id"]] | map(select(. != null) | tonumber? // 0) | any(. > 1 and ours))
-            | .["application.name"] // empty | select(test("^[^|[:cntrl:]]{1,128}$"))]
+        [$streams[0][] | .properties | {name: .["application.name"],
+            pid: ((.["pipewire.sec.pid"] // .["application.process.id"]) | tonumber? // 0)}
+            | select(.name | type == "string" and test("^[^|[:cntrl:]]{1,128}$"))]
+        | group_by(.name) | map(select(all(.[]; .pid | . > 1 and ours)) | .[0].name)
         | unique[:4] | map("app:" + .) | join("|")'
 }
 case "$1" in
@@ -42,6 +48,10 @@ case "$1" in
                 ;;
             *) rm -f -- "$file"; exit 2 ;;
         esac
+        if [[ $(game_pid "$3") != "$pid" ]] || ! on_screen "$2" || [[ -e "$flag" ]]; then
+            rm -f -- "$file"
+            exit 1
+        fi
         recorder="" stopped=""
         trap 'stopped=1; [[ -z $recorder ]] || kill -INT "$recorder" 2> /dev/null || true' INT TERM HUP
         setpriv --pdeathsig INT -- timeout --foreground --signal=INT --kill-after=5 30 gpu-screen-recorder -w "$2" -f 60 "${audio[@]}" -o "$file" > /dev/null &

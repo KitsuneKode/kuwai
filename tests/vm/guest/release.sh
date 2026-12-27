@@ -14,11 +14,14 @@ case $what in
     migration-fails)
         printf '#!/usr/bin/env bash\n# what: a step that breaks (lab)\n# touches: $XDG_CONFIG_HOME/kuwai/lab-half\necho "half done" >~/.config/kuwai/lab-half\nexit 1\n' >migrations/9001-lab.sh
         chmod +x migrations/9001-lab.sh ;;
-    shell-dies) python3 -I - <<'PY'
-import re
+    shell-invalid) printf '\ninvalid qml {\n' >>shell/shell.qml ;;
+    shell-dies|shell-hangs) python3 -I - "$what" <<'PY'
+import re, sys
 p = "shell/shell.qml"
 s = open(p).read()
-s = re.sub(r"^ShellRoot \{", "ShellRoot {\n    Timer { interval: 1; running: true; onTriggered: Qt.exit(3) }", s, count=1, flags=re.M)
+action = "Qt.exit(3)" if sys.argv[1] == "shell-dies" else "{ while (true) {} }"
+s, count = re.subn(r"^ShellRoot \{", "ShellRoot {\n    Timer { interval: 1500; running: true; onTriggered: " + action + " }", s, count=1, flags=re.M)
+assert count == 1
 open(p, "w").write(s)
 PY
         ;;

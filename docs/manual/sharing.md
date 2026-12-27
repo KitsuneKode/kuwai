@@ -96,4 +96,4 @@ With an Android phone and KDE Connect, **Phone controls → More** also shows th
 
 ## What it can't do
 
-For iPhone, use LocalSend or a browser. [Owly](https://github.com/t4t5/owly) can use AirDrop on some Linux Wi-Fi hardware. It usually interrupts normal Wi-Fi. kuwai doesn’t include it. An iPhone also keeps its messages and notifications to itself. [What each phone allows, with sources](../design/SHARING.md)
+kuwai uses LocalSend or your browser for iPhone transfers. [Owly](https://github.com/t4t5/owly) can use AirDrop on Linux with compatible hardware. Most Intel cards in its test list need exclusive use of the radio, so the usual Wi-Fi connection drops during a transfer. An iPhone also keeps its messages and notifications to itself. [What each phone allows, with sources](../design/SHARING.md)
