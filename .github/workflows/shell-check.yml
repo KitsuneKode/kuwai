@@ -128,7 +128,7 @@ jobs:
             packages: python python-pytest python-pytest-xdist python-pillow python-numpy diffutils ripgrep lua bash git openssh jq socat rsync fontconfig sudo
             pytest_args: tests/agent tests/update tests/sandbox tests/security tests/release tests/root tests/recovery tests/session tests/greeter tests/system
           - shard: core
-            packages: python python-pytest python-pytest-xdist python-jsonschema python-yaml python-pillow python-numpy python-scipy python-fonttools python-gobject gtk4 libadwaita qt6-shadertools glslang xorg-server-xvfb xorg-xauth diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
+            packages: python python-pytest python-pytest-xdist python-jsonschema python-yaml python-pillow python-numpy python-scipy python-fonttools python-gobject libnm gtk4 libadwaita qt6-shadertools glslang xorg-server-xvfb xorg-xauth diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
             pytest_args: tests --ignore=tests/install --ignore=tests/fresh --ignore=tests/agent --ignore=tests/update --ignore=tests/sandbox --ignore=tests/security --ignore=tests/release --ignore=tests/root --ignore=tests/recovery --ignore=tests/session --ignore=tests/greeter --ignore=tests/system
     steps:
       - name: Pacman package cache

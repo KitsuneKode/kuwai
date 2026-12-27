@@ -174,7 +174,7 @@ def test_executable_rejects_bad_args_and_handles_absent_bus(tmp_path):
         assert json.loads(result.stdout) == share.Status().result(code)
 
 
-def test_profile_verifies_offline_with_libnm(nm):
+def libnm():
     import gi
 
     try:
@@ -182,7 +182,11 @@ def test_profile_verifies_offline_with_libnm(nm):
     except ValueError:
         pytest.skip("libnm introspection data is optional")
     from gi.repository import NM
+    return NM
 
+
+def test_profile_verifies_offline_with_libnm(nm):
+    NM = libnm()
     uid = "c664e1e2-2430-49da-866c-e6b854a93f61"
     config = share.GLib.Variant("a{sa{sv}}", share.profile(uid, "wlan1"))
     connection = NM.SimpleConnection.new_from_dbus(config)
@@ -470,10 +474,7 @@ def credentials(**changes):
 
 @pytest.mark.parametrize("method,inner", [("peap", "mschapv2"), ("ttls", "pap"), ("sae", ""), ("wpa-psk", ""), ("open", "")])
 def test_join_profiles_verify_with_libnm(nm, method, inner):
-    import gi
-    gi.require_version("NM", "1.0")
-    from gi.repository import NM
-
+    NM = libnm()
     profile = share.join_profile(credentials(method=method, hidden=not inner))
     connection = NM.SimpleConnection.new_from_dbus(share.GLib.Variant("a{sa{sv}}", profile))
     assert connection.verify() and connection.verify_secrets()
