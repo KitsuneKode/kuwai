@@ -45,7 +45,7 @@ SettingsGroup {
         detail: KeyBinds.failed ? "Shortcuts unavailable" : !KeyBinds.loaded ? "Loading shortcuts…" : "Other shortcuts ask before running"
         Button {
             visible: KeyBinds.failed
-            text: "Retry"
+            text: "Reload shortcuts"
             onClicked: KeyBinds.load()
         }
     }
