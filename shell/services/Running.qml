@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import QtQml.WorkerScript
 import Quickshell
 import Quickshell.Io
 import qs.config
@@ -60,6 +61,7 @@ Singleton {
         staged = false;
         frame = null;
         rows = ({});
+        entries = ({});
         shown = [];
         beat = 0;
         list.clear();
@@ -82,11 +84,17 @@ Singleton {
     function toggleSystem() { systemOpen = !systemOpen; render(false); }
 
     function show(raw) { staged = true; take(JSON.stringify(raw)); }
-    function take(line) {
-        const f = R.parseFrame(line);
+    function take(line, parsed) {
+        const f = parsed === undefined ? R.parseFrame(line) : parsed;
         if (!f) return;
         const cold = !ready || beat === 1;
-        for (const k in f.rows) f.rows[k].label = named(f.rows[k]);
+        const active = {};
+        for (const k in f.rows) {
+            const row = f.rows[k];
+            row.label = named(row);
+            if (entries[row.id] !== undefined) active[row.id] = entries[row.id];
+        }
+        entries = active;
         frame = f;
         ready = true;
         failed = false;
@@ -195,16 +203,56 @@ Singleton {
         onTriggered: root.clear()
     }
 
-    Process {
-        id: stream
-        running: root.watched && !root.failed && !root.staged
-        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-activity"]
-        stdout: SplitParser { onRead: line => root.take(line) }
-        onExited: {
-            if (!root.watched || root.failed || root.staged) return;
-            if (++root.crashes > 3) root.failed = true;
-            else running = Qt.binding(() => root.watched && !root.failed && !root.staged);
+    readonly property bool listening: watched && !failed && !staged && !Saver.sessionAway
+    property string lastLine: ""
+    property string pendingLine: ""
+    property string parsing: ""
+    property var worker: null
+    onListeningChanged: {
+        if (listening) { waitFrom = Date.now(); return; }
+        lastLine = pendingLine = parsing = "";
+        if (worker) { worker.destroy(); worker = null; }
+    }
+    function receive(line) {
+        if (!listening || !line) return;
+        if (parsing) { pendingLine = line; return; }
+        if (line === lastLine) {
+            lastAt = Date.now();
+            crashes = 0;
+            if (++beat % R.BEAT === 0 && !hold) render(true);
+            return;
         }
+        if (line.length < 32768) {
+            const f = R.parseFrame(line);
+            if (f) { lastLine = line; take(line, f); }
+            return;
+        }
+        if (!worker) worker = decoder.createObject(root);
+        parsing = line;
+        worker.sendMessage(line);
+    }
+    Component {
+        id: decoder
+        WorkerScript {
+            id: parser
+            source: "file://" + Quickshell.shellDir + "/services/activityWorker.mjs"
+            onMessage: result => {
+                if (root.worker !== parser || !root.listening) return;
+                const line = root.parsing, next = root.pendingLine;
+                root.parsing = root.pendingLine = "";
+                if (result.frame) { root.lastLine = line; root.take(line, result.frame); }
+                if (next) root.receive(next);
+            }
+        }
+    }
+    StreamWatch {
+        id: stream
+        description: "app activity"
+        wanted: root.listening
+        firstDelay: Theme.panelFirstPollMs
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-activity"]
+        stdout: SplitParser { onRead: line => root.receive(line) }
+        onDisconnected: if (root.listening && ++root.crashes > 3) root.failed = true
     }
 
     Component {

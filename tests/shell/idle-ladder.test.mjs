@@ -222,7 +222,7 @@ test('stay awake and a presentation hold every unlocked step; normal displays st
   expect(idle).toMatch(/readonly property int lockDimAfter: Ladder\.lockDimAt\(/);
   expect(idle).toMatch(/holdsUnlocked: Caffeine\.holdsUnlocked/);
   const caf = read('shell/services/Caffeine.qml');
-  expect(caf).toMatch(/running: root\.loaded && root\.holdsUnlocked && root\.swept/);
+  expect(caf).toMatch(/wanted: root\.loaded && root\.holdsUnlocked && root\.swept/);
   expect(caf).toContain('notificationsHeld: presenting');
   expect(read('shell/services/Notifs.qml')).toMatch(/Caffeine\.presenting/);
   expect(read('shell/modules/Shortcuts.qml')).toMatch(/name: "caffeine-stay"[^\n]*Caffeine\.toggleStay\(\)/);

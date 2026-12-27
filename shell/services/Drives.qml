@@ -14,8 +14,6 @@ Singleton {
     property bool known: false
     property string busy: ""
     property var ejected: ({})
-    property int retry: 0
-    property real started: 0
 
     function see(blocks) {
         const now = Logic.usb(blocks, n => Sizes.bytes(n)), was = list;
@@ -68,21 +66,14 @@ Singleton {
         onExited: root.answer(jobSaid.text)
     }
     Timer { id: slow; interval: 1200; onTriggered: if (job.running) Moments.showCard(Logic.writing(job.drive, Theme.orange), 600000) }
-    Process {
-        id: watch
-        running: true
+    StreamWatch {
+        description: "drive changes"
+        wanted: !Saver.sessionAway
+        firstDelay: Theme.panelFirstPollMs
         command: ["setpriv", "--pdeathsig", "KILL", "--", "udevadm", "monitor", "--udev", "--subsystem-match=block"]
         stdout: SplitParser { onRead: line => { if (/ (add|remove|change) /.test(line)) later.restart(); } }
-        onStarted: root.started = Date.now()
-        onExited: {
-            const stable = root.started > 0 && Date.now() - root.started >= Theme.panelPollMs;
-            root.retry = stable ? 1 : root.retry + 1;
-            if (root.retry > 6) return;
-            again.interval = 1000 * Math.pow(2, root.retry - 1);
-            again.restart();
-        }
+        onStarted: if (root.known) later.restart()
     }
-    Timer { id: again; onTriggered: watch.running = true }
     Timer { id: later; interval: 1200; onTriggered: if (!lsblk.running) lsblk.running = true }
     Timer { interval: 2000; running: true; onTriggered: lsblk.running = true }
     Process {

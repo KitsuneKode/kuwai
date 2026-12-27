@@ -311,7 +311,7 @@ Singleton {
     readonly property bool offering: Settings.meetingOffers && !staged && !active
     Timer {
         interval: 30000; repeat: true; triggeredOnStart: true
-        running: root.offering && Calendar.events.length > 0
+        running: root.offering && !Saver.sessionAway && Calendar.events.length > 0
         onTriggered: root.lookCalendar()
     }
     function lookCalendar() {
@@ -358,7 +358,7 @@ Singleton {
     readonly property bool viewShown: Island.panel === "meeting"
     onViewShownChanged: writeView()
     FileView { id: viewStateFile; path: root.dir + "/meeting-view.state"; printErrors: false; atomicWrites: true }
-    Timer { interval: 10000; repeat: true; running: root.viewShown && root.hosting && !root.staged; onTriggered: root.writeView() }
+    Timer { interval: 10000; repeat: true; running: root.viewShown && root.hosting && !root.staged && !Saver.sessionAway; onTriggered: root.writeView() }
     property bool viewWritten: false
     function writeView() {
         if (!hosting || staged || (!viewShown && !viewWritten)) return;

@@ -46,6 +46,7 @@ Singleton {
     function clear() {
         if (wanted) return;
         if (Object.keys(providers).length > 0) providers = ({});
+        reader.lastLine = "";
         pricesAsOf = "";
         loaded = false;
     }
@@ -58,21 +59,23 @@ Singleton {
 
     Connections {
         target: AgentPrefs
-        function onOffChanged() { if (reader.running) { reader.again = true; reader.running = false; } }
+        function onOffChanged() { reader.refresh(); }
     }
-    Process {
+    StreamWatch {
         id: reader
-        property bool again: false
-        running: root.wanted
-        onExited: if (again) { again = false; running = Qt.binding(() => root.wanted); }
+        property string lastLine: ""
+        description: "agent spending"
+        wanted: root.wanted && !root.away
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",
                   'command -v bun >/dev/null 2>&1 && exec bun "$1" --watch "$2"; exec node "$1" --watch "$2"', "kuwai-spend", Paths.bin + "/kuwai-spend", AgentPrefs.offArg]
         stdout: SplitParser {
             onRead: data => {
+                if (!reader.wanted || data === reader.lastLine) return;
                 try {
                     const o = JSON.parse(data);
                     root.providers = o.providers || ({});
                     root.pricesAsOf = o.pricesAsOf || "";
+                    reader.lastLine = data;
                     root.loaded = true;
                 } catch (e) {}
             }

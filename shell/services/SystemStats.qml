@@ -198,8 +198,10 @@ Singleton {
     property real _swapTotal: 0
     property var _reserve: [0, 0]
 
-    Process {
-        running: root.watchers > 0
+    StreamWatch {
+        description: "system readings"
+        wanted: root.watchers > 0 && !Saver.sessionAway
+        onDisconnected: root.begin()
         // Dies with the shell (a kill -9 while a panel showed left it looping).
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c", Stats.SENSORS_SH + Stats.IO_SH + `
             reserve=$(${Stats.RESERVE_SH})
