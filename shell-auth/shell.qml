@@ -282,8 +282,21 @@ ShellRoot {
     }
     Timer { id: hold; interval: 520; onTriggered: root.finish() }
 
+    function claim() {
+        if (registered || (agent && agent.isRegistered)) return;
+        if (!fallback) {
+            fallback = true;
+            listener.running = false;
+        }
+        settle.restart();
+    }
     Timer {
         interval: 6000; running: true
+        onTriggered: root.claim()
+    }
+    Timer {
+        id: settle
+        interval: 6000
         onTriggered: if (!root.registered && (!agent || !agent.isRegistered)) { console.warn("kuwai-auth: another polkit agent owns this session"); Qt.exit(3); }
     }
 

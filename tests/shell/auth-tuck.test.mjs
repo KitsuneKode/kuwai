@@ -53,3 +53,19 @@ test("the password prompt can be pulled back on the same screen and refreshes li
   expect(islandQml).toContain('root.authTucked = String(d.state || "").trim() === "tucked"');
   expect(islandQml).toContain('Paths.bin + "/kuwai-auth-ctl", "summon"');
 });
+
+test("a listener that never answers hands over to the built-in agent before giving up", () => {
+  let restarts = 0;
+  const scope = { registered: false, fallback: false, agent: null, listener: { running: true }, settle: { restart: () => { restarts++; } } };
+  const fns = functions("shell-auth/shell.qml", ["claim"], scope);
+  fns.claim();
+  expect(scope.fallback).toBe(true);
+  expect(scope.listener.running).toBe(false);
+  expect(restarts).toBe(1);
+  scope.agent = { isRegistered: true };
+  fns.claim();
+  expect(restarts).toBe(1);
+  Object.assign(scope, { registered: true, fallback: false, agent: null });
+  fns.claim();
+  expect(scope.fallback).toBe(false);
+});
