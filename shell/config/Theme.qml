@@ -134,6 +134,7 @@ Singleton {
     readonly property color knobHover: both("#4a4a4e", "#d0d0d0")
     readonly property color chip: both(Qt.rgba(0.11, 0.11, 0.12, 1), contrast ? "#f2f2f2" : "#e8e8e8")
     readonly property int statRingSize: 40
+    readonly property int markRingSize: statRingSize / 2
     readonly property int cardRingSize: 44
     readonly property var brandColor: AgentRegistry.tints()
     readonly property var brandTint: {

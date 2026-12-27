@@ -105,33 +105,27 @@ Column {
             Accessible.passwordEdit: true
             Accessible.name: entry.placeholder
             Spoken { id: state; key: "password"; lock: true; live: !entry.preview; text: entry.line.trim(); wait: entry.lock.checking ? Theme.settleMs : Theme.handoffMs }
-            onTextChanged: { if (text !== entry.lock.password) entry.lock.password = text; if (text.length && !Theme.reduceMotion) for (const w of lockDots.waves) w.restart(); }
+            onTextChanged: {
+                if (text !== entry.lock.password) entry.lock.password = text;
+                if (text.length && lockDots.visible && !Theme.reduceMotion && !pulse.running) pulse.start();
+            }
             Row {
                 id: lockDots
-                property var waves: []
                 visible: field.text.length > 0 || entry.lock.password.length > 0
                 anchors.centerIn: parent
                 spacing: 7
+                opacity: 0.6
+                onVisibleChanged: if (!visible) { pulse.stop(); opacity = 0.6; }
+                SequentialAnimation {
+                    id: pulse
+                    NumberAnimation { target: lockDots; property: "opacity"; to: 1; duration: Theme.kickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                    NumberAnimation { target: lockDots; property: "opacity"; to: 0.6; duration: Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+                }
                 Repeater {
                     model: 5
                     Rectangle {
-                        id: ld
-                        required property int index
-                        width: 8; height: 8; radius: height / 2
-                        color: "white"; opacity: 0.6
-                        SequentialAnimation {
-                            id: ldWave
-                            PauseAnimation { duration: ld.index * 28 }
-                            ParallelAnimation {
-                                NumberAnimation { target: ld; property: "opacity"; to: 1; duration: Theme.kickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                                NumberAnimation { target: ld; property: "scale"; to: 1.25; duration: Theme.kickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                            }
-                            ParallelAnimation {
-                                NumberAnimation { target: ld; property: "opacity"; to: 0.6; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                                NumberAnimation { target: ld; property: "scale"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                            }
-                        }
-                        Component.onCompleted: lockDots.waves = [...lockDots.waves, ldWave]
+                        width: Theme.s2; height: width; radius: height / 2
+                        color: Theme.white
                     }
                 }
             }

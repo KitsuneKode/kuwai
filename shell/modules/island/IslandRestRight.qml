@@ -239,7 +239,7 @@ Row {
             readonly property bool limit: String(parent.m.kind || "").indexOf("limit:") === 0
             visible: (parent.m.kind === "device" || limit) && parent.m.ring >= 0
             anchors.verticalCenter: parent.verticalCenter
-            size: 20; stroke: 2.5
+            size: Theme.markRingSize; stroke: 2.5
             value: rest.activity === "moment" && visible ? Math.max(0, parent.m.ring || 0) : 0
             color: Theme.legible(parent.m.tone || Theme.green)
             text: ""; label: ""

@@ -69,7 +69,7 @@ Item {
         width: Math.max(0, rw.value)
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round((win.restH - height) / 2) + win.pullGesture.give
-        opacity: Morph.restIn(Math.max(m.value, pv.value, mv.value, bv.value, nv.value, dv.value))
+        opacity: Morph.restIn(Math.max(m.value, win.keyed ? pv.value * 2 : pv.value, mv.value, bv.value, nv.value, dv.value))
                  * Math.max(0, Math.min(1, (frame.height / Math.max(1, win.restH) - 0.5) / 0.4))
         enabled: opacity > 0.01
         visible: enabled || win.returning
@@ -199,7 +199,9 @@ Item {
         sourceComponent: shown && shown.call ? callCard : peekCard
         Component { id: peekCard; NotifPeek { item: peekLoader.shown; bar: win } }
         Component { id: callCard; CallCard { item: peekLoader.shown } }
-        Connections { target: Notifs; function onPeekChanged() { if (Notifs.peek) peekLoader.keep = Notifs.peek; } }
+        onLoaded: if (Notifs.peek) keep = Notifs.peek
+        onActiveChanged: if (!active) keep = null
+        Connections { target: Notifs; function onPeekChanged() { if (peekLoader.active && Notifs.peek) peekLoader.keep = Notifs.peek; } }
     }
 
     Loader {
@@ -237,7 +239,7 @@ Item {
         property string pending: ""
         opacity: Math.max(0.002, show)
         visible: win.panelHere || show > 0
-        NumberAnimation on show { id: ghostOut; running: false; to: 0; duration: Theme.quickMs - 10; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation on show { id: ghostOut; running: false; to: 0; duration: Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         onScheduledUpdateCompleted: win.swapNow()
     }
     FocusScope {
@@ -250,17 +252,22 @@ Item {
         Accessible.name: Island.titleOf(win.shownPanel)
         readonly property bool leaving: !win.panelHere
         enabled: !leaving
-        readonly property real k: !leaving ? Math.max(0, Math.min(1, (pv.value - 0.4) / 0.4)) : PanelSwipe.exitReveal(pv.value)
+        readonly property bool byKey: win.keyed && !Theme.reduceMotion
+        readonly property real k: byKey ? Math.max(0, Math.min(1, pv.value))
+            : leaving ? PanelSwipe.exitReveal(pv.value) : Math.max(0, Math.min(1, (pv.value - 0.4) / 0.4))
         readonly property var fit: Morph.panelFit(win.fitIn(width, height), win.shownPanel, win.fitPanel)
         readonly property real fitScale: win.fitIn(width, height).scale
         onFitScaleChanged: win.settleFit()
-        opacity: leaving ? k : k * fit.shown
+        opacity: byKey || leaving ? k : k * fit.shown
         Behavior on opacity { enabled: Theme.reduceMotion; NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         readonly property real dragK: Math.min(1, win.lift / Math.max(1, height))
-        scale: Theme.reduceMotion ? 1 : (leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : fit.scale) * (1 - 0.03 * dragK)
+        readonly property real contentScale: byKey && (leaving || win.fitPanel !== win.shownPanel)
+            ? Morph.exitScale(win.shapeW, frame.height + win.lift, width, height)
+            : leaving ? Math.min(0.95 + 0.05 * k, win.exitScale(width, height)) : fit.scale
+        scale: Theme.reduceMotion ? 1 : contentScale * (1 - 0.03 * dragK)
         transformOrigin: Item.Top
         visible: win.panelHere || opacity > 0.05
-        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.leaving ? 0 : -8) * (1 - panelScope.k) - win.lift }
+        transform: Translate { y: Theme.reduceMotion ? 0 : (panelScope.byKey || panelScope.leaving ? 0 : -Theme.s2) * (1 - panelScope.k) - win.lift }
         layer.enabled: !Theme.reduceMotion && !win.keyed && panelScope.k > 0.001 && panelScope.k < 0.995
         layer.smooth: true
         layer.effect: MultiEffect {

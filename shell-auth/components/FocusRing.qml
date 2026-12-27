@@ -4,7 +4,7 @@ import qs.config
 Rectangle {
     id: ring
     property real gap: Theme.focusRingGap
-    property real cornerRadius: parent && parent.radius !== undefined ? parent.radius : 8
+    property real cornerRadius: parent && parent.radius !== undefined ? parent.radius : Theme.r1
     property Item focusOf: parent
     property bool cursor: false
     readonly property bool shown: cursor || (!!focusOf && focusOf.activeFocus && focusOf.focusReason !== Qt.MouseFocusReason)

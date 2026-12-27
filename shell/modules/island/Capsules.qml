@@ -286,7 +286,7 @@ Item {
                 anchors.centerIn: parent
                 color: Theme.inked(Qt.rgba(0, 0, 0, 0.75), Theme.white)
                 nerd: sp.glyphs[sp.shown] || sp.glyphs.special
-                size: 11 * caps.scale
+                size: Theme.tCaption * caps.scale
             }
         }
         MouseArea {

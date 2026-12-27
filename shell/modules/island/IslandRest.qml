@@ -160,7 +160,7 @@ Item {
         target: rest
         property: "chromeReveal"
         to: 1
-        duration: Theme.enterMs + 120
+        duration: Theme.morphSmallMs
         easing.type: Easing.BezierSpline
         easing.bezierCurve: Theme.easeOut
     }
@@ -346,7 +346,7 @@ Item {
         property real show: 0
         opacity: Math.max(0.002, show)
         visible: actChip.visible || show > 0
-        NumberAnimation on show { id: actOut; running: false; to: 0; duration: Theme.quickMs - 10; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation on show { id: actOut; running: false; to: 0; duration: Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
     NumberAnimation {
         id: actIn
