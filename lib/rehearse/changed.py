@@ -27,6 +27,7 @@ UNSURE = (
     ("bin/kuwai-ui-test", "the rehearsal's sandbox changed"),
     ("lib/kuwai_leftovers.py", "the rehearsal's run folders changed"),
 )
+STAGE = ("rehearse.qml", "stagepace.mjs", "scenes.json")
 FIXTURES = {
     "tests/ui/fixtures/phone-peer.py": ("PhoneTransfer", "PhoneShare"),
     "tests/ui/fixtures/meeting/": ("Meeting", "MeetingPanel"),
@@ -195,6 +196,12 @@ def scene_moves(root, base, scenes):
     return [s["id"] for s in scenes if before.get(s["id"]) != s]
 
 
+def own_run(path):
+    """A file of tests/ui that is staged by a run of its own (keyboard, scroll, the pill), never under a scene."""
+    folder, _, name = path.rpartition("/")
+    return folder == "tests/ui" and name not in STAGE and name.endswith((".qml", ".py", ".test.mjs", ".txt"))
+
+
 def fixture_types(path):
     """The QML types a fixture stands behind, or None when it may reach any frame."""
     return next((types for prefix, types in FIXTURES.items() if path == prefix or (prefix.endswith("/") and path.startswith(prefix))), None)
@@ -239,7 +246,7 @@ def plan(root, scenes, base, files):
     moved_keys = settings_moved(root, base, prefs) if prefs else set()
     behind = set()
     for f in files:
-        if f in (SCENES, KNOWN, "lib/rehearse/changed.py") or (f in prefs and moved_keys is not None):
+        if f in (SCENES, KNOWN, "lib/rehearse/changed.py") or own_run(f) or (f in prefs and moved_keys is not None):
             continue
         types = fixture_types(f)
         if types:

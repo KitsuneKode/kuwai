@@ -144,7 +144,8 @@ def test_a_shared_file_rehearses_everything_and_says_why(path):
 
 
 def test_a_change_outside_the_shell_rehearses_nothing():
-    assert changed.plan(ROOT, scenes(), "base", ["docs/design/REHEARSAL.md", "hypr/kuwai/binds.lua", changed.KNOWN]).ids == []
+    assert changed.plan(ROOT, scenes(), "base", ["docs/design/REHEARSAL.md", "hypr/kuwai/binds.lua", changed.KNOWN,
+                                                     "tests/ui/pillstates.qml", "tests/ui/lock-keys.qml"]).ids == []
 
 
 def test_a_comment_that_names_a_file_is_not_a_dependency():
