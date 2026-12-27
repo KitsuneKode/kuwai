@@ -9,7 +9,7 @@ import { agentFor, agentId, baseName } from "../config/agentRegistry.mjs";
  *   pid?: number | string, w?: string, where?: string, question?: string, raw?: any }} Pane
  */
 /** An unread kittymux event. @typedef {{ id: string, kind?: string, severity?: string, agent?: string, t?: number }} Event */
-/** A T3 thread (bin/kuwai-t3). @typedef {{ thread?: string, title?: string, status?: string, ask?: string | null, limited?: boolean, workspaceCredits?: boolean, resetAt?: string, blocked?: boolean, goal?: boolean, woke?: boolean, held?: boolean, at?: string, provider?: string, request?: { prompt?: string } | null, ctx?: number, win?: number, cacheUntil?: string }} Thread */
+/** A T3 thread (bin/kuwai-t3). @typedef {{ thread?: string, env?: string, helperFailed?: boolean, title?: string, status?: string, ask?: string | null, limited?: boolean, workspaceCredits?: boolean, resetAt?: string, blocked?: boolean, goal?: boolean, woke?: boolean, held?: boolean, at?: string, provider?: string, request?: { prompt?: string } | null, ctx?: number, win?: number, cacheUntil?: string }} Thread */
 /** A Desktop agent hook session (bin/kuwai-agent-hook). @typedef {{ id?: string, agent?: string, state?: string, ask?: string | null, title?: string, project?: string, cwd?: string, model?: string, question?: string, window_class?: string, since?: number, updated_at?: number, pane?: string, thread?: string, asking?: boolean }} Desktop */
 /** One agent, any surface (kitty TUI, t3, desktop). @typedef {{ src: string, agent: string, key: string, stateKey: string, glyph: string, word: string, rank: number, t: number, reset: number, account: string, title: string, event: string, action: any, thread: string, windowClass: string, desktopId: string }} Item */
 /**
@@ -54,7 +54,7 @@ function fromPane(r) {
 
 /** @param {Thread} i @returns {Item} */
 function fromThread(i) {
-    const st = stateOf(i);
+    const st = stateOf(i.helperFailed && (i.status === "running" || i.status === "completed") ? { status: "failed" } : i);
     const rank = st.tone === "attention" ? WANTS : st.key === "failed" ? FAILED : st.key === "limited" ? LIMITED
         : st.key === "working" || st.key === "starting" || st.key === "goal" ? WORKING : OTHER;
     const t = Date.parse(String(i.at || ""));
@@ -116,7 +116,7 @@ export function paneKey(p) {
  */
 export function identity(src, r) {
     const x = /** @type {Record<string, any>} */ (r || {});
-    if (src === "t3") return "t3:" + String(x.thread || "");
+    if (src === "t3") return "t3:" + (x.env ? JSON.stringify([x.env, x.thread]) : String(x.thread || ""));
     if (src === "kitty") { const k = paneKey(x); return k ? "pane:" + k : "kitty:" + String(x.key || ""); }
     if (x.thread) return "t3:" + String(x.thread);
     if (x.pane && PANE.test(String(x.pane))) return "pane:" + x.pane;

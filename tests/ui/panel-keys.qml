@@ -22,6 +22,68 @@ ShellRoot {
             Connections { target: scene; function onActiveFocusItemChanged() { host.keys.reveal(scene.activeFocusItem); } }
             Loader { id: loader; anchors.fill: parent; focus: true; active: false; sourceComponent: UpdatesPanel {} }
         }
+        Component { id: agents; AgentsPanel {} }
+        function checkAgents() {
+            loader.active = false;
+            Notifs.shareKnown = true;
+            Notifs.dndMute = false;
+            Agents.desktopPinned = true;
+            Agents.desktopFeed = [];
+            Kittymux.feedPinned = true;
+            Kittymux.feed = { version: 1, agents: [] };
+            T3Code.alive = true;
+            T3Code.lastGoodAt = Date.now();
+            const items = [];
+            for (let i = 0; i < 38; i++) items.push({ thread: "task" + i, run: "r" + i, status: "completed", title: "Result " + i, project: "Lab", at: new Date(Date.now() - i * 1000).toISOString() });
+            T3Code.rawItems = items;
+            Agents.lookedAt = 0;
+            Agents.seenKeys = [];
+            scene.height = Theme.panelMaxH;
+            host.height = scene.height;
+            loader.sourceComponent = agents;
+            loader.active = true;
+            t.wait(500);
+            if (Agents.finished < 34 || Agents.finished >= 38) return "visible results counted " + Agents.finished;
+            const panel = loader.item;
+            if (panel.rows.length !== 5 || !panel.rows[4].title.includes("34 new")) return "unseen fold";
+            t.keyClick(Qt.Key_Backspace, Qt.ControlModifier | Qt.ShiftModifier);
+            t.wait(300);
+            if (Agents.finished || Agents.sessions.length || Agents.undoKeys[0]?.length !== 38) return "batch clear";
+            panel.forceActiveFocus();
+            t.keyClick(Qt.Key_Z, Qt.ControlModifier);
+            t.wait(300);
+            if (Agents.sessions.length !== 38 || Agents.finished < 34) return "batch undo";
+            const ask = { thread: "child", title: "Review", parentTitle: "Filter", status: "waiting", ask: "question", askId: "q1" };
+            T3Code.rawItems = [ask, Object.assign({}, ask, {askId:"q2"})];
+            t.wait(200);
+            if (Agents.needN !== 2 || panel.rows.length !== 2 || Agents.stack("needs").length !== 2) return "two requests";
+            panel.choose(1);
+            T3Code.rawItems = [T3Code.rawItems[1]];
+            t.wait(200);
+            if (Agents.needN !== 1 || panel.sel !== 0 || panel.rows[0].item.askId !== "q2") return "resolved request";
+            T3Code.rawItems = [{ thread: "home", status: "running", title: "Filter", helpers: [{thread:"child",title:"Review",status:"running"}] }];
+            t.wait(200);
+            panel.forceActiveFocus();
+            t.keyClick(Qt.Key_Right);
+            t.wait(200);
+            if (panel.rows.length !== 2 || !panel.rows[1].helper || Agents.needN || Agents.workN !== 1) return "show helpers";
+            t.keyClick(Qt.Key_Left);
+            t.wait(200);
+            if (panel.rows.length !== 1) return "fold helpers";
+            T3Code.rawItems = [Object.assign({}, T3Code.rawItems[0], {helpers:items})];
+            t.wait(200);
+            t.keyClick(Qt.Key_Right);
+            t.wait(200);
+            t.keyClick(Qt.Key_End);
+            t.wait(200);
+            const list = panel.keyMap.home;
+            if (panel.sel !== 38 || list.currentItem?.index !== 38 || !scene.inView(list.currentItem, list)) return "last helper off screen";
+            t.keyClick(Qt.Key_Up);
+            t.wait(200);
+            const chosen = list.currentItem;
+            if (chosen.index !== 37 || chosen.y + chosen.height > list.contentY + list.height - Theme.sp(Theme.s5)) return "chosen helper in fade";
+            return "";
+        }
         TestCase { id: t; name: "PanelKeys"; when: false }
         function fail(r) { console.log("UI_SMOKE_FAILED: " + r); Qt.quit(); }
         function inView(it, f) {
@@ -67,6 +129,8 @@ ShellRoot {
                     scene.fail("Shift+Tab did not go back (" + scene.activeFocusItem.Accessible.name + ")"); return;
                 }
                 console.log("PANEL_KEYS " + names.length + " stops: " + names.slice(0, 12).join(" | "));
+                const issue = scene.checkAgents();
+                if (issue) { scene.fail(issue); return; }
                 console.log("UI_SMOKE_CAPTURED");
                 Qt.quit();
             }

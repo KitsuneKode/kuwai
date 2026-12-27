@@ -40,11 +40,13 @@ is listed here.
 - At rest the notch shows only what needs you. Working agents, limits and updates wait inside until
   you open it, and nothing takes turns. Prefer the old way? Turn off **Only what needs you** in
   **Settings → Island**.
-- One finished count stays until you look, instead of a message for every agent. Only a new
-  question makes the notch move.
-- **Agents** opens on what needs you, then what finished: the last sentence, files changed and
-  whether a test command passed. Mark each one **Done**, or **Clear all**. Undo brings them back.
-  Press G to see it by project.
+- The finished count falls as results come into view. Only a new question makes the notch move.
+- **Agents** shows what needs you first. Finished results show the last sentence, files changed
+  and whether a test command passed. Press G to group them by project.
+- Expand a T3 thread in **Agents** to see its helpers and their last updates.
+  Two questions from one helper count twice. Open the parent thread to review them.
+- Choose **Done** for one result. **Clear 38** includes all
+  38 results in that group, even the folded ones. **Undo** brings the batch back.
 - Kuu says when each agent finishes, needs you or stops, not only the first one.
 - The notch no longer warns about temporary space that is almost empty. It speaks up at 90%.
 - **Work in progress · until the job ends or 15:26** now reads **Awake for a task · until it finishes**.

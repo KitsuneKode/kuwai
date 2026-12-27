@@ -25,13 +25,13 @@ FocusScope {
     property var expanded: []
     readonly property bool hidden: Agents.privateView
     property string picked: ""
-    onHiddenChanged: if (hidden) { picked = ""; hoverRow = null; letGoHold(); }
+    onHiddenChanged: if (hidden) { picked = ""; expanded = []; hoverRow = null; letGoHold(); }
     function choose(i) { sel = i; picked = rows[i]?.key || ""; }
     function regroup() {
         if (hidden) return;
         grouped = !grouped;
         list.forceActiveFocus();
-        Qt.callLater(() => list.positionViewAtIndex(sel, ListView.Contain));
+        Qt.callLater(() => list.revealSelection());
     }
     property bool keyboard: Island.via === "key"
     property Item hoverRow: null          // the row under the pointer (the highlight goes there)
@@ -110,19 +110,22 @@ FocusScope {
     readonly property var every: {
         const out = [];
         if (hidden) return [];
+        const fresh = new Set(Agents.freshResults.map(Inbox.runKey));
         for (const x of Agents.inbox) {
             const r = x.pane && x.pane.raw ? x.pane.raw : null, i = x.t3, d = x.hook;
             const ev = x.event ? Kittymux.eventById(x.event) : null;
             const m = r ? ap.models[r.agent + ":" + r.where] || {} : {};
             const location = Ag.locationOf(x, Limits.windows, Limits.now);
             const back = x.state === "limited" ? Ag.until(x.reset, ap.now) : "";
+            const key = Inbox.runKey(x);
             out.push({
-                project: Inbox.plain(location.project, 100), session: x, runKey: Inbox.runKey(x),
-                word: x.state === "limited" ? "Failed · " + (i?.workspaceCredits ? "Out of credits" : back ? "Retry in " + back : "Limit reached")
+                fresh: !!key && fresh.has(key), parentTitle: Inbox.plain(i?.parentTitle, 180),
+                project: Inbox.plain(location.project, 100), session: x, runKey: key,
+                word: i?.helperFailed && x.state === "error" ? "Helper failed" : x.state === "limited" ? "Failed · " + (i?.workspaceCredits ? "Out of credits" : back ? "Retry in " + back : "Limit reached")
                     : i?.status === "stopped" ? "Stopped" : x.stateKey === "blocked" ? (i && i.held ? "Waiting on background work" : x.src === "t3" ? "Waiting on another thread" : "Waiting")
                     : ({ approval: "Approval", question: "Question", request: "Request", woke: "Woke", goal: "Goal" })[x.stateKey] || "",
                 stateKey: x.stateKey || x.state,
-                key: Inbox.runKey(x) || x.key, src: x.src, agent: x.agent, who: i ? Providers.name(i.provider) : "", title: Inbox.plain(x.title, 180) || (x.src === "t3" ? "Untitled thread" : Kittymux.agentLabel(x.agent)),
+                key: key || x.key, src: x.src, agent: x.agent, who: i ? Providers.name(i.provider) : "", title: Inbox.plain(x.title, 180) || (x.src === "t3" ? "Untitled thread" : Kittymux.agentLabel(x.agent)),
                 location,
                 model: m.model ? ap.on(m.model, m.effort)
                     : i ? (Providers.modelName(i.provider, i.model) ? Providers.modelName(i.provider, i.model) + (i.effort ? " " + i.effort : "") : ap.on(i.model, i.effort))
@@ -156,6 +159,19 @@ FocusScope {
         if (r?.runKey && !hidden) Agents.remember(r.runKey);
     }
     function clear(group) { if (!hidden) Agents.finish(Inbox.clearable(every, grouped, group)); }
+    function toggle(r) {
+        if (!r?.summary || hidden) return;
+        picked = r.key;
+        const branch = new Set([r.key]);
+        for (const child of rows) if (branch.has(child.parentKey)) branch.add(child.key);
+        expanded = r.open ? expanded.filter(k => !branch.has(k)) : expanded.concat([r.key]);
+        list.forceActiveFocus();
+        Qt.callLater(() => list.revealSelection());
+    }
+    function activate(r) {
+        if (r?.summary && r.state !== "needs") toggle(r);
+        else go(r);
+    }
     function go(r) {
         if (!r || hidden) return;
         if (r.fold) {
@@ -207,9 +223,9 @@ FocusScope {
         page: 6
         recoverOnShrink: false
         onMoved: i => ap.choose(i)
-        onActivated: i => ap.go(ap.rows[i])
+        onActivated: i => ap.activate(ap.rows[i])
     }
-    readonly property var keyMap: ({ home: list, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Open" }, { k: ["⌫"], t: "Done" },
+    readonly property var keyMap: ({ home: list, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Choose" }, { k: ["←", "→"], t: "Fold or show helpers" }, { k: ["O"], t: "Open thread" }, { k: ["⌫"], t: "Done" },
         { k: ["Ctrl", "Shift", "⌫"], t: "Clear finished" }, { k: ["G"], t: "Group by project" }, { k: ["Ctrl", "Z"], t: "Undo Done" }, { k: ["Ctrl", "↵"], t: "Allow what it asks" }, { k: ["Ctrl", "⌫"], t: "Deny it" }] })
     Keys.onReleased: e => { if (askKey(e, true)) e.accepted = true; }
     Keys.onPressed: e => {
@@ -218,6 +234,27 @@ FocusScope {
     }
     function key(e) {
         if (ap.hidden) return;
+        const current = rows[sel];
+        if (current && !e.modifiers) {
+            const right = e.key === Qt.Key_Right, left = e.key === Qt.Key_Left;
+            if (e.key === Qt.Key_O && current.src === "t3") {
+                if (!e.isAutoRepeat) go(current);
+                e.accepted = true;
+                return;
+            }
+            if ((right || left) && current.summary && right !== current.open) {
+                if (!e.isAutoRepeat) toggle(current);
+                keyboard = true;
+                e.accepted = true;
+                return;
+            }
+            if (left && current.parentKey) {
+                choose(rows.findIndex(r => r.key === current.parentKey));
+                list.revealSelection();
+                e.accepted = true;
+                return;
+            }
+        }
         if (e.key === Qt.Key_G && !e.modifiers) { if (!e.isAutoRepeat) ap.regroup(); e.accepted = true; return; }
         if (e.key === Qt.Key_Z && e.modifiers === Qt.ControlModifier) { if (!e.isAutoRepeat) Agents.undo(); e.accepted = true; return; }
         if (e.key === Qt.Key_Backspace && e.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)) {
@@ -229,7 +266,7 @@ FocusScope {
         // Menu / Shift+F10: the chosen row's menu (what a right-click shows).
         if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) {
             const it = list.itemAtIndex(sel);
-            if (it && !it.modelData.fold) { list.positionViewAtIndex(sel, ListView.Contain); it.menu.popup(); }
+            if (it && !it.modelData.fold) { list.revealSelection(); it.menu.popup(); }
             e.accepted = true;
             return;
         }
@@ -238,7 +275,7 @@ FocusScope {
             if (!e.isAutoRepeat) dismiss(rows[sel]);
         }
         else return;
-        list.positionViewAtIndex(sel, ListView.Contain);
+        list.revealSelection();
         list.followTop = sel === 0;
         e.accepted = true;
     }
@@ -329,6 +366,18 @@ FocusScope {
             focus: true
             activeFocusOnTab: true
             keyNavigationEnabled: false
+            currentIndex: ap.keyboard ? ap.sel : -1
+            function revealSelection() {
+                if (ap.sel < 0 || ap.sel >= count) return;
+                positionViewAtIndex(ap.sel, ListView.Contain);
+                const row = itemAtIndex(ap.sel);
+                if (!row || !ap.keyboard) return;
+                if (ap.sel === count - 1) { positionViewAtEnd(); return; }
+                if (ap.sel === 0) { positionViewAtBeginning(); return; }
+                const top = row.y - fade.span, bottom = row.y + row.height + fade.span - height;
+                const y = Math.min(top, Math.max(bottom, contentY));
+                contentY = Math.max(originY, Math.min(y, originY + contentHeight + bottomMargin - height));
+            }
             function keyPlace() { return itemAtIndex(ap.sel); }
             onActiveFocusChanged: ap.keyboard = activeFocus && !FocusVia.pointerish() && (ap.keyboard || Island.via === "key")
             function keyArrived() { ap.keyboard = true; }
@@ -341,7 +390,10 @@ FocusScope {
                 + (budgetNote.visible ? budgetNote.height + col.spacing : 0)
             readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5
             readonly property real maxH: Math.max(Theme.sp(96), room - others)
-            height: Math.min(contentHeight + bottomMargin, maxH)
+            property real measuredHeight: 0
+            function measureRows() { measuredHeight = contentHeight; }
+            onContentHeightChanged: Qt.callLater(measureRows)
+            height: Math.min(measuredHeight + bottomMargin, maxH)
             bottomMargin: Theme.s1
             clip: true
             spacing: Theme.s2
@@ -349,6 +401,21 @@ FocusScope {
             property bool followTop: true
             onMovementEnded: followTop = atYBeginning
             model: ScriptModel { values: ap.rows; objectProp: "key" }
+            readonly property bool showing: {
+                if (!visible || !enabled || ap.hidden || Saver.sessionAway || Island.previewing || !list.Window.window?.visible) return false;
+                for (let it = list; it; it = it.parent) if (it.opacity < 0.99) return false;
+                return true;
+            }
+            Connections {
+                target: list.Window.window
+                enabled: list.showing && Agents.finished > 0
+                function onFrameSwapped() {
+                    if (!list.showing) return;
+                    const top = list.contentY + (list.atYBeginning ? 0 : fade.span);
+                    const bottom = list.contentY + list.height - (list.atYEnd ? 0 : fade.span);
+                    Agents.look(Inbox.visibleKeys(list.contentItem.children, top, bottom));
+                }
+            }
             add: Transition {
                 enabled: !Theme.reduceMotion
                 NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.microMs }
@@ -364,7 +431,7 @@ FocusScope {
             FluidHighlight {
                 parent: list.contentItem
                 radius: Theme.r3
-                target: ap.keyboard ? (list.itemAtIndex(ap.sel) ? list.itemAtIndex(ap.sel).plate : null) : ap.hoverRow
+                target: ap.keyboard ? list.currentItem?.plate || null : ap.hoverRow
                 ring: ap.keyboard
                 edge: ap.keyboard ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(1)
             }
@@ -377,15 +444,19 @@ FocusScope {
                 readonly property bool firstOfSection: firstOfGroup || (ap.rows[index - 1] || {}).section !== modelData.section
                 readonly property real headH: firstOfSection ? Theme.sp(Theme.s5) + Theme.s2 : 0
                 readonly property alias plate: plate
+                readonly property real heading: opacity >= 0.99 ? headH + Theme.s2 + lrow.line : 0
+                readonly property int clearing: headH > 0 && modelData.section === "Finished" ? Inbox.clearable(ap.every, ap.grouped, modelData.group).length : 0
+                readonly property string detail: modelData.helper ? [modelData.word, Inbox.lastUpdate(modelData.item.at, ap.now)].filter(Boolean).join(" · ")
+                    : modelData.parentTitle || ""
                 width: list.width
                 height: headH + lrow.implicitHeight + Theme.s2 * 2
                 Button {
                     id: clearAll
-                    visible: row.headH > 0 && row.modelData.section === "Finished" && Inbox.clearable(ap.every, ap.grouped, row.modelData.group).length > 1
+                    visible: row.clearing > 1
                     anchors.right: parent.right
                     y: (row.headH - height) / 2
-                    text: "Clear all"
-                    label: "Clear all finished"
+                    text: "Clear " + row.clearing
+                    label: text + " finished results"
                     kind: "quiet"; size: Theme.tSub
                     onClicked: ap.clear(row.modelData.group)
                 }
@@ -402,7 +473,8 @@ FocusScope {
                 Rectangle {
                     id: plate
                     y: row.headH
-                    width: parent.width
+                    x: row.modelData.helper ? Theme.s5 * Math.min(2, row.modelData.depth) : 0
+                    width: parent.width - x
                     height: parent.height - row.headH
                     radius: Theme.r3
                     color: row.tinted ? Theme.tint(Theme.orange, Theme.tintAsk) : Theme.card
@@ -443,8 +515,13 @@ FocusScope {
                     ContextMenuLabel { text: row.modelData.title }
                     ContextMenuItem {
                         text: row.modelData.src === "t3" ? "Open in T3 Code" : row.modelData.src === "desktop" ? "Focus " + Kittymux.agentLabel(row.modelData.agent) : row.modelData.fold ? row.modelData.title : "Open"
-                        glyph: "arrow-square-out"; shortcut: "↵"
+                        glyph: "arrow-square-out"; shortcut: row.modelData.summary ? "O" : "↵"
                         onTriggered: ap.go(row.modelData)
+                    }
+                    ContextMenuItem {
+                        visible: !!row.modelData.summary
+                        text: row.modelData.open ? "Hide helpers" : "Show helpers"
+                        onTriggered: ap.toggle(row.modelData)
                     }
                     // A kitty agent asking permission: answer it from here too.
                     ContextMenuItem { text: "Allow"; glyph: "check"; shortcut: "⌃↵"; visible: row.asking && answer.canAllow && !answer.risky; onTriggered: answer.keyAllow() }
@@ -456,8 +533,8 @@ FocusScope {
                 transform: Translate { x: swipe.offset }
                 SwipeAway { id: swipe; enabled: row.dismissable; span: row.width; onLeaving: ap.dismiss(row.modelData) }
                 Accessible.role: Accessible.ListItem
-                Accessible.name: [modelData.title, modelData.word || ap.word(modelData.state), modelData.project, modelData.reply, modelData.evidence].filter(Boolean).join(", ")
-                readonly property string fleetDetail: modelData.fold ? "" : [modelData.title, modelData.model, modelData.warm, modelData.room, modelData.cost,
+                Accessible.name: [modelData.title, detail, modelData.summary, modelData.word || ap.word(modelData.state), modelData.project, modelData.reply, modelData.evidence].filter(Boolean).join(", ")
+                readonly property string fleetDetail: modelData.fold ? "" : [modelData.title, detail, modelData.summary, modelData.model, modelData.warm, modelData.room, modelData.cost,
                     Ag.fleetHint(modelData), (modelData.item?.files?.names || []).join(", ")].filter(Boolean).join(" · ")
                 Accessible.description: [fleetDetail, modelData.question].filter(Boolean).join(" · ")
                 Tip { text: ap.hidden ? "" : row.fleetDetail; below: true; shown: !ap.hidden && rowHover.hovered && row.fleetDetail !== "" && !row.answer?.pointed && !buttonsHover.hovered }
@@ -465,31 +542,47 @@ FocusScope {
                 ListRow {
                     id: lrow
                     y: row.headH + Theme.s2
-                    width: parent.width
+                    x: plate.x
+                    width: plate.width
                     lead: AgentMark {
                         anchors.fill: parent
-                        visible: !row.modelData.fold
+                        visible: !row.modelData.fold && !row.modelData.helper
                         agent: row.modelData.agent
                         name: row.modelData.who || Kittymux.agentLabel(row.modelData.agent)
                         model: row.modelData.modelId || ""
                         t3: row.modelData.src === "t3"
                     }
                     readonly property bool work: row.modelData.section === "Working"
-                    title: [work && !ap.grouped && !row.modelData.fold ? row.modelData.project : "", row.modelData.title].filter(Boolean).join(" · ")
-                    forceStacked: !work && Theme.textScale >= 1.5
+                    readonly property bool family: !!row.modelData.summary || !!row.modelData.helper
+                    title: [work && !ap.grouped && !row.modelData.fold && !row.modelData.helper ? row.modelData.project : "", row.modelData.title].filter(Boolean).join(" · ")
+                    forceStacked: (!work || family) && Theme.textScale >= 1.5
                     minHeight: forceStacked ? 0 : Theme.sp(Theme.rowMin)
                     titleWeight: work ? Theme.wRegular : Theme.wSemibold
                     titleColor: work ? Theme.textSecondary : Theme.textPrimary
-                    sub: work ? "" : [!ap.grouped ? row.modelData.project : "", row.modelData.word || (row.modelData.state !== "done" ? ap.word(row.modelData.state) : "")].filter(Boolean).join(" · ")
-                    subColor: row.needs || row.modelData.state === "limited" ? ap.tone(row.modelData.state) : row.modelData.state === "error" ? Theme.redText : Theme.textSecondary
-                    markSize: row.modelData.fold ? 0 : Theme.rowMark
+                    sub: row.modelData.helper ? row.detail : work || row.modelData.fold ? "" : [!ap.grouped ? row.modelData.project : "", row.modelData.word || (row.modelData.state !== "done" ? ap.word(row.modelData.state) : "")].filter(Boolean).join(" · ")
+                    subColor: row.needs || row.modelData.state === "limited" ? ap.tone(row.modelData.state) : row.modelData.state === "error" ? Theme.activityCritical : Theme.textSecondary
+                    markSize: row.modelData.fold || row.modelData.helper ? 0 : Theme.rowMark
                     trail: Icon {
-                        visible: !!row.modelData.fold
+                        visible: !!row.modelData.fold || !!row.modelData.summary
                         name: row.modelData.open ? "caret-up" : "caret-down"
                         size: Theme.sp(Theme.tBody)
                         color: Theme.textSecondary
                     }
-                    trailOpacity: row.modelData.fold ? 1 : 0
+                    trailOpacity: row.modelData.fold || row.modelData.summary ? 1 : 0
+                    Label {
+                        visible: !!row.modelData.parentTitle
+                        width: parent.width
+                        text: row.modelData.parentTitle ? "For " + row.modelData.parentTitle : ""
+                        wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                        size: Theme.tSub; color: Theme.textSecondary
+                    }
+                    Label {
+                        visible: text !== ""
+                        width: parent.width
+                        text: row.modelData.summary || ""
+                        elide: Text.ElideRight
+                        size: Theme.tSub; color: Theme.textPrimary
+                    }
                     Label {
                         visible: row.needs && !answer && text !== ""
                         width: parent.width
@@ -515,14 +608,20 @@ FocusScope {
                     }
                     Row {
                         id: buttons
-                        visible: row.dismissable
+                        visible: row.dismissable || (!!row.modelData.summary && !row.modelData.helper) || (row.needs && row.modelData.src === "t3" && !row.answer)
                         spacing: Theme.s2
                         x: parent.width - width
+                        Button {
+                            visible: row.needs && !!row.modelData.summary
+                            text: row.modelData.open ? "Hide helpers" : "Helpers"; kind: "quiet"; size: Theme.tSub
+                            onClicked: ap.toggle(row.modelData)
+                        }
                         Button {
                             text: "Open"; kind: "quiet"; size: Theme.tSub
                             onClicked: ap.go(row.modelData)
                         }
                         Button {
+                            visible: row.dismissable
                             text: "Done"; size: Theme.tSub
                             onClicked: ap.dismiss(row.modelData)
                         }
@@ -566,21 +665,22 @@ FocusScope {
                 }
                 TapHandler {
                     onTapped: point => {
+                        if (clearAll.visible && clearAll.contains(clearAll.mapFromItem(row, point.position))) return;
                         if (buttons.visible && buttons.contains(buttons.mapFromItem(row, point.position))) return;
                         if (answerSlot.visible && answerSlot.contains(answerSlot.mapFromItem(row, point.position))) return;
-                        ap.go(row.modelData);
+                        ap.activate(row.modelData);
                     }
                 }
-                Accessible.onPressAction: ap.go(row.modelData)
+                Accessible.onPressAction: ap.activate(row.modelData)
             }
         }
-        ScrollFade { flickable: list }
+        ScrollFade { id: fade; flickable: list }
         ScrollHint { flickable: list; inside: true }
 
         KeyHints {
             id: keyHints
             visible: Island.via === "key" && !ap.crowded && ap.phase === "content"
-            hints: [["↑↓", "Choose"], ["↵", "Open"], ["G", "Group"], ["⌫", "Done"], ["?", "Keys"]]
+            hints: ap.rows[ap.sel]?.summary ? [["←→", "Helpers"], ["O", "Open"], ["?", "Keys"]] : [["↑↓", "Choose"], ["↵", "Open"], ["G", "Group"], ["⌫", "Done"], ["?", "Keys"]]
         }
         Label {
             id: budgetNote

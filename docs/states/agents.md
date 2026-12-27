@@ -96,15 +96,44 @@ others are checked against the fields their documentation names
 
 ## Finished and Where we stand
 
-Opening Agents leaves every run unread. The list starts with Needs you, then
-Finished, then Working. More than two working rows fold together. Press G
-or choose By project to see those same groups inside each project.
+Needs you comes first, then Finished and Working. Press G or choose By
+project to see those groups inside each project. More than two working rows
+fold together. Sharing and locking hide the list.
 
-Enter opens the selected thread or pane. Delete, Backspace or Done puts away
-that run. Ctrl+Z or Undo brings it back during this session while the source
-still lists it. Opening the thread in T3 or sending another message also
-clears the old result. The pill counts the remaining results, including
-failures and stopped runs. Sharing and locking hide the list.
+A T3 parent shows one line about its direct helpers. Click the row or press
+Right to see each helper’s name, state and last confirmed change. Left folds
+the row or goes back to the parent. Enter toggles a parent with helpers.
+For a question or an ordinary row, Enter opens the source. O opens a T3
+thread even when Enter would expand the row.
+
+The notch counts each pending request once, including two from one helper.
+A helper’s question shows its project and direct parent when known. Open
+uses the existing thread link for the nearest verified top-level thread.
+If the chain is broken, Open brings T3 Code forward. Review delegated
+requests there. Opening keeps the request pending.
+
+The reader matches a subagent item in the current run with the child
+thread’s own parent link. It counts the child once and stops at side chats,
+forks, missing links and cycles. Remote tasks and native hooks without a
+confirmed child identity add no count. A named wait needs a single active
+wait with a matching thread, environment and run when specified, and no
+other active work. Elapsed time alone only gives the age of the update.
+When both the helper and its latest run report a final failure, the parent
+appears once in Finished.
+A newer queued or running attempt keeps the failure out of the notch.
+A failed read leaves the previous snapshot and time available as stale
+data and removes those rows from the live list.
+
+A result stops counting as new when the list has displayed its full heading
+outside the scroll fades, or when you clear it. A preview does not count.
+The previous read timestamp still applies to results from before the upgrade.
+The last 512 seen run keys are kept separately from the last 512 cleared keys.
+More than five finished rows fold after the first four. The fold shows how
+many hidden results are new. Delete, Backspace or Done clears one result.
+**Clear** shows the group size. It and Ctrl+Shift+Backspace clear the whole
+group, including folded results. Ctrl+Z or Undo restores that batch during this session while
+the source still lists it. Visiting the thread in T3 or sending another
+message also clears the old result.
 
 The existing T3 watch reads the latest visible run in each thread. It matches
 the final answer, ready checkpoint and last recognized test command to the
@@ -197,7 +226,7 @@ stateDiagram-v2
 | Slow | every 60 s | a run was running | `kuwai-t3` | fresh | `shell/services/T3Code.qml` |
 | Slow | unlock or screens on | — | one read | fresh | `shell/services/T3Code.qml:91` |
 | per source | any change | same `identity()` | the most urgent state wins | session | `shell/services/agents.mjs:121-128`, `:149-189` |
-| CapsuleDone | Open or close Agents | — | No read state changes | CapsuleDone | `shell/services/Agents.qml` |
+| CapsuleDone | A frame shows the row heading | List visible, outside fades | Record the seen run key | Update count | `shell/services/Agents.qml` |
 | CapsuleDone | Done or Undo | Same run | Save or remove the run key | Update count | `shell/services/finished.mjs` |
 | capsule | ask list changes | a key not in the last ask list | `celebrate()`, unhide | bloom | `shell/modules/island/IslandSplit.qml:114-131` (fixed here) |
 | CapsuleNeeds | 90 s | live, not locked, saver off, screens on | `celebrate()` | bloom | `shell/modules/island/IslandSplit.qml:164-173` |
@@ -239,8 +268,8 @@ stateDiagram-v2
    (`idleScreensWhileWork`, on by default). A run that ended at 1 a.m. kept
    the screens lit till morning. Now T3 is read once a minute while away,
    only while a run was running. Test: `tests/shell/agent-states.test.mjs`.
-2. **Opening Agents cleared all results.** Fixed. Each result has its own
-   key. Both the pill and the panel read the remaining sessions.
+2. **Opening Agents cleared all results.** Fixed. The count falls as rows appear.
+   Folded rows keep their own keys until shown or explicitly cleared.
    Tests live in `tests/shell/finished.test.mjs`.
 3. **A second ask after the first was answered didn't bloom the capsule.**
    Fixed. `lastAskList` is kept for the fade-out, and "grew" compared

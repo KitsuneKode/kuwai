@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { arrange, unread, change, changeAll, clearable, fresh, restore, runKey, lastWords, plain, evidence, paneResults, requests } from "../../shell/services/finished.mjs";
+import { familyLine, lastUpdate, visibleKeys, arrange, unread, change, changeAll, clearable, fresh, restore, runKey, lastWords, plain, evidence, paneResults, requests } from "../../shell/services/finished.mjs";
 import { sessions } from "../../shell/services/agents.mjs";
 
 const run = (id, at = "2099-01-01") => sessions([], [{ thread: "work", status: "completed", at, run: id }])[0];
@@ -70,4 +70,60 @@ test("the count covers only what finished since the last look, and Clear all can
     const cleared = changeAll([], clearable(rows, false, ""), true);
     expect(unread([old, later], cleared)).toEqual([]);
     expect(unread([old, later], changeAll(cleared, clearable(rows, false, ""), false))).toHaveLength(2);
+});
+
+test("a folded or clipped result stays new until seen or cleared", () => {
+    const all = Array.from({length:38}, (_, i) => run(String(i)));
+    const seen = all.slice(0,34).map(runKey);
+    const freshKeys = new Set(fresh(all, 0, seen).map(runKey));
+    expect(freshKeys.size).toBe(4);
+    const rows = all.map(s => ({...s, runKey:runKey(s), fresh:freshKeys.has(runKey(s))}));
+    expect(arrange(rows, false, []).at(-1).title).toBe("Show 34 more · 4 new");
+    const cleared = changeAll([], clearable(rows, false, ""), true);
+    expect(cleared).toHaveLength(38);
+    expect(fresh(unread(all, cleared), 0, seen)).toHaveLength(0);
+    expect(fresh(unread(all, changeAll(cleared, cleared, false)), 0, seen)).toHaveLength(4);
+});
+
+test("request identities include the environment and ignore repeated projections", () => {
+    const a = {thread:"child", env:"here", askId:"a", status:"waiting", ask:"question"};
+    const items = [a, {...a}, {...a, askId:"b", ask:"approval"}, {...a, env:"there"}];
+    const rows = requests(sessions([], items), items);
+    expect(new Set(rows.map(r => r.key)).size).toBe(3);
+    expect(rows).toHaveLength(3);
+    expect(rows.map(r=>r.word)).toEqual(["Question","Approval","Question"]);
+});
+
+test("only a confirmed terminal child failure lifts its parent, once", () => {
+    const root = {thread:"one", status:"running", blocked:true, helpers:[{status:"failed"},{status:"failed"}]};
+    expect(sessions([], [root])[0].state).toBe("idle");
+    expect(sessions([], [{...root, helperFailed:true}]).map(x=>x.state)).toEqual(["error"]);
+    expect(sessions([], [{...root, helperFailed:true, status:"waiting",ask:"question"}])[0].state).toBe("needs");
+});
+
+test("only a complete on-screen heading can consume a new result", () => {
+    const fixtures = [0, 80, 160, 240].map(y => ({y, heading:48, modelData:{runKey:String(y),fresh:true}}));
+    expect(visibleKeys(fixtures, 20, 200)).toEqual(["80"]);
+    expect(visibleKeys(fixtures, 0, 240)).toEqual(["0","80","160"]);
+    expect(visibleKeys(fixtures, 0, 0)).toEqual([]);
+});
+
+test("helpers expand one level at a time, inside their own section", () => {
+    const tree = {awaited:"one", blocked:true, helpers:[{thread:"one",title:"Review",status:"running",helpers:[{thread:"sub",title:"Schema",status:"completed"}]},{thread:"two",status:"running"}]};
+    const row = {key:"p",state:"working",project:"App",item:tree};
+    expect(familyLine(tree)).toBe("Waiting for Review · 1 other working");
+    expect(familyLine({...tree, awaited:""})).toBe("2 helpers working");
+    expect(lastUpdate("2026-01-01T00:00Z", Date.parse("2026-01-01T00:08Z"))).toBe("Last update 8 min ago");
+    expect(lastUpdate("", Date.now())).toBe("");
+    expect(arrange([row],false,[])).toHaveLength(1);
+    const first = arrange([row],false,["p"]);
+    expect(first).toHaveLength(3);
+    const deep = arrange([row],false,["p",first[1].key]);
+    expect(deep.map(r=>r.section)).toEqual(Array(4).fill("Working"));
+    expect(deep[2].title).toBe("Schema");
+});
+
+test("clearing a helper failure cannot hide the parent's eventual result", () => {
+    const active = sessions([], [{thread:"work",status:"running",helperFailed:true,failureRun:"r"}])[0];
+    expect(unread([run("r")], [runKey(active)])).toHaveLength(1);
 });
