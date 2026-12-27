@@ -92,12 +92,15 @@ test("the expanded island breathes (76-80 %) yet keeps 4.5:1 on white; the resti
 });
 
 test("floating containers are G2 glass; nothing paints the old opaque menu fill", () => {
-  for (const p of ["shell/components/ui/MenuSurface.qml", "shell/components/Tips.qml", "shell/components/ConfirmationDialog.qml", "shell/modules/assistant/ai/ModelPickerMenu.qml"]) {
+  for (const p of ["shell/components/ui/MenuSurface.qml", "shell/components/Tips.qml", "shell/modules/assistant/ai/ModelPickerMenu.qml"]) {
     const src = read(p);
-    expect(src, p).toMatch(/GlassCard \{[^}]*level: "menu"[^}]*edgeColor: Theme\.menuEdge/);
+    expect(src, p).toMatch(/GlassCard \{[^}]*level: (?:surface\.within \? "solid" : "menu"|"menu"|"solid")[^}]*edgeColor: Theme\.menuEdge/);
     expect(src, p).not.toContain("Theme.menuSurface");
     expect(src, p).not.toContain("Theme.glassSolid");
   }
+  const question = read("shell/components/ConfirmationDialog.qml");
+  expect(question).toMatch(/background: Ui\.MenuSurface \{[^}]*within: true/);
+  expect(question).not.toMatch(/Theme\.(menuSurface|glassSolid)/);
   for (const p of ["shell/modules/lock/LockEvent.qml", "shell/modules/lock/LockNotifs.qml"]) {
     expect(read(p), p).toMatch(/GlassCard \{[\s\S]*?tint: Theme\.plated\(/);
     expect(read(p), p).not.toMatch(/color: Qt\.alpha\(Theme\.glassBlack, \w+\.plate\)/);
