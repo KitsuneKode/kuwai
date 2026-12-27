@@ -107,7 +107,7 @@ test("a third failure keeps the card open even if the flow ends while checking t
 
 test("a lost prompt drops keys even while busy and only an explicit return may resume", () => {
   const a = functions("shell-auth/shell.qml", ["recover", "resume"], {
-    open: true, screenName: "R", tucked: false, lost: false, busy: true,
+    open: true, screenName: "R", tucked: false, lost: false, busy: true, lastSummonTs: 0,
     sessionLocked: false, succeeded: false, usable: [], syncPending() {},
   });
   a.recover();

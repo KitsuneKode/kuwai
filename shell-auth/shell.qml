@@ -72,8 +72,8 @@ ShellRoot {
         generation++;
         guardReplacement();
         used = true;
-        lost = false;
-        tucked = false;
+        lost = open && lost;
+        tucked = lost;
         openedAt = Date.now();
         succeeded = false; wrong = false; busy = false;
         message = (f.message || "").slice(0, 2049);
@@ -248,6 +248,7 @@ ShellRoot {
     function recover() {
         if (!open || succeeded || usable.includes(screenName)) return;
         tucked = true;
+        lastSummonTs = Math.max(lastSummonTs, Date.now());
         lost = true;
         screenName = usable[0] || "";
         syncPending();
@@ -261,6 +262,11 @@ ShellRoot {
     Connections {
         target: root.currentFlow ? Hyprland : null
         function onRawEvent(event) {
+            if (event.name === "dpms" || event.name === "dpmsv2") {
+                const [name, on] = String(event.data || "").split(",");
+                if (name && (on === "0" || on === "false") && !root.dark.includes(name))
+                    root.dark = root.dark.concat([name]);
+            }
             if (/^(dpms|monitoradded|monitorremoved|configreloaded)/.test(event.name)) {
                 if (where.running) where.again = true;
                 else where.running = true;
