@@ -137,7 +137,7 @@ G.sync, G.sync_source = sync, sync_source
 if instance ~= "" and kept.instance ~= instance then
 	local f = io.open(G.session_file .. ".new", "w")
 	if f then
-		f:write(
+		local wrote = f:write(
 			(
 				"instance=%s\nprimary=%s\ncard=%s\nprofile=%s\nmode=%s\nac=%s\nnvidia_outputs=%s\nnvidia_pci=%s\n"
 				.. "igpu=%s\nigpu_outputs=%s\nsync=%s\nsync_source=%s\n"
@@ -156,8 +156,9 @@ if instance ~= "" and kept.instance ~= instance then
 				sync_source
 			)
 		)
-		f:close()
-		os.rename(G.session_file .. ".new", G.session_file)
+		if not f:close() or not wrote or not os.rename(G.session_file .. ".new", G.session_file) then
+			os.remove(G.session_file .. ".new")
+		end
 	end
 end
 

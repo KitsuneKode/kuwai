@@ -182,10 +182,6 @@ local function cmdline(pid)
 	return table.concat(parts, " ")
 end
 
-function R.private_snapshot()
-	os.execute("umask 077 && : >> " .. K.q(SNAP) .. " && chmod 600 " .. K.q(SNAP))
-end
-
 function R.save(keep_if_empty)
 	if os.time() < (R.held or 0) then
 		return 0
@@ -216,15 +212,25 @@ function R.save(keep_if_empty)
 		end
 		return 0
 	end
-	if not K.exists(SNAP) then
-		R.private_snapshot()
+	local pid = (K.read_line("/proc/self/stat") or ""):match("^%d+")
+	if not pid then
+		return 0
 	end
-	local f = io.open(SNAP, "w")
+	local tmp = SNAP .. "." .. pid .. ".new"
+	local removed, _, errno = os.remove(tmp)
+	if not removed and errno ~= 2 then
+		return 0
+	end
+	os.execute("umask 077; set -C; : > " .. K.q(tmp))
+	local f = io.open(tmp, "r+")
 	if not f then
 		return 0
 	end
-	f:write("# kuwai session ", os.date("%Y-%m-%d %H:%M"), "\n", table.concat(lines, "\n"), "\n")
-	f:close()
+	local ok = f:write("# kuwai session ", os.date("%Y-%m-%d %H:%M"), "\n", table.concat(lines, "\n"), "\n")
+	if not f:close() or not ok or not os.rename(tmp, SNAP) then
+		os.remove(tmp)
+		return 0
+	end
 	return #lines
 end
 
