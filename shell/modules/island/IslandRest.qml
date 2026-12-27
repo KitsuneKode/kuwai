@@ -122,7 +122,7 @@ Item {
         const calm = Settings.onlyNeeded;
         if (!calm && activitiesHere && AgentDesktops.count > 0) want.push("desk");
         if (activitiesHere) {
-            const t3 = T3Code.total > 0 && !musicSides && !splitHere;
+            const t3 = !Settings.onlyNeeded && T3Code.total > 0 && !musicSides && !splitHere;
             if (t3 && T3Code.waiting > 0) want.push("t3");
             if (leadSys.any && !splitHere) want.push("sys");
             if (!calm && t3 && T3Code.waiting === 0) want.push("t3");
@@ -250,12 +250,12 @@ Item {
         bar.full = true; bar.grown = true;
     }
 
-    readonly property string activity: DictationLive.hosts && DictationLive.phase === "do-ask" ? "vox"
-        : Island.authPending ? "auth"
-        : DictationLive.inIsland && !(!!Moments.now && Moments.now === DictationLive.keptMoment) ? "vox"
+    readonly property string activity: DictationLive.hosts && DictationLive.takeScreen === bar.screenName && DictationLive.phase === "do-ask" ? "vox"
+        : Island.authPending && Island.authScreen === bar.screenName ? "auth"
+        : bar.voxHere && !(!!Moments.now && Moments.now === DictationLive.keptMoment) ? "vox"
         : recDot ? "rec"
         : !activitiesHere ? ""
-        : Moments.now ? "moment"
+        : Moments.now && Moments.momentOn === bar.screenName && !(Island.panel === "agents" && Moments.now.kind === "agent") ? "moment"
         : PhoneTransfer.marked ? "phone"
         : Meeting.active ? "meet"
         : Timers.next ? "timer"
@@ -375,7 +375,7 @@ Item {
     RestMark {
         id: t3word
         opacity: rest.detail
-        visible: rest.mini && T3Code.total > 0 && !rest.helloFocus && !rest.musicSides && rest.activitiesHere && !rest.splitHere && rest.shows("t3")
+        visible: rest.mini && !Settings.onlyNeeded && T3Code.total > 0 && !rest.helloFocus && !rest.musicSides && rest.activitiesHere && !rest.splitHere && rest.shows("t3")
         anchors.verticalCenter: parent.verticalCenter
         wordmark: "T3"
         tone: T3Code.waiting > 0 ? Theme.orange : Theme.cyan
@@ -646,7 +646,7 @@ Item {
     RestMark {
         id: t3centre
         opacity: rest.detail
-        visible: rest.stageTaken && T3Code.total > 0 && !rest.momentUnified && !rest.helloFocus && rest.activity !== "moment" && rest.activitiesHere && !rest.splitHere
+        visible: rest.stageTaken && !Settings.onlyNeeded && T3Code.total > 0 && !rest.momentUnified && !rest.helloFocus && rest.activity !== "moment" && rest.activitiesHere && !rest.splitHere
         x: Math.round(t3x.value)
         Spring { id: t3x; tier: t3x.target >= t3x.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.3; target: (rest.width - t3centre.width) / 2; Component.onCompleted: settle() }
         anchors.verticalCenter: parent.verticalCenter

@@ -29,7 +29,18 @@ Singleton {
     // The screen it came up on: it stays there while it shows (it jumped
     // to the other monitor mid-read when focus moved).
     property string bannerOn: ""
-    onBannerChanged: bannerOn = banner ? Screens.focusedName : ""
+    onBannerChanged: {
+        bannerOn = banner ? Screens.place(banner.screen) : "";
+        if (banner) { banner.screen = bannerOn; banner.until = Date.now() + 7000; bannerFor.interval = 7000; }
+    }
+    Connections {
+        target: Screens
+        function onUsableChanged() {
+            if (!root.banner) return;
+            root.bannerOn = Screens.place(root.bannerOn);
+            root.banner.screen = root.bannerOn;
+        }
+    }
     property var shown: ({})             // id -> level last announced
     property int hot: 0                  // consecutive hot CPU samples
 
@@ -114,15 +125,27 @@ Singleton {
     }
     // Folds away after 7 s — but never while the pointer is on it.
     property bool held: false
-    readonly property bool yields: Moments.cardFirst || Defer.yields(banner, Notifs.peekAhead)
-    readonly property bool waits: Moments.covered || yields || (!!banner && !Notifs.fullscreenLevelOk(banner.level, Notifs.fullscreenNow))
+    readonly property bool yields: (Moments.cardFirst && Moments.cardOn === bannerOn) || Defer.yields(banner, Notifs.peekOn === bannerOn && Notifs.peekAhead)
+    readonly property bool waits: !bannerOn || Notifs.coveredOn(bannerOn) || yields || (!!banner && !Notifs.fullscreenLevelOk(banner.level, Notifs.filmOn(bannerOn)))
     readonly property bool parked: held || waits
     readonly property bool showing: banner !== null && !waits
-    onParkedChanged: if (parked) bannerFor.stop(); else if (banner) bannerFor.restart()
+    onParkedChanged: {
+        if (parked) {
+            if (banner && bannerFor.running) bannerFor.interval = Math.max(1, banner.until - Date.now());
+            bannerFor.stop();
+        } else if (banner) {
+            banner.until = Date.now() + bannerFor.interval;
+            bannerFor.restart();
+        }
+    }
     onWaitsChanged: if (!waits && banner && !stands(banner)) Qt.callLater(root.dropResolved)
     function dropResolved() { if (!waits && banner && !stands(banner)) banner = null; }
     function stands(b) { return !b.live || active.some(a => a.id === b.id); }
-    function say(b) { banner = b; if (!parked) bannerFor.restart(); }
+    function say(b) {
+        if (b === banner) return;
+        banner = b;
+        if (!parked) bannerFor.restart();
+    }
     Timer { id: bannerFor; interval: 7000; onTriggered: if (!root.parked) root.banner = null }
 
     // Updates: told once, when the session has settled (after the greeting

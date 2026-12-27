@@ -75,7 +75,7 @@ Singleton {
             islandRest: islandRest,
             islandTucked: islandTucked,
             islandStyle: islandStyle,
-            islandSplit: islandSplit
+            islandSplit: islandSplit, onlyNeeded: onlyNeeded
         }, islandScreens);
     }
     function setIslandScreen(screenName, field, val) {

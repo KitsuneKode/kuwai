@@ -83,7 +83,7 @@ export function resolve(screenName, globalCfg, list) {
     const tucked = ov.look ? ov.look === "hidden" : globalTucked;
     const shape = ov.shape || (g.islandStyle === "floating" ? "floating" : "notch");
     const split = ov.split ? ov.split === "on" : (g.islandSplit !== false);
-    const activities = ov.activities || "all";
+    const activities = ov.activities || (g.onlyNeeded ? "focused" : "all");
     const overrides = Object.assign({}, ov);
     return {
         look: look,

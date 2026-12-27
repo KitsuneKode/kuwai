@@ -27,7 +27,14 @@ Singleton {
     property string targetClass: ""
     property string screen: ""
     property string seatScreen: ""
-    readonly property string takeScreen: seatScreen !== "" && Screens.present(seatScreen) ? seatScreen : Screens.focusedName || screen
+    readonly property string takeScreen: Screens.place(seatScreen || screen)
+    Connections {
+        target: Screens
+        function onUsableChanged() {
+            if (root.screen) root.screen = Screens.place(root.screen);
+            if (root.seatScreen) root.seatScreen = Screens.place(root.seatScreen);
+        }
+    }
     property bool privateTake: false
     property bool fieldTake: false
     property bool wordsOpen: false
@@ -87,8 +94,7 @@ Singleton {
     readonly property string fullText: hidden || waking || ((fieldTake || Activities.voxInField) && !commanding) ? "" : (live || working || commanding ? Activities.voxText : phase === "delivered" || phase === "clipboard" ? final : "")
 
     function wordsHere(screenName) {
-        const on = screen === "" ? "" : (Screens.present(screen) ? screen : Screens.focusedName);
-        return shown.mode !== "" && (on === "" || on === screenName);
+        return shown.mode !== "" && takeScreen === screenName;
     }
 
     property string lastState: "idle"
