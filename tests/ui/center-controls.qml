@@ -42,6 +42,15 @@ ShellRoot {
             visible: open
             network: "Studio"
         }
+        WifiSignIn {
+            id: login
+            width: parent.width
+            network: "Campus"
+            adapter: "wifi-test"
+            visible: false
+            property bool done: false
+            onDismissed: done = true
+        }
         TestCase { id: t; name: "CenterControls"; when: false }
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
         function picture(name) { scene.contentItem.grabToImage(r => r.saveToFile("/out/" + name + ".png")); t.wait(200); }
@@ -151,6 +160,18 @@ ShellRoot {
                 t.wait(350);
                 if (sharing.active || sharing.error) { scene.fail("the simulated hotspot did not stop"); return; }
                 sharing.open = false;
+                login.visible = true;
+                const user = scene.find(login, c => c.placeholder === "Username");
+                const server = scene.find(login, c => c.placeholder === "Sign-in server");
+                const secret = scene.find(login, c => c.secret === true && c.placeholder === "Password");
+                if (!user || !server || !secret || secret.enabled || login.ready) { scene.fail("unverified login accepted"); return; }
+                user.text = "student";
+                server.text = "login.example.edu";
+                secret.text = "sample";
+                if (!login.ready) { scene.fail("sign-in form not ready"); return; }
+                login.submit();
+                t.wait(500);
+                if (!login.done || secret.text) { scene.fail("sign-in did not clear the password or finish"); return; }
                 console.log("UI_SMOKE_CAPTURED");
                 Qt.quit();
             }

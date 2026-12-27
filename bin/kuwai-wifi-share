@@ -5,6 +5,7 @@ import fcntl
 import json
 import os
 import pwd
+import re
 import secrets
 import subprocess
 import sys
@@ -352,7 +353,84 @@ def stop(nm, status):
     return Status().result("stop_failed")
 
 
+def join_profile(request):
+    v = GLib.Variant
+    name, hidden, method = request["ssid"], request["hidden"], request["method"]
+    if not isinstance(hidden, bool) or not 1 <= len(name.encode()) <= 32 or not name.isprintable():
+        raise ValueError
+    config = {
+        "connection": {"type": v("s", WIFI), "uuid": v("s", str(uuid.uuid4())), "id": v("s", name),
+                       "autoconnect": v("b", False), "permissions": v("as", permission())},
+        WIFI: {"mode": v("s", "infrastructure"), "ssid": v("ay", name.encode()), "hidden": v("b", hidden)},
+        "ipv4": {"method": v("s", "auto")},
+        "ipv6": {"method": v("s", "auto")},
+    }
+    if method == "open" and hidden:
+        return config
+    secret = request["password"]
+    if not secret or "\0" in secret:
+        raise ValueError
+    if hidden and method in ("wpa-psk", "sae"):
+        if not (8 <= len(secret.encode()) <= 63 or re.fullmatch(r"[\da-fA-F]{64}", secret, re.ASCII)):
+            raise ValueError
+        config[SECURITY] = {"key-mgmt": v("s", method), "psk": v("s", secret)}
+        return config
+    domain = request["domain"].strip().lower()
+    identity = request["identity"].strip()
+    if (method not in ("peap", "ttls") or not identity or "\0" in identity
+            or len(domain) > 253 or "." not in domain or not all(
+                re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in domain.split("."))):
+        raise ValueError
+    config[SECURITY] = {"key-mgmt": v("s", "wpa-eap")}
+    config["802-1x"] = {
+        "eap": v("as", [method]), "identity": v("s", identity), "password": v("s", secret),
+        "system-ca-certs": v("b", True), "domain-match": v("s", domain),
+        "phase2-auth": v("s", "mschapv2" if method == "peap" else "pap"),
+    }
+    return config
+
+
+def join(nm, request):
+    try:
+        config = join_profile(request)
+    except (KeyError, ValueError, TypeError, AttributeError):
+        return Status().result("invalid")
+    objects = nm.objects()
+    matches = [p for p in wifi_paths(objects) if objects[p][DEVICE]["Managed"]
+               and objects[p][DEVICE]["Interface"] == request.get("interface")]
+    if not objects[ROOT][NM]["WirelessEnabled"] or len(matches) != 1:
+        return Status().result("changed")
+    path, = matches
+    wireless = objects[path][WIRELESS]
+    if wireless["Mode"] == AP_MODE or objects[path][DEVICE]["State"] not in (DISCONNECTED, ACTIVATED):
+        return Status().result("busy")
+    ap = "/"
+    if not request["hidden"]:
+        candidates = [(p, objects.get(p, {}).get(AP, {})) for p in wireless.get("AccessPoints", [])]
+        ap = next((p for p, data in candidates if bytes(data.get("Ssid", [])) == request["ssid"].encode()
+                   and (data.get("RsnFlags", 0) | data.get("WpaFlags", 0)) & 0x200), None)
+        if not ap:
+            return Status().result("changed")
+    config["connection"]["interface-name"] = GLib.Variant("s", request["interface"])
+    _, active, _ = nm.call(ROOT, NM, "AddAndActivateConnection2", "(a{sa{sv}}ooa{sv})",
+                           config, path, ap, {"persist": GLib.Variant("s", "volatile")})
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        ac = nm.objects().get(active, {}).get(ACTIVE, {})
+        if ac.get("Uuid") != config["connection"]["uuid"].unpack() or ac.get("Devices") != [path]:
+            return Status().result("changed")
+        if ac["State"] == ACTIVE_STATE:
+            return Status().result()
+        if ac["State"] > ACTIVE_STATE:
+            break
+        time.sleep(0.5)
+    return Status().result("failed")
+
+
 def run(args):
+    if args == ["join"]:
+        request = json.loads(sys.stdin.readline(8192))
+        return join(NetworkManager(), request)
     if args == ["qr"] or len(args) == 2 and args[0] == "qr":
         if sys.stdout.isatty():
             return Status().result("usage")

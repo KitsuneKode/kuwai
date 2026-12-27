@@ -460,3 +460,81 @@ def test_stop_rechecks_active_identity(nm, invoke):
     nm.before = replaced
     invoke("stop", code="changed")
     assert not nm.methods("DeactivateConnection")
+
+
+def credentials(**changes):
+    return dict(dict(ssid="Campus", method="peap", hidden=False, identity="student", domain="login.example.edu",
+                     password=PASSWORD, interface="wlan0"), **changes)
+
+
+@pytest.mark.parametrize("method,inner", [("peap", "mschapv2"), ("ttls", "pap"), ("sae", ""), ("wpa-psk", ""), ("open", "")])
+def test_join_profiles_verify_with_libnm(nm, method, inner):
+    import gi
+    gi.require_version("NM", "1.0")
+    from gi.repository import NM
+
+    profile = share.join_profile(credentials(method=method, hidden=not inner))
+    connection = NM.SimpleConnection.new_from_dbus(share.GLib.Variant("a{sa{sv}}", profile))
+    assert connection.verify() and connection.verify_secrets()
+    settings = connection.to_dbus(NM.ConnectionSerializationFlags.NO_SECRETS).unpack()
+    assert PASSWORD not in str(settings)
+    assert settings["connection"]["permissions"] == ["user:fixture:"]
+    assert not settings["connection"]["autoconnect"]
+    if inner:
+        assert settings[share.SECURITY]["key-mgmt"] == "wpa-eap"
+        auth = settings["802-1x"]
+        assert auth["system-ca-certs"] and auth["domain-match"] == "login.example.edu"
+        assert auth["phase2-auth"] == inner and auth["eap"] == [method]
+    else:
+        assert settings[share.WIFI]["hidden"]
+        if method == "open":
+            assert share.SECURITY not in settings
+        else:
+            assert settings[share.SECURITY]["key-mgmt"] == method
+
+
+@pytest.mark.parametrize("changes", [dict(domain=""), dict(domain="edu"), dict(domain="bad;other.edu"),
+    dict(domain="*.edu"), dict(identity=""), dict(password=""), dict(method="tls"), dict(method="open"),
+    dict(ssid=""), dict(ssid="表" * 11), dict(hidden=True, method="wpa-psk", password="tiny")])
+def test_join_rejects_bad_input_before_activation(nm, changes):
+    assert share.join(share.NetworkManager(), credentials(**changes))["code"] == "invalid"
+    assert not nm.methods("AddAndActivateConnection2")
+
+
+@pytest.mark.parametrize("method", ["peap", "ttls", "wpa-psk", "sae", "open"])
+def test_join_only_the_chosen_adapter_and_enterprise_ap_via_stdin(nm, method, monkeypatch, invoke):
+    from io import StringIO
+
+    hidden = method not in ("peap", "ttls")
+    nm.objects[CLIENT][share.WIRELESS]["AccessPoints"] = [AP]
+    nm.objects[AP][share.AP].update(Ssid=b"Campus", RsnFlags=0x200)
+    original = nm.call_sync
+    calls = []
+    def connect(owner, path, iface, name, params, *rest):
+        if name != "AddAndActivateConnection2":
+            return original(owner, path, iface, name, params, *rest)
+        config, dev, specific, options = params.unpack()
+        calls.append(dev)
+        assert (dev, specific, options) == (CLIENT, "/" if hidden else AP, {"persist": "volatile"})
+        assert config["connection"]["interface-name"] == "wlan0"
+        if method == "open":
+            assert PASSWORD not in str(config)
+        else:
+            assert config[share.SECURITY]["psk"] == PASSWORD if hidden else config["802-1x"]["password"] == PASSWORD
+        nm.objects[HOT] = {share.ACTIVE: dict(State=2, Devices=[CLIENT], Uuid=config["connection"]["uuid"])}
+        return SimpleNamespace(unpack=lambda: (TEMP, HOT, {}))
+    monkeypatch.setattr(nm, "call_sync", connect)
+    monkeypatch.setattr(sys, "stdin", StringIO(json.dumps(credentials(hidden=hidden, method=method))))
+    invoke("join")
+    assert calls == [CLIENT] and not nm.methods("DeactivateConnection") and not nm.qrs
+
+
+def test_enterprise_refuses_changed_security_adapter_and_hotspot(nm):
+    nm.objects[CLIENT][share.WIRELESS]["AccessPoints"] = [AP]
+    nm.objects[AP][share.AP].update(Ssid=b"Campus", RsnFlags=0x100)
+    manager = share.NetworkManager()
+    assert share.join(manager, credentials())["code"] == "changed"
+    assert share.join(manager, credentials(interface="other"))["code"] == "changed"
+    nm.objects[CLIENT][share.WIRELESS]["Mode"] = share.AP_MODE
+    assert share.join(manager, credentials(hidden=True))["code"] == "busy"
+    assert not nm.methods("AddAndActivateConnection2")

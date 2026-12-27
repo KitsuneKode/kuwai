@@ -12,6 +12,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Networking
+import Quickshell.Io
 import qs.config
 import qs.services
 import qs.components
@@ -44,6 +45,10 @@ Column {
     property var device: null
     property bool open: false
     property var stage: null
+    property var signIn: stage?.signIn || null
+    property string editorError: ""
+    onRadioChanged: if (!radio) { signIn = null; asking = null; }
+    onDeviceChanged: if (!stage) signIn = null
     readonly property bool radio: stage ? stage.on !== false : Networking.wifiEnabled
     readonly property bool present: stage ? stage.adapter !== false : !!device
     readonly property var around: (stage ? stage.networks || [] : device ? device.networks.values : []).filter(n => n && n.name)
@@ -65,11 +70,12 @@ Column {
     onFailedChanged: { const why = Object.keys(failed).filter(n => failed[n]).pop(); if (why) Announce.say(why + ". " + failed[why], { key: "wifi" }); }
     property var failed: ({})                  // network name → why it didn't join
     function back() {
+        if (signIn) { signIn = null; if (askingRow) askingRow.forceActiveFocus(Qt.TabFocusReason); return true; }
         if (sharing.back()) return true;
         if (asking) { asking = null; if (askingRow) askingRow.forceActiveFocus(Qt.TabFocusReason); return true; }
         return false;
     }
-    onOpenChanged: { if (!open) { asking = null; failed = {}; } scanStale = false; }
+    onOpenChanged: { if (!open) { asking = null; signIn = null; editorError = ""; failed = {}; } scanStale = false; }
 
     // States: off · scanning · none found (after 8 s, with a rescan) · no
     // match for the search · the list. "Scanning…" used to stay forever.
@@ -99,9 +105,17 @@ Column {
         return [WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(n.security);
     }
     function advanced() {
-        if (stage || !open) return;
-        Notifs.setCenter(false, "key");
-        Apps.run(["sh", "-c", 'if command -v nm-connection-editor >/dev/null; then exec nm-connection-editor; fi; exec "$1" --title "Network settings" -- nmtui edit', "sh", Paths.bin + "/kuwai-term"]);
+        if (!stage && open && !editor.running) editor.running = true;
+    }
+    Process {
+        id: editor
+        command: ["sh", "-c", "if command -v nm-connection-editor >/dev/null; then exit 0; elif command -v nmtui >/dev/null; then exit 1; else exit 2; fi"]
+        onExited: code => {
+            if (!wifi.open) return;
+            if (code !== 0 && code !== 1) { wifi.editorError = "No connection editor is installed."; return; }
+            Notifs.setCenter(false, "key");
+            Apps.run(code === 0 ? ["nm-connection-editor"] : [Paths.bin + "/kuwai-term", "--title", "Network settings", "--", "nmtui", "edit"]);
+        }
     }
     function whyNot(reason) {
         switch (reason) {
@@ -118,30 +132,51 @@ Column {
         else if (personal(n)) asking = n;
         else {
             asking = null;
-            failed = Object.assign({}, failed, { [n.name]: "Use Advanced to set up this network." });
+            if ([WifiSecurityType.WpaEap, WifiSecurityType.Wpa2Eap].includes(n.security))
+                signIn = { network: n.name };
+            else advanced();
         }
     }
 
+    Loader {
+        width: wifi.width
+        active: !!wifi.signIn
+        visible: active
+        sourceComponent: WifiSignIn {
+            network: wifi.signIn?.network || ""
+            adapter: wifi.device?.name || ""
+            stage: wifi.stage?.signIn || null
+            onDismissed: wifi.back()
+            onEdit: wifi.advanced()
+        }
+    }
+    Label {
+        width: wifi.width
+        visible: !!wifi.editorError
+        text: wifi.editorError
+        color: Theme.orange
+        size: Theme.tSub
+        wrapMode: Text.Wrap
+    }
+    Flow {
+        width: wifi.width
+        visible: wifi.radio && wifi.present && !wifi.signIn && !wifi.asking
+        spacing: Theme.s2
+        Button { text: "Hidden network"; kind: "quiet"; onClicked: { wifi.askingRow = this; wifi.signIn = { network: "" }; } }
+        Button { text: "Advanced"; kind: "quiet"; onClicked: wifi.advanced() }
+    }
     WifiSharing {
         id: sharing
-        visible: wifi.radio && wifi.present && !wifi.asking && (!wifi.stage || !!wifi.stage.sharing) && !wifi.center.query
-        open: wifi.open && wifi.radio && wifi.present && !wifi.asking && !wifi.center.query
+        visible: wifi.radio && wifi.present && !wifi.signIn && !wifi.asking && (!wifi.stage || !!wifi.stage.sharing) && !wifi.center.query
+        open: wifi.open && wifi.radio && wifi.present && !wifi.signIn && !wifi.asking && !wifi.center.query
         network: wifi.around.find(n => n.connected)?.name || ""
         stage: wifi.stage ? wifi.stage.sharing || {} : null
     }
 
     Item {
         width: wifi.width
-        height: advancedButton.visible ? advancedButton.implicitHeight : Theme.sp(26)
-        Button {
-            id: advancedButton
-            anchors.right: parent.right
-            visible: wifi.radio && wifi.present && !wifi.asking && (!wifi.status || wifi.empty)
-            kind: "quiet"
-            text: "Advanced"
-            label: "Edit connections and hidden networks"
-            onClicked: wifi.advanced()
-        }
+        visible: !wifi.signIn
+        height: Theme.sp(26)
         Label { x: 4; anchors.verticalCenter: parent.verticalCenter; text: "Networks"; size: Theme.tBody; weight: Theme.wSemibold; color: Theme.textSecondary }
         Row {
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
@@ -156,7 +191,7 @@ Column {
     }
 
     SkeletonRows {
-        visible: wifi.radio && wifi.present && wifi.found === 0 && !wifi.scanStale
+        visible: !wifi.signIn && wifi.radio && wifi.present && wifi.found === 0 && !wifi.scanStale
         width: wifi.width
         count: 3
         rowH: Theme.sp(38)
@@ -165,7 +200,7 @@ Column {
         lines: [Theme.sp(120)]
     }
     EmptyState {
-        visible: wifi.empty
+        visible: !wifi.signIn && wifi.empty
         width: wifi.width
         topPadding: Theme.s2
         bottomPadding: Theme.s3
@@ -182,6 +217,7 @@ Column {
             id: row
             required property var modelData
             readonly property var net: modelData
+            visible: !wifi.signIn
             readonly property bool busy: net.stateChanging || net.state === ConnectionState.Connecting
             readonly property bool asking: wifi.asking === net
             onAskingChanged: if (asking) wifi.askingRow = row
@@ -220,12 +256,13 @@ Column {
                     else if (wifi.hoverRow === band) wifi.hoverRow = null;
                 }
             }
-            TapHandler { enabled: !row.net.connected; onTapped: wifi.join(row.net) }
+            TapHandler { enabled: !row.net.connected; onTapped: row.beginJoin() }
             // The keyboard reaches all of it (review 2026-11-10, finding 18):
             // Enter or Space joins, → goes to its Disconnect or Forget, and
             // Delete does the same.
             readonly property bool lit: hover.hovered || activeFocus || act.activeFocus
             activeFocusOnTab: true
+            function beginJoin() { wifi.askingRow = row; wifi.join(net); }
             function secondary() { if (row.busy) return; if (row.net.connected) row.net.disconnect(); else if (row.net.known) wifi.requestForget(row.net); }
             Keys.onPressed: e => {
                 if (!row.asking && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace)) { row.secondary(); e.accepted = true; }
@@ -233,7 +270,7 @@ Column {
             Accessible.role: Accessible.Button
             Accessible.name: row.net.name + (row.net.connected ? ", connected" : row.net.known ? ", saved" : "") + (wifi.secured(row.net) ? ", secured" : "")
             Accessible.description: row.net.connected ? "Delete: disconnect" : row.net.known ? "Delete: forget" : ""
-            Accessible.onPressAction: if (!row.net.connected) wifi.join(row.net)
+            Accessible.onPressAction: if (!row.net.connected) row.beginJoin()
             FocusRing { cornerRadius: 12; gap: 0 }    // the row clips: drawn on its edge, not 3 px out
 
             Icon {

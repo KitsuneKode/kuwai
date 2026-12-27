@@ -76,14 +76,19 @@ test("only confirmed actions in a compatible state reach NetworkManager", () => 
 });
 
 test("only a personal network gets the password field and saved enterprise still connects", () => {
-    let calls = 0;
+    let calls = 0, edits = 0;
     const network = { name: "Campus", security: 2, known: false, connect() { calls++; } };
     const ui = functions("shell/modules/notifications/WifiList.qml", ["secured", "personal", "join"], {
-        WifiSecurityType: { Wpa2Psk: 3, Sae: 1, WpaPsk: 5, Owe: 9, Open: 10 }, asking: null, failed: {},
+        signIn: null, advanced() { edits++; }, WifiSecurityType: { Wpa2Eap: 2, WpaEap: 4, Wpa2Psk: 3, Sae: 1, WpaPsk: 5, Owe: 9, Open: 10 }, asking: null, failed: {},
     });
     ui.join(network);
     expect(ui.asking).toBeNull();
-    expect(ui.failed.Campus).toContain("Advanced");
+    expect(ui.signIn).toEqual({ network: "Campus" });
+    ui.signIn = null;
+    ui.join({ ...network, security: 4 });
+    expect(ui.signIn).toEqual({ network: "Campus" });
+    for (const security of [0, 6, 7, 8, 11]) ui.join({ ...network, security });
+    expect(edits).toBe(5);
     expect(calls).toBe(0);
     ui.join({ ...network, known: true });
     ui.join({ ...network, security: 10 });

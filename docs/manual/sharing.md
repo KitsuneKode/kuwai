@@ -13,6 +13,14 @@ Press **Super+A**, search for **hotspot** or **Wi-Fi** and open **Wi-Fi**. You c
 
 If a phone keeps retrying, cancel the loop. Check the exact network name, restart only the phone and test a different trusted network. If only your home network fails, check its device restrictions. A QR code avoids typing errors but cannot override router settings.
 
+## Join a work or hidden network
+
+Choose the network in Wi-Fi, or choose **Hidden network** and enter its exact name. For a hidden network, select **Home** for WPA2 or WPA3, **Work** for 802.1X or **Open** only if the network has no encryption.
+
+For work or school, get the sign-in server name from your organization. Choose **PEAP** for MSCHAPv2 or **TTLS** for PAP. Enter your username and the full server name, then your password. kuwai requires both a matching certificate name and a trusted certificate chain. Use **Advanced** for a private certificate authority, client certificate or another method. If you can’t verify the server name, stop and ask IT.
+
+These new connections last until you disconnect. Use **Advanced** to save a connection with the system editor.
+
 ## Start a hotspot without dropping work
 
 **Hotspot → Start** appears only with an active IPv4 uplink and a second, idle Wi-Fi radio that supports sharing. A single radio stays reserved for normal use, even on Ethernet. Hardware testing is still pending.
