@@ -16,6 +16,12 @@ const sections = [...indexSrc.matchAll(/\{ id: "(\w+)", keys: "([^"]*)", label: 
 const rows = schemaRows(schema);
 const first = q => search(sections, rows, q)[0];
 
+test("a direct opening selects its destination before the first page is built", () => {
+  expect(panel).toContain("property bool pageReady: false");
+  expect(panel).toMatch(/id: page\s+active: settings\.pageReady/);
+  expect(panel).toMatch(/goTo\(initialPage \|\| Island\.settingsPage\);\s+pageReady = true/);
+});
+
 describe("the index", () => {
   test("every page in the panel is mapped", () => {
     const ids = [...panel.matchAll(/\bid:\s*(\w+Page)\b/g)].map(m => m[1]).filter(id => !["kbPage", "inPage"].includes(id));

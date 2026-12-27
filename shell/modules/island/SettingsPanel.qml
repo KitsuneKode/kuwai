@@ -32,6 +32,7 @@ FocusScope {
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
     property int current: Math.max(0, SettingsIndex.sections.findIndex(x => x.id === "island"))
     property string initialPage: ""
+    property bool pageReady: false
     property string searchText: ""
     onSearchTextChanged: if (searchBox.text !== searchText) searchBox.text = searchText
     readonly property Item search: searchBox.input
@@ -149,7 +150,14 @@ FocusScope {
     }
     onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
     Component.onDestruction: { Settings.keepers--; if (Settings.keepers <= 0) Settings.history = []; }
-    Component.onCompleted: { Settings.keepers++; SettingsIndex.readInputs(); Account.load(); goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
+    Component.onCompleted: {
+        Settings.keepers++;
+        SettingsIndex.readInputs();
+        Account.load();
+        goTo(initialPage || Island.settingsPage);
+        pageReady = true;
+        Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); });
+    }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ choose a section from the search or the sidebar; → or ↵ goes into
@@ -493,6 +501,7 @@ FocusScope {
             boundsBehavior: Flickable.StopAtBounds
             Loader {
                 id: page
+                active: settings.pageReady
                 asynchronous: settings.pageId === "island" && !settings.goPending && !settings.query
                 onLoaded: if (settings.target || settings.goPending) markLater.restart()
                 width: parent.width
