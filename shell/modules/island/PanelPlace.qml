@@ -39,7 +39,8 @@ Scope {
         parent: place.window ? place.window.host : place.slot
         active: !!parent
         opacity: place.window?.keysOpen ? 0 : 1
-        anchors.fill: parent
+        Binding on width { value: panel.parent?.width || 0; when: panel.parent?.width > 0; restoreMode: Binding.RestoreNone }
+        Binding on height { value: panel.parent?.height || 0; when: panel.parent?.height > 0; restoreMode: Binding.RestoreNone }
         focus: true
         source: place.name === "settings" ? "SettingsPanel.qml" : "AgentsPanel.qml"
         onParentChanged: if (parent) focus = true
