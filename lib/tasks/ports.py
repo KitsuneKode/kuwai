@@ -30,21 +30,21 @@ def listeners(root="/proc"):
     out = {}
     for family in ("tcp", "tcp6"):
         try:
-            with open(os.path.join(root, "net", family)) as f:
-                lines = f.read().splitlines()[1:]
+            with open(os.path.join(root, "net", family)) as stream:
+                next(stream, None)
+                for line in stream:
+                    f = line.split()
+                    if len(f) < 10 or f[3] != "0A" or not f[9].isdigit() or f[9] == "0":
+                        continue
+                    hexaddr, _, hexport = f[1].rpartition(":")
+                    try:
+                        port, uid = int(hexport, 16), int(f[7])
+                    except ValueError:
+                        continue
+                    if 0 < port < 65536:
+                        out[f[9]] = {"port": port, "host": address(hexaddr, family), "uid": uid}
         except OSError:
             continue
-        for line in lines:
-            f = line.split()
-            if len(f) < 10 or f[3] != "0A" or not f[9].isdigit() or f[9] == "0":
-                continue
-            hexaddr, _, hexport = f[1].rpartition(":")
-            try:
-                port, uid = int(hexport, 16), int(f[7])
-            except ValueError:
-                continue
-            if 0 < port < 65536:
-                out[f[9]] = {"port": port, "host": address(hexaddr, family), "uid": uid}
     return out
 
 
@@ -56,18 +56,18 @@ def owners(inodes, pids, root="/proc"):
     for pid in pids:
         folder = "%s/%d/fd" % (root, pid)
         try:
-            fds = os.listdir(folder)
+            with os.scandir(folder) as fds:
+                for fd in fds:
+                    try:
+                        target = os.readlink(fd.path)
+                    except OSError:
+                        continue
+                    if target.startswith("socket:[") and target[8:-1] in inodes:
+                        held = out.setdefault(target[8:-1], [])
+                        if pid not in held:
+                            held.append(pid)
         except OSError:
             continue
-        for fd in fds:
-            try:
-                target = os.readlink(folder + "/" + fd)
-            except OSError:
-                continue
-            if target.startswith("socket:[") and target[8:-1] in inodes:
-                held = out.setdefault(target[8:-1], [])
-                if pid not in held:
-                    held.append(pid)
     return out
 
 
