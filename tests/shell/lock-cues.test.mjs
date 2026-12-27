@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { hintLine, keyboardCue, pillLine } from "../../shell/modules/lock/lockCues.mjs";
+import { hintLine, keyboardCue, pillLine } from "../../shell/services/lockCues.mjs";
 
 const read = (p) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 const kb = (o) => Object.assign({ name: "kb", layout: "us", active_keymap: "English (US)", capsLock: false, main: false }, o);

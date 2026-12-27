@@ -193,7 +193,8 @@ FocusScope {
         x: Theme.s4; y: 12
         width: parent.width - Theme.s4 * 2; height: 40
         Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "magnifying-glass"; size: Theme.sp(Theme.glyphM) }
-        TextInput {
+        FocusRing { focusOf: field }
+        LineInput {
             id: field
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
             focus: true
@@ -202,8 +203,6 @@ FocusScope {
             font.pixelSize: Theme.sp(Theme.glyphM)
             color: Theme.textPrimary
             selectionColor: Qt.alpha(Theme.accent, 0.4)
-            selectByMouse: true
-            Accessible.role: Accessible.EditableText
             Accessible.name: "Search shortcuts, apps, features and modes"
             Spoken {
                 id: choice
@@ -218,6 +217,7 @@ FocusScope {
             onTextChanged: pal.query = text
             Keys.onPressed: event => {
                 Island.noteKey();
+                if (field.inputMethodComposing) return;
                 const k = event.key;
                 const ctrl = !!(event.modifiers & Qt.ControlModifier);
                 if (k === Qt.Key_Down) pal.move(1);
@@ -233,10 +233,10 @@ FocusScope {
                 event.accepted = true;
             }
             Label {
-                visible: !field.text
+                visible: !field.text && !field.inputMethodComposing
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Search shortcuts and actions"
-                size: Theme.tTitle3; color: Theme.textTertiary
+                size: Theme.tTitle3; color: Theme.textSecondary
             }
         }
     }

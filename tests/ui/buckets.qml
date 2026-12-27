@@ -60,7 +60,16 @@ ShellRoot {
             loader.active = true;
             const p = loader.item;
             check(until(() => p.page.total === 30), "30 links did not arrive");
-            check(name() === "Search", "opening does not focus Search");
+            check(name() === "Search this bucket", "opening does not focus Search");
+            const query = scene.activeFocusItem;
+            t.keyClick(Qt.Key_A);
+            t.keyClick(Qt.Key_Home);
+            t.keyClick(Qt.Key_Delete, Qt.ControlModifier);
+            check(!query.text && p.page.total === 30 && !p.page.undo, "editing the query deleted a row");
+            t.keyClick(Qt.Key_Z, Qt.ControlModifier);
+            check(query.text === "a", "undo did not restore the query");
+            t.keyClick(Qt.Key_Escape);
+            check(!query.text && query.activeFocus, "Escape did not clear the query");
             const next = p.page.rows[1].id;
             t.keyClick(Qt.Key_2, Qt.ControlModifier);
             check(until(() => p.page.total === 29 && p.selected?.id === next), "Ctrl+2 must select the next row");
@@ -74,14 +83,14 @@ ShellRoot {
             t.keyClick(Qt.Key_A);
             t.keyClick(Qt.Key_Return);
             check(until(() => p.name === "a" && p.browsing), "a bucket was not made");
-            check(name() === "Search", "making a bucket does not return to Search");
+            check(name() === "Search this bucket", "making a bucket does not return to Search");
             press("Bucket settings");
             press("Remove");
             usable("Remove");
             check(name() !== "Remove bucket", "Remove puts the keyboard on the dangerous button");
             press("Remove bucket");
             check(until(() => p.key === "inbox" && p.page.total === 30), "the bucket was not removed");
-            check(name() === "Search", "removing a bucket does not return to Search");
+            check(name() === "Search this bucket", "removing a bucket does not return to Search");
 
             t.keyClick(Qt.Key_Down);
             const uid = p.selected.id;
@@ -98,7 +107,7 @@ ShellRoot {
                 check(until(() => p.page.total === 29), "the item did not move");
                 check(p.key === "inbox" && !p.page.rows.some(r => r.id === uid), "moving left the wrong list");
                 check(p.message === "Moved to Replicate", "moving says " + p.message);
-                check(name() === "Search", "moving does not return to Search");
+                check(name() === "Search this bucket", "moving does not return to Search");
             } else t.keyClick(Qt.Key_Escape);
 
             const other = p.page.rows[3];
@@ -117,7 +126,7 @@ ShellRoot {
             check(p.hidden && !p.page.names && !p.selected, "sharing leaves items in memory");
             Notifs.dndMute = false;
             check(until(() => p.page.total > 0), "the items did not come back");
-            check(name() === "Search", "after sharing the keyboard is on " + name());
+            check(name() === "Search this bucket", "after sharing the keyboard is on " + name());
             loader.active = false;
             t.wait(200);
             check(!Buckets.queue.length, "closing leaves a queue");

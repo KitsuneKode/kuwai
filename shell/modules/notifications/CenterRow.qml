@@ -483,9 +483,9 @@ Item {
             visible: row.replying
             width: parent.width; height: Theme.sp(34); radius: Theme.r2
             color: Theme.wash(2)
-            border.width: 1; border.color: replyField.activeFocus ? Qt.alpha(Theme.accent, 0.55) : Theme.edge(1)
+            border.width: replyField.activeFocus ? Theme.focusRingW : 1; border.color: replyField.activeFocus ? Theme.focusRing : Theme.edge(1)
             Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
-            TextInput {
+            LineInput {
                 id: replyField
                 anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                 verticalAlignment: TextInput.AlignVCenter
@@ -494,21 +494,19 @@ Item {
                 selectedTextColor: Theme.textPrimary
                 cursorDelegate: SpringCaret { color: Theme.accent }
                 font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tSub)
-                clip: true
-                selectByMouse: true
-                Accessible.role: Accessible.EditableText
                 Accessible.name: row.replyingAll ? "Reply to " + row.everyone : "Reply to " + (row.it.app || "the app")
                 Keys.onPressed: event => {
+                    if (replyField.inputMethodComposing) return;
                     // Either way the keyboard goes back to the search (it was dropped).
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { event.accepted = true; if (text.trim() && !rowNote.ready(text)) return; Notifs.reply(row.item, text, row.replyingAll); text = ""; row.replying = false; row.backToSearch(""); event.accepted = true; }
                     else if (event.key === Qt.Key_Escape) { text = ""; row.replying = false; row.backToSearch(""); event.accepted = true; }
                     else Readline.handleKey(replyField, event);
                 }
                 Label {
-                    visible: replyField.text === ""
+                    visible: replyField.text === "" && !replyField.inputMethodComposing
                     anchors.verticalCenter: parent.verticalCenter
                     text: row.replyingAll ? "Reply to all…" : (row.it.notification && row.it.notification.inlineReplyPlaceholder) || "Reply…"
-                    size: Theme.tBody; color: Theme.textTertiary
+                    size: Theme.tBody; color: Theme.textSecondary
                 }
             }
         }

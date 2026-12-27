@@ -93,6 +93,7 @@ FocusScope {
     }
     function edit(mode, value, uid) {
         view = mode;
+        message = "";
         editing = uid || "";
         field.text = value || "";
         field.take();
@@ -105,7 +106,11 @@ FocusScope {
         Buckets.submit({ op: "change", key: bucket || key, action, value, id: uid || "" }, result => {
             if (!panel) return;
             panel.busy = false;
-            if (result.error) { panel.message = result.label; return; }
+            if (result.error) {
+                panel.message = result.label;
+                if (panel.form && !panel.hidden && panel.view === action) field.take();
+                return;
+            }
             if (panel.hidden) return;
             if (action === "grant" && value !== "remove" && value !== "none") panel.copyPrompt();
             if (result.backfill?.length && result.key === panel.key) panel.startPreviews(result.backfill);
@@ -254,6 +259,8 @@ FocusScope {
     function navigate(event) {
         const k = event.key;
         const ctrl = event.modifiers & Qt.ControlModifier;
+        if (browsing && search.typing && ctrl && ((k === Qt.Key_Delete && search.text !== "")
+            || (k === Qt.Key_Z && (search.text !== "" || search.input.canUndo || search.input.canRedo)))) return false;
         if (k === Qt.Key_Escape && !browsing) back();
         else if (view === "read" && ctrl && k === Qt.Key_C) copyReading();
         else if (view === "read" && (k === Qt.Key_Down || k === Qt.Key_Up)) {
@@ -282,7 +289,7 @@ FocusScope {
         } else if (selected && search.typing && (k === Qt.Key_Return || k === Qt.Key_Enter)) activate(list.currentIndex);
         else if (selected && ctrl && k === Qt.Key_D) change("done", !selected.done, selected.id);
         else if (selected && ctrl && k === Qt.Key_E) edit("note", selected.note, selected.id);
-        else if (selected && ctrl && k === Qt.Key_Delete) change("delete", null, selected.id);
+        else if (selected && ctrl && k === Qt.Key_Delete && !event.isAutoRepeat) change("delete", null, selected.id);
         else return false;
         event.accepted = true;
         return true;
@@ -319,6 +326,7 @@ FocusScope {
                 visible: panel.browsing
                 width: header.width - picker.width - options.width - Theme.s2 * 2
                 placeholder: "Search"
+                name: "Search this bucket"
                 agentHidden: true
                 description: panel.selected?.title || ""
                 onTextChanged: { panel.entering = false; list.currentIndex = 0; filter.restart(); }
@@ -478,6 +486,9 @@ FocusScope {
                 width: parent.width
                 maximumLength: panel.view === "note" ? 512 : 48
                 placeholder: panel.view === "note" ? "Note" : "Bucket name"
+                bad: panel.form && panel.message !== ""
+                errorText: bad ? panel.message : ""
+                onEdited: if (panel.form) panel.message = ""
                 agentHidden: true
                 onAccepted: panel.change(panel.view, text, panel.editing)
             }

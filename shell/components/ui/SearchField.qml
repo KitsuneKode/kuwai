@@ -77,8 +77,8 @@ FocusScope {
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.wash(input.activeFocus ? 2 : 1)
-        border.width: 1
-        border.color: input.activeFocus ? Theme.edge(3) : Theme.edge(0)
+        border.width: input.activeFocus ? Theme.focusRingW : 1
+        border.color: input.activeFocus ? Theme.focusRing : Theme.edge(0)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
     }
@@ -92,11 +92,10 @@ FocusScope {
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
 
-    TextInput {
+    LineInput {
         id: input
         focus: true
         activeFocusOnTab: f.tabbable
-        selectByMouse: true
         anchors { left: glyph.right; right: clearButton.left; leftMargin: Theme.s2; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
         height: Math.min(f.height, Theme.sp(36))
         verticalAlignment: TextInput.AlignVCenter
@@ -110,19 +109,19 @@ FocusScope {
         font.letterSpacing: Theme.tracking(px, false)
         renderType: Text.NativeRendering
         cursorDelegate: SpringCaret {}
-        clip: true
 
         Label {
-            visible: input.text === ""
+            visible: input.text === "" && !input.inputMethodComposing
             width: parent.width
             elide: Text.ElideRight
             anchors.verticalCenter: parent.verticalCenter
             text: f.placeholder
             size: Theme.tBody
-            color: Theme.textTertiary
+            color: Theme.textSecondary
         }
 
         Keys.onPressed: event => {
+            if (input.inputMethodComposing) return;
             f.keyPressed(event);
             if (event.accepted || Readline.handleKey(input, event)) return;
             if (event.key === Qt.Key_Escape && input.text !== "") {
@@ -130,7 +129,6 @@ FocusScope {
                 event.accepted = true;
             }
         }
-        Accessible.role: Accessible.EditableText
         Accessible.name: f.name
         Spoken { id: choice; live: input.activeFocus; typed: input.text; text: f.description }
     }

@@ -698,7 +698,8 @@ FocusScope {
             color: field.activeFocus && field.text !== "" ? Theme.accentText : Theme.textTertiary
             Behavior on color { enabled: !Theme.reduceMotion; ColorAnimation { duration: Theme.colorMs } }
         }
-        TextInput {
+        FocusRing { focusOf: field }
+        LineInput {
             id: field
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
             focus: true
@@ -709,8 +710,6 @@ FocusScope {
             selectionColor: Qt.alpha(Theme.accent, 0.45)
             selectedTextColor: Theme.textPrimary
             cursorDelegate: SpringCaret { color: Theme.accent }
-            selectByMouse: true
-            Accessible.role: Accessible.EditableText
             Accessible.name: launcher.mode === "vault" ? "Search Bitwarden logins" : "Search apps, windows, actions"
             Spoken { id: choice; live: launcher.showing && field.activeFocus; text: launcher.running ? launcher.running.spoken : launcher.spoken; typed: field.text }
             onTextChanged: {
@@ -721,13 +720,14 @@ FocusScope {
             Component.onCompleted: launcher.arrive()
             Keys.onPressed: event => {
                 Island.noteKey();
+                if (field.inputMethodComposing) return;
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (launcher.procMode && launcher.runningKey(event)) { event.accepted = true; return; }
                 if ((k === Qt.Key_Return || k === Qt.Key_Enter) && projects.blockEnter(event.isAutoRepeat, ctrl, list)) { event.accepted = true; return; }
                 if (k === Qt.Key_Escape && projects.back()) { event.accepted = true; return; }
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
-                if (Readline.handleKey(field, event, { home: true })) return;
+                if (Readline.handleKey(field, event)) return;
                 if (k === Qt.Key_Menu || (ctrl && k === Qt.Key_Period) || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                     if (!event.isAutoRepeat) launcher.openActions();
                     event.accepted = true;
@@ -782,11 +782,11 @@ FocusScope {
                 if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat && launcher.holdPill) launcher.holdPill.end();
             }
             Label {
-                visible: !field.text
+                visible: !field.text && !field.inputMethodComposing
                 anchors.verticalCenter: parent.verticalCenter
                 text: Theme.textScale >= 1.5 ? "Apps, windows, > commands" : "Search apps, windows, actions    = math   > commands"
                 size: Theme.tTitle3
-                color: Theme.textTertiary
+                color: Theme.textSecondary
             }
         }
     }

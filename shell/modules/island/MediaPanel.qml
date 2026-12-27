@@ -674,17 +674,17 @@ FocusScope {
             anchors { left: parent.left; right: parent.right; top: shzHead.bottom; topMargin: Theme.s2 }
             height: Theme.sp(32); radius: Theme.r2
             color: Theme.wash(2)
-            border.width: 1; border.color: shazamInput.activeFocus ? Theme.accent : Theme.edge(1)
+            border.width: shazamInput.activeFocus ? Theme.focusRingW : 1; border.color: shazamInput.activeFocus ? Theme.focusRing : Theme.edge(1)
             Icon { id: shzSearchIco; anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter } name: "magnifying-glass"; size: Theme.glyphS; color: Theme.textTertiary }
-            TextInput {
+            LineInput {
                 id: shazamInput
                 activeFocusOnTab: true
                 Accessible.name: "Filter saved songs"
                 anchors { left: shzSearchIco.right; leftMargin: Theme.s2; right: shzClearBtn.visible ? shzClearBtn.left : parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                 text: np.shazamQuery
                 onTextChanged: np.shazamQuery = text
-                selectByMouse: true
                 Keys.onPressed: event => {
+                    if (shazamInput.inputMethodComposing) return;
                     if (event.key === Qt.Key_Escape && text !== "") { clear(); event.accepted = true; }
                     else Readline.handleKey(shazamInput, event);
                 }
@@ -692,8 +692,7 @@ FocusScope {
                 selectionColor: Theme.accent
                 font.family: Theme.fontText
                 font.pixelSize: Theme.sp(Theme.tSub)
-                clip: true
-                Label { visible: shazamInput.text === ""; width: parent.width; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: "Filter songs, artists or albums"; size: Theme.tSub; color: Theme.textTertiary }
+                Label { visible: shazamInput.text === "" && !shazamInput.inputMethodComposing; width: parent.width; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: "Filter songs, artists or albums"; size: Theme.tSub; color: Theme.textSecondary }
             }
             Rectangle {
                 id: shzClearBtn

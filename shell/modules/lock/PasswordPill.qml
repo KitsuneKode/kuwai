@@ -14,7 +14,7 @@ import Quickshell.Io
 import qs.config
 import qs.components
 import "../../services/readline.mjs" as Readline
-import "lockCues.mjs" as Cues
+import "../../services/lockCues.mjs" as Cues
 
 Column {
     id: entry
@@ -65,6 +65,7 @@ Column {
     function typeKey(t) {
         if (preview || field.readOnly) return;
         field.forceActiveFocus();
+        if (field.selectionStart !== field.selectionEnd) field.remove(field.selectionStart, field.selectionEnd);
         field.insert(field.cursorPosition, t);
     }
     // The views' shared key path for their controls: Esc puts the keyboard
@@ -73,7 +74,7 @@ Column {
         if (preview || field.activeFocus) return false;
         if (e.key === Qt.Key_Escape) { focusField(); return true; }
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
-        if (plain && e.text.length === 1 && e.text >= " " && e.text !== "\u007f") { typeKey(e.text); return true; }
+        if (plain && e.text.length > 0 && !/[\x00-\x1f\x7f]/.test(e.text)) { typeKey(e.text); return true; }
         return false;
     }
 
@@ -90,10 +91,10 @@ Column {
             anchors.fill: parent
             radius: height / 2
             color: Theme.plated(entry.plate, Theme.wash(3).a)
-            border.width: 1
-            border.color: entry.lock.error ? Qt.alpha(Theme.red, 0.6) : Theme.edge(2)
+            border.width: field.activeFocus ? Theme.focusRingW : 1
+            border.color: entry.lock.error ? Qt.alpha(Theme.red, 0.6) : field.activeFocus ? Theme.focusRing : Theme.edge(2)
         }
-        TextInput {
+        LineInput {
             id: field
             anchors { left: parent.left; leftMargin: 18; right: go.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
             focus: !entry.preview
@@ -101,9 +102,10 @@ Column {
             readOnly: entry.lock.checking
             echoMode: TextInput.NoEcho
             // A password field to assistive tech: named by its prompt, never by what's typed.
-            Accessible.role: Accessible.EditableText
-            Accessible.passwordEdit: true
-            Accessible.name: entry.placeholder
+            prompt: entry.placeholder
+            Accessible.name: prompt
+            Accessible.labelledBy: placeholderLabel
+            feedback: entry.line.trim()
             Spoken { id: state; key: "password"; lock: true; live: !entry.preview; text: entry.line.trim(); wait: entry.lock.checking ? Theme.settleMs : Theme.handoffMs }
             onTextChanged: {
                 if (text !== entry.lock.password) entry.lock.password = text;
@@ -125,7 +127,7 @@ Column {
                     model: 5
                     Rectangle {
                         width: Theme.s2; height: width; radius: height / 2
-                        color: Theme.white
+                        color: field.selectionStart !== field.selectionEnd ? entry.accent : Theme.white
                     }
                 }
             }
@@ -145,8 +147,8 @@ Column {
             font.pixelSize: Theme.sp(14)
             font.letterSpacing: 2
             horizontalAlignment: TextInput.AlignHCenter
-            Keys.onReturnPressed: entry.lock.submit()
-            Keys.onEnterPressed: entry.lock.submit()
+            Keys.onReturnPressed: event => { if (!event.isAutoRepeat && !field.readOnly && !field.inputMethodComposing) entry.lock.submit(); }
+            Keys.onEnterPressed: event => { if (!event.isAutoRepeat && !field.readOnly && !field.inputMethodComposing) entry.lock.submit(); }
             Keys.onEscapePressed: event => {
                 if (entry.lock.checking) { event.accepted = true; return; }
                 if (!entry.asking && entry.lock.password === "") { event.accepted = false; return; }
@@ -157,10 +159,10 @@ Column {
             Keys.onPressed: event => {
                 entry.activity();
                 capsAsk.restart();
-                if (Readline.handleKey(field, event, { home: true })) return;
+                if (Readline.handleKey(field, event)) return;
                 event.accepted = event.key === Qt.Key_Space && !entry.asking && entry.lock.password === "";
             }
-            Label { visible: !field.text && !entry.lock.password; anchors.centerIn: parent; text: entry.placeholder; size: Theme.tCallout; color: Qt.rgba(1, 1, 1, entry.plate > 0 ? 0.8 : 0.6) }
+            Label { id: placeholderLabel; visible: !field.text && !entry.lock.password; anchors.centerIn: parent; text: entry.placeholder; size: Theme.tCallout; color: Qt.rgba(1, 1, 1, entry.plate > 0 ? 0.9 : 0.8) }
         }
         Rectangle {
             id: go

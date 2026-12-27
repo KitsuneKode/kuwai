@@ -17,7 +17,6 @@ import qs.config
 import qs.services
 import qs.components
 import qs.components.ui
-import "../../services/readline.mjs" as Readline
 
 Column {
     id: wifi
@@ -355,28 +354,20 @@ Column {
                 height: Theme.sp(34)
                 radius: Theme.innerRadius(Theme.r2, 4)
                 color: Theme.wash(2)
-                border.width: 1
-                border.color: psk.activeFocus ? Qt.alpha(Theme.accent, 0.6) : Theme.edge(1)
-                TextInput {
+                border.width: psk.activeFocus ? Theme.focusRingW : 1
+                border.color: psk.activeFocus ? Theme.focusRing : Theme.edge(1)
+                Field {
                     id: psk
-                    anchors { left: parent.left; right: joinBtn.left; leftMargin: 10; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    echoMode: TextInput.Password
-                    selectByMouse: false
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.EditableText
-                    Accessible.passwordEdit: true
-                    Accessible.name: "Password for " + (row.net ? row.net.name : "the network")
-                    color: Theme.textPrimary
-                    font.family: Theme.fontText
-                    font.pixelSize: Theme.sp(13)
-                    renderType: Text.NativeRendering
-                    clip: true
-                    onVisibleChanged: { text = ""; if (visible) forceActiveFocus(); }
-                    Label { visible: psk.text === ""; anchors.verticalCenter: parent.verticalCenter; text: "Password"; size: Theme.tBody; color: Theme.textTertiary }
-                    Keys.onPressed: event => {
-                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { joinBtn.join(); event.accepted = true; }
-                        else Readline.handleKey(psk, event);
-                    }
+                    anchors { left: parent.left; right: joinBtn.left; verticalCenter: parent.verticalCenter }
+                    secret: true
+                    allowReveal: !Notifs.sharing && !Saver.sessionAway
+                    inlineField: true
+                    agentHidden: true
+                    name: "Password for " + (row.net ? row.net.name : "the network")
+                    placeholder: "Password"
+                    errorText: row.why || (text && text.length < 8 ? "The password needs 8 characters or more" : "")
+                    onVisibleChanged: { clear(); if (visible) take(); }
+                    onAccepted: joinBtn.join()
                 }
                 Rectangle {
                     id: joinBtn

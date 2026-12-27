@@ -32,6 +32,9 @@ Column {
         worker.stdinEnabled = true;
         worker.running = true;
     }
+    onBusyChanged: if (!busy) Qt.callLater(() => {
+        if (visible && problem && password.visible && password.enabled) password.take();
+    })
     function choose(kind) {
         mode = kind;
         method = enterprise ? "peap" : kind === "open" ? "open" : "wpa-psk";
@@ -139,6 +142,10 @@ Column {
         enabled: !form.busy && (!form.enterprise || form.verified)
         placeholder: "Password"
         secret: true
+        allowReveal: !Notifs.sharing && !Saver.sessionAway
+        errorText: form.problem
+        bad: !!form.problem
+        onEdited: if (text) form.problem = ""
         agentHidden: true
         onAccepted: form.submit()
     }

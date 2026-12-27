@@ -12,6 +12,7 @@ export const ALT = 0x08000000;
 export const META = 0x10000000;
 export const KEY_BACKSPACE = 0x01000003;
 export const KEY_DELETE = 0x01000007;
+const KEY_INSERT = 0x01000006;
 const CHORD = SHIFT | CTRL | ALT | META;
 const SPACE = /\s/;
 const ASCII_WORD = /[A-Za-z0-9_]/;
@@ -116,7 +117,8 @@ export function applyReadline(key, mods, text, cursorPos, selectionStart, select
     const head = ml ? lineStart(t, cursor) : 0;
     const tail = ml ? lineEnd(t, cursor) : len;
     const kills = name === "k" || name === "u" || name === "w" || erase;
-    if (kills && o.secret) return cut(0, len);
+    if (kills && o.secret && !selected)
+        return name === "delete" || name === "k" ? cut(cursor, len) : cut(0, cursor);
     if (kills && selected) return cut(from, to);
     switch (name) {
     case "a": return o.selectAll ? pass : selected || cursor > head ? { handled: true, text: t, cursor: head } : pass;
@@ -139,16 +141,30 @@ export function applyReadline(key, mods, text, cursorPos, selectionStart, select
 export function handleKey(input, event, opts) {
     if (!input || !event || event.accepted || input.readOnly || input.inputMethodComposing) return false;
     const o = opts || {};
+    const chord = event.modifiers & CHORD;
+    if (!(chord & (CTRL | ALT)) && !(chord === SHIFT && event.key === KEY_DELETE)) return false;
+    const secret = o.secret === undefined ? (Number(input.echoMode) || 0) !== 0 : !!o.secret;
+    const control = chord === CTRL || chord === (CTRL | SHIFT);
+    const protectedShortcut = control && (event.key === KEY_INSERT || ["c", "x", "y", "z"].includes(nameOf(event.key)));
+    if (secret && (protectedShortcut || chord === SHIFT && event.key === KEY_DELETE)) {
+        event.accepted = true;
+        return true;
+    }
+    if (chord !== CTRL && chord !== ALT) return false;
     const len = Math.max(0, Number(input.length) || 0);
     const text = typeof input.getText === "function" ? String(input.getText(0, len)) : String(input.text || "");
-    const secret = o.secret === undefined ? (Number(input.echoMode) || 0) !== 0 : !!o.secret;
     const multiline = o.multiline === undefined ? input.lineCount !== undefined : !!o.multiline;
     const r = applyReadline(event.key, event.modifiers, text, input.cursorPosition, input.selectionStart, input.selectionEnd,
         { secret: secret, multiline: multiline, selectAll: !o.home });
     if (!r.handled) return false;
     const removed = text.length - r.text.length;
-    if (removed > 0) input.remove(r.cursor, r.cursor + removed);
-    else if (typeof input.deselect === "function") input.deselect();
+    if (removed > 0) {
+        if (secret) input.text = r.text;
+        else {
+            if (!multiline) input.cursorPosition = r.cursor;
+            input.remove(r.cursor, r.cursor + removed);
+        }
+    } else if (typeof input.deselect === "function") input.deselect();
     input.cursorPosition = r.cursor;
     event.accepted = true;
     return true;

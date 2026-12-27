@@ -84,8 +84,10 @@ SettingsGroup {
             onEscaped: g.close()
             x: Theme.s3 + 2; width: formCol.inner
             secret: true
+            allowReveal: !Notifs.sharing && !Saver.sessionAway
             placeholder: "Current password"
             bad: g.wrongShown
+            errorText: bad ? "That’s not your current password" : ""
             readOnly: Account.pwBusy
             onEdited: if (text !== "") g.wrongShown = false
             onAccepted: next.take()
@@ -104,8 +106,10 @@ SettingsGroup {
             onEscaped: g.close()
             x: Theme.s3 + 2; width: formCol.inner
             secret: true
+            allowReveal: !Notifs.sharing && !Saver.sessionAway
             placeholder: "New password"
             bad: next.text !== "" && !g.s.ok
+            errorText: bad ? g.s.hint : ""
             readOnly: Account.pwBusy
             onAccepted: confirm.take()
         }
@@ -143,8 +147,10 @@ SettingsGroup {
             onEscaped: g.close()
             x: Theme.s3 + 2; width: formCol.inner
             secret: true
+            allowReveal: !Notifs.sharing && !Saver.sessionAway
             placeholder: "Confirm new password"
             bad: g.check.mismatch
+            errorText: bad ? g.check.confirmHint : ""
             readOnly: Account.pwBusy
             onAccepted: g.send()
         }

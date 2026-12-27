@@ -36,7 +36,7 @@ describe('Settings panel craft', () => {
     expect(s).toContain('SearchField {');
     const field = read('components/ui/SearchField.qml');
     expect(field).toContain('color: Theme.wash(input.activeFocus ? 2 : 1)');
-    expect(field).toContain('border.color: input.activeFocus ? Theme.edge(3) : Theme.edge(0)');
+    expect(field).toContain('border.color: input.activeFocus ? Theme.focusRing : Theme.edge(0)');
     expect(field).toContain('cursorDelegate: SpringCaret {}');
     expect(s).toContain('fill: Theme.tint(Theme.accent, 0.22)');
     expect(s).toContain('edge: Qt.alpha(Theme.accent, 0.38)');
@@ -72,7 +72,7 @@ describe('Notifications list craft', () => {
     expect(view).toContain('bottomMargin: Theme.s2');
     expect(row).toContain('Qt.alpha(Theme.accent, 0.45)');
     expect(row).toContain('width: parent.width; height: Theme.sp(34); radius: Theme.r2');
-    expect(row).toContain('border.width: 1; border.color: replyField.activeFocus ? Qt.alpha(Theme.accent, 0.55) : Theme.edge(1)');
+    expect(row).toContain('border.width: replyField.activeFocus ? Theme.focusRingW : 1; border.color: replyField.activeFocus ? Theme.focusRing : Theme.edge(1)');
     expect(row).toContain('cursorDelegate: SpringCaret { color: Theme.accent }');
     expect(chip).toContain('Theme.accentFill');
     expect(chip).toContain('Theme.inkOnFill(Theme.accentFill)');

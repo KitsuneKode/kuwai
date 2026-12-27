@@ -1,5 +1,6 @@
 import QtQuick
 import qs.config
+import "../../../services/readline.mjs" as Readline
 import qs.components
 import qs.services
 import "../../../services/ai/turn.mjs" as Turn
@@ -16,6 +17,7 @@ Item {
     property bool editing: false
     signal editDone()
     function commitEdit(event) {
+        if (event.isAutoRepeat || editor.inputMethodComposing) return;
         if (event.modifiers & Qt.ShiftModifier) { event.accepted = false; return; }
         event.accepted = true;
         const t = editor.text.trim();
@@ -178,9 +180,15 @@ Item {
                 font.pixelSize: Theme.sp(15)
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Edit message"
+                Accessible.multiLine: true
+                textFormat: TextEdit.PlainText
+                Keys.onPressed: event => {
+                    if (editor.inputMethodComposing || Readline.handleKey(editor, event)) return;
+                    if (event.key === Qt.Key_Escape) { event.accepted = true; root.editing = false; root.editDone(); }
+                }
+                FocusRing {}
                 Keys.onEnterPressed: event => root.commitEdit(event)
                 Keys.onReturnPressed: event => root.commitEdit(event)
-                Keys.onEscapePressed: event => { event.accepted = true; root.editing = false; root.editDone(); }
             }
         }
 

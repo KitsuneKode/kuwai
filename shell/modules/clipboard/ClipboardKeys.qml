@@ -118,7 +118,7 @@ QtObject {
         if (field && field.inputMethodComposing) return;
         if (panel.mode === "browse" && field && field.activeFocus && field.text !== "") {
             if (!alt && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Home || k === Qt.Key_End
-                         || (ctrl && (k === Qt.Key_A || k === Qt.Key_X || k === Qt.Key_Z)) || (shift && k === Qt.Key_Delete))) return;
+                         || (ctrl && (k === Qt.Key_A || k === Qt.Key_X || k === Qt.Key_Z || (k === Qt.Key_C && field.selectedText))) || (shift && k === Qt.Key_Delete))) return;
             if (ctrl && k === Qt.Key_K) { panel.toggleMode("actions"); event.accepted = true; return; }
             if (Readline.handleKey(field, event)) return;
             if (ctrl && !shift && k === Qt.Key_E) return;

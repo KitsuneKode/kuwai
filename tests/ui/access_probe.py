@@ -45,6 +45,15 @@ app = subprocess.Popen(["qs", "-p", "/app/shell/access.qml"])
 try:
     activate("Tray test")
     find("Tray activated")
+    passwords = [node for node in walk(desktop) if node.get_role() == Atspi.Role.PASSWORD_TEXT]
+    assert len(passwords) == 1
+    field = passwords[0]
+    assert "Check the sample" in field.get_description()
+    assert field.get_name() == "Sample password"
+    for action in ("Show password", "Hide password"):
+        assert "Synthetic-7649" not in Atspi.Text.get_text(field, 0, -1)
+        assert all("Synthetic-7649" not in ((node.get_name() or "") + (node.get_description() or "")) for node in walk(desktop))
+        activate(action)
     activate("Brightness", "Increase")
     assert Atspi.Value.get_current_value(find("Brightness")) == 55
     activate("Smooth")

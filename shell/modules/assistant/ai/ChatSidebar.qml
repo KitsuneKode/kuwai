@@ -111,34 +111,32 @@ Rectangle {
                 height: Theme.sp(24) + 8
                 radius: Theme.r1
                 color: Theme.ink(search.activeFocus ? 0.08 : 0.05)
-                border.width: 1
-                border.color: search.activeFocus ? Qt.alpha(Theme.accent, 0.5) : "transparent"
+                border.width: search.activeFocus ? Theme.focusRingW : 1
+                border.color: search.activeFocus ? Theme.focusRing : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 Icon { x: 9; anchors.verticalCenter: parent.verticalCenter; name: "magnifying-glass"; size: Theme.sp(Theme.tSub); color: Theme.textTertiary }
-                TextInput {
+                LineInput {
                     id: search
                     anchors { left: parent.left; leftMargin: 30; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     color: Theme.textPrimary
                     font.family: Theme.fontText
                     font.pixelSize: Theme.sp(Theme.tSub)
                     selectionColor: Qt.alpha(Theme.accent, 0.5)
-                    clip: true
                     onTextChanged: root.query = text
-                    selectByMouse: true
                     Keys.onPressed: event => {
+                        if (search.inputMethodComposing) return;
                         if (event.key === Qt.Key_Escape) { if (text) text = ""; else root.dismissed(); event.accepted = true; }
                         else if (event.key === Qt.Key_Down) { root.focusRow(0); event.accepted = true; }
                         else Readline.handleKey(search, event);
                     }
                     activeFocusOnTab: true
-                    Accessible.role: Accessible.EditableText
                     Accessible.name: "Search chats"
                     Label {
                         anchors.fill: parent
                         verticalAlignment: Text.AlignVCenter
-                        visible: !search.text
+                        visible: !search.text && !search.inputMethodComposing
                         text: "Search"
-                        color: Theme.textTertiary
+                        color: Theme.textSecondary
                         size: Theme.tSub
                     }
                 }
@@ -214,7 +212,8 @@ Rectangle {
                         color: Theme.wash(2)
                     }
 
-                    TextInput {
+                    FocusRing { focusOf: renameField; gap: -Theme.focusRingW }
+                    LineInput {
                         id: renameField
                         visible: row.renamingThis
                         anchors { left: parent.left; leftMargin: 8; right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
@@ -222,15 +221,13 @@ Rectangle {
                         font.family: Theme.fontText
                         font.pixelSize: Theme.sp(Theme.tSub)
                         selectionColor: Qt.alpha(Theme.accent, 0.5)
-                        clip: true
                         onVisibleChanged: if (visible) { text = row.chat ? row.chat.title : ""; selectAll(); forceActiveFocus(); }
-                        selectByMouse: true
                         Keys.onPressed: event => {
+                            if (renameField.inputMethodComposing) return;
                             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) OllamaService.renameSession(row.chat.id, text);
                             else if (event.key !== Qt.Key_Escape) { Readline.handleKey(renameField, event); return; }
                             root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); event.accepted = true;
                         }
-                        Accessible.role: Accessible.EditableText
                         Accessible.name: "Chat name"
                         onActiveFocusChanged: if (!activeFocus && row.renamingThis) root.renaming = ""
                     }

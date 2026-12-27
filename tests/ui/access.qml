@@ -28,6 +28,14 @@ ShellRoot {
         }
         Column {
             spacing: 12
+            Ui.Field {
+                width: 440
+                secret: true
+                allowReveal: true
+                placeholder: "Sample password"
+                errorText: "Check the sample"
+                text: "Synthetic-7649"
+            }
             Slider { label: "Brightness"; enabled: false; width: 440; value: 0.55; onMoved: v => value = v }
             Toggle { label: "Increase contrast"; onToggled: on = !on }
             Segmented {

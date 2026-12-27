@@ -28,7 +28,7 @@ def has_runtime_failure(log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion'], default='primitives')
+    parser.add_argument('--case', choices=['rendering', 'primitives', 'settings-store', 'island', 'rehearse', 'gestures', 'clock-ground', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'saver', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'field-keys', 'field-panels', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion'], default='primitives')
     parser.add_argument('--compile-components', action='store_true', help='requires a real PanelWindow backend; otherwise UNQUALIFIED')
     parser.add_argument('--self-test-isolation', action='store_true')
     parser.add_argument('--text-scale', type=float, choices=[1, 1.2, 1.5, 2], default=1)
@@ -90,7 +90,7 @@ def main():
                     shutil.copyfile(cjk, home/'data/fonts'/cjk.name)
         if args.case == 'voxhost':
             shutil.copytree(root/'tests/ui/fixtures/voxhost/quickshell', home/'data/voxtype/quickshell')
-        if args.case in ('rehearse', 'dictation', 'voxpress', 'dialog-scrim', 'island-exit', 'stack-cycle', 'motion'):
+        if args.case in ('rehearse', 'field-panels', 'dictation', 'voxpress', 'dialog-scrim', 'island-exit', 'stack-cycle', 'motion'):
             for q in (app/'shell').rglob('*.qml'):
                 text = q.read_text()
                 plain = re.sub(r'^[ \t]*WlrLayershell\.\w+:.*\n(?:[ \t]*[?:].*\n)*', '', text, flags=re.M)
@@ -111,6 +111,8 @@ def main():
         if args.case == 'rehearse':
             staged = json.loads(args.scenes.read_text()) if args.scenes else []
             scenes = staged['scenes'] if isinstance(staged, dict) else staged
+            if any(s.get('panel') == 'FieldBench' for s in scenes):
+                shutil.copy2(root/'tests/ui/fixtures/FieldBench.qml', app/'shell/modules/island/FieldBench.qml')
             if any(s.get('panel') == 'BucketBench' for s in scenes):
                 shutil.copy2(root/'tests/ui/fixtures/BucketBench.qml', app/'shell/modules/island/BucketBench.qml')
                 for helper in (root/'lib').glob('kuwai_bucket*.py'):
@@ -237,7 +239,7 @@ echo '{reply}'
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')
             command += ['/usr/bin/sh','-c',launch + 'exec dbus-run-session -- qs -p /app/shell/ui-smoke.qml']
         try:
-            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=patience() * ((90 if args.case in ('saver', 'panel-walk', 'panel-arrows', 'lazy-rows', 'island-exit') else 150 if args.case in ('dictation', 'pillstates') else 60 if args.case in ('pill', 'island', 'idle', 'center-controls', 'gestures', 'lock-keys', 'voxhost', 'voxpress', 'dialog-scrim', 'stack-cycle') else 20) + 2 * len(scenes) + sum(sc.get('settle', 0) for sc in scenes) / 1000 + sum(1 + st.get('wait', 300) / 1000 for sc in scenes for st in sc.get('steps', []))))
+            result=subprocess.run(command,env={'PATH':'/usr/bin:/bin'},capture_output=True,text=True,timeout=patience() * ((90 if args.case in ('saver', 'panel-walk', 'panel-arrows', 'lazy-rows', 'island-exit') else 150 if args.case in ('dictation', 'pillstates') else 60 if args.case in ('pill', 'island', 'idle', 'center-controls', 'gestures', 'lock-keys', 'field-panels', 'voxhost', 'voxpress', 'dialog-scrim', 'stack-cycle') else 20) + 2 * len(scenes) + sum(sc.get('settle', 0) for sc in scenes) / 1000 + sum(1 + st.get('wait', 300) / 1000 for sc in scenes for st in sc.get('steps', []))))
         except subprocess.TimeoutExpired as e:
             (output/'runtime.log').write_text(b'\n'.join(x if isinstance(x, bytes) else str(x or '').encode() for x in (e.stdout, e.stderr)).decode(errors='replace'))
             print(json.dumps({'status':'UNQUALIFIED','reason':'isolated runtime timed out','log':str(output/'runtime.log')}))
@@ -257,7 +259,7 @@ echo '{reply}'
             print(json.dumps({'status':'FAIL','reason':'native fixture assertion failed','log':str(output/'runtime.log')}))
             return 1
         image = {'rendering': 'smooth.png', 'island': 'island.png', 'gestures': 'gestures.png', 'clock-ground': 'lock-sky.png', 'saver': 'flow-0.png'}.get(args.case, 'primitives.png')
-        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion') or (output/image).is_file())
+        ok='UI_SMOKE_CAPTURED' in result.stdout+result.stderr and (args.case in ('rehearse', 'idle', 'center-keys', 'center-clear', 'center-controls', 'card-keys', 'pill', 'panel-keys', 'panel-walk', 'panel-arrows', 'lazy-rows', 'notch-center', 'meeting', 'dictation', 'pillstates', 'voxhost', 'voxpress', 'devices', 'dialog-scrim', 'island-exit', 'stack-cycle', 'screen-time', 'job-holds', 'tray-menu', 'sleep-choice', 'lock-keys', 'field-keys', 'field-panels', 'update-review', 'launcher-todos', 'scroll', 'phone-transfer', 'notes-editor', 'buckets', 'motion') or (output/image).is_file())
         print(json.dumps({'status':'PASS' if ok else 'UNQUALIFIED','scope':args.backend + (' island layout/input' if args.case == 'island' else ' ' + args.case),
                           'compiledComponents':len(json.loads(env['KUWAI_UI_COMPILE'])), 'output':str(output)}))
         return 0 if ok else 2

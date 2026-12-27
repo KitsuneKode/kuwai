@@ -254,6 +254,7 @@ Column {
         visible: card.entry || card.stage === "verify"
         agentHidden: true
         secret: card.stage === "pin"
+        allowReveal: !Notifs.sharing && !Saver.sessionAway
         maximumLength: secret ? 12 : card.stage === "verify" ? 18 : 15
         placeholder: card.stage === "verify" ? "Phone name" : secret ? "PIN" : "Phone IP address"
         onAccepted: if (card.entry && text.length) card.answer("enter")

@@ -221,7 +221,7 @@ FocusScope {
             description: !settings.query ? "Type to find any setting"
                 : [Said.results(settings.results.length), settings.results[settings.pick] ? settings.resultName(settings.results[settings.pick]) + ", " + (settings.pick + 1) + " of " + settings.results.length : ""].filter(Boolean).join(", ")
             onKeyPressed: event => {
-                if (!settings.query && event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier) event.accepted = settings.undo();
+                if (!settings.query && !search.canUndo && !search.canRedo && event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier) event.accepted = settings.undo();
                 else if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
                     const n = settings.results.length;
                     if (n) settings.show((settings.pick + (event.key === Qt.Key_Down ? 1 : n - 1)) % n, false);

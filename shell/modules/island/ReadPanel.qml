@@ -13,6 +13,7 @@
 import QtQuick
 import Quickshell
 import qs.config
+import "../../services/readline.mjs" as Readline
 import qs.components
 import qs.services
 import qs.components.ui as Ui
@@ -311,6 +312,8 @@ FocusScope {
                 TextEdit {
                     id: composer
                     width: composeFlick.width
+                    textFormat: TextEdit.PlainText
+                    Accessible.multiLine: true
                     focus: rp.canReply
                     activeFocusOnTab: true
                     Accessible.role: Accessible.EditableText
@@ -323,6 +326,7 @@ FocusScope {
                     selectByMouse: true
                     cursorDelegate: SpringCaret {}
                     Keys.onPressed: e => {
+                        if (composer.inputMethodComposing || Readline.handleKey(composer, e)) return;
                         if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) { rp.send(!!(e.modifiers & Qt.ShiftModifier) && rp.everyone !== ""); e.accepted = true; }
                     }
                     onCursorRectangleChanged: {
@@ -334,7 +338,7 @@ FocusScope {
                     Label {
                         visible: composer.text === ""
                         text: "Reply to " + (rp.item ? (Notifs.titleForDisplay(rp.item) || rp.item.app || "") : "") + "…"
-                        size: Theme.tBody; color: Theme.textTertiary
+                        size: Theme.tBody; color: Theme.textSecondary
                         width: parent.width; elide: Text.ElideRight
                     }
                 }

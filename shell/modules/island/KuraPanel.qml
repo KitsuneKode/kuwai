@@ -149,6 +149,7 @@ FocusScope {
         const k = event.key;
         const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
         const shift = (event.modifiers & Qt.ShiftModifier) !== 0;
+        if (input.inputMethodComposing) return;
         const free = navigated || input.text === "";
         if (chipSel >= 0) {
             if (k === Qt.Key_Left) { chipSel = Math.max(0, chipSel - 1); event.accepted = true; return; }
@@ -162,7 +163,7 @@ FocusScope {
             }
             chipSel = -1;
         }
-        if (k === Qt.Key_Backspace && ctrl && free && sel) { trashSel(); event.accepted = true; return; }
+        if (k === Qt.Key_Backspace && ctrl && input.text === "" && sel && !event.isAutoRepeat) { trashSel(); event.accepted = true; return; }
         if (k === Qt.Key_Backspace && !ctrl && input.cursorPosition === 0 && input.selectedText === "" && Kura.folded.length) {
             Kura.unfold();
             event.accepted = true;
@@ -183,8 +184,8 @@ FocusScope {
         else if (k === Qt.Key_Up) go("up");
         else if (k === Qt.Key_PageDown) go("pagedown");
         else if (k === Qt.Key_PageUp) go("pageup");
-        else if (k === Qt.Key_Home && !shift) go("home");
-        else if (k === Qt.Key_End && !shift) go("end");
+        else if (k === Qt.Key_Home && !shift && !input.length) go("home");
+        else if (k === Qt.Key_End && !shift && !input.length) go("end");
         else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { gridOverride = !grid; Qt.callLater(kura.reveal); }
         else if (k === Qt.Key_Space && sel && (shift || free || lookOpen)) lookOpen = !lookOpen;
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && failed) Kura.tryAgain();
@@ -192,7 +193,7 @@ FocusScope {
         else if (ctrl && k === Qt.Key_C && sel && (shift || input.selectedText === "")) { if (shift) Kura.copyPath(sel); else Kura.copyUri(sel); }
         else if (ctrl && k === Qt.Key_S && sel) Kura.shelve(sel);
         else if (ctrl && k === Qt.Key_D && sel) dupsOpen = !dupsOpen;
-        else if (ctrl && k === Qt.Key_Z && Kura.canUndo) Kura.undoTrash();
+        else if (ctrl && k === Qt.Key_Z && !input.length && !input.canUndo && !input.canRedo && Kura.canUndo) Kura.undoTrash();
         else if (!Readline.handleKey(input, event)) return;
         event.accepted = true;
     }
@@ -210,11 +211,11 @@ FocusScope {
             color: input.text !== "" ? Theme.accentText : Theme.textTertiary
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         }
-        TextInput {
+        FocusRing { focusOf: input; gap: -Theme.s1 }
+        LineInput {
             id: input
             anchors { left: lens.right; leftMargin: Theme.s3; right: parent.right; verticalCenter: parent.verticalCenter }
             focus: true
-            clip: true
             maximumLength: 300
             font.family: Theme.fontText
             font.pixelSize: Theme.sp(Theme.tTitle3)
@@ -225,21 +226,19 @@ FocusScope {
             selectedTextColor: Theme.textPrimary
             renderType: Text.NativeRendering
             cursorDelegate: SpringCaret { color: Theme.accent }
-            selectByMouse: true
-            Accessible.role: Accessible.EditableText
             Accessible.name: "Search files"
             Spoken { id: choice; live: input.activeFocus; typed: input.text; text: kura.sel ? kura.sel.name : "" }
             onTextChanged: { kura.navigated = false; Kura.setField(text, cursorPosition); }
             onCursorPositionChanged: Kura.setCursor(cursorPosition)
             Keys.onPressed: event => kura.keys(event)
             Label {
-                visible: input.text === ""
+                visible: input.text === "" && !input.inputMethodComposing
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
                 elide: Text.ElideRight
                 text: Kura.folded.length ? "Narrow it down" : "Search files: pdf from whatsapp last week"
                 size: Theme.tTitle3
-                color: Theme.textTertiary
+                color: Theme.textSecondary
             }
         }
     }
