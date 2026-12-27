@@ -225,7 +225,7 @@
  "light": [
    "bluetooth/devices", "bluetooth/new-machine", "bluetooth/pairing-confirm", "bluetooth/forget-dialog", "wifi/forget-dialog", "commands/list", "commands/loading", "commands/unavailable", "read/new-machine", "sweep/typical", "sweep/failed", "sweep/empty", "welcome/whats-new", "sound/ask", "sound/island-ask", "record/here-private", "record/keystrokes", "record/paused", "record/saving", "focus/calendar-day", "settings/aids-contrast", "read/message-contrast", "focus/theme-card", "auth/idle", "auth/error", "auth/details", "auth/unknown", "strip/agents", "strip/notifications", "strip/system", "desktops/none", "desktops/watching", "desktops/not-shown", "fullscreen/alarm-card", "fullscreen/critical-notification", "companion/light", "wifi/networks", "wifi/refused", "bluetooth/off", "read/conversation", "read/reply",
    {"id": "lock/notifications", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]}, {"id": "lock/media-bright", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]},
-   "settings/pointer",
+   "settings/pointer", "settings/pointer-next-screen", "settings/displays-stacked",
    "system/activity-ask", "system/ports", "system/activity-stuck", "system/activity-server",
    "fox/rest", "fox/hello", "fox/look", "fox/needs", "fox/done", "fox/nine", "fox/leaving", "fox/nine-beside", "fox/rest-black", "fox/rest-white", "fox/large-rest", "fox/large-needs", "fox/large-nine", "game/playing",
    "live/music",
@@ -19244,6 +19244,7 @@
   },
   {"id": "settings/pointer-mouse-only", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "pointer"}, "set": [["SettingsIndex", "hasTrackpad", false]]},
   {"id": "settings/pointer-corners", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "pointer", "searchText": "Hot corners"}},
+  {"id": "settings/pointer-next-screen", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "pointer", "searchText": "uneven"}, "set": [["SessionState", "snapshot", "mouse.edge-slide=off\n"]]},
   {
    "id": "settings/about-backups",
    "name": "settings",
@@ -19630,6 +19631,19 @@
     ["Display","screenConfigsRead",true],
     ["Display","screenConfigs",[
      {"name":"DP-3","description":"Acer XV272U X1","size":"2560 × 1440","scale":1,"rate":200,"rates":[60,120,144,165,180,200],"profile":false,"changed":false},
+     {"name":"eDP-1","description":"Built-in","size":"2560 × 1440","scale":1.33333,"rate":165,"rates":[60,165],"profile":false,"changed":false}
+    ]]
+   ]
+  },
+  {
+   "id": "settings/displays-stacked",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "displays"},
+   "late": [
+    ["Display","screenConfigsRead",true],
+    ["Display","screenConfigs",[
+     {"name":"DP-3","description":"External","size":"3840 × 2160","scale":2,"rate":120,"rates":[60,120],"profile":false,"changed":true,"place":"above"},
      {"name":"eDP-1","description":"Built-in","size":"2560 × 1440","scale":1.33333,"rate":165,"rates":[60,165],"profile":false,"changed":false}
     ]]
    ]

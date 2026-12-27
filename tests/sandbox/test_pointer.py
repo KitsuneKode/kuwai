@@ -257,3 +257,18 @@ def test_a_push_moves_by_distance_and_lets_the_button_go():
             buttons.append(struct.unpack("<III", data[8:20])[2])
     assert moves == [(-60, 8)] * 5
     assert buttons == [1, 0]
+
+
+@pytest.mark.parametrize("side,dx,dy", [("left", -1, 0), ("right", 1, 0), ("top", 0, -1), ("bottom", 0, 1)])
+def test_edge_needs_continued_pressure_not_arrival_or_a_glance(side, dx, dy):
+    from kuwai_edges import Push
+
+    push = Push(side)
+    assert not push.move(0, 100 * dx, 100 * dy)
+    assert not push.move(4000, 10 * dx, 10 * dy)
+    assert not push.move(8000, dy, dx)
+    assert not push.move(12000, 20 * dx, 20 * dy)
+    assert not push.move(220000, 20 * dx, 20 * dy)
+    assert not push.move(224000, 6 * dx, 6 * dy)
+    assert push.move(228000, 6 * dx, 6 * dy)
+    assert not push.move(232000, 20 * dx, 20 * dy)

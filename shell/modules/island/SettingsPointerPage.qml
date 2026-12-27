@@ -23,7 +23,7 @@ Column {
         "typing-guard": "350", clickfinger: "on", "middle-emu": "off"
     })
     readonly property var mouseDefaults: ({
-        thumb: "app", tilt: "app", "edge-tile": "on", "gap-double-click": "off", "middle-paste": "on",
+        thumb: "app", tilt: "app", "edge-tile": "on", "edge-slide": "on", "gap-double-click": "off", "middle-paste": "on",
         "corner-tl": "off", "corner-tr": "off", "corner-bl": "off", "corner-br": "off"
     })
 
@@ -400,6 +400,11 @@ Column {
             label: "Drag to edge to tile"
             detail: "Sides fill half the screen, corners a quarter, the top all of it"
             Toggle { on: pointerPage.mouseOpt("edge-tile") === "on"; onToggled: pointerPage.setMouse("edge-tile", on ? "off" : "on") }
+        }
+        SettingsRow {
+            label: "Slide onto the next screen"
+            detail: "Keep pushing past an uneven edge to reach the other screen"
+            Toggle { on: pointerPage.mouseOpt("edge-slide") === "on"; onToggled: pointerPage.setMouse("edge-slide", on ? "off" : "on") }
         }
         SettingsRow {
             label: "Double-click empty gap"

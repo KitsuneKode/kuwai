@@ -185,7 +185,7 @@ class Probe:
             _serial, _t, button, state = struct.unpack_from("<IIII", payload, 0)
             self.emit("button", button=button, pressed=bool(state))
 
-    def map(self, output_name, x, y, w, h, colour=0x00FF00FF):
+    def map(self, output_name, x, y, w, h, colour=0x00FF00FF, *, layer=LAYER_OVERLAY, namespace="kuwai-probe", transparent=False):
         compositor = self.bind("wl_compositor", 4)
         shm = self.bind("wl_shm", 1)
         layer_shell = self.bind("zwlr_layer_shell_v1", 4)
@@ -203,7 +203,7 @@ class Probe:
         self.send(
             layer_shell,
             0,
-            struct.pack("<IIII", self.layer_surface, self.surface, output, LAYER_OVERLAY) + _wl_str("kuwai-probe"),
+            struct.pack("<IIII", self.layer_surface, self.surface, output, layer) + _wl_str(namespace),
         )
         self.send(self.layer_surface, 0, struct.pack("<II", w, h))
         self.send(self.layer_surface, 1, struct.pack("<I", ANCHOR_TOP | ANCHOR_LEFT))
@@ -228,7 +228,7 @@ class Probe:
         finally:
             os.close(fd)
         buffer = self.new_id()
-        self.send(pool, 0, struct.pack("<IiiiiI", buffer, 0, w, h, stride, FORMAT_XRGB8888))
+        self.send(pool, 0, struct.pack("<IiiiiI", buffer, 0, w, h, stride, 0 if transparent else FORMAT_XRGB8888))
         self.send(self.surface, 1, struct.pack("<Iii", buffer, 0, 0))
         self.send(self.surface, 9, struct.pack("<iiii", 0, 0, w, h))
         self.send(self.surface, 6)

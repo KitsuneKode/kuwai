@@ -431,8 +431,8 @@ cmd_mouse() {
         return 0
     fi
     case $key in
-        thumb|tilt|edge-tile|gap-double-click|middle-paste|corner-tl|corner-tr|corner-bl|corner-br) ;;
-        *) echo "usage: kuwai mouse thumb|tilt|edge-tile|gap-double-click|middle-paste|corner-tl|corner-tr|corner-bl|corner-br VALUE" >&2; return 2 ;;
+        thumb|tilt|edge-tile|edge-slide|gap-double-click|middle-paste|corner-tl|corner-tr|corner-bl|corner-br) ;;
+        *) echo "usage: kuwai mouse thumb|tilt|edge-tile|edge-slide|gap-double-click|middle-paste|corner-tl|corner-tr|corner-bl|corner-br VALUE" >&2; return 2 ;;
     esac
     [[ "$value" =~ ^[a-z0-9_-]+$ ]] || { echo "kuwai mouse: $key needs a value" >&2; return 2; }
     if live; then lua "return kuwai.mouse('$key', '$value')"; echo
