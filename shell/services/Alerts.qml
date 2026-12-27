@@ -403,7 +403,7 @@ Singleton {
         if (healthRead) v.health = { failedText: failedUnitsRaw, swapTotalKiB: v.SwapTotal || 0, swapFreeKiB: v.SwapFree || 0 };
         const high = 1 - (v.MemAvailable || 0) / v.MemTotal >= 0.82;
         if (!paused && tick % 6 === 0 && !temporaryRead.running) temporaryRead.running = true;
-        if (!paused && (tick % 6 === 0 || high) && !heavy.running) heavy.running = true;
+        if (!paused && (tick % 6 === 0 || (high && tick % 3 === 0)) && !heavy.running) heavy.running = true;
         tick++;
         commit(v);
     }
