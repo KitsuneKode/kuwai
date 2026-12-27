@@ -66,11 +66,12 @@ Column {
         duplicate: "That phone or name is already paired.",
         address: "Check the address in LocalSend on this network.",
         folder: "Check the permissions and free space in Downloads.",
-        pin: "The phone didn’t accept the PIN.", expired: "The invitation expired. Start again for a new code.",
+        pin: "The phone didn’t accept the PIN.", expired: job.mode === "receive" ? "Nothing arrived in time. Open LocalSend on the phone, then start again." : "The invitation expired. Start again for a new code.",
         busy: "The phone isn’t ready. Open LocalSend and try again.",
-        device: "Connect just one paired device in KDE Connect.",
+        device: ["phone", "shot", "paste", "auto", "forget", "rotate"].includes(job.mode) ? "That phone isn’t remembered any more. Choose another or pair it again."
+            : "Connect just one paired device in KDE Connect.",
         incomplete: "The transfer was interrupted. Try again from the start.",
-        identity: "No matching phone found. Open LocalSend and check the network."
+        identity: "Your phone didn’t answer. Open LocalSend on it and check that it uses this Wi-Fi. If the app was reinstalled, receive from the phone again to remember it."
     })[detail.reason] || "Couldn’t connect. Check the phone, network and free space."
     function description() {
         if (stage === "failed") return problem;
@@ -88,17 +89,17 @@ Column {
             const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
-        if (stage === "listening") return "Choose kuwai in LocalSend · " + detail.minutes + " min left\n" + detail.ip + (detail.firewall ? " · Check your firewall. Allow TCP and UDP port 53317 on this network." : " · If missing, allow TCP and UDP port 53317 on this network.");
+        if (stage === "listening") return "On the phone, open the LocalSend app and choose kuwai · " + detail.minutes + " min left\n" + detail.ip + (detail.unfit ? " · That couldn’t be received. Send single files, not folders or empty files, up to 200 at once." : detail.firewall ? " · Your firewall blocks this. Allow TCP and UDP port 53317 on this network." : " · Not listed? Use the same Wi-Fi, not a guest one, and allow TCP and UDP port 53317 on this computer.");
         if (stage === "finding") return "Keep LocalSend open while the certificate is checked.";
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
         if (stage === "scan") return "Use the same Wi-Fi. Check the phone browser’s SHA-256 fingerprint. Cancel if you can’t verify it.";
         if (ask) return detail.sender + (detail.paired === false ? " · Not a phone you know" : "") + "\n"
-            + (detail.countFiles === 1 && !detail.message ? "1 file · " : "") + detail.name + " · " + Sizes.bytes(detail.total);
+            + Sizes.bytes(detail.total) + " · " + (detail.countFiles === 1 && !detail.message ? "1 file · " : "") + Shelf.brief(detail.name);
         if (stage === "waiting") return detail.name + " · " + Sizes.bytes(detail.total);
         if (busy) return (knownAs ? knownAs + "\n" : "") + Sizes.bytes(detail.count) + " of " + Sizes.bytes(detail.total) + " · " + Sizes.bytes(detail.speed) + "/s";
         if (stage === "battery") return detail.level + "%";
-        if (received) return detail.text;
+        if (received) return detail.text.slice(0, 2000);
         if (saved) return knownAs || detail.name;
         if (stage === "done" && job.mode === "nearby") return "Tap Save file on the phone.";
         if (stage === "refused") return "No file was transferred.";
@@ -238,6 +239,14 @@ Column {
         maximumLength: secret ? 12 : card.stage === "verify" ? 18 : 15
         placeholder: card.stage === "verify" ? "Phone name" : secret ? "PIN" : "Phone IP address"
         onAccepted: if (card.entry && text.length) card.answer("enter")
+    }
+    Label {
+        visible: card.stage === "done" && !!card.detail.contested
+        text: "Another device tried to send at the same time. Check that this is what you sent, then send again to remember the phone."
+        size: Theme.tSub
+        color: Theme.orange
+        wrapMode: Text.Wrap
+        width: parent.width
     }
     Label {
         visible: !!card.detail.rememberError
@@ -380,7 +389,7 @@ Column {
             visible: card.ask || card.stage === "trust" || card.stage === "verify"
             text: card.stage === "trust" ? "Trust once" : card.stage === "verify" ? "Pair" : card.stage === "allow" ? "Share" : "Accept"
             kind: "primary"
-            enabled: !card.submitted
+            enabled: !card.submitted && !(card.ask && PhoneTransfer.guarded)
             agentHidden: true
             onClicked: card.answer(card.stage === "trust" ? "trust" : card.stage === "verify" ? "pair" : "accept")
         }

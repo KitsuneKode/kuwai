@@ -37,6 +37,7 @@ depends=(
   'nodejs'
   'openssh'
   'pacman-contrib'
+  'fakeroot'
   'pipewire-audio'
   'pipewire-pulse'
   'playerctl'

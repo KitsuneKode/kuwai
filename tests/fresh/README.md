@@ -148,12 +148,11 @@ stops greetd and puts the original `greeter.qml` back.
 
 Uninstall (both): `./install.sh --uninstall` exits 0 (if it says to run it again,
 that run is checked too); the login entry is removed and `kuwai auth unpin` run;
-every file install placed is gone (the stable checkout and `~/.config/kuwai`,
+the checkout is still executable and other files install placed are gone (the stable checkout and `~/.config/kuwai`,
 `~/.local/state/kuwai` stay, as install.sh says, and are not counted); every file
 that was there before is as it was; `/usr/local`, the sessions folder, the units
 folder and PAM are as before; no directory is left behind outside the home.
-`remains.txt` lists what is left: kuwai's own folders in the home, the greeter's
-code in `/var/lib/kuwai-greeter` that `greeter/install --undo` keeps, and the
+`remains.txt` lists what is left: kuwai's own folders in the home, and the
 packages `--deps` added (install.sh never removes packages).
 
 ## Without docker

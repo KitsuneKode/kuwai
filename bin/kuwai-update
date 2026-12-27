@@ -476,6 +476,8 @@ def synced(pin=""):
     """A fresh copy of Arch's package lists, without root: (db, conf, ok, updates text, why).
     Latest: checkupdates' own copy. Steady: the same, synced from the Archive at pin."""
     db = checkup_db()
+    if not shutil.which("fakeroot"):
+        return db, None, False, "", "A tool needed to check packages is missing. Run kuwai setup --deps in a terminal."
     if not pin:
         r = sh(["checkupdates", "--nocolor"], env={**os.environ, "CHECKUPDATES_DB": db}, timeout=300)
         return db, None, r.returncode in (0, 2), r.stdout, r.stderr.strip()

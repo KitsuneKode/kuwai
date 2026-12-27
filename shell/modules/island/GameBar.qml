@@ -197,7 +197,7 @@ Item {
             text: bar.said
         }
         Label {
-            visible: bar.ready && !bar.confirming && text !== ""
+            visible: bar.ready && !bar.confirming && text !== "" && (bar.said === "" || !!bar.prefs.failed)
             width: parent.width
             wrapMode: Text.Wrap
             size: Theme.tSub

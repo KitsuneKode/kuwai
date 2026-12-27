@@ -33,6 +33,9 @@ ShellRoot {
             shelf.phone.answer("trust");
             expect(() => PhoneTransfer.stage === "ask", "prompt");
             shelf.phone.answer("accept");
+            if (PhoneTransfer.submitted || PhoneTransfer.accepted) throw new Error("a double click accepted a new request");
+            expect(() => !PhoneTransfer.guarded, "guard ends");
+            shelf.phone.answer("accept");
             expect(() => PhoneTransfer.busy, "accepted");
             Island.panel = "calendar";
             expect(() => !shelf.open && PhoneTransfer.running && PhoneTransfer.marked, "survives another panel");
@@ -65,6 +68,28 @@ ShellRoot {
             Notifs.shareKnown = false;
             expect(() => PhoneTransfer.idle && !shelf.open && !PhoneTransfer.marked, "privacy stop");
             Notifs.shareKnown = true;
+            Island.phoneShow("test", "receive");
+            expect(() => PhoneTransfer.stage === "trust", "third request");
+            shelf.phone.answer("trust");
+            expect(() => PhoneTransfer.stage === "ask", "third prompt");
+            PhoneTransfer.approved = true;
+            Saver.locked = true;
+            expect(() => PhoneTransfer.running, "accepted before the lock");
+            PhoneTransfer.update({ state: "listening", ip: "127.0.0.1", minutes: 9 });
+            expect(() => !PhoneTransfer.running && PhoneTransfer.idle, "a lost phone can't leave the lock screen listening");
+            Saver.locked = false;
+            for (let i = 0; i < 6; i++) {
+                PhoneTransfer.start("ready");
+                expect(() => PhoneTransfer.stage === "offline" && !PhoneTransfer.running, "away " + i);
+            }
+            if (PhoneTransfer.tries !== 6) throw new Error("counted " + PhoneTransfer.tries);
+            PhoneTransfer.always = true;
+            PhoneTransfer.tries = 6;
+            clock.wait(50);
+            expect(() => PhoneTransfer.idle, "rests away from its Wi-Fi");
+            PhoneTransfer.tries = 0;
+            expect(() => !PhoneTransfer.idle, "tries again after a change");
+            PhoneTransfer.always = false;
             Island.phoneShow("test", "receive");
             expect(() => PhoneTransfer.stage === "trust", "last request");
             PhoneTransfer.cancel();

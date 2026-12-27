@@ -1,6 +1,8 @@
 import asyncio
 import base64
+from collections import Counter
 import errno
+import fcntl
 from contextlib import ExitStack
 import hashlib
 import ipaddress
@@ -16,6 +18,7 @@ import signal
 import socket
 import ssl
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -45,6 +48,9 @@ def clean(name):
     name = unicodedata.normalize("NFKC", name)
     if not name or name.startswith(".") or name != name.strip() or len(name.encode()) > 180 or any(
             c in '/\\:\u2028\u2029' or unicodedata.category(c)[0] == "C" for c in name):
+        raise Stop("name")
+    marks = "".join("m" if unicodedata.category(c)[0] == "M" else " " for c in name)
+    if "m" * 5 in marks:
         raise Stop("name")
     if name.lower().endswith((".desktop", ".lnk", ".url", ".appimage", ".service")):
         raise Stop("name")
@@ -202,11 +208,26 @@ def peer_ip(address, local):
     return str(ip)
 
 
+def pulse(device):
+    try:
+        root = Path("/sys/class/net") / device
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            address = fcntl.ioctl(sock, 0x8915, struct.pack("256s", device[:15].encode()))[20:24]
+        return (root / "carrier_changes").read_text(), (root / "ifindex").read_text(), address
+    except OSError:
+        return None
+
+
 async def guard(expected):
+    before, checked = None, 0
     while True:
         await asyncio.sleep(1)
+        now = pulse(expected[0])
+        if now and now == before and time.monotonic() - checked < 30:
+            continue
         if await asyncio.to_thread(network, expected[:2]) != expected:
             raise Stop("network")
+        before, checked = now, time.monotonic()
 
 
 def certificate(ip, client=False, factory=None):
@@ -299,7 +320,7 @@ async def save(stream, folder, name, total, digest=None, meter=None):
             if check and check.hexdigest() != digest.lower():
                 raise Stop("checksum")
             out.flush()
-            os.fsync(out.fileno())
+            await asyncio.to_thread(os.fsync, out.fileno())
             for n in range(MAX_FILES + 1):
                 target = name if not n else f"{n}-{name}"
                 try:
@@ -396,7 +417,7 @@ class Nearby:
 
     async def accept(self, sock, server, context):
         loop = asyncio.get_running_loop()
-        pending = set()
+        pending = {}
 
         async def handshake(client):
             try:
@@ -407,16 +428,27 @@ class Nearby:
         try:
             while True:
                 client, address = await loop.sock_accept(sock)
-                if len(pending) + len(server.connections) >= 8 or ipaddress.ip_address(address[0]) not in self.local.network:
+                if ipaddress.ip_address(address[0]) not in self.local.network:
                     client.close()
                     continue
+                held = [(owner, task.cancel) for task, owner in pending.items()]
+                held += [((c.transport.get_extra_info("peername") or ("",))[0], c.transport.abort)
+                         for c in server.connections if c.transport]
+                if len(held) >= 32:
+                    crowd = Counter(owner for owner, _ in held)
+                    loose = [item for item in held if item[0] != self.sender]
+                    if not loose:
+                        client.close()
+                        continue
+                    max(loose, key=lambda item: crowd[item[0]])[1]()
                 task = asyncio.create_task(handshake(client))
-                pending.add(task)
-                task.add_done_callback(pending.discard)
+                pending[task] = address[0]
+                task.add_done_callback(lambda ended: pending.pop(ended, None))
         finally:
-            for task in pending:
+            rest = list(pending)
+            for task in rest:
                 task.cancel()
-            await asyncio.gather(*pending, return_exceptions=True)
+            await asyncio.gather(*rest, return_exceptions=True)
 
     async def serve(self):
         from aiohttp import web
@@ -602,7 +634,7 @@ def store_phones(items):
         ensure_identity()
     remember(pairing(), list(items.values()))
     if not items:
-        identity_file().unlink(missing_ok=True)
+        shutil.rmtree(identity_file().parent, ignore_errors=True)
 
 
 def remember_phone(items, ip, pin, name):
@@ -638,7 +670,17 @@ def enabled_wifi():
 
 
 def wifi(expected):
-    return bool(expected[2]) and (Path("/sys/class/net") / expected[0] / "wireless").exists()
+    if not expected[2] or not (Path("/sys/class/net") / expected[0] / "wireless").exists():
+        return False
+    try:
+        kind = cli("nmcli", "-g", "802-11-wireless-security.key-mgmt", "connection", "show", "uuid", expected[2])
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return kind in ("wpa-psk", "sae", "wpa-eap", "wpa-eap-suite-b-192")
+
+
+def downloads():
+    return (Path.home() / "Downloads").resolve() / "kuwai"
 
 
 async def transfer(job, source, local, answer):
@@ -647,9 +689,9 @@ async def transfer(job, source, local, answer):
         known = phones()
         pins = [p["pin"] for p in known.values() if p["auto"]]
         paired = {pin: item["name"] for pin, item in known.items()}
-        return await Receiver(local, Path.home() / "Downloads" / "kuwai", answer, pins, paired).serve(device=job["device"])
+        return await Receiver(local, downloads(), answer, pins, paired, job["mode"] == "ready").serve(device=job["device"])
     if job["mode"] in ("nearby", "browser"):
-        return await Nearby(local, source, answer, Path.home() / "Downloads" / "kuwai").serve()
+        return await Nearby(local, source, answer, downloads()).serve()
     if job["mode"] not in ("phone", "add"):
         raise Stop("file")
     items = phones()

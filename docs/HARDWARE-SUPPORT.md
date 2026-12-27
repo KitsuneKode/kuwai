@@ -2,7 +2,7 @@
 
 Known problems of single machines and parts are in [Known hardware problems](HARDWARE.md). This page is about what was tried.
 
-Evidence as of 24 December 2026. **Fixture** means the real decision code ran against simulated devices. **Rehearsal** means a private X11 display drew the panels with software rendering. Neither establishes real driver behavior. See the [15-minute checklist](HARDWARE-TESTING.md) to contribute a result.
+Updated 27 December 2026. The latest public release is 0.5.0. Dates below identify the code and machines behind each result. **Fixture** means the real decision code ran against simulated devices. **Rehearsal** means a private X11 display drew the panels with software rendering. Neither establishes real driver behavior. See the [15-minute checklist](HARDWARE-TESTING.md) to contribute a result.
 
 | Machine or scenario | What passed | Evidence | Still needs a person |
 | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ Evidence as of 24 December 2026. **Fixture** means the real decision code ran ag
 | Monitor removal and lid | A short reconnect cancels recovery. Losing the last real monitor while closed restores the panel and requests a lock. Virtual outputs cannot cancel it | [Lua lid scenarios](../tests/hypr/test_clamshell.lua) | Real suspend, wake, lock timing and docks |
 | Charging and unplugging | Login and the automatic display policy read the same power sources. USB-C takes precedence over an offline barrel jack. Missing readings leave the mode unchanged | [Power transition tests](../tests/hypr/test_battery_display_policy.lua) | Real charger handoff and charge thresholds |
 | Panel brightness | Maps panel connectors to backlights, rejects ambiguous mappings | [controller fixtures](../tests/test_brightness_rescan.py) | Multi-panel hardware, permission errors and DDC |
-| Intel and NVIDIA laptop | Physical connector wiring and hybrid behavior on a Lenovo 83DV | [Earlier measurements](POWER-GPU.md) | Repeat with this candidate and other laptops |
+| Intel and NVIDIA laptop | Physical connector wiring and hybrid behavior on a Lenovo 83DV | [Earlier measurements](POWER-GPU.md) | Repeat on the next release and other laptops |
 
 The [eight machine descriptions](../tests/hardware-profiles.json) drive [hardware tests](../tests/test_kuwai_hardware.py). They check the preview, logical geometry and Lua renderer choice. The desktop uses runtime services for actual controls. A missing service can also hide a control. The presence of a radio says nothing about pairing or connectivity.
 
@@ -28,6 +28,12 @@ At 1920×1080 the same four scenes, light Welcome and an external brightness err
 
 ## Install and recovery
 
+The [0.5.0 release notes](../CHANGELOG.md#050--2026-12-26) describe fixes for a missing package, Bluetooth, installer questions and a failed locked start. The [Arch virtual machine](BOOT.md#what-was-proven-and-what-wasnt) exercised real systemd, greetd, PAM and the keyring. Its lock appeared 10–16 seconds after the kernel started. It also tested a power cut during a locked start. These results say nothing about physical monitor wake or the latest installer changes.
+
+The development branch adds interrupted installation, update and undo scenarios to the [VM lab](BOOT.md#in-a-virtual-machine). A scenario in the lab is a way to run a test. It does not establish that a new signed release passed it.
+
+### Earlier measurements
+
 | Scenario | Evidence and boundary |
 | --- | --- |
 | Signed Arch install | The earlier fresh container installed v0.2.1 in 19.5 s with packages present. An offline KVM guest with a local release source took 18.6 s to install and reached shell load at 31.4 s. The system copy used a test root. These times exclude package downloads. |
@@ -37,7 +43,7 @@ At 1920×1080 the same four scenes, light Welcome and an external brightness err
 | Upgrade | A container upgraded v0.2.0 to v0.2.1 with a rollback ref. [Disposable repositories](../tests/recovery/test_release_refs.py) cover loss of connection after release discovery and automatic recovery from a failed migration or shell startup. The shell restart is simulated. |
 | Overlay | [Earlier VM trial](OMARCHY.md#what-stage-1-showed-2026-11-30) used 4.6.0rc1, and 4.6.2 config files passed `Hyprland --verify-config` in a closed sandbox. The 4.5.0 image shipped an older compositor. Stock live login and recovery on 4.6.2 still need a VM trial. |
 
-The changes described here as the candidate are in the unreleased development checkout (newer than `v0.2.1`). A release tag installs its own installer and desktop. A new signed release still needs a fresh install, real system authorization, login, a failed upgrade, and uninstall on an independent machine.
+In these historical comparisons, “candidate” means the checkout under test on that date. The signed v0.2.1 timings apply only to v0.2.1. A new signed release still needs a fresh install, real system authorization, login, a failed upgrade, and uninstall on an independent machine.
 
 ### Reproduce the uninstall comparison
 

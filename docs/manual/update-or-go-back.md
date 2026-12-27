@@ -15,13 +15,21 @@ kuwai update-self    # get the newest release
 
 It checks the release's signature, tests it, then restarts the island. If the new version doesn't start, the old one comes back by itself.
 
+After the desktop updates, open **Software Update** and choose **Sync** if the login screen or password prompt is behind. You can also run `kuwai system sync`. This takes one authorization.
+
+### Updating from 0.5.0
+
+An interruption can leave 0.5.0 unable to finish the download. When upgrading to a release with the recovery fix, first run `kuwai setup --verify-only`. Open a terminal in the checked folder it prints and run `./bin/kuwai update-self` there as yourself. Keep that folder until the update finishes. If the power goes out, repeat that command from the same checked folder.
+
 ## Go back
 
 ```sh
 kuwai rollback
 ```
 
-This returns kuwai to the version before the last update. Your settings and notes stay. It does not change Arch packages.
+This returns the desktop to the version before the last update. Your settings, notes, Arch packages and the signed system copy stay in place.
+
+If the first boot stays black for 30 seconds, press `Ctrl+Alt+F3` and sign in. Run `~/.local/bin/kuwai greeter locked off`, then `~/.local/bin/kuwai rollback` once. Restart with `systemctl reboot` and sign in at the login screen.
 
 To take back the last Arch update instead, choose **Undo the last update** in Software Update, or run `kuwai update undo`. You see every package and what to expect before anything changes.
 
@@ -46,7 +54,7 @@ The file names your apps and screens, including a screen's serial number when it
 
 | Command | kuwai | Arch packages | Your settings |
 | --- | --- | --- | --- |
-| Software Update | No | Yes | No |
+| Software Update | System files with **Sync** | Yes | No |
 | `kuwai update undo` | No | Back to the versions before the last update | No |
 | `kuwai update-self` | Yes | No | Converted if the new version needs it |
 | `kuwai rollback` | Yes | No | Converted back |

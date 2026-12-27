@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { offer, phoneStep, MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf, parentDir, revealDirs, pathsText } from "../../shell/services/dropShelf.mjs";
+import { offer, phoneStep, brief, MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf, parentDir, revealDirs, pathsText } from "../../shell/services/dropShelf.mjs";
 
 describe("parseDrop", () => {
   test("every file URL, decoded", () => {
@@ -148,4 +148,14 @@ test("paired shortcuts still wait for the correct receiver", () => {
   for (const stage of ["selected", "trusted", "picker", "finding", "listening", "ask"]) {
     expect(phoneStep(stage, "done")).toBe(false);
   }
+  expect(phoneStep("ask", "listening")).toBe(true);
+  expect(phoneStep("ask", "ask")).toBe(false);
+});
+
+test("a long file name keeps its real ending in view", () => {
+  expect(brief("Coast.jpg")).toBe("Coast.jpg");
+  const name = brief("holiday photo.jpg" + " ".repeat(40) + "x".repeat(100) + ".sh");
+  expect(name.startsWith("holiday photo.jpg x")).toBe(true);
+  expect(name.endsWith(".sh")).toBe(true);
+  expect(Array.from(name).length).toBe(61);
 });

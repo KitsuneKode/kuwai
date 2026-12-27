@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 import hashlib
 import json
 import socket
@@ -76,6 +77,11 @@ class Request:
                     raise ValueError
         return parse(data)
 
+    async def gone(self):
+        with suppress(SSL.Error, OSError):
+            for _ in range(64):
+                await self.read(self.tls.recv, 65536)
+
     async def reply(self, code, value=None):
         raw = b"" if value is None else json.dumps(value).encode()
         headers = [(b"Content-Type", b"application/json"), (b"Content-Length", str(len(raw)).encode()),
@@ -116,15 +122,32 @@ def tls_context(cert, key):
 class Listener:
     def __init__(self, local, context, serve):
         self.context, self.serve, self.local = context, serve, local
-        self.tasks = set()
+        self.tasks = {}
+        self.leaving = set()
+        self.keep = ""
 
     def accept(self, reader, writer):
-        if len(self.tasks) >= 8:
-            writer.close()
-            return
+        ip = (writer.get_extra_info("peername") or ("",))[0]
+        if len(self.tasks) >= 32:
+            loose = [task for task, owner in self.tasks.items() if owner != self.keep]
+            if not loose:
+                writer.transport.abort()
+                return
+            crowd = Counter(self.tasks.values())
+            victim = max(loose, key=lambda task: crowd[self.tasks[task]])
+            del self.tasks[victim]
+            self.leaving.add(victim)
+            victim.cancel()
         task = asyncio.create_task(self.handle(reader, writer))
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        self.tasks[task] = ip
+        task.add_done_callback(lambda ended: self.drop(ended, writer))
+
+    def drop(self, task, writer):
+        self.tasks.pop(task, None)
+        self.leaving.discard(task)
+        if writer.transport.get_write_buffer_size():
+            writer.transport.abort()
+        writer.close()
 
     async def handle(self, reader, writer):
         try:
@@ -138,13 +161,12 @@ class Listener:
                 await request.reply(400)
         except (OSError, TimeoutError, SSL.Error, h11.ProtocolError):
             pass
-        finally:
-            writer.close()
 
     async def close(self):
-        for task in self.tasks:
+        tasks = [*self.tasks, *self.leaving]
+        for task in tasks:
             task.cancel()
-        await asyncio.gather(*self.tasks, return_exceptions=True)
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 GROUP = "224.0.0.167"
