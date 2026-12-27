@@ -335,7 +335,7 @@
    "live/worst",
   "island/update-later", "island/rest-agents-many", "island/media-pill", "island/usage-hover", "island/overview-glance", "island/music-hover",
   "island/notch-menu", "island/needs-three", "island/held-2", "island/agents-hover", "island/usage-card", "island/device-buds",
-  "island/power-full-charging", "island/attention-urgent", "island/moment-timer", "launcher/new-machine", "launcher/menu", "launcher/commands",
+  "island/power-full-charging", "island/attention-urgent", "island/moment-timer", "island/command-progress", "launcher/new-machine", "launcher/menu", "launcher/commands",
   "launcher/procs", "launcher/emoji-unified", "launcher/time", "notifications/many", "notifications/worst", "notifications/empty",
   "notifications/code-mail", "popups/stack", "popups/critical", "popups/policy-warning", "notch/peek-keyboard", "notch/policy-message-no-peek",
   "agents/typical", "agents/worst", "agents/context", "usage/typical", "usage/worst", "usage/spend", "usage/providers", "approvals/asking",
@@ -83472,6 +83472,81 @@
      }
     ]
    ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/command-progress",
+   "set": [
+    ["Island", "panel", ""],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "commandDoneAfter",
+     10
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "queue",
+     []
+    ],
+    [
+     "CommandDone",
+     "call",
+     "updateProgress",
+     [
+      "{\"window\": 3, \"pid\": 4242, \"socket\": \"\", \"percent\": 42, \"seconds\": 72, \"command\": \"cargo\"}"
+     ]
+    ]
+   ],
+   "wordless": true
   },
   {
    "name": "island",

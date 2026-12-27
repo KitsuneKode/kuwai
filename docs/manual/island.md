@@ -13,6 +13,10 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 
 - Try every island state without real agents: `kuwai demo` (`--fast`, `--step`, or `--screen NAME`).
 
+## Long commands
+
+Set **Settings → Island → Finished commands** to choose how long a command must run. In a background Kitty pane with shell integration, the notch briefly shows the percentage the program reports through OSC 9;4. Click to go back to the pane. Progress needs Kitty’s tab bar watcher and an available notch. Older versions and commands without a measured percentage still get the usual finish notice. Turn the setting off to silence both.
+
 ## Capsules and sections
 
 Background activity floats beside the notch in separate capsules (Settings → Island → *Separate pills*):

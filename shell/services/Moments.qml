@@ -69,6 +69,8 @@ Singleton {
     }
     function show(m, ms) {
         if (!allowed(m)) return;
+        if (m.progressKey && gap.running) return;
+        if (now?.progressKey && !m.progressKey) dismissNow();
         // Answered while it waited in the queue: not shown again.
         if (m.sticky && m.event && Kittymux.answered(m.event)) return;
         if (m.sticky && m.t3 && t3Answered(m)) return;
