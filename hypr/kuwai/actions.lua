@@ -97,7 +97,7 @@ local function shown(w)
 end
 
 A.refused = nil
-local video_rects = {}
+local video_rects, fitted = {}, {}
 
 function A.on_open(w)
 	if shown(w) and not w.active and A.keyboard_holder() then
@@ -113,7 +113,7 @@ end
 
 function A.on_gone(w)
 	if w and w.address then
-		video_rects[w.address] = nil
+		video_rects[w.address], fitted[w.address] = nil, nil
 	end
 	if w and w.address == A.refused then
 		A.refused = nil
@@ -323,9 +323,9 @@ local function nearest(here, dir, along, across)
 	for _, m in ipairs(hl.get_monitors() or {}) do
 		local off = (m[along] or 0) - (here[along] or 0)
 		local lo, hi = span(m, across)
-		local beside = along == "x" or (lo < hhi and hlo < hi)
+		local beside = lo < hhi and hlo < hi
 		if m.name ~= here.name and beside and ((dir < 0 and off < 0) or (dir > 0 and off > 0)) then
-			local d, t = math.abs(off), math.abs((m[across] or 0) - (here[across] or 0))
+			local d, t = math.abs(off), -(math.min(hi, hhi) - math.max(lo, hlo))
 			if not best or d < bd or (d == bd and t < bt) then
 				best, bd, bt = m, d, t
 			end
@@ -474,13 +474,23 @@ local function place(p, origin, room)
 	return math.max(0, math.min(1, (p - origin) / room))
 end
 
+local function preferred(w)
+	local cw, ch = pair(w.size)
+	local old = fitted[w.address]
+	if old and cw == old.width and ch == old.height then
+		return old.preferred_w, old.preferred_h
+	end
+	return cw, ch
+end
+
 function A.remap_floating_rect(w, from_mon, to_mon)
 	local uf, ut = A.usable(from_mon), A.usable(to_mon)
 	local cw, ch = pair(w.size)
 	local px, py = pair(w.at or w.position)
 	local margin = 16
-	local nw = math.min(cw, math.max(200, ut.w - margin * 2))
-	local nh = math.min(ch, math.max(150, ut.h - margin * 2))
+	local pw, ph = preferred(w)
+	local nw = pw <= ut.w and pw or math.max(1, ut.w - margin * 2)
+	local nh = ph <= ut.h and ph or math.max(1, ut.h - margin * 2)
 	local rx, ry = place(px, uf.x, uf.w - cw), place(py, uf.y, uf.h - ch)
 	local nx = ut.x + math.floor(rx * (ut.w - nw) + 0.5)
 	local ny = ut.y + math.floor(ry * (ut.h - nh) + 0.5)
@@ -495,6 +505,10 @@ function A.carry(w, ws, from_mon, to_mon, follow)
 	local nx, ny, nw, nh, resized
 	if remap then
 		nx, ny, nw, nh, resized = A.remap_floating_rect(w, from_mon, to_mon)
+		local pw, ph = preferred(w)
+		fitted[w.address] = (pw ~= nw or ph ~= nh) and { preferred_w = pw, preferred_h = ph, width = nw, height = nh } or nil
+	else
+		fitted[w.address] = nil
 	end
 	dsp(hl.dsp.window.move({ window = addr, workspace = ws, follow = follow == true }))
 	if remap then

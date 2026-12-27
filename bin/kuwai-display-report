@@ -497,18 +497,49 @@ def preset_rate(monitor, docked):
     return max(choices, key=lambda rate: (score(rate), -abs(rate - current)))
 
 
+def blocked_edges(entries):
+    boxes = []
+    for raw, monitor in entries:
+        size = monitor["logical"]
+        x, y = raw.get("x"), raw.get("y")
+        if monitor["status"] != "active" or not size or type(x) is not int or type(y) is not int:
+            continue
+        boxes.append((monitor["name"], x, y, x + size["width"], y + size["height"]))
+    edges = []
+    for name, x, y, right, bottom in boxes:
+        for side, edge, start, end, opposite, lo, hi in (
+            ("left", x, y, bottom, 3, 2, 4), ("right", right, y, bottom, 1, 2, 4),
+            ("top", y, x, right, 4, 1, 3), ("bottom", bottom, x, right, 2, 1, 3),
+        ):
+            spans = sorted((max(start, b[lo]), min(end, b[hi])) for b in boxes
+                           if edge == b[opposite] and start < b[hi] and end > b[lo])
+            if not spans:
+                continue
+            cursor = start
+            for a, b in [*spans, (end, end)]:
+                if cursor < a:
+                    edges.append({"screen": name, "side": side, "offset": cursor - start, "length": a - cursor})
+                cursor = max(cursor, b)
+    return edges
+
+
 def build_report(raw_monitors):
     monitors = [analyze_monitor(entry, idx) for idx, entry in enumerate(raw_monitors) if isinstance(entry, dict)]
     docked = any(m["panel"] == "external" and m["status"] == "active" for m in monitors)
     for m in monitors:
         m["playback"]["presetHz"] = preset_rate(m, docked)
-    return {"monitors": monitors, "note": DISCLAIMER}
+    entries = zip((m for m in raw_monitors if isinstance(m, dict)), monitors)
+    return {"monitors": monitors, "blockedEdges": blocked_edges(entries), "note": DISCLAIMER}
 
 
 def format_report(report):
     if not report["monitors"]:
         return f"No monitors reported.\n\n{report['note']}\n"
     blocks = []
+    for edge in report.get("blockedEdges", []):
+        origin = "top" if edge["side"] in ("left", "right") else "left"
+        blocks.append(f'{edge["screen"]} · {edge["side"]} edge has no neighbor for {edge["length"]} logical px '
+                      f'starting {edge["offset"]} px from the {origin}')
     for m in report["monitors"]:
         ident = _display_identity(m["make"], m["model"]) if m["panel"] == "external" else None
         head = [m["name"], ident, m["panel"], m["status"] if m["status"] != "active" else None]

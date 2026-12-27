@@ -26,7 +26,7 @@ NAME = re.compile(r"[A-Za-z0-9@_+][A-Za-z0-9@._+-]{0,127}")
 APP_ID = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+){2,}")
 SCREEN = re.compile(r"[a-z0-9-]{1,160}")
 CONNECTOR = re.compile(r"[A-Za-z0-9_-]{1,40}")
-PLACES = ("extend", "left", "right", "mirror")
+PLACES = ("extend", "left", "right", "above", "below", "mirror")
 HARDWARE = re.compile(r"(linux|linux-(lts|zen|hardened|rt|rt-lts|cachyos.*)|linux.*-headers|.*nvidia.*|.*-ucode|.*-dkms|vulkan-(intel|radeon|nouveau|asahi)"
                       r"|lib32-vulkan-(intel|radeon|nouveau)|xf86-video-.*|intel-(media|compute).*|libva-(intel|nvidia).*|grub|limine|refind|systemd-ukify"
                       r"|mkinitcpio.*|dracut|booster|asusctl|supergfxctl|tlp.*|throttled|b43-.*|broadcom-.*|sof-firmware)")
