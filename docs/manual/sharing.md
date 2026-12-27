@@ -59,15 +59,20 @@ Install [LocalSend](https://localsend.org) on the phone. Allow local network acc
 
 Files go to **Downloads → kuwai**. A repeated name gets a number. Choose **Show in folder** to find them. Text stays in the panel until you choose **Copy** or dismiss it. A web link also offers **Open**. Nothing opens by itself.
 
-**Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → Turn off always ready** removes this permission for all networks. The choice to accept files automatically is separate.
+**Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → More → Turn off always ready** removes this permission for all networks. The choice to accept files automatically is separate.
 
 ## Pair and send
 
-In **Phone controls**, choose **Pair a phone**. Trust the right network and enter the local address shown by LocalSend. Compare the entire certificate fingerprint independently on your phone. If you can’t see it or it differs, cancel. Give each phone a distinct name and choose **Pair**. You can remember up to four.
+Send a photo from your phone and accept it on the computer. Check that it is the photo you just chose. Edit the suggested name if needed and select **Remember this phone**. You can remember up to four phones. Every new transfer still asks permission.
 
+A stranger can use the same name. Don’t remember a sender if you’re unsure. If you remember the wrong phone, it could get files you later choose to send to that name. **Details** shows the address and certificate fingerprint when available. If remembering is unavailable, open **Phone controls → Pair a phone** and enter the address in LocalSend. Only continue if you can compare the whole certificate fingerprint independently.
+
+- **Send to phone** shows what you’re sending. Choose a phone by name or **Someone nearby**. With one remembered phone, press Enter to send. Without a selection, choose **Newest screenshot** or **Receive**.
 - Drop files on **My phone**, or use **Send newest screenshot** or **Send clipboard to phone** in the launcher. On a network marked always ready, these can send immediately to your only paired phone. Otherwise check the network or pick the phone when asked. Keep LocalSend open and accept there.
 - If a phone moved, leave the panel open while kuwai looks for its certificate. A new address is fine. A different certificate needs a new check.
-- In **Phone controls**, select one phone to **Forget phone** or **Accept automatically**. This last choice skips the prompt for that phone’s verified certificate. It starts off. Select **Ask every time** to turn it off again.
+- In **Phone controls**, select one phone (look under **More** for additional phones) to **Forget phone** or **Accept automatically**. This last choice skips the prompt for that phone’s verified certificate. It starts off. Select **Ask every time** to turn it off again.
+
+On Wi-Fi marked **Always ready**, your remembered phones can recognize this computer across sends. If LocalSend offers a favorite for that sender, only enable Quick Save for favorites you trust. **Phone controls → More → New identity** changes how all your phones recognize the computer. When sending to the computer, choose the current nearby **kuwai** entry. The receive window uses a temporary identity so other people cannot track the computer.
 
 You can send up to 200 nonempty files at once, each separately. Keep at least 128 MiB free beyond their combined size. A text selection or link can be up to 64 KiB. For a large batch, use LocalSend.
 
@@ -87,7 +92,7 @@ Check who is asking and approve on the computer. Tap each Save link on the phone
 
 ## Battery, ringing and replies
 
-With an Android phone and KDE Connect, **Phone controls** also shows the phone's battery, rings it and sends your clipboard when you ask. Install `kdeconnect` and pair the phone there first.
+With an Android phone and KDE Connect, **Phone controls → More** also shows the phone's battery, rings it and sends your clipboard when you ask. Install `kdeconnect` and pair the phone there first.
 
 ## What it can't do
 
