@@ -187,3 +187,31 @@ def test_undo_that_failed_says_so_and_can_run_again(fakes, home, machine, tmp_pa
     assert ("undone; the log stays" in out) == (not root_part)
     assert ("not everything was undone" in out) == bool(root_part)
     assert run([repo / "bin/kuwai-done", "check", "installer-packages"], env).returncode == (0 if root_part else 1)
+
+
+def test_verification_fails_without_a_session_entry_or_receipt(fakes, home, laptop):
+    env = base_env(fakes, home, KUWAI_DRY="0", KUWAI_TARGET=str(laptop.base))
+    r = run([INSTALL / "phases/60-verify.sh"], env)
+    assert r.returncode != 0
+    assert "no receipt" in r.stdout + r.stderr
+    assert "Undo, all of it" not in r.stdout
+
+
+def test_undo_preview_explains_what_stays(fakes, home, machine):
+    r = installer(fakes, home, machine, "--undo", "--dry-run", "--yes")
+    assert "packages" in r.stdout and "settings" in r.stdout and "notes" in r.stdout
+    assert "undone;" not in r.stdout
+
+
+def test_failed_verification_never_reaches_finish(fakes, home, laptop, tmp_path):
+    import shutil
+    repo = tmp_path / "copy"
+    for part in ("bin", "install", "lib", "packages"):
+        shutil.copytree(ROOT / part, repo / part, symlinks=True)
+    for name in ("install/apply-system.sh", "install/phases/30-suite.sh", "install/phases/50-config.sh"):
+        (repo / name).write_text("#!/bin/sh\nexit 0\n")
+    (repo / "install/phases/60-verify.sh").write_text("#!/bin/sh\nexit 1\n")
+    (repo / "install/phases/70-finish.sh").write_text('#!/bin/sh\ntouch "$HOME/finished"\n')
+    r = run([repo / "bin/kuwai-installer", "--dry-run", "--yes"], base_env(fakes, home, **laptop.env()))
+    assert r.returncode and "checks failed" in r.stderr and "--resume" in r.stderr, r.stderr
+    assert not (home / "finished").exists()

@@ -114,7 +114,9 @@ if [ $UNDO = 1 ]; then
         exit 1
     fi
     [ $DRY = 1 ] || { "$DONE" clear --prefix installer-; "$DONE" clear full-install; }
-    ok "undone; the log stays in $STATE/install.log"
+    say "Installed packages, the checkout, your settings, notes and logs stay. Root keeps its release and any pinned password prompt."
+    if [ $DRY = 1 ]; then ok "Preview complete. Nothing changed."
+    else ok "undone; the log stays in $STATE/install.log"; fi
     exit 0
 fi
 
@@ -168,5 +170,8 @@ sys_args=(--profile "$PROFILE" --suite "${SUITE:-none}")
 phase system root_pass "${sys_args[@]}"
 phase 30-suite "$INSTALL/phases/30-suite.sh"
 phase 50-config "$INSTALL/phases/50-config.sh"
-KUWAI_LOG_PHASE=verify run_logged verify "$INSTALL/phases/60-verify.sh" || warn "the checks didn't finish (above)"
+KUWAI_LOG_PHASE=verify run_logged verify "$INSTALL/phases/60-verify.sh" || {
+    fail "Installation checks failed. Stay in this session, fix the problems above and run kuwai-installer --resume."
+    exit 1
+}
 KUWAI_LOG_PHASE=finish "$INSTALL/phases/70-finish.sh"
