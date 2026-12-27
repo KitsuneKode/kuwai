@@ -402,7 +402,7 @@ ShellRoot {
                 y: card.y
                 w: card.width; h: card.height
                 ear: 9 + 5 * Math.min(1, win.p)
-                radius: 14 + 16 * Math.min(1, win.p)
+                radius: Theme.rNotch + 16 * Math.min(1, win.p)
                 fill: Theme.notchFill
                 expand: Math.min(1, win.p)
                 capH: win.rest.h

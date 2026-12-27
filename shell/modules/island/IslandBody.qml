@@ -239,7 +239,7 @@ Item {
         property string pending: ""
         opacity: Math.max(0.002, show)
         visible: win.panelHere || show > 0
-        NumberAnimation on show { id: ghostOut; running: false; to: 0; duration: Theme.quickMs - 10; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        NumberAnimation on show { id: ghostOut; running: false; to: 0; duration: Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
         onScheduledUpdateCompleted: win.swapNow()
     }
     FocusScope {

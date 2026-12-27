@@ -155,10 +155,10 @@ Row {
                 Behavior on scale { NumberAnimation { duration: limArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 Item {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 20; height: 20
+                    width: Theme.markRingSize; height: width
                     StatRing {
                         anchors.fill: parent
-                        size: 20; stroke: 2
+                        size: Theme.markRingSize; stroke: 2
                         // Drains as the reset nears (full at 15 min, empty at it).
                         value: back.b ? Math.max(0, Math.min(1, (back.b.at - Limits.now) / Limits.soonMs)) : 0
                         color: back.b ? back.b.tint : Theme.orange
