@@ -15,10 +15,13 @@ Singleton {
     readonly property bool running: worker.running
     readonly property bool hidden: Saver.sessionAway || Notifs.sharing || Clipboard.recSince > 0
     readonly property bool busy: stage === "sending" || stage === "receiving"
-    readonly property bool accepted: busy || (submitted && (stage === "allow" || stage === "ask"))
+    property bool approved: false
+    readonly property bool accepted: busy || (approved && (stage === "allow" || stage === "ask"))
+    readonly property bool idle: !worker.running && !rearm.running && !linger.running
+    readonly property bool unread: stage === "done" && !!detail.text
     readonly property bool terminal: ["done", "refused", "failed", "battery", "requested", "forgot", "changed"].includes(stage)
     readonly property bool standby: job.mode === "ready" && ["loading", "listening"].includes(stage)
-    readonly property bool marked: !hidden && ((running && !standby) || busy || stage === "ask" || linger.running)
+    readonly property bool marked: !hidden && ((running && !standby) || busy || unread || stage === "ask" || linger.running)
     readonly property real fraction: busy && detail.total ? detail.count / detail.total : 0
     readonly property string label: busy ? (stage === "sending" ? "Sending " : "Receiving ") + Math.floor(fraction * 100) + "%"
         : stage === "listening" ? "Ready · " + detail.minutes + "m"
@@ -26,7 +29,10 @@ Singleton {
         : stage === "failed" ? "Stopped" : stage === "refused" ? "Declined"
         : stage === "ask" || stage === "allow" ? "Review" : "Phone"
     signal kept(var paths)
-    onHiddenChanged: if (hidden && !accepted) cancel()
+    onHiddenChanged: {
+        if (hidden && !accepted) cancel();
+        if (!hidden && stage === "done" && !unread) linger.restart();
+    }
     property bool always: false
     property var pending: null
     FileView {
@@ -41,8 +47,9 @@ Singleton {
         onLoadFailed: root.always = false
     }
     Timer {
+        id: rearm
         interval: Theme.panelPollMs
-        running: root.always && !root.hidden && !root.running && !root.pending && !Island.shelfOpenOn && !linger.running
+        running: root.always && !root.hidden && !root.running && !root.pending && !root.unread && !Island.shelfOpenOn && !linger.running
         onTriggered: root.start("ready")
     }
     function open(paths, text, mode) {
@@ -66,6 +73,7 @@ Singleton {
         if (running || hidden || !mode) return;
         linger.stop();
         submitted = false;
+        approved = false;
         if (["receive", "browser", "ready", "paste"].includes(mode)) job = {};
         job = { mode, target, paths: job.paths || [], text: job.text || "" };
         detail = { state: "loading" };
@@ -74,6 +82,7 @@ Singleton {
     function answer(action, value) {
         if (!running || hidden || submitted) return;
         if (action === "always") job = Object.assign({}, job, { persist: true });
+        approved = action === "accept";
         submitted = true;
         worker.write(JSON.stringify({ action, name: value.trim(), ip: value.trim(), pin: value }) + "\n");
     }
@@ -83,6 +92,7 @@ Singleton {
         detail = {};
         job = {};
         submitted = false;
+        approved = false;
         worker.running = false;
     }
     function receivedText(text) {
@@ -91,6 +101,7 @@ Singleton {
     function update(event) {
         if (!Shelf.phoneStep(stage, event.state)) return;
         submitted = false;
+        approved = false;
         if (event.state === "kept") {
             detail = event;
             Island.shelfKeep(event.paths);
@@ -107,7 +118,7 @@ Singleton {
             if (Island.shelfOpenOn && !hidden) answer("find", "");
             else cancel();
         }
-        if (terminal && (["phone", "nearby", "receive", "browser", "paste"].includes(job.mode) || (job.mode === "ready" && stage !== "failed"))) linger.restart();
+        if (terminal && !unread && (["phone", "nearby", "receive", "browser", "paste"].includes(job.mode) || (job.mode === "ready" && stage !== "failed"))) linger.restart();
     }
     Timer { id: linger; interval: Theme.undoMs * 2 }
     Process {

@@ -101,6 +101,7 @@ describe("the shelf uses it", () => {
     const card = read("shell/services/PhoneTransfer.qml");
     expect(read("shell/modules/island/PhoneShare.qml")).not.toContain("Process {");
     expect(card).toContain("if (hidden && !accepted) cancel()");
+    expect(card).toContain("!worker.running && !rearm.running && !linger.running");
     expect(card).toContain("Shelf.phoneStep(stage, event.state)");
     expect(src).toContain('if (phase === "computer" && phone) phone.reset()');
     expect(card).toContain('"--pdeathsig", "KILL", "--", "python3", Island.shelfHelper, "phone"');

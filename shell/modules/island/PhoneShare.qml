@@ -60,6 +60,7 @@ Column {
         if (stage === "empty") return "Drop a file or text on the notch, or pick a screenshot.";
         if (stage === "choose") return summary;
         if (stage === "plugins") return detail.device + " · Changes persist in KDE Connect. Clipboard sync can share passwords.";
+        if (stage === "changed" && job.mode === "add") return detail.name + " paired";
         if (stage === "changed") return detail.name + (detail.enabled ? " enabled" : " disabled");
         if (stage === "picker") return job.mode === "paste" ? "Clipboard text" : summary;
         if (stage === "options" && managing) return managing.auto ? "Files are accepted automatically." : "Ask before accepting files.";
@@ -74,7 +75,8 @@ Column {
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
         if (stage === "scan") return "Use the same Wi-Fi. Check the phone browser’s SHA-256 fingerprint. Cancel if you can’t verify it.";
-        if (ask) return detail.sender + " · " + detail.ip + "\n" + (detail.countFiles === 1 ? "1 file · " : "") + detail.name + " · " + Sizes.bytes(detail.total);
+        if (ask) return detail.sender + (detail.paired === false ? " · Unpaired" : "") + " · " + detail.ip + "\n"
+            + (detail.countFiles === 1 && !detail.message ? "1 file · " : "") + detail.name + " · " + Sizes.bytes(detail.total);
         if (stage === "waiting") return detail.name + " · " + Sizes.bytes(detail.total);
         if (busy) return Sizes.bytes(detail.count) + " of " + Sizes.bytes(detail.total) + " · " + Sizes.bytes(detail.speed) + "/s";
         if (stage === "battery") return detail.level + "%";
@@ -199,8 +201,8 @@ Column {
         Ui.Button { visible: card.ready && card.selected; text: "My phone"; kind: "primary"; onClicked: card.start("phone") }
         Ui.Button { visible: card.ready && card.selected; text: "Someone nearby"; onClicked: card.start("nearby") }
         Ui.Button { visible: card.ready; text: "Send clipboard text"; agentHidden: true; onClicked: card.start("paste") }
-        Ui.Button { visible: card.received; text: "Copy"; kind: "primary"; agentHidden: true; onClicked: { Clipboard.copyText(card.detail.text); card.closed(); } }
-        Ui.Button { visible: card.link; text: "Open"; agentHidden: true; onClicked: { if (card.link) Apps.open(card.detail.text); card.closed(); } }
+        Ui.Button { visible: card.received; text: "Copy"; kind: "primary"; agentHidden: true; onClicked: { Clipboard.copyText(card.detail.text); PhoneTransfer.cancel(); card.closed(); } }
+        Ui.Button { visible: card.link; text: "Open"; agentHidden: true; onClicked: { if (card.link) Apps.open(card.detail.text); PhoneTransfer.cancel(); card.closed(); } }
         Ui.Button { visible: card.ready; text: "Newest screenshot"; onClicked: card.start("shot") }
         Ui.Button { visible: card.ready; text: "Receive by QR"; onClicked: PhoneTransfer.open([], "", "browser") }
         Ui.Button { visible: card.ready; text: "Receive"; onClicked: card.start("receive") }
