@@ -109,6 +109,12 @@ def test_installs_every_part_into_the_fake_root_and_runs_nothing_there(tmp_path)
             digest = hashlib.sha256((TUNE / rel).read_bytes()).hexdigest()
             assert f"file {rel} {digest}" in rows
     assert "mask NetworkManager-wait-online.service" in rows
+    options = (fake / FILES["nvidia-rtd3"][0]).read_text()
+    assert "PreserveVideoMemoryAllocations" not in options and "UseKernelSuspendNotifiers" not in options
+    assert not any(re.search(r"nvidia-(suspend|resume|hibernate)", row) for row in rows)
+    tuning = (fake / FILES["sysctl"][0]).read_text()
+    assert "vm.watermark_scale_factor = 125" in tuning.splitlines()
+    assert "vm.percpu_pagelist_high_fraction" not in tuning
     for line in ("disable auto-cpufreq.service", "unmask power-profiles-daemon.service", "enable power-profiles-daemon.service",
                  "enable thermald.service", "enable kuwai-nvidia-rtd3.service"):
         assert line in rows, line

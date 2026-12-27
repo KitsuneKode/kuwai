@@ -201,13 +201,61 @@ the DPTF tables (`INTC1041:00`).
 
 **Recommendation: A.**
 
-**NVIDIA and hibernation.**
-- The driver saves VRAM through kernel suspend notifiers to `/var/tmp`, on `/`, so `/`
-  needs room for the VRAM in use (1.5 GB now).
+**NVIDIA sleep and hibernation.** On Arch with nvidia-open 620.85.02, keep
+the driver defaults. `UseKernelSuspendNotifiers=1` lets the kernel start the
+save before device suspend. `PreserveVideoMemoryAllocations=2` means automatic.
+An explicit `1` also works with the notifier. The driver then omits
+`/proc/driver/nvidia/suspend` and the NVIDIA sleep services have nothing to do.
+The Hyprland sleep units pause and continue the compositor separately.
+
+`kuwai doctor --hardware` reads the loaded settings. With notifiers off or
+absent and full preservation forced, check the driver interface and the
+suspend, resume and hibernate services. Without the save step a busy GPU can
+refuse sleep. With only partial preservation, graphics can be lost on wake.
+The installer leaves this to the driver and distribution. The `nvidia-rtd3`
+part only handles power while the computer is awake.
+
+- Arch sets `TemporaryFilePath=/var/tmp`. Allow space for the combined video
+  memory plus 5% on a filesystem supporting unnamed temporary files
+  ([driver guide](https://download.nvidia.com/XFree86/Linux-x86_64/620.85.02/README/powermanagement.html),
+  [ArchWiki](https://wiki.archlinux.org/title/NVIDIA/Tips_and_tricks#Preserve_video_memory_after_suspend)).
 - `nvidia` is early-loaded in the initramfs, which the ArchWiki flags for hibernation.
 - Test one hibernate with a GPU app open before trusting the lid with it.
 
 ## 5. Memory: one swap layer (parts `zswap`, `session`)
+
+**What the memory meter means (part `sysctl`, 27 December 2026).**
+The headline uses the kernel’s estimate of what is in use,
+`MemTotal − MemAvailable`. “Kept ready” includes free pages on each CPU’s
+local lists, the kernel reserve and the part of file cache and reclaimable
+kernel memory left out of the estimate. Linux can reuse those local pages,
+but it can also start reclaim or swap before they return to the shared pool.
+The shell samples actual list counts while the panel is visible. It leaves
+the headline and low-memory warnings on the kernel estimate.
+
+Keep `vm.watermark_scale_factor = 125` and leave
+`vm.percpu_pagelist_high_fraction` to Linux (default 0). The first sets
+space between the points where background reclaim starts and stops. The
+second lets Linux adjust how many free pages each CPU keeps.
+On this 24 GB laptop, changing 125 to 30 would add about 901 MiB to one
+snapshot’s availability estimate without shrinking any app. The gap that
+absorbs a burst of allocations would also shrink by about 225 MiB.
+
+In a 16-vCPU Zen 7.3.11 guest, setting the fraction to 64 raised reported
+availability after a synthetic startup from 6,201 to 6,806 MiB at 8 GiB.
+Under pressure at 3.75 GiB, the longest 4 MiB allocation in each run rose
+from 91 to 143 ms (medians of three runs). At fraction 0 and scale 30 it
+took 102 ms. In five more passes with a longer burst, scale 30 and 125
+swapped their lead (94 and 112 ms). At scale 125, fraction 64 delayed the
+first compressed swap by 140 MiB of allocations but raised the median
+longest stall to 136 ms. The tests used anonymous pages and compressed
+swap. They do not establish a faster login or a safe cutoff for larger machines.
+See [Linux VM settings](https://docs.kernel.org/admin-guide/sysctl/vm.html#watermark-scale-factor).
+
+`system/tune/install --undo --only sysctl` removes the unchanged files
+recorded for that whole part, including its network settings. Local edits
+are kept. Reboot to return to the remaining system defaults. There is no
+extra service or per-CPU override to undo.
 
 **The conflict.**
 - Today zram (priority 100, 6.6 of 11.6 GiB used) and the disk partition (5.6 GiB

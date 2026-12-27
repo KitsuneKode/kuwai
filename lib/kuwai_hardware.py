@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import distro
 import kuwai_gpu_faults as gpu_faults
 import kuwai_known_hardware as known_hardware
+from kuwai_suite import run
 
 UDISKS = "org.freedesktop.UDisks2"
 NVME = UDISKS + ".NVMe.Controller"
@@ -253,12 +254,43 @@ def graphics():
     return ("graphics-card", *gpu_faults.verdict(gpu_faults.read(), now - uptime(), now))
 
 
+def nvidia_sleep():
+    driver = proc_dir() / "driver/nvidia"
+    if not driver.is_dir() and not (sys_dir() / "module/nvidia").is_dir():
+        return
+    params = dict(re.findall(r"^(\w+):[ \t]*(\S+)", text(driver / "params"), re.M))
+    preserve = params.get("PreserveVideoMemoryAllocations")
+    notifier = params.get("UseKernelSuspendNotifiers")
+    if preserve not in ("0", "1", "2") or notifier not in (None, "0", "1") or (preserve == "2" and notifier is None):
+        yield ("nvidia-sleep", "skipped", "NVIDIA sleep settings are unknown", "")
+    elif preserve == "0" or (preserve == "2" and notifier == "0"):
+        yield ("nvidia-sleep", "warn", "NVIDIA may lose some video memory during sleep",
+               "Check the NVIDIA driver settings for saving all video memory")
+    elif notifier == "1":
+        yield ("nvidia-sleep", "ok", "NVIDIA is set to save video memory through the kernel", "")
+    elif not (driver / "suspend").exists():
+        yield ("nvidia-sleep", "warn", "NVIDIA needs a sleep interface that is missing",
+               "Check the NVIDIA driver’s sleep settings and kernel support")
+    else:
+        missing = []
+        for action in ("suspend", "resume", "hibernate"):
+            unit = run(["systemctl", "is-enabled", f"nvidia-{action}.service"], timeout=2)
+            if not unit or unit.returncode or unit.stdout.strip() not in ("enabled", "enabled-runtime"):
+                missing.append(action)
+        if missing:
+            yield ("nvidia-sleep", "warn", "Cannot confirm NVIDIA sleep services for " + ", ".join(missing),
+                   "Check the NVIDIA sleep services or use kernel suspend notifiers if the driver supports them")
+        else:
+            yield ("nvidia-sleep", "ok", "NVIDIA sleep services are enabled", "")
+
+
 def known():
     yield from known_hardware.checks(known_hardware.places(root_dir(), sys=sys_dir(), proc=proc_dir()))
 
 
 def checks():
     yield graphics()
+    yield from nvidia_sleep()
     yield from known()
     yield from ssd()
     yield heat()

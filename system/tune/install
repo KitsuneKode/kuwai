@@ -8,8 +8,8 @@ OPTIN="hibernate session-noswap agent-limits battery-limit"
 usage() {
     echo "usage: sudo /usr/local/lib/kuwai/current/system/tune/install [--list] [--only a,b] [--skip a,b] [--undo] [--dry-run] [--no-initramfs] [--trust-clone] [--root DIR]
   boot, sleep, memory, network and power settings for this machine
-  (docs/OMARCHY-PORT.md says what each one does and why). Parts:
-    sysctl       bounded writeback, BBR + FQ pacing, low-latency TCP, split-lock off, dev watchers
+  (see docs/POWER-GPU.md and docs/OMARCHY-PORT.md). Parts:
+    sysctl       keep memory ready for bursts, bounded writeback, BBR + FQ pacing, low-latency TCP, split-lock off, dev watchers
     thp          transparent huge pages only where a program asks (madvise, no sync compaction)
     mglru        protect the active 1 s working set from eviction under heavy memory pressure (min_ttl_ms=1000)
     zram         compressed swap in RAM sized at RAM (zram-generator)
@@ -21,7 +21,7 @@ usage() {
     sleep-stats  records the battery used by every sleep in /var/lib/kuwai/sleep-history.tsv
     power        power-profiles-daemon instead of auto-cpufreq (Fn+Q, Settings and the CPU agree)
     thermald     Intel's thermal daemon, with the firmware's own limits
-    nvidia-rtd3  the NVIDIA GPU powers off when idle (Linux 7.3 probe fix; next boot)
+    nvidia-rtd3  idle GPU power while awake, sleep stays with NVIDIA (Linux 7.3 probe fix, next boot)
     cpuidle      the teo idle governor (snappier wake-ups from short idles)
     nvme         NVMe drives wake from idle in at most 15 ms
     session      Hyprland, the shell and dictation keep memory and CPU priority; batch slice for builds and agents

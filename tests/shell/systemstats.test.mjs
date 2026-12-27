@@ -54,7 +54,7 @@ describe("performance evidence", () => {
   test("sparse CPU IDs keep their type and clock; the cached line expires across a gap", () => {
     const s = functions("shell/services/SystemStats.qml", ["commit", "coreKind", "ranges", "begin"], {
       Stats: S, prev: {}, prevIo: null, historyAt: 0, record() {}, gpuTemp: 0, gpuState: "", gpu: 0,
-      gpuRead: false, gpuMemUsed: 0, gpuMemTotal: 0, gpuPower: 0, cpuTempCrit: 0, cpu: 0, compressedUsed: 0, compressedHeld: 0, memSpare: 0, _reserve: [0, 0], ready: false,
+      gpuRead: false, gpuMemUsed: 0, gpuMemTotal: 0, gpuPower: 0, cpuTempCrit: 0, cpu: 0, compressedUsed: 0, compressedHeld: 0, memSpare: 0, ready: false,
       performanceLine: "", threadIds: [], coreMHz: [], pThreads: [], eThreads: [],
       cpuHistory: [], memHistory: [], tempHistory: [], netRxHistory: [], netTxHistory: [],
       diskReadHistory: [], diskWriteHistory: [], netRxRate: 0, netTxRate: 0, diskReadRate: 0, diskWriteRate: 0,
@@ -337,22 +337,40 @@ describe("the full monitor", () => {
 describe("memory Linux keeps ready", () => {
   test("a reading brings the reserve and the caches together", () => {
     const s = functions("shell/services/SystemStats.qml", ["commit", "coreKind", "ranges"], {
-      Stats: S, prev: {}, record() {}, compressedUsed: 0, compressedHeld: 0, memSpare: 0, _reserve: [0, 0], ready: false, performanceLine: "",
+      Stats: S, prev: {}, record() {}, mem: 0, memTotal: 0, memUsed: 0, compressedUsed: 0, compressedHeld: 0, memSpare: 0, ready: false, performanceLine: "",
       threadIds: [], coreMHz: [], pThreads: [], eThreads: [], gpuState: "", gpu: 0, cpuTempCrit: 0, cpu: 0,
     });
-    s.commit(["reserve 1000 500", "Active(file): 60 kB", "Inactive(file): 140 kB", "KReclaimable: 100 kB"]);
+    s.commit(["MemTotal: 9000 kB", "MemAvailable: 5000 kB", "reserve 1000 500", "Active(file): 60 kB", "Inactive(file): 140 kB", "KReclaimable: 100 kB"]);
     expect(s.memSpare).toBe(1150 * 1024);
+    expect(s.memUsed).toBe(4000 * 1024);
+    s.commit(["reserve 500 100"]);
+    expect(s.memSpare).toBe(500 * 1024);
+    s.commit([]);
+    expect(s.memSpare).toBe(0);
   });
   const run = zones => {
     const file = mkdtempSync(tmpdir() + "/zones-") + "/zoneinfo";
     writeFileSync(file, zones);
-    return spawnSync("sh", ["-c", S.RESERVE_SH.replace("/proc/zoneinfo", file)], { encoding: "utf8" }).stdout.trim();
+    return spawnSync("sh", ["-c", "page=" + page + "\n" + S.RESERVE_SH.replace("/proc/zoneinfo", file).replace("/proc/meminfo", "/dev/null")], { encoding: "utf8" }).stdout.trim();
   };
   const zone = (name, low, high, managed, protection) => `Node 0, zone ${name}\n  pages free     9\n        boost    0\n        min      1\n        low      ${low}\n        high     ${high}\n        managed  ${managed}\n        protection: (${protection})\n  pagesets\n    cpu: 0\n              count:    7\n              high:     999\n`;
   const page = Number(spawnSync("getconf", ["PAGESIZE"], { encoding: "utf8" }).stdout) / 1024;
   test("every zone gives its high mark and its largest protection, never more than it has", () => {
     const text = zone("DMA32", 20, 30, 1000, "0, 0, 400, 400") + zone("Normal", 200, 300, 90000, "0, 0, 0, 0") + zone("Movable", 5, 50, 40, "0, 0, 0, 0") + zone("Device", 0, 0, 0, "0, 0, 0, 0");
-    expect(run(text)).toBe(`reserve ${(430 + 300 + 40) * page} ${225 * page}`);
+    expect(run(text)).toBe(`reserve ${(430 + 300 + 40 + 3 * 7) * page} ${225 * page}`);
+  });
+  test("only actual per-CPU pages count, once per CPU, on each reading", () => {
+    const z = zone("Normal", 20, 30, 1000, "0, 0");
+    expect(run(z + "   cpu: 1\n    count: 11\n    high_min: 10\n    high_max: 400\n")).toBe(`reserve ${48 * page} ${20 * page}`);
+    expect(run(z.replace("count:    7", "count:    0"))).toBe(`reserve ${30 * page} ${20 * page}`);
+    expect(loop.indexOf("/proc/zoneinfo")).toBeGreaterThan(loop.lastIndexOf("while :; do"));
+  });
+  test("a missing zone file still delivers the memory counters", () => {
+    const root = mkdtempSync(tmpdir() + "/meminfo-");
+    const info = "MemTotal: 9000 kB\nMemAvailable: 5000 kB\nActive(file): 100 kB\nInactive(file): 200 kB\nZswapped: 300 kB";
+    writeFileSync(root + "/meminfo", info + "\nAnonPages: 50 kB\n");
+    const out = spawnSync("sh", ["-c", "page=" + page + "\n" + S.RESERVE_SH.replaceAll("/proc/", root + "/")], { encoding: "utf8" });
+    expect(out.stdout.trim()).toBe(info);
   });
   test("a kernel without the file gives nothing to subtract", () => {
     expect(S.heldBack(0, 0, 5e6, 5e5)).toBe(0);

@@ -113,7 +113,7 @@ export function compressed(zram, zswapPool, zswapped) {
 }
 
 /**
- * What MemAvailable leaves out though it is free or easy to free (si_mem_available in the kernel): the reserve of every
+ * What MemAvailable leaves out though it is free or easy to free (si_mem_available in the kernel): the per-CPU lists and reserve of every
  * zone, and up to one low watermark each of the file cache and of the slab that can be dropped. All in kB.
  * @param {number} reserve @param {number} low @param {number} files @param {number} slab
  */
@@ -123,13 +123,15 @@ export function heldBack(reserve, low, files, slab) {
 }
 
 export const RESERVE_SH = `awk '
-    function done() { if (managed > 0) { kept = high + most; reserve += kept < managed ? kept : managed; low += lows } managed = 0 }
+    /^(MemTotal|MemAvailable|SwapTotal|SwapFree|Zswap|Zswapped|Active\\(file\\)|Inactive\\(file\\)|KReclaimable):/ { print; next }
+    function done() { if (managed > 0) { kept = high + most; reserve += (kept < managed ? kept : managed) + pages; low += lows } managed = pages = 0 }
+    $1 == "count:" { pages += $2 }
     /^Node/ { done() }
     $1 == "low" { lows = $2 }
     $1 == "high" { high = $2 }
     $1 == "managed" { managed = $2 }
     $1 == "protection:" { most = 0; gsub(/[(),]/, " "); for (i = 2; i <= NF; i++) if ($i > most) most = $i }
-    END { done(); print "reserve", reserve * page, low * page }' page=$(($(getconf PAGESIZE) / 1024)) /proc/zoneinfo 2>/dev/null
+    END { done(); print "reserve", reserve * page, low * page }' page="$page" /proc/meminfo /proc/zoneinfo 2>/dev/null
 `;
 
 /** @type {number} samples a history keeps: 90 s at the loop's 2 s beat */

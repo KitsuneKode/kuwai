@@ -392,3 +392,43 @@ def test_doctor_report_file_writes_private_redacted_local_bundle_and_refuses_sym
     link.symlink_to(tmp_path / "out/other.json")
     bad = subprocess.run([tools / "kuwai", "doctor", "--report", str(link)], env=env, capture_output=True, text=True, timeout=12)
     assert bad.returncode == 1 and "refusing" in bad.stderr
+
+
+@pytest.mark.parametrize("preserve,notifiers,units,interface,status,detail", [
+    (1, 1, "", False, "ok", "kernel"),
+    (1, "unknown", "", False, "skipped", "unknown"),
+    (2, 1, "", False, "ok", "kernel"),
+    (0, 1, "", False, "warn", "some"),
+    (2, 0, "", True, "warn", "some"),
+    (1, 0, "", True, "warn", "suspend"),
+    (1, 0, "suspend resume", True, "warn", "hibernate"),
+    (1, 0, "suspend resume hibernate", False, "warn", "interface"),
+    (1, None, "suspend resume hibernate", True, "ok", "services"),
+    (1, None, "suspend hibernate", True, "warn", "resume"),
+])
+def test_nvidia_sleep_uses_the_loaded_driver(tmp_path, preserve, notifiers, units, interface, status, detail):
+    env = world(tmp_path)
+    driver = tmp_path / "driver/nvidia"
+    driver.mkdir(parents=True)
+    params = f"PreserveVideoMemoryAllocations: {preserve}\n"
+    if notifiers is not None:
+        params += f"UseKernelSuspendNotifiers: {notifiers}\n"
+    (driver / "params").write_text(params)
+    if interface:
+        (driver / "suspend").touch()
+    fake(tmp_path / "bin/systemctl", f"""
+[ "$1" = is-enabled ] || exit 1
+echo "$2" >> "$HOME/queries"
+for action in {units}; do
+    if [ "$2" = "nvidia-$action.service" ]; then echo enabled; exit 0; fi
+done
+echo disabled
+exit 1
+""")
+    result = doctor(env, "--hardware", "--json")
+    row = next(c for c in json.loads(result.stdout)["checks"] if c["id"] == "nvidia-sleep")
+    assert row["status"] == status and detail in row["message"]
+    if status == "warn":
+        assert "NVIDIA" in row["fix"] and row["fix"] != "systemctl reboot"
+    if notifiers:
+        assert not (tmp_path / "queries").exists()
