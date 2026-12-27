@@ -102,7 +102,7 @@ test("the launcher opens the computer it names", () => {
 });
 
 test("one computer gives its name to the drop tile, more ask which", () => {
-    expect(tile([studio])).toEqual({ title: "studio", sub: "Into Downloads there" });
+    expect(tile([studio])).toEqual({ title: "studio", sub: "Its Downloads" });
     expect(tile([studio, studio])).toEqual({ title: "My computers", sub: "Choose one of 2" });
     expect(address(studio)).toBe("me@studio.example");
 });

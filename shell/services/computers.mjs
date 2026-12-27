@@ -127,7 +127,7 @@ export function actions(list, open, page) {
 
 /** @param {Computer[]} list @returns {{ title: string, sub: string }} */
 export function tile(list) {
-    return list.length === 1 ? { title: list[0].name, sub: "Into Downloads there" } : { title: "My computers", sub: "Choose one of " + list.length };
+    return list.length === 1 ? { title: list[0].name, sub: "Its Downloads" } : { title: "My computers", sub: "Choose one of " + list.length };
 }
 
 /** @param {string} reason @returns {{ text: string, open: boolean }} */
