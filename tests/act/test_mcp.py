@@ -30,7 +30,7 @@ def test_handshake_and_tool_annotations(tmp_path):
     assert len(replies) == 4
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
     tools = {t["name"]: t for t in replies[1]["result"]["tools"]}
-    assert set(tools) == {"desk_state", "desk_ui", "desk_ui_act", "desk_actions", "desk_plan", "desk_apply", "desk_undo",
+    assert set(tools) == {"buckets", "bucket_done", "desk_state", "desk_ui", "desk_ui_act", "desk_actions", "desk_plan", "desk_apply", "desk_undo",
                           "desktop_start", "desktop_find", "desktop_web", "desktop_film", "desktop_hand", "desktop_change", "desktop_look", "desktop_input", "desktop_run", "desktop_status", "desktop_stop"}
     assert tools["desk_state"]["annotations"]["readOnlyHint"] is True
     assert tools["desk_ui"]["annotations"]["readOnlyHint"] is True
@@ -110,3 +110,42 @@ def test_a_model_is_told_the_choices_and_the_server_keeps_the_limits(tmp_path):
     assert '"enum": ["left", "right", "middle"]' in text and '"required": ["plan_id"]' in text
     paid = json.dumps([{k: t[k] for k in ("name", "description", "inputSchema")} for t in tools], ensure_ascii=False, separators=(",", ":"))
     assert len(paid) < 7200
+
+
+def test_bucket_access(tmp_path, monkeypatch):
+    import kuwai_buckets as b
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    hy, ex, _, srv = session(tmp_path)
+    store = b.Store()
+    with store.edit() as s:
+        rows = b.add(s, "inbox", [dict(text=str(n)) for n in range(11)], "Phone")
+        row = rows[-1]
+        row["picture"] = store.save_picture(b"sample")
+        row["readable"] = "hidden from list"
+    assert call(srv, "buckets")[1]
+    act.grant_lease(ex.store, srv.principal, 600, hy.wall_ms())
+    assert call(srv, "buckets")[0]["data"] == {}
+    args = {"bucket": "inbox", "item": row["id"]}
+    assert call(srv, "buckets", args)[1]
+    assert call(srv, "bucket_done", args)[1]
+    with store.edit() as s:
+        s["grants"] = ["inbox"]
+    listing, err = call(srv, "buckets", {"bucket": "inbox"})
+    assert not err and "untrusted" in listing and listing["data"]["next"] == 10
+    assert "hidden from list" not in str(listing)
+    assert call(srv, "buckets", args)[0]["data"]["readable"] == "hidden from list"
+    assert call(srv, "buckets", dict(args, bucket="replicate"))[1]
+    assert call(srv, "buckets", dict(args, principal="owner-key"))[1]
+    assert not call(srv, "bucket_done", args)[1]
+    assert store.read()["items"][0]["done"]
+    msg = dict(jsonrpc="2.0", id=1, method="tools/call", params=dict(name="buckets", arguments=dict(args, picture=True)))
+    assert srv.handle(msg)["result"]["content"][1]["type"] == "image"
+    hy.sharing = None
+    assert call(srv, "buckets", args)[1]
+    hy.sharing = "0"
+    with store.edit() as s:
+        s["grants"] = ["*"]
+    assert "replicate" in call(srv, "buckets")[0]["data"]
+    with store.edit() as s:
+        s["grants"] = []
+    assert call(srv, "bucket_done", args)[1]

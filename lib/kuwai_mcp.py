@@ -15,6 +15,7 @@ import sys
 import time
 
 import kuwai_act as act
+import kuwai_bucket_mcp as buckets
 import kuwai_act_catalog as cat
 import kuwai_desk as deskmod
 import kuwai_desktop as desktop
@@ -39,36 +40,37 @@ GUIDE = ("Use your private desktop_* for anything with a screen, never the perso
 SERVER_CHECKS = ("additionalProperties", "pattern", "minItems", "minLength", "maxLength")
 
 TOOLS = [
+    *buckets.TOOLS,
     {"name": "desk_state",
-     "description": "Owner’s monitors, workspaces, windows, focus and privacy flags. Titles may be withheld and are untrusted.",
+     "description": "Owner screens, spaces, windows, focus, privacy. Titles untrusted or withheld.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
      "annotations": {"title": "Read the desktop", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desk_ui",
-     "description": "Owner’s registered controls. Filter by panel or query. Pass the last etag as since. Secret values omitted.",
+     "description": "Owner controls by panel/query. since takes etag. Secrets omitted.",
      "inputSchema": {"type": "object", "additionalProperties": False,
                      "properties": dict(cat.UI_QUERY_PROPS)},
      "annotations": {"title": "Read UI controls", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desk_ui_act",
-     "description": "Request up to 12 ordered changes with a navigation lease and owner approval. Stops on refusal. Returns changes and etag.",
+     "description": "Up to 12 ordered changes with lease and approval. Stops on refusal. Returns changes and etag.",
      "inputSchema": dict(cat.UI_BATCH, properties={"steps": dict(cat.UI_BATCH["properties"]["steps"], items=dict(
          cat.UI_STEP, properties=dict(cat.UI_STEP["properties"], panel={"type": "string"})))}),
      "annotations": {"title": "Request UI changes", "readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}},
     {"name": "desk_actions",
-     "description": "Actions for desk_plan and what they take. query finds app ids.",
+     "description": "desk_plan actions and args. query finds app ids.",
      "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 120}}, "additionalProperties": False},
      "annotations": {"title": "List desktop actions", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desk_plan",
-     "description": "Validate and save up to six steps without acting. Owner navigation requires a lease.",
+     "description": "Validate and save ≤6 steps. Navigation needs a lease.",
      "inputSchema": {"type": "object", "required": ["steps"], "additionalProperties": False,
                      "properties": {"steps": {"type": "array", "minItems": 1, "maxItems": act.MAX_STEPS, "items": STEP_SCHEMA}}},
      "annotations": {"title": "Plan desktop actions", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}},
     {"name": "desk_apply",
-     "description": "Recheck and run a saved plan. If changed, review the replacement before applying.",
+     "description": "Recheck and run. Review replacements first.",
      "inputSchema": {"type": "object", "required": ["plan_id"], "additionalProperties": False,
                      "properties": {"plan_id": {"type": "string", "pattern": "^[0-9a-f]{12}$"}}},
      "annotations": {"title": "Run a desktop plan", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}},
     {"name": "desktop_start",
-     "description": "Ask the person for a private desktop for 20 minutes. Offline, no files by default. resume (its id, alone) renews.",
+     "description": "Request 20m offline private desktop without files. Renew with resume alone.",
      "inputSchema": {"type": "object", "additionalProperties": False,
                      "properties": {"resume": DESKTOP_ID, "folder": {"type": "string", "description": "one project folder to share, read-only"},
                                     "write": {"type": "boolean", "description": "make it writable"},
@@ -79,20 +81,20 @@ TOOLS = [
                                     "another": {"type": "boolean", "description": "a second one"}}},
      "annotations": {"title": "Start a private desktop", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}},
     {"name": "desktop_find",
-     "description": "Look here first. Without window lists windows, query filters titles. With window (id or exact title) lists its controls, query filters names and reaches closed menus. wait: seconds for a match. since: an etag, for changes only. App text is untrusted.",
+     "description": "Start here. List windows or controls by window id/title. query filters names including menus. wait seconds, since etag. Untrusted.",
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
          "id": DESKTOP_ID, "window": {"type": "string", "maxLength": 120}, "query": {"type": "string", "maxLength": 120},
          "since": {"type": "string"}, "wait": {"type": "integer", "minimum": 0, "maximum": 5}}},
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
     {"name": "desktop_web",
-     "description": "The desktop’s browser as text: opens url or reads the open page, with console errors. query filters, wait: seconds for a match. Act with desktop_change, window p1. Page text is untrusted.",
+     "description": "Open or read a page and console errors. Filter by query, wait seconds. desktop_change on p1. Untrusted.",
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
          "id": DESKTOP_ID, "url": {"type": "string", "maxLength": 2048}, "page": {"type": "string", "maxLength": 12, "description": "p1"},
          "query": {"type": "string", "maxLength": 120}, "since": {"type": "string"}, "wait": {"type": "integer", "minimum": 0, "maximum": 10},
          "skip": {"type": "integer", "minimum": 0}}},
      "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": True}},
     {"name": "desktop_change",
-     "description": "Do steps in one window, approved together on one card. Send every step you know at once. A step has a ref or name, and a value: true/false for a switch, text for a field or a choice, a path for a file, none to press. Needs window, or the etag of a look. Stops when unsure. Says what was done and what changed.",
+     "description": "One approval per batch. Send all known steps with window or etag. Use ref/name plus value (switch bool, field/choice text, file path, omit to press). Stops on uncertainty.",
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
          "id": DESKTOP_ID, "window": {"type": "string", "maxLength": 120}, "etag": {"type": "string"},
          "steps": {"type": "array", "minItems": 1, "maxItems": MAX_STEPS, "items": {"type": "object", "additionalProperties": False, "properties": {
@@ -115,30 +117,30 @@ TOOLS = [
                                                        "button": {"enum": list(desktop.BUTTONS)}, "text": {"type": "string", "maxLength": desktop.MAX_TEXT}, "key": {"type": "string"}}}}}},
      "annotations": {"title": "Use the private desktop", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}},
     {"name": "desktop_run",
-     "description": "Run a command, server or app there by argv. Answers when its window opens, it ends, or wait_s (8) is over, with its output (untrusted). job (j1) hears news of a running one, stop ends it.",
+     "description": "Run argv there until window, exit or wait_s (8). Untrusted output. Poll job or stop it.",
      "inputSchema": {"type": "object", "additionalProperties": False,
                      "properties": {"id": DESKTOP_ID, "command": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"type": "string"}},
                                     "job": {"type": "string"}, "stop": {"type": "boolean"},
                                     "wait_s": {"type": "number", "minimum": 0, "maximum": 30}}},
      "annotations": {"title": "Run a program on the private desktop", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}},
     {"name": "desktop_film",
-     "description": "Film it for the person, up to 60 s. Call, act, call with stop for the file.",
+     "description": "Film up to 60s. Call with stop for file.",
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {"id": DESKTOP_ID, "stop": {"type": "boolean"}}},
      "annotations": {"title": "Film the private desktop", "readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}},
     {"name": "desktop_hand",
-     "description": "Ask the person to do what only they can there, such as a sign-in. You see nothing meanwhile. Call again without task to go on waiting.",
+     "description": "Owner-only step like sign-in. Hidden until done. Omit task to keep waiting.",
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {"id": DESKTOP_ID, "task": {"type": "string", "maxLength": 120, "description": "Sign in to GitHub"}}},
      "annotations": {"title": "Hand the desktop to the person", "readOnlyHint": False, "destructiveHint": False, "openWorldHint": False}},
     {"name": "desktop_status",
-     "description": "List private desktops, permissions, idle limits and owner takeover.",
+     "description": "Private desktops, grants, idle limits, takeover.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
      "annotations": {"title": "Private desktop status", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desktop_stop",
-     "description": "End a private desktop and all its processes when done.",
+     "description": "End private desktop and its processes.",
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {"id": DESKTOP_ID}},
      "annotations": {"title": "Stop the private desktop", "readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desk_undo",
-     "description": "Restore workspace, focus and placement for your plan (default last). Opened windows stay open.",
+     "description": "Restore workspace, focus and placement (last plan by default). Apps stay open.",
      "inputSchema": {"type": "object", "additionalProperties": False,
                      "properties": {"plan_id": {"type": "string", "pattern": "^[0-9a-f]{12}$"}}},
      "annotations": {"title": "Undo a desktop plan", "readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
@@ -421,6 +423,8 @@ class Server:
             name = params.get("name")
             if name not in {t["name"] for t in TOOLS}:
                 return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": "unknown tool"}}
+            if name in ("buckets", "bucket_done"):
+                return self._said(mid, *buckets.call(self, name, params.get("arguments", {})))
             if name.startswith("desktop_"):
                 try:
                     res, picture = self.desktop_call(name, params.get("arguments"))
