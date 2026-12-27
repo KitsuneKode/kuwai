@@ -22,6 +22,7 @@ Move this screen to the other side, or make it show the same picture as the firs
 
 ```sh
 kuwai screen DP-3 left         # or right
+kuwai screen DP-3 above        # or below, centered on the other screens
 kuwai screen DP-3 mirror       # the same picture
 kuwai screen DP-3 extend       # a screen of its own again
 kuwai screen DP-3 confirm      # keep it
@@ -36,6 +37,8 @@ hl.monitor({ output = "eDP-1", mode = "preferred", position = "2560x0", scale = 
 
 Save the file, then run `kuwai reload`. Updates never overwrite it.
 
+Run `kuwai display report` to find stretches of an edge with no screen opposite. Distances are in logical pixels after rotation and scaling. Settings → Displays → Arrangement offers Above and Below for a stack.
+
 ## Move between screens
 
 | To do this | Press |
@@ -45,6 +48,23 @@ Save the file, then run `kuwai reload`. Updates never overwrite it.
 | Send every window of this workspace there | `Super+Ctrl+.` |
 
 Use `,` instead of `.` for the previous screen.
+
+If an edge stops the pointer, keep pushing toward the other screen. A touch alone leaves it where it is. This works across a step in height or width. The middle of the top edge stays free for the notch. Turn it off in **Settings → Mouse & Trackpad → Slide onto the next screen**.
+
+When you drag a window, pause at the uneven edge for a moment to carry it across. A quick release still snaps a floating window. Selections, resizes, a pointer captured by an app, full-screen games and films, and the lock screen keep their usual edges. The switch has no effect at login.
+
+The shortcuts keep a floating window’s size in desktop units. If it cannot fit, kuwai shrinks it and remembers its size for the trip back, until you resize it. Panels you open by keyboard follow focus. Hyprland lays out the tiles and tells apps which scale to draw at. It can stretch the old frame during the move. If text stays blurry, check whether the app supports fractional scaling or is running through XWayland.
+
+## Pictures and recordings
+
+On one screen, a screenshot keeps that screen’s pixels. Across two, the sharper screen sets the scale. A window screenshot can include the part beyond the edge. A region or window recording keeps the screen showing the largest part of your selection and trims the right or bottom edge when the encoder needs an even size. Select within one screen to keep the whole scene. Reaper’s follow-screen mode is separate.
+
+## What macOS still offers, in rough order of everyday use
+
+1. [Drag the display rectangles](https://support.apple.com/guide/mac-help/mh40768/mac) to set the exact offset in Settings.
+2. [Choose the main display](https://support.apple.com/guide/mac-help/mh40768/mac) separately from its position.
+3. [Extend the desktop onto an iPad](https://support.apple.com/en-us/102597) with Sidecar.
+4. [Use one keyboard and pointer](https://support.apple.com/en-us/102459) across nearby computers and tablets.
 
 ## Brightness doesn't work
 

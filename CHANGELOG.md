@@ -7,6 +7,10 @@ is listed here.
 
 ## Unreleased
 
+### Two screens
+- Put a screen above or below the other in Displays. Push past an uneven edge to cross it, or turn off **Slide onto the next screen** in Mouse & Trackpad.
+- Floating windows keep their size when they fit and recover it on the way back. Screenshots keep the original pixels at fractional scales. A region recording stays on the screen showing most of the selection.
+
 ### kuwai can be used without seeing it, and without a mouse
 - kuwai now speaks to the screen reader Orca. Search results, notifications, the assistant's
   answers, errors and progress are read out, once each. We tried 13 everyday tasks with Orca
