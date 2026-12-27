@@ -113,6 +113,7 @@ UpdatesApp 1.0 UpdatesApp.qml
 UpdatesFirmware 1.0 UpdatesFirmware.qml
 UpdatesPacnew 1.0 UpdatesPacnew.qml
 UpdatesRestart 1.0 UpdatesRestart.qml
+UpdatesSafety 1.0 UpdatesSafety.qml
 UpdatesSystem 1.0 UpdatesSystem.qml
 UpdatesUndo 1.0 UpdatesUndo.qml
 singleton UserCapsules 1.0 UserCapsules.qml

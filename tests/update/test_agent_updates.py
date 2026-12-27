@@ -121,3 +121,16 @@ def test_manager_wins_over_self_update(tmp_path, monkeypatch):
     monkeypatch.setattr(updates, "read", lambda args: "")
     assert updates.installation(BY["claude"], root / "claude", tmp_path, "2.0.0") == (
         "1.0.0", "bun", ["bun", "add", "-g", "@anthropic-ai/claude-code@2.0.0"])
+
+
+def test_offline_agent_is_not_offered_even_if_another_release_page_answered(tmp_path, monkeypatch):
+    apps = [(BY[k], tmp_path / k, [k]) for k in ("pi", "claude")]
+    monkeypatch.setattr(updates, "installations", lambda home: apps)
+    monkeypatch.setattr(updates, "running_agents", set)
+    monkeypatch.setattr(updates, "installation", lambda *args: ("1.0.0", "test", ["fixed"]))
+    monkeypatch.setattr(updates, "newest", lambda spec: "2.0.0" if spec == BY["pi"]["release"] else "")
+    monkeypatch.setattr(updates, "run_updater", lambda *args: pytest.fail("offline update"))
+    (tmp_path / "agent-releases.json").write_text(json.dumps({"checked":0,"latest":{"claude":"2.0.0"}}))
+    pi, claude = updates.scan(tmp_path, tmp_path, now=90000)
+    assert pi["reached"] and not claude["reached"]
+    updates.scan(tmp_path, tmp_path, "claude", now=90001, expected="2.0.0")

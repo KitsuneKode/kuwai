@@ -1,20 +1,3 @@
-// Software Update, grown out of the island (the update alert's "Review", the
-// System panel, Super+Ctrl+Shift+U). Three views, drilled into in place:
-//
-//   list     Arch packages (one group: updated together, as Arch requires)
-//            and AUR packages (each one reviewed before it can be chosen)
-//   review   one AUR package: what changed in its build files since the
-//            version you have (DiffView), lines worth a look, its commits;
-//            Approve, or trust it from now on
-//   run      the update as it happens: steps, progress, the live log; then
-//            what's left for you (restart, .pacnew files, failed services)
-//
-// The work is bin/kuwai-update's (services/Updates). Passwords go to kuwai's
-// prompt (shell-auth): one for Arch packages, one for the AUR installs.
-//
-// Keys: ↵ update (list) / approve (review) · Esc back · R check again.
-// A package row: Tab reaches it, ↵ reviews (AUR), Space includes or leaves
-// it out, Menu or Shift+F10 (or a right-click) opens what else it offers.
 import QtQuick
 import Quickshell
 import qs.config
@@ -22,6 +5,7 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/links.mjs" as Links
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: up
@@ -33,7 +17,7 @@ FocusScope {
     property alias restartOpen: restartRow.open
     property alias preflightOpen: preflight.open
     readonly property real ceiling: Island.room(Island.canBack) - Theme.s5 - Theme.s4
-    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "undo" && undoSlot.item ? undoSlot.item.wantH : view === "run" && runSlot.item ? runSlot.item.wantH
+    implicitHeight: Math.min(ceiling, (view === "review" && reviewSlot.item ? reviewSlot.item.wantH : view === "pkgs" ? ceiling : view === "undo" && undoSlot.item ? undoSlot.item.wantH : view === "run" && runSlot.item ? runSlot.item.wantH
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
 
     // A result only keeps the run view when this session actually started the job.
@@ -42,14 +26,33 @@ FocusScope {
     property string pkg: ""                       // the package under review
     property bool showAllRepo: false
     property alias allAgents: agentsCard.all
-    readonly property string checkTrouble: Updates.checkError || (Updates.data && typeof Updates.data.repoError === "string" ? Updates.data.repoError : "")
+    readonly property bool current: phase === "empty" && !Updates.agents.busy && !Updates.checking && !Updates.heldCount && !separate
+        && !Updates.agents.trouble && !Updates.agents.unreachable && !Updates.interrupted && !Updates.firmwareFailed
+        && !Updates.systemHasDrift && !Updates.restartReview && !Updates.pacnew.length && !cancelNote.visible
+    readonly property string checkTrouble: Updates.data?.flatpakError && !Updates.data?.repoError && !Updates.checkError
+        ? "Some Flatpak sources didn’t answer. Check your connection and try again."
+        : /mirror|download|resolve|reach/i.test(Updates.checkError || Updates.data?.repoError || "")
+        ? "Couldn’t reach the package mirrors. Check your connection and try again."
+        : "Couldn’t read the package lists. Check again in a few minutes."
+    readonly property var guard: Updates.safety
+    readonly property int agents: Updates.agents.available.length
+    readonly property string counts: [Updates.repoLive.length ? Updates.repoLive.length + " Arch" : "",
+        Updates.aurLive.length ? Updates.aurLive.length + " AUR" : "", Updates.flatpak.length ? Updates.flatpak.length + " Flatpak" : "",
+        Updates.heldCount ? Updates.heldCount + " held" : ""].filter(Boolean).join(" · ")
+    readonly property string separate: [agents ? agents + (agents === 1 ? " coding agent" : " coding agents") : "",
+        Updates.firmware.length ? Updates.firmware.length + (Updates.firmware.length === 1 ? " firmware update" : " firmware updates") : ""].filter(Boolean).join(" · ")
+    function archChoice(on) { guard.allow("arch", on && !!guard.archRisk); Updates.includeRepo = on; }
+    function holdOrInclude(row) {
+        if (!guard.archOn && !row.held) { archChoice(true); return; }
+        Updates.setHeld(row.modelData.name, !row.held);
+    }
     readonly property bool checkFailed: Updates.checkMissed
     readonly property string phase: checkFailed && Updates.total <= 0 ? "error" : Updates.total < 0 ? "loading" : Updates.total === 0 ? "empty" : "content"
     property bool showLog: false
     property int fileIx: 0
     property string menuOf: ""                    // a package whose menu is open (the rehearsal stages it)
 
-    function openReview(name) { pkg = name; fileIx = 0; Updates.review(name); go("review"); }
+    function openReview(name) { if (view === "review") installing = false; pkg = name; fileIx = 0; Updates.review(name); go("review"); }
     function openAurRow(row) {
         if (Updates.aurReadOnly) { if (row.page !== "") Apps.open(row.page); return; }
         openReview(row.modelData.name);
@@ -88,7 +91,7 @@ FocusScope {
         if (view === "list" && v !== "list") up.opener = keyed ? it : null;
         view = v;
         if (v === "list" && up.opener) { const o = up.opener; up.opener = null; Qt.callLater(() => { if (o && o.visible) o.forceActiveFocus(Qt.TabFocusReason); }); }
-        else if (v === "review" && keyed) Qt.callLater(() => { if (reviewSlot.item.approveButton.enabled) reviewSlot.item.approveButton.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
+        else if (v === "review" && keyed) Qt.callLater(() => { if (reviewSlot.item?.approveButton.enabled) reviewSlot.item.approveButton.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
         else if (v === "undo" && keyed) Qt.callLater(() => { if (undoSlot.item) undoSlot.item.takeKeys(); });
         else if (v !== "list" && keyed) up.forceActiveFocus();
         if (Theme.reduceMotion) return;
@@ -97,6 +100,7 @@ FocusScope {
     }
 
     Component.onCompleted: {
+        guard.refresh();
         Updates.markViewed();
         Updates.checkIfStale();
         if (!Updates.agents.rows.length) Updates.agents.check();
@@ -111,8 +115,9 @@ FocusScope {
     }
     Connections {
         target: Updates
-        function onRunningChanged() { if (Updates.running) up.go("run"); }
-        function onPendingStartChanged() { if (Updates.pendingStart && up.view === "review") up.go("list"); }
+        function onRunningChanged() { if (Updates.running) { up.showLog = false; up.go("run"); } }
+        function onCancelledAtChanged() { if (Updates.cancelledAt) { up.go("list"); Qt.callLater(up.takeKeys); } }
+        function onPendingStartChanged() { if (Updates.pendingStart && !Updates.running) { if (up.view === "review" || up.view === "undo") up.go("list"); listFlick.contentY = 0; } }
         function onInstallAskChanged() { up.takeAsk(); }
     }
 
@@ -155,16 +160,14 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - refresh.width - Theme.s3
                     spacing: 2
-                    Label { text: up.phase === "empty" && !Updates.firmware.length && !Updates.agents.available.length ? "Up to date" : "Software Update"; size: Theme.tTitle3; weight: Theme.wSemibold }
+                    Label { text: up.current ? "Up to date" : "Software Update"; size: Theme.tTitle3; weight: Theme.wSemibold }
                     Label {
                         visible: text !== ""
                         text: Updates.checking ? "Checking…"
-                            : up.phase === "error" ? ""
+                            : up.phase === "error" ? (up.separate ? up.separate + " separately" : "")
                             : Updates.total < 0 ? "Not checked yet"
-                            : up.checkFailed ? (Updates.cutOff ? Updates.cutOff.title : up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : "The latest check didn't finish") + " · this is the one before"
-                            : ([Updates.repoLive.length + " Arch", Updates.aurLive.length + " AUR", Updates.flatpak.length ? Updates.flatpak.length + " Flatpak" : "",
-                                Updates.firmware.length ? Updates.firmware.length + " firmware" : "", Updates.heldCount ? Updates.heldCount + " held" : ""].filter(x => x).join(" · ") + " · checked " + Updates.ago(Updates.checkedAt))
-                        width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                            : [up.counts, up.separate ? up.separate + " separately" : "", (up.checkFailed ? "Last checked " : "Checked ") + Updates.ago(Updates.checkedAt)].filter(Boolean).join(" · ")
+                        width: parent.width; wrapMode: Text.Wrap
                         size: Theme.tSub; color: !Updates.checking && Updates.total >= 0 && up.checkFailed ? Theme.orange : Theme.textTertiary
                     }
                 }
@@ -180,14 +183,39 @@ FocusScope {
             }
 
             Notice {
-                visible: up.phase === "error"
+                visible: up.checkFailed && !Updates.checking
                 icon: Updates.cutOff ? "wifi-slash" : "warning"; tone: Updates.cutOff ? Theme.textSecondary : Theme.red
                 title: Updates.cutOff ? Updates.cutOff.title : "The check didn't finish"
-                detail: Updates.cutOff ? Updates.cutOff.detail : up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : ""
+                detail: Updates.cutOff ? Updates.cutOff.detail : up.checkTrouble
                 action: "Check again"
                 onActed: Updates.check()
             }
+            Notice {
+                visible: Updates.interrupted
+                title: "The last update didn’t finish reporting"
+                detail: "Some packages may have changed. Check the update log before restarting."
+                detailLines: 4
+                icon: "warning"
+                action: "Open log"
+                onActed: Apps.open(Paths.stateHome + "/kuwai/updates/last.log")
+            }
+            Notice {
+                visible: Updates.pacLocked && !Updates.running && (Updates.repoLive.length > 0 || Updates.aurLive.length > 0 || !!Updates.pendingStart)
+                title: "Packages are busy"
+                detail: up.guard.lockLine
+                icon: "lock"
+                action: Updates.chosenFlatpak.length && (Updates.chosenAur.length || (up.guard.archOn && Updates.repoLive.length)) ? "Flatpak only" : ""
+                onActed: {
+                    up.archChoice(false);
+                    for (const name of Updates.chosenAur.slice()) Updates.setExcluded(name, true);
+                }
+            }
             UpdaterNotice {}
+            Notice {
+                visible: Updates.mutationError !== ""
+                icon: "warning"
+                title: Updates.mutationError
+            }
             Notice {
                 visible: Updates.systemHasDrift && !Updates.running
                 icon: "shield-check"; tone: Theme.orange
@@ -202,14 +230,17 @@ FocusScope {
                 Timer { running: cancelNote.visible; interval: 30000; repeat: true; onTriggered: cancelNote.now = Date.now() }
                 visible: Updates.cancelledAt > 0 && now - Updates.cancelledAt < 5 * 60 * 1000 && !Updates.pendingStart && up.phase !== "error"
                 icon: "lock"; tone: Theme.textSecondary
-                title: "Cancelled at the password prompt"
-                detail: "Nothing was changed. Update again when you're ready."
+                title: Updates.cancelledReason === "denied" ? "Permission wasn’t granted"
+                    : Updates.cancelledReason === "timeout" ? "The password prompt timed out"
+                    : Updates.cancelledReason === "unavailable" ? "The password prompt wasn’t available" : "Update cancelled"
+                detail: Updates.cancelledReason === "denied" ? "Check your password and try again." : "Start the update again when you’re ready."
+                detailLines: 4
             }
             RestartRow { id: restartRow }
             PreflightRow {
                 id: preflight
                 onActed: note => {
-                    if (note.id === "handoff") { Island.close(); Updates.terminal(); }
+                    if (note.id === "handoff" && up.guard.terminalReady) { Island.close(); Updates.terminal(); }
                     else if (Links.safeLink(note.link)) Apps.open(note.link);
                 }
             }
@@ -237,7 +268,7 @@ FocusScope {
                         Label { text: "Arch Linux · " + Updates.repo.length + (Updates.repo.length === 1 ? " package" : " packages"); size: Theme.tCallout; weight: Theme.wSemibold }
                         Label {
                             width: parent.width; wrapMode: Text.Wrap
-                            text: Updates.repo.length > Updates.repoLive.length ? (Updates.repo.length - Updates.repoLive.length) + " held at the version you have; the rest together, the way Arch supports"
+                            text: !Updates.repoLive.length ? "All packages are held at their current versions." : up.guard.archRisk ? up.guard.archRisk + (up.guard.archOn ? "" : " Arch packages are left out together.") : Updates.repo.length > Updates.repoLive.length ? (Updates.repo.length - Updates.repoLive.length) + " held. The rest update together."
                                 : "Updated together · uncheck a package to hold it"
                             size: Theme.tFootnote; color: Theme.textTertiary
                         }
@@ -246,16 +277,17 @@ FocusScope {
                         id: archToggle
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         label: "Include Arch packages"
-                        on: Updates.includeRepo
-                        onToggled: Updates.includeRepo = !Updates.includeRepo
+                        enabled: Updates.repoLive.length > 0
+                        on: up.guard.archOn && enabled
+                        onToggled: up.archChoice(!on)
                     }
                 }
                 Grid {
                     width: parent.width
-                    columns: 2
-                    columnSpacing: 18
+                    columns: Theme.textScale > 1.2 ? 1 : 2
+                    columnSpacing: Theme.s4
                     rowSpacing: 6
-                    opacity: Updates.includeRepo ? 1 : 0.45
+                    opacity: up.guard.archOn ? 1 : 0.85
                     Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                     Repeater {
                         model: up.showAllRepo ? Updates.repo : Updates.repo.slice(0, 8)
@@ -263,20 +295,21 @@ FocusScope {
                             id: repoRow
                             required property var modelData
                             // Its own height: at a fixed 34 the version line sat on the name at 120 % text.
-                            width: (listCol.width - 28 - 18) / 2; height: pkg.implicitHeight + 3
+                            width: (parent.width - (parent.columns - 1) * parent.columnSpacing) / parent.columns; height: pkg.implicitHeight + Theme.s1
                             activeFocusOnTab: true
                             Keys.onPressed: e => {
                                 Island.noteKey();
                                 repoMenu.handleKey(e);
+                                if (!e.accepted) Nav.press(e, () => up.holdOrInclude(repoRow));
                             }
                             FocusRing { cornerRadius: Theme.r1 }
                             Accessible.role: Accessible.CheckBox
                             Accessible.checkable: true
-                            Accessible.checked: !repoRow.held
-                            Accessible.name: (repoRow.held ? "Held: " : "Update ") + repoRow.modelData.name
+                            Accessible.checked: !repoRow.held && up.guard.archOn
+                            Accessible.name: (repoRow.held ? "Held: " : up.guard.archOn ? "Update " : "Left out: ") + repoRow.modelData.name
                             Accessible.description: "More in its menu."
-                            Accessible.onToggleAction: Updates.setHeld(repoRow.modelData.name, !repoRow.held)
-                            Accessible.onPressAction: Updates.setHeld(repoRow.modelData.name, !repoRow.held)
+                            Accessible.onToggleAction: up.holdOrInclude(repoRow)
+                            Accessible.onPressAction: up.holdOrInclude(repoRow)
                             ContextMenu {
                                 id: repoMenu
                                 target: repoRow
@@ -287,35 +320,35 @@ FocusScope {
                                 ContextMenuItem { text: "Copy name and versions"; onTriggered: Clipboard.copyText(repoRow.modelData.name + " " + repoRow.modelData.old + " → " + repoRow.modelData.new) }
                                 ContextMenuSeparator {}
                                 ContextMenuCheckboxItem { text: "Keep at " + repoRow.modelData.old; checked: Updates.isHeld(repoRow.modelData.name); onToggled: on => Updates.setHeld(repoRow.modelData.name, on) }
-                                ContextMenuCheckboxItem { text: "Include Arch packages"; checked: Updates.includeRepo; onToggled: on => Updates.includeRepo = on }
+                                ContextMenuCheckboxItem { text: "Include Arch packages"; checked: up.guard.archOn; onToggled: on => up.archChoice(on) }
                             }
                             readonly property bool held: Updates.isHeld(modelData.name)
                             Rectangle {
                                 id: holdBox
                                 y: Theme.s1 / 2
                                 width: Theme.sp(18); height: width; radius: Theme.r1 / 2
-                                color: repoRow.held ? "transparent" : Theme.accentFill
-                                border.width: repoRow.held ? 1.5 : 0; border.color: Theme.edge(4)
+                                color: repoRow.held || !up.guard.archOn ? "transparent" : Theme.accentFill
+                                border.width: repoRow.held || !up.guard.archOn ? 1.5 : 0; border.color: Theme.edge(4)
                                 Icon {
-                                    visible: !repoRow.held
+                                    visible: !repoRow.held && up.guard.archOn
                                     anchors.centerIn: parent
                                     name: "check"; style: "bold"; size: Theme.sp(Theme.tCaption)
                                     color: Theme.contrastInk(Theme.accentFill)
                                 }
-                                TapHandler { margin: Theme.s1; onTapped: Updates.setHeld(repoRow.modelData.name, !repoRow.held) }
+                                TapHandler { margin: Theme.s1; onTapped: up.holdOrInclude(repoRow) }
                                 HoverHandler { margin: Theme.s1; cursorShape: Qt.PointingHandCursor }
                                 Accessible.ignored: true
                             }
                             Column {
                                 id: pkg
                                 x: holdBox.width + Theme.s2
-                                width: parent.width - x
+                                width: parent.width - x - (repoBadge.visible ? repoBadge.width + Theme.s2 : 0)
                                 spacing: 1
-                                Label { width: parent.width; elide: Text.ElideRight; text: modelData.name; size: Theme.tBody; weight: Theme.wMedium; color: repoRow.held ? Theme.textSecondary : Theme.textPrimary }
-                                UpdateVersion { visible: !repoRow.held; from: modelData.old; to: modelData.new }
-                                Label { visible: repoRow.held; text: "Held at " + modelData.old; size: Theme.tFootnote; color: Theme.textSecondary }
+                                Label { width: parent.width; wrapMode: Text.Wrap; text: modelData.name; size: Theme.tBody; weight: Theme.wMedium; color: repoRow.held ? Theme.textSecondary : Theme.textPrimary }
+                                UpdateVersion { width: parent.width; visible: !repoRow.held; from: modelData.old; to: modelData.new }
+                                Label { width: parent.width; wrapMode: Text.Wrap; visible: repoRow.held; text: "Held at " + modelData.old; size: Theme.tFootnote; color: Theme.textSecondary }
                             }
-                            Label { anchors.right: parent.right; text: modelData.repo; size: Theme.tCaption; color: Theme.textTertiary; visible: modelData.repo !== "" && modelData.repo !== "extra" }
+                            Label { id: repoBadge; anchors.right: parent.right; text: modelData.repo; size: Theme.tCaption; color: Theme.textTertiary; visible: modelData.repo !== "" && modelData.repo !== "extra" }
                         }
                     }
                 }
@@ -357,7 +390,7 @@ FocusScope {
                     // Approve the plain version bumps in one go (each one was read).
                     Button {
                         id: bumps
-                        readonly property var routine: Updates.aur.filter(p => Updates.aurState(p.name) === "review" && Updates.reviewOf(p.name) && Updates.reviewOf(p.name).routine && !Updates.reviewOf(p.name).flags.length)
+                        readonly property var routine: Updates.aurLive.filter(p => Updates.aurState(p.name) === "review" && Updates.reviewOf(p.name) && Updates.reviewOf(p.name).routine && !Updates.reviewOf(p.name).flags.length)
                         visible: routine.length > 0
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         icon: "check"
@@ -396,10 +429,11 @@ FocusScope {
                         Keys.onPressed: e => {
                             Island.noteKey();
                             aurMenu.handleKey(e);
+                            if (!e.accepted) Nav.press(e, () => { if (e.key === Qt.Key_Space && aurCheck.canPick) Updates.setExcluded(aurRow.modelData.name, aurCheck.picked); else up.openAurRow(aurRow); });
                         }
                         FocusRing { anchors.fill: aurWash; cornerRadius: Theme.r1 }
                         Accessible.role: Accessible.ListItem
-                        Accessible.name: aurRow.modelData.name + ", " + stateChip.text
+                        Accessible.name: aurRow.modelData.name + ", " + stateChip.text + " " + up.guard.risk(aurRow.modelData)
                         Accessible.description: Updates.aurReadOnly ? "Read-only. Open its AUR page. More in its menu." : "Review the changes. More in its menu."
                         Accessible.onPressAction: up.openAurRow(aurRow)
                         Component.onCompleted: if (up.menuOf === modelData.name) Qt.callLater(() => aurMenu.popup(aurRow.width * 0.55, aurRow.height / 2))
@@ -443,6 +477,7 @@ FocusScope {
                         Rectangle {
                             id: aurCheck
                             activeFocusOnTab: canPick
+                            Keys.onPressed: e => { Island.noteKey(); Nav.press(e, () => Updates.setExcluded(aurRow.modelData.name, aurCheck.picked)); }
                             FocusRing { cornerRadius: aurCheck.radius }
                             readonly property bool canPick: Updates.selectable(aurRow.modelData.name)
                             readonly property bool picked: Updates.selected(aurRow.modelData.name)
@@ -476,20 +511,22 @@ FocusScope {
                             x: aurCheck.width + Theme.s3; anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - stateChip.width - Theme.s5 - Theme.s4
                             spacing: 1
-                            Label { width: parent.width; elide: Text.ElideRight; text: aurRow.modelData.name; size: Theme.tBody; weight: Theme.wMedium }
-                            UpdateVersion { from: aurRow.modelData.old; to: aurRow.modelData.new }
+                            Label { width: parent.width; wrapMode: Text.Wrap; text: aurRow.modelData.name; size: Theme.tBody; weight: Theme.wMedium }
+                            UpdateVersion { width: parent.width; from: aurRow.modelData.old; to: aurRow.modelData.new }
+                            Label { width: parent.width; visible: !!text; wrapMode: Text.Wrap; text: up.guard.risk(aurRow.modelData); color: Theme.activityWarning; size: Theme.tFootnote }
                         }
                         Chip {
                             id: stateChip
                             anchors { right: chev.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                             readonly property var look: {
                                 const s = aurRow.st, r = aurRow.rv;
-                                if (Updates.isHeld(aurRow.modelData.name)) return ["Held at " + aurRow.modelData.old, Theme.textSecondary, ""];
+                                if (Updates.isHeld(aurRow.modelData.name)) return ["Held", Theme.textSecondary, ""];
                                 if (Updates.aurReadOnly) return ["Read-only", Theme.textSecondary, ""];
+                                if (Updates.waitingDeps(r).length) return ["Needs review", Theme.orange, "warning"];
+                                if (r?.error) return ["Couldn’t read", Theme.red, ""];
                                 if (s === "trusted") return ["Trusted", Theme.accent, "shield-check"];
                                 if (s === "approved") return [Updates.autoApproved.indexOf(aurRow.modelData.name) >= 0 ? "Version bump · auto" : "Approved", Theme.green, "check"];
                                 if (s === "loading" || !r) return ["Reading…", Theme.textSecondary, ""];   // tertiary read 3.7:1 on a row
-                                if (r.error) return ["Couldn't read", Theme.red, ""];
                                 if (r.firstTime) return ["New to you · review", Theme.orange, "warning"];
                                 if (r.flags && r.flags.length) return [r.flags.length + " to look at", Theme.orange, "warning"];
                                 if (r.routine) return ["Version bump · review", Theme.green, ""];
@@ -523,27 +560,30 @@ FocusScope {
                         id: fpRow
                         required property var modelData
                         required property int index
-                        readonly property bool chosen: !Updates.flatpakOff[modelData.id]
+                        readonly property bool included: Updates.chosenFlatpak.includes(modelData.id)
                         width: parent.width; height: Math.max(Theme.sp(34), fpWords.implicitHeight + Theme.s2)
                         Rectangle { visible: fpRow.index > 0; width: parent.width; height: 1; color: Theme.cardEdge }
                         activeFocusOnTab: true
                         Keys.onPressed: e => {
                             Island.noteKey();
                             fpMenu.handleKey(e);
+                            if (!e.accepted) Nav.press(e, () => Updates.setFlatpakOff(fpRow.modelData.id, fpRow.included));
                         }
                         FocusRing { cornerRadius: Theme.r1 }
                         Accessible.role: Accessible.CheckBox
                         Accessible.checkable: true
-                        Accessible.checked: fpRow.chosen
-                        Accessible.name: fpRow.modelData.name + (fpRow.chosen ? ", included" : ", left out")
-                        Accessible.onPressAction: Updates.setFlatpakOff(fpRow.modelData.id, fpRow.chosen)
+                        Accessible.checked: fpRow.included
+                        Accessible.name: fpRow.modelData.name + (fpRow.included ? ", included" : ", left out")
+                        Accessible.description: up.guard.risk(fpRow.modelData)
+                        Accessible.onToggleAction: Updates.setFlatpakOff(fpRow.modelData.id, fpRow.included)
+                        Accessible.onPressAction: Updates.setFlatpakOff(fpRow.modelData.id, fpRow.included)
                         ContextMenu {
                             id: fpMenu
                             target: fpRow
                             bounds: up
                             title: fpRow.modelData.name
                             ContextMenuLabel { text: fpRow.modelData.name }
-                            ContextMenuCheckboxItem { text: "Include in this update"; shortcut: "Space"; checked: fpRow.chosen; onToggled: on => Updates.setFlatpakOff(fpRow.modelData.id, !on) }
+                            ContextMenuCheckboxItem { text: "Include in this update"; shortcut: "Space"; checked: fpRow.included; onToggled: on => Updates.setFlatpakOff(fpRow.modelData.id, !on) }
                             ContextMenuSeparator {}
                             ContextMenuItem { text: "Copy app ID"; glyph: "copy"; onTriggered: Clipboard.copyText(fpRow.modelData.app || fpRow.modelData.id) }
                         }
@@ -551,10 +591,10 @@ FocusScope {
                             id: fpCheck
                             anchors.verticalCenter: parent.verticalCenter
                             width: Theme.sp(18); height: width; radius: Theme.r1 / 2
-                            color: fpRow.chosen ? Theme.accentFill : "transparent"
-                            border.width: fpRow.chosen ? 0 : 1.5; border.color: Theme.edge(4)
+                            color: fpRow.included ? Theme.accentFill : "transparent"
+                            border.width: fpRow.included ? 0 : 1.5; border.color: Theme.edge(4)
                             Icon {
-                                visible: fpRow.chosen
+                                visible: fpRow.included
                                 anchors.centerIn: parent
                                 name: "check"; style: "bold"; size: Theme.sp(Theme.tCaption)
                                 color: Theme.contrastInk(Theme.accentFill)
@@ -562,15 +602,10 @@ FocusScope {
                             TapHandler {
                                 margin: Theme.s2
                                 gesturePolicy: TapHandler.ReleaseWithinBounds
-                                onTapped: Updates.setFlatpakOff(fpRow.modelData.id, !Updates.flatpakOff[fpRow.modelData.id])
+                                onTapped: Updates.setFlatpakOff(fpRow.modelData.id, fpRow.included)
                             }
                             HoverHandler { margin: Theme.s2; cursorShape: Qt.PointingHandCursor }
-                            Accessible.role: Accessible.CheckBox
-                            Accessible.checkable: true
-                            Accessible.checked: fpRow.chosen
-                            Accessible.name: "Include " + fpRow.modelData.name
-                            Accessible.onPressAction: Updates.setFlatpakOff(fpRow.modelData.id, !Updates.flatpakOff[fpRow.modelData.id])
-                            Accessible.onToggleAction: Updates.setFlatpakOff(fpRow.modelData.id, !Updates.flatpakOff[fpRow.modelData.id])
+                            Accessible.ignored: true
                         }
                         Column {
                             id: fpWords
@@ -578,11 +613,12 @@ FocusScope {
                             width: parent.width - x
                             spacing: 1
                             Label {
-                                width: parent.width; elide: Text.ElideRight; size: Theme.tBody; weight: Theme.wMedium
+                                width: parent.width; wrapMode: Text.Wrap; size: Theme.tBody; weight: Theme.wMedium
                                 text: fpRow.modelData.name + "  ·  " + (fpRow.modelData.app || fpRow.modelData.id)
                                     + (fpRow.modelData.runtime ? "  ·  runtime" : "") + (fpRow.modelData.install === "system" ? "  ·  system-wide" : "")
                             }
-                            UpdateVersion { visible: fpRow.modelData.old !== ""; from: fpRow.modelData.old; to: fpRow.modelData.new }
+                            Label { width: parent.width; visible: !!text; wrapMode: Text.Wrap; text: up.guard.risk(fpRow.modelData); color: Theme.activityWarning; size: Theme.tFootnote }
+                            UpdateVersion { width: parent.width; visible: fpRow.modelData.old !== ""; from: fpRow.modelData.old; to: fpRow.modelData.new }
                         }
                     }
                 }
@@ -627,39 +663,29 @@ FocusScope {
         opacity: up.enter
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: Theme.s4 }
         height: visible ? Math.max(footBtns.implicitHeight, footLine.implicitHeight) : 0
-        Icon {
-            id: blockMark
-            visible: Updates.blocked
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-            name: Updates.blocked ? Updates.preflightBlockers[0].icon : ""
-            size: Theme.sp(Theme.glyphS)
-            color: Updates.lowSpace ? Theme.red : Theme.orange
-        }
+        readonly property string reason: up.guard.selectionIssue || (Updates.checking ? "Checking for updates…" : Updates.checkError ? "Check again before updating." : Updates.helperState === "working" ? "Waiting for your password…" : Updates.pendingStart && !up.guard.needsSigned ? "Finish setup or cancel it first." : "")
         Label {
             id: footLine
-            anchors { left: blockMark.visible ? blockMark.right : parent.left; leftMargin: blockMark.visible ? Theme.s2 : 0; verticalCenter: parent.verticalCenter; right: footBtns.left; rightMargin: Theme.s3 }
-            wrapMode: Text.Wrap; maximumLineCount: 2
-            elide: Text.ElideRight
-            text: Updates.blocked ? Updates.blockedLine
-                : Updates.waitingReview > 0
-                ? Updates.waitingReview + " AUR " + (Updates.waitingReview === 1 ? "package waits" : "packages wait") + " for your review"
-                : Updates.aurReadOnly && Updates.chosenCount === 0 ? ""
-                : "Sleep and shutdown wait until it's done"
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter; right: footBtns.left; rightMargin: Theme.s3 }
+            wrapMode: Text.Wrap
+            text: listFoot.reason || (Updates.aurReadOnly && !Updates.chosenCount ? "AUR packages are read-only here" : Updates.waitingReview > 0
+                ? Updates.waitingReview + (Updates.waitingReview === 1 ? " AUR package needs review" : " AUR packages need review")
+                : !Updates.chosenCount ? "Choose packages to update" : Updates.chosenCount + " of " + Updates.total + (Updates.total === 1 ? " package selected" : " packages selected"))
             size: Theme.tFootnote
-            color: Updates.blocked ? Theme.textSecondary : Theme.textTertiary
+            color: listFoot.reason ? Theme.textSecondary : Theme.textTertiary
         }
         Row {
             id: footBtns
-            anchors.right: parent.right
-            spacing: 8
-            Button { icon: "terminal"; text: "Terminal"; onClicked: { Island.close(); Updates.terminal(); } }
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: Theme.s2
+            Button { visible: up.guard.terminalReady && !up.guard.setup; icon: "terminal"; text: "Terminal"; label: "Review all updates in Terminal"; onClicked: { Island.close(); Updates.terminal(); } }
             Button {
                 id: runBtn
                 primary: true
-                enabled: Updates.chosenCount > 0 && !Updates.blocked && !Updates.running
-                text: Updates.chosenCount > 0 ? "Update " + Updates.chosenCount : "Nothing chosen"
-                Accessible.description: Updates.blocked ? Updates.blockedLine : ""
-                onClicked: Updates.run()
+                enabled: Updates.chosenCount > 0 && !listFoot.reason && !Updates.running
+                text: listFoot.reason ? "Update paused" : !Updates.chosenCount ? "Nothing chosen" : up.guard.setup ? "Set up first" : "Update " + Updates.chosenCount
+                label: text + (listFoot.reason ? ". " + listFoot.reason : "")
+                onClicked: { if (up.guard.setup) Updates.setupOnePrompt(); else Updates.run(); }
             }
         }
     }
@@ -714,8 +740,8 @@ FocusScope {
                     spacing: 8
                     Button {
                         visible: Updates.running
-                        enabled: !Updates.cancelling
-                        text: Updates.cancelling ? "Cancelling…" : "Cancel"
+                        enabled: !Updates.cancelling && Updates.jobSeen && !Updates.pacLocked
+                        text: Updates.cancelling ? "Cancelling…" : Updates.pacLocked ? "Finishing…" : "Cancel"
                         onClicked: Updates.cancel()
                     }
                     Button { visible: !Updates.running && !!Updates.result && !!Updates.result.log; text: "Open log file"; onClicked: Updates.openLog() }

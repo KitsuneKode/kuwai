@@ -1,20 +1,5 @@
 pragma Singleton
 
-// System updates: the one place that knows about them (the island's Updates
-// panel, the alert, the System panel's row and the live activity all read
-// this). The work is bin/kuwai-update's; this keeps its answers and runs it.
-//
-//   Arch packages   one group, updated together (Arch doesn't do partial
-//                   upgrades): include or leave out; one you hold stays put (--ignore)
-//   AUR packages    each one shows what changed in its build files since the
-//                   version you have; it can be selected only once you've
-//                   approved that exact change (or you trust the package).
-//                   Nothing is skipped silently.
-//
-// Checks: 2 minutes after login, then every 3 hours, and when the panel opens
-// on a check older than 20 minutes. A check never needs root (checkupdates
-// uses its own copy of the databases).
-
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -32,6 +17,10 @@ Singleton {
     readonly property string bin: Paths.bin + "/kuwai-update"
 
     // ── What's pending ───────────────────────────────────────────────────
+    UpdatesSafety { id: safetyCtl; u: root }
+    readonly property alias safety: safetyCtl
+    property bool pacLocked: false
+    property bool interrupted: false
     property var data: null
     property bool checking: false
     property string checkError: ""
@@ -121,9 +110,11 @@ Singleton {
                 try {
                     const d = JSON.parse(text);
                     if (d.error) { root.checkError = d.error; root.afterCheck(false); return; }
+                    if (root.helperState !== "working") root.helperSeen = null;
+                    if (root.helperState !== "working") root.helperState = "";
                     root.data = d;
                     root.channelChoice = "";
-                    root.afterCheck(!d.repoError);
+                    root.afterCheck(!d.repoError && !d.flatpakError);
                     // Approvals written by an earlier session still count.
                     const a = Object.assign({}, root.approvedSha);
                     for (const p of d.aur) if (p.approved) a[p.name] = p.approved;
@@ -142,7 +133,7 @@ Singleton {
         interval: [60, 120, 300, 900][Math.min(3, root.retries)] * 1000
         onTriggered: { root.retries++; root.check(); }
     }
-    readonly property bool checkMissed: checkError !== "" || !!(data && data.repoError)
+    readonly property bool checkMissed: checkError !== "" || !!(data && (data.repoError || data.flatpakError))
     readonly property var cutOff: checkMissed ? Net.cutOff(Moments.reach, autoCheck) : null
     function backOnline() { if (retry.running) { retry.stop(); retries = 0; check(); } }
     function afterCheck(ok) {
@@ -185,7 +176,8 @@ Singleton {
                 const more = root.pacPending;
                 root.pacQuiet = false;
                 root.pacPending = false;
-                if (st === "busy") {
+                root.pacLocked = st === "busy";
+                if (root.pacLocked) {
                     pacRetry.restart();
                     return;
                 }
@@ -231,11 +223,13 @@ Singleton {
     property bool includeRepo: true
     property var autoApproved: []       // approved by the setting (shown as such)
     property var flatpakOff: ({})       // Flatpak apps switched off for this run
-    function setFlatpakOff(id, off) { const e = Object.assign({}, flatpakOff); if (off) e[id] = true; else delete e[id]; flatpakOff = e; }
+    function setFlatpakOff(id, off) { safetyCtl.allow(id, !off); const e = Object.assign({}, flatpakOff); if (off) e[id] = true; else delete e[id]; flatpakOff = e; }
     // Review in the background as soon as a check finds AUR changes, so the
     // panel (and the auto-approve setting) has answers before you open it.
     property int reviewEpoch: 0
     onDataChanged: {
+        safetyCtl.overrides = [];
+        if (!helperProc.running && !root.helperStale) root.pendingStart = null;
         root.reviewEpoch++;
         root.reviews = ({});
         root.reviewQueue = root.aurReadOnly ? [] : aur.filter(p => root.trusted.indexOf(p.name) < 0).map(p => p.name);
@@ -265,14 +259,18 @@ Singleton {
         if ((root.mutationCurrent && root.mutationCurrent.name === name) || root.mutationQueue.some(j => j.name === name)) return "loading";
         if (trusted.indexOf(name) >= 0) return "trusted";
         const r = reviews[name];
-        if (r && approvedSha[name] && approvedSha[name] === r.head) return "approved";
+        if (r && !r.error && approvedSha[name] && approvedSha[name] === r.head) return "approved";
         if (!r && approvedSha[name]) return "review";      // a fresh check must resolve this recipe again
         if (reviewing === name) return "loading";
         return "review";
     }
-    function selectable(name) { const s = aurState(name); return s === "trusted" || s === "approved"; }
-    function selected(name) { return selectable(name) && !excluded[name]; }
-    function setExcluded(name, off) { const e = Object.assign({}, excluded); if (off) e[name] = true; else delete e[name]; excluded = e; }
+    function waitingDeps(r) {
+        return (r?.aurDeps || []).filter(d => !d.pkg || (trusted.indexOf(d.pkg) < 0 && !d.trusted
+            && (reviews[d.pkg] ? reviews[d.pkg].error || !approvedSha[d.pkg] || approvedSha[d.pkg] !== reviews[d.pkg].head : !d.approved)));
+    }
+    function selectable(name) { const s = aurState(name); return !isHeld(name) && !reviews[name]?.error && (s === "trusted" || s === "approved") && !waitingDeps(reviews[name]).length; }
+    function selected(name) { return selectable(name) && !excluded[name] && safetyCtl.included(aur.find(p => p.name === name) || { name }); }
+    function setExcluded(name, off) { safetyCtl.allow(name, !off); const e = Object.assign({}, excluded); if (off) e[name] = true; else delete e[name]; excluded = e; }
 
     property var reviewQueue: []
     function review(name, refresh) {
@@ -338,9 +336,12 @@ Singleton {
         else if (job.op === "approve") {
             if (root.reviews[job.name] && root.reviews[job.name].head === job.sha) {
                 const a = Object.assign({}, root.approvedSha); a[job.name] = job.sha; root.approvedSha = a;
-                root.setExcluded(job.name, false);
+                if (!job.automatic && root.excluded[job.name]) root.excluded = Object.assign({}, root.excluded, { [job.name]: false });
                 if (job.automatic) root.autoApproved = [...root.autoApproved.filter(n => n !== job.name), job.name];
                 if (root.installPending === job.name) { root.installPending = ""; root.installNew(job.name); }
+            } else if (root.installPending === job.name) {
+                root.installPending = "";
+                root.mutationError = "The recipe changed. Review it again before installing.";
             }
         } else if (job.op === "unapprove") {
             const a = Object.assign({}, root.approvedSha); delete a[job.name]; root.approvedSha = a;
@@ -361,13 +362,13 @@ Singleton {
         Island.open("updates", Island.screen, "pointer");
     }
     function approveAndInstall(name) {
-        if (running || aurReadOnly) return;
+        if (running || aurReadOnly || waitingDeps(reviews[name]).length) return;
         if (selectable(name)) { installNew(name); return; }
         installPending = name;
         approve(name);
     }
     function installNew(name) {
-        if (running || lowSpace || aurReadOnly) return false;
+        if (running || blocked || pacLocked || aurReadOnly) return false;
         appCtl.seen = { id: name };
         return begin([bin, "start", "--aur", name], { repo: false, aur: [name], flatpak: [], add: [], remove: [] });
     }
@@ -415,8 +416,8 @@ Singleton {
 
     // ── The run ──────────────────────────────────────────────────────────
     readonly property var chosenAur: aurLive.filter(p => selected(p.name)).map(p => p.name)
-    readonly property var chosenFlatpak: flatpak.filter(p => !flatpakOff[p.id]).map(p => p.id)
-    readonly property int chosenCount: (includeRepo ? repoLive.length : 0) + chosenAur.length + chosenFlatpak.length
+    readonly property var chosenFlatpak: flatpak.filter(p => !flatpakOff[p.id] && safetyCtl.included(p)).map(p => p.id)
+    readonly property int chosenCount: (safetyCtl.archOn ? repoLive.length : 0) + chosenAur.length + chosenFlatpak.length
     readonly property int runnableCount: repoLive.length + (aurReadOnly ? 0 : aurLive.length) + flatpak.length
     readonly property int waitingReview: aurReadOnly ? 0 : aurLive.filter(p => !selectable(p.name)).length
     readonly property bool checkedLowPower: !!(data && data.power && !data.power.ac && data.power.battery !== null && data.power.battery < 30)
@@ -429,20 +430,11 @@ Singleton {
         news: manualNews,
         handedOff: handedOff && repo.length > 0,
         systemName: Omarchy.label,
-        kernel: !!(data && data.kernel) && includeRepo
+        kernel: !!(data && data.kernel) && safetyCtl.archOn && repoLive.some(p => /^linux(-zen|-lts|-hardened|-rt(-lts)?)?$/.test(p.name))
     }) : []
 
     property bool running: false
-    // True for a run this process started, or a rejoined one that reported
-    // "done". A restart that only finds a dead job must not invent a
-    // "stopped before finishing" result.
     property bool ownedRun: false
-    // The job is known to exist (the starter said so, status saw it, or the
-    // feed spoke). Until then the watchdog waits: it used to ask "is it
-    // running?" before systemd-run had registered the unit, hear "no", and
-    // call a run that went on to finish fine "stopped before finishing" (it
-    // then stopped reading the feed, so the real result and the notch's
-    // "updated" never landed).
     property bool jobSeen: false
     property string phase: ""           // check · repo · build · install · after
     property string phaseLabel: ""
@@ -455,8 +447,8 @@ Singleton {
     property var plan: ({ repo: false, aur: [], flatpak: [], add: [], remove: [] })
 
     function run() {
-        if (running || chosenCount === 0 || blocked) return;
-        plan = { repo: includeRepo && repoLive.length > 0, aur: chosenAur.slice(), flatpak: chosenFlatpak.slice(), add: [], remove: [] };
+        if (running || checking || checkError || chosenCount === 0 || safetyCtl.selectionIssue) return;
+        plan = { repo: safetyCtl.archOn && repoLive.length > 0, aur: chosenAur.slice(), flatpak: chosenFlatpak.slice(), add: [], remove: [] };
         const args = [bin, "start"];
         if (plan.repo) args.push("--repo");
         if (plan.aur.length) args.push("--aur", ...plan.aur);
@@ -469,7 +461,7 @@ Singleton {
     // Everything, now: Arch, every AUR package at its newest commit without a
     // review (for this run only; you chose it), every Flatpak app.
     function runAll() {
-        if (running || runnableCount === 0 || blocked) return;
+        if (running || runnableCount === 0 || blocked || !safetyCtl.allReady) return;
         plan = { repo: repoLive.length > 0, aur: aurReadOnly ? [] : aurLive.map(p => p.name), flatpak: flatpak.map(p => p.id), add: [], remove: [] };
         if (!plan.repo && !plan.aur.length && !plan.flatpak.length) return;
         const args = [bin, "start"];
@@ -490,6 +482,7 @@ Singleton {
             || (steady && !handedOff && (args.indexOf("--repo") >= 0 || args.indexOf("--add") >= 0));
     }
     function begin(args, p) {
+        if (pacLocked && args.some(a => a.startsWith("--undo=") || ["--aur","--repo","--repo-add","--add","--remove"].includes(a))) return false;
         if (helperStale && needsHelper(args)) { pendingStart = { args: args, plan: p }; return false; }
         pendingStart = null;
         lastStart = { args: args, plan: p };
@@ -503,14 +496,14 @@ Singleton {
     }
     function updateUpdater() {
         if (helperProc.running) return;
-        if (helperInfo.trust === "mismatch") {
+        if (helperInfo.trust !== "release") {
             helperState = "failed";
-            helperError = "Your copy of kuwai-update-root differs from the signed release on this computer. Run 'kuwai update install-helper --trust-clone' in a terminal if you edited it on purpose.";
+            helperError = "Wait for a matching signed release of kuwai.";
             return;
         }
         helperState = "working";
         helperError = "";
-        helperProc.command = [bin, "install-helper"].concat(helperInfo.trust === "clone" ? ["--trust-clone"] : []);
+        helperProc.command = [bin, "install-helper"];
         helperProc.running = true;
     }
     function resetRun() { jobSeen = false; cancelling = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; appCtl.stage = "Starting"; restartState.clearRestarts(); }
@@ -541,7 +534,7 @@ Singleton {
                     }
                     return;
                 }
-                if (r && r.error) root.currentLine = r.error;
+                if (r && r.error) root.currentLine = "Finishing the active package change.";
             }
         }
     }
@@ -578,20 +571,19 @@ Singleton {
                     return;
                 }
                 root.running = false;
-                root.runError = r && r.error ? r.error : "Couldn't start the update.";
+                if (r?.locked) { root.pacLocked = true; root.touchPac(); }
+                root.runError = r?.locked ? safetyCtl.lockLine : "Couldn’t start the update.";
                 root.result = { ok: false, skipped: [], installed: [], built: [] };
             }
         }
     }
-    // On start: an update already running (started before a shell restart)?
-    // Rejoin it: the feed replays from the top, so the panel rebuilds itself.
     Process {
         running: true
         command: [root.bin, "status"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let up = false;
-                try { up = JSON.parse(text).running; } catch (e) {}
+                try { const status = JSON.parse(text); up = status.running; root.interrupted = !!status.interrupted; } catch (e) {}
                 if (up) { root.plan = { repo: true, aur: [], flatpak: [], add: [], remove: [] }; root.resetRun(); root.running = true; root.jobSeen = true; follower.running = true; }
                 else root.checkMissedDone = true;
             }
@@ -703,6 +695,7 @@ Singleton {
                     } catch (e) {}
                 }
                 if (!root.ownedRun) {
+                    root.interrupted = true;
                     root.running = false;
                     root.result = null;
                     root.runError = "";
@@ -718,25 +711,30 @@ Singleton {
     // stayed until "Done" and came back every time the panel opened); the
     // list says so in one line instead, for a few minutes.
     property real cancelledAt: 0
+    property string cancelledReason: ""
     function finishRun() {
         follower.running = false;
         running = false;
         cancelling = false;
         progress = 1;
-        if (result && result.cancelled) {
+        if (result && result.cancelled && !result.partial && !result.repo && !result.installed?.length) {
+            const reason = result.reason || runError || "";
+            cancelledReason = /grant permission/.test(reason) ? "denied" : /Nobody answered/.test(reason) ? "timeout" : /No password prompt/.test(reason) ? "unavailable" : "";
             cancelledAt = Date.now();
+            interrupted = jobSeen && phasesSeen.some(id => !["check", "repo"].includes(id));
             result = null;
             runError = "";
             ownedRun = false;
         } else if (!result) {
             result = { ok: false, unknown: true, skipped: [], installed: [], built: [] };
         }
+        if (result) interrupted = !!result.unknown;
         reviews = ({});
         excluded = ({});
         if (result && result.needsHelper) {
             helperSeen = result.needsHelper;
             helperState = "";
-            if (lastStart) pendingStart = lastStart;
+            pendingStart = null;
         }
         if (result && ownedRun) {
             if (result.log) shownFile.setText(result.log + "\n");
@@ -753,8 +751,8 @@ Singleton {
                 if (result.undone) parts.push(undoCtl.went(result.undone));
                 const sub = review ? "Check Updates before restarting" : ok && serviceNotice.review ? serviceNotice.title : later ? "Ready to restart?"
                     : restartOutcome === "session" ? "Changes apply at next login"
-                    : ok ? (parts.length ? parts.join(" · ") : "Everything is up to date") : result.reason || "Open Updates for details";
-                Moments.showCard(appCtl.change && !review && !later && !serviceNotice.review ? appCtl.ending(runError) : {
+                    : ok ? (parts.length ? parts.join(" · ") : "Everything is up to date") : safetyCtl.problem(result, runError) || "Open Updates for details";
+                Moments.showCard(appCtl.change && !review && !later && !serviceNotice.review ? appCtl.ending(safetyCtl.problem(result, runError)) : {
                     key: "update-done", kind: "update", id: Date.now(), ok: ok && !review && !serviceNotice.review, failed: !ok || review,
                     title: review ? "Review update" : plan.undo ? undoCtl.ended(ok, result) : ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
                     sub: sub,
@@ -793,14 +791,15 @@ Singleton {
                 root.jobSeen = true;
                 try { root.place(ev); } catch (e) {}
                 if (ev.e === "log") {
-                    root.currentLine = ev.line;
+                    if (/kuwai-update|install-helper|kuwai setup/.test(ev.line)) return;
                     const l = root.log.length >= 400 ? root.log.slice(-399) : root.log.slice();
                     l.push(ev.line);
                     root.log = l;
                 } else if (ev.e === "status") {
-                    root.currentLine = ev.line;        // a progress bar mid-draw (flatpak)
+                    root.currentLine = "";
                 } else if (ev.e === "phase") {
                     root.phase = ev.id;
+                    root.currentLine = "";
                     root.phaseLabel = ev.label;
                     if (root.phasesSeen.indexOf(ev.id) < 0) root.phasesSeen = [...root.phasesSeen, ev.id];
                 } else if (ev.e === "plan") {
@@ -830,13 +829,7 @@ Singleton {
     // in place (root-owned; asks for the password this once).
     property string helperState: ""     // "", "working", "done", "failed"
     property string helperError: ""
-    function setupOnePrompt() {
-        if (helperProc.running) return;
-        helperState = "working";
-        helperError = "";
-        helperProc.command = [root.bin, "install-helper"];
-        helperProc.running = true;
-    }
+    function setupOnePrompt() { pendingStart = null; updateUpdater(); }
     Process {
         id: helperProc
         command: [root.bin, "install-helper"]
@@ -844,11 +837,11 @@ Singleton {
             onStreamFinished: {
                 try {
                     const r = JSON.parse(text.trim().split("\n").pop());
-                    root.helperError = r.installed ? "" : String(r.error || "");
+                    root.helperError = r.installed ? "" : "Setup didn’t finish. Check your password and the signed release.";
                     root.helperState = r.installed ? "done" : "failed";
-                    if (r.installed) root.helperSeen = null;
+                    if (r.installed) root.helperSeen = { state: "ok", trust: "release" };
                     const next = r.installed ? root.pendingStart : null;
-                    if (next) Qt.callLater(() => root.begin(next.args, next.plan));
+                    if (next) Qt.callLater(() => { if (root.pendingStart === next && !root.running && !root.blocked) root.begin(next.args, next.plan); });
                 } catch (e) { root.helperState = "failed"; }
             }
         }
@@ -881,11 +874,11 @@ Singleton {
     readonly property alias pacnewChosen: pacnewCtl.pacnewChosen
     function loadPacnew() { pacnewCtl.loadPacnew(); }
     function choosePacnew(path, action) { pacnewCtl.choosePacnew(path, action); }
-    function applyPacnew() { pacnewCtl.applyPacnew(); }
+    function applyPacnew() { if (!pacLocked && !helperStale && !running) pacnewCtl.applyPacnew(); }
 
     UpdatesUndo { id: undoCtl; bin: root.bin; offer: root.data && root.data.undo ? root.data.undo : null }
     readonly property alias undo: undoCtl
-    function undoLast() { if (!running && !blocked && undoCtl.ready) begin(undoCtl.args(), undoCtl.plan()); }
+    function undoLast() { if (!running && !safetyCtl.undoIssue && undoCtl.ready) begin(undoCtl.args(), undoCtl.plan()); }
 
     UpdatesSystem { id: systemCtl }
     property alias systemDrift: systemCtl.systemDrift

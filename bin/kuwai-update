@@ -613,6 +613,22 @@ def resolved_extra(listed, db=None, conf=None):
     return out[:200]
 
 
+def package_busy():
+    return os.path.lexists("/var/lib/pacman/db.lck")
+
+
+def voice_override(name):
+    if not re.fullmatch(r"(voxtype|shuush)(-bin|-git)?", name):
+        return False
+    binary = name.split("-")[0]
+    path = shutil.which(binary)
+    return bool(path and os.path.realpath(path) != os.path.realpath("/usr/bin/" + binary))
+
+
+def interrupted():
+    return bool(load(os.path.join(LOG_DIR, "in-progress.json"), False))
+
+
 def check(flatpak_on=True):
     c = channel()
     pin = steady_pin(c)
@@ -633,6 +649,9 @@ def check(flatpak_on=True):
         p["trusted"] = p["name"] in trusted
         p["approved"] = approved.get(p["name"], "")
         p["community"] = community.get(p["name"])
+    for p in repo + aur:
+        if voice_override(p["name"]):
+            p["localCopy"] = True
     since = last_upgrade()
     st = os.statvfs("/")
     free = st.f_bavail * st.f_frsize
@@ -647,7 +666,7 @@ def check(flatpak_on=True):
                 power["battery"] = int(open(os.path.join(base, "capacity")).read().strip())
         except (OSError, ValueError):
             pass
-    flatpak = flatpak_updates() if flatpak_on else []
+    flatpak, flatpak_error = flatpak_updates() if flatpak_on else ([], False)
     kernel = any(RESTART_FOR[0][0].fullmatch(p["name"]) for p in repo)
     return {
         "checkedAt": int(time.time()),
@@ -660,10 +679,13 @@ def check(flatpak_on=True):
         "lastUpgrade": since,
         "news": news(since),
         "freeBytes": free,
+        "bootLow": bool(check_disk_space(True, False)),
+        "cacheLow": bool(check_disk_space(False, True)),
         "power": power,
         "kernel": kernel,
         "kernelPending": missing_modules(),
         "flatpak": flatpak,
+        "flatpakError": flatpak_error,
         "channel": {**c, "pin": pin or c["pin"]},
         "handedOff": system_upgrades_itself(),
         "helper": helper_state(),
@@ -677,14 +699,20 @@ def flatpak_updates():
     system-wide one. `id` is what `run --flatpak` takes: "user:app/ID/arch/branch".
     (remote-ls has no "installation" column: ask each installation in turn.)"""
     if not shutil.which("flatpak"):
-        return []
+        return [], False
     out = []
+    failed = False
     for inst in ("user", "system"):
-        r = sh(["flatpak", "remote-ls", f"--{inst}", "--updates", "--columns=ref,application,version,origin"], timeout=60)
-        if r.returncode != 0:
+        try:
+            r = sh(["flatpak", "remote-ls", f"--{inst}", "--updates", "--columns=ref,application,version,origin"], timeout=60)
+            local = sh(["flatpak", "list", f"--{inst}", "--columns=ref,name,version"], timeout=60) if not r.returncode else None
+        except (OSError, subprocess.TimeoutExpired):
+            local = None
+        if local is None or local.returncode:
+            failed = True
             continue
         have = {}
-        for l in sh(["flatpak", "list", f"--{inst}", "--columns=ref,name,version"]).stdout.splitlines():
+        for l in local.stdout.splitlines():
             p = l.split("\t")
             if len(p) >= 3:
                 have[p[0]] = (p[1], p[2])
@@ -696,7 +724,7 @@ def flatpak_updates():
             name, old = have.get(ref.split("/", 1)[-1], (app.split(".")[-1], ""))
             out.append({"id": f"{inst}:{ref}", "app": app, "name": name, "old": old, "new": p[2] or "newer build",
                         "origin": p[3], "install": inst, "runtime": ref.startswith("runtime/")})
-    return out
+    return out, failed
 
 
 AUR_RPC = "https://aur.archlinux.org/rpc/v5/info"
@@ -1058,6 +1086,8 @@ class Run:
             self.first_error = ev.get("msg", "")
         if ev.get("e") == "done" and getattr(self, "first_error", "") and not ev.get("reason"):
             ev["reason"] = self.first_error
+        if ev.get("e") in ("plan", "done"):
+            save(os.path.join(LOG_DIR, "in-progress.json"), ev["e"] == "plan")
         line = json.dumps(ev)
         self.events.write(line + "\n")
         try:
@@ -1141,6 +1171,21 @@ def helper_ok():
         return False
 
 
+def release_direction():
+    def number(base):
+        with open(os.path.join(base, "VERSION"), encoding="ascii") as stream:
+            value = stream.read(48).strip()
+        if not re.fullmatch(r"[0-9]{1,8}(?:\.[0-9]{1,8}){2}", value):
+            raise ValueError
+        return tuple(map(int, value.split(".")))
+    try:
+        local = number(os.path.dirname(os.path.dirname(HELPER_SRC)))
+        signed = number(RELEASE)
+    except (OSError, ValueError):
+        return "unknown"
+    return "ahead" if local > signed else "behind" if local < signed else "equal"
+
+
 def helper_state():
     """Whether kuwai-update-root is in place ("ok"), installed but another version ("stale") or
     not there ("missing"), and where `install-helper` can take it from: root's checked release,
@@ -1151,7 +1196,7 @@ def helper_state():
         state = "stale" if os.path.lexists(HELPER) else "missing"
     has_release = os.path.isfile(RELEASE_VERIFY)
     if has_release and release_helper_differs():
-        return {"state": state, "trust": "mismatch"}
+        return {"state": state, "trust": "mismatch", "direction": release_direction()}
     return {"state": state, "trust": "release" if has_release else "clone"}
 
 
@@ -1222,6 +1267,8 @@ def cancelled_msg(tail="Nothing was changed.", rc=None):
         return f"Nobody answered the password prompt for {HELLO_WAIT // 60} minutes. " + tail
     if agent_missing():
         return "No password prompt was running (started it now). Try again. " + tail
+    if rc == 127:
+        return "The system didn’t grant permission. Check your password and try again. " + tail
     return "Cancelled at the password prompt. " + tail
 
 SO_PEERCRED = getattr(socket, "SO_PEERCRED", 17)
@@ -2893,6 +2940,8 @@ def run_locked(args):
         for inst, refs in groups.items():
             rc |= R.stream(["flatpak", "update", *([f"--{inst}"] if inst else []), "-y", "--noninteractive", *refs], progress="flatpak")
         result["flatpak"] = rc == 0
+        if rc == 0:
+            result["flatpakApps"] = [ref.split("/")[1] for refs in groups.values() for ref in refs if ref.startswith(("app/", "runtime/"))]
         phase_done("flatpak", rc == 0)
         if rc != 0:
             R.emit(e="error", msg="Some Flatpak updates didn't install (see the log).")
@@ -3040,6 +3089,8 @@ def main(argv):
             data = check(flatpak_on="--no-flatpak" not in argv)
             save(os.path.join(CACHE, "updates.json"), data)
             print(json.dumps(data))
+        elif argv == ["preflight"]:
+            print(json.dumps({"helper": helper_state(), "locked": package_busy()}))
         elif cmd == "review" and len(argv) == 2:
             print(json.dumps(review(argv[1])))
         elif cmd == "approve" and len(argv) == 3 and SHA_OK.match(argv[2]):
@@ -3134,7 +3185,8 @@ def main(argv):
         elif cmd == "follow" and argv[1:] in ([], ["--json"]):
             return follow(as_json=argv[1:] == ["--json"])
         elif cmd == "status":
-            print(json.dumps({"running": sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0}))
+            active = sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0
+            print(json.dumps({"running": active, "interrupted": not active and interrupted()}))
         elif cmd == "cancel":
             active = sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0
             if not active:
@@ -3163,6 +3215,9 @@ def main(argv):
                     raise SystemExit(f"kuwai-update: not a package or app id: {a!r}")
             if sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0:
                 print(json.dumps({"error": "An update is already running."}))
+                return 1
+            if package_busy() and any(a in ("--repo", "--aur", "--add", "--remove", "--repo-add") or a.startswith("--undo=") for a in args):
+                print(json.dumps({"locked": True, "error": "Another package manager is working. Wait for it to finish."}))
                 return 1
             sh(["systemctl", "--user", "reset-failed", UNIT + ".service"])
             os.makedirs(RUNTIME, exist_ok=True)

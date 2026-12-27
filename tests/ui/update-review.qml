@@ -29,8 +29,56 @@ ShellRoot {
             t.wait(160);
             return true;
         }
+        function control(it, label) {
+            if (!it.visible) return null;
+            if (it.Accessible.name === label && it.activeFocusOnTab) return it;
+            for (const child of it.children) {
+                const match = control(child, label);
+                if (match) return match;
+            }
+            return null;
+        }
+        function selection() {
+            const arch = [{name:"sample", repo:"extra", old:"1", new:"2"}];
+            const aur = [{name:"t3-code-bin", repo:"aur", old:"1", new:"2"}];
+            const flatpak = [{name:"Example", app:"org.example.App", id:"user:app/org.example.App/x86_64/stable", old:"1", new:"2"}];
+            Updates.trusted = ["t3-code-bin"];
+            Updates.checkError = "";
+            Updates.data = {checkedAt:Date.now()/1000, repo:arch, aur, flatpak, helper:{state:"stale",trust:"mismatch"}};
+            t.wait(180);
+            if (Updates.chosenCount !== 3 || find(panel, "Update paused")?.enabled !== false) return "mixed update was offered";
+            if (!press("Leave out AUR") || Updates.chosenCount !== 2 || !find(panel, "Update 2")?.enabled) return "Arch fallback failed";
+            Updates.pacLocked = true;
+            t.wait(90);
+            if (!press("Flatpak only") || Updates.chosenCount !== 1 || !find(panel,"Update 1")?.enabled) return "Flatpak depends on a package lock";
+            const box = control(panel,"Example, included");
+            if (!box) return "missing Flatpak checkbox";
+            box.forceActiveFocus(Qt.TabFocusReason);
+            t.keyClick(Qt.Key_Space);
+            if (Updates.chosenCount) return "Space did not clear Flatpak";
+            t.keyClick(Qt.Key_Return);
+            if (Updates.chosenCount !== 1) return "Enter did not include Flatpak";
+            Updates.pacLocked = false;
+            Updates.safety.fixtureIds = ["comt3toolst3code"];
+            Updates.excluded = ({});
+            Updates.data = {checkedAt:Date.now()/1000, repo:[], aur, flatpak:[], helper:{state:"ok",trust:"release"}};
+            t.wait(100);
+            if (Updates.chosenCount || !find(panel,"Nothing chosen")) return "selected a running host";
+            const tick = control(panel,"Include t3-code-bin");
+            if (!tick) return "missing AUR checkbox";
+            tick.forceActiveFocus(Qt.TabFocusReason);
+            t.keyClick(Qt.Key_Space);
+            if (Updates.chosenCount !== 1) return "Space did not select the AUR row";
+            t.keyClick(Qt.Key_Return);
+            if (Updates.chosenCount || panel.view !== "list") return "Enter opened the recipe from its checkbox";
+            Updates.safety.fixtureIds = null;
+            Updates.includeRepo = true;
+            return "";
+        }
         function exercise() {
             scene.requestActivate();
+            const failure = selection();
+            if (failure) return failure;
             panel.go("pkgs");
             for (let n = 0; n < 40 && !panel.packages; n++) t.wait(50);
             if (panel.packages?.length !== 1) return "the packages never loaded";

@@ -222,3 +222,20 @@ def test_a_helper_that_vanishes_mid_step_is_an_unknown_not_a_failure(updater, mo
     root = m.Root(FakeRun())
     assert root.open({'clean-cache': 2}) == 0
     assert root.run('clean-cache', keep=2) == m.HELPER_LOST
+
+
+@pytest.mark.parametrize("version,direction", [("0.10.0", "ahead"), ("0.9.0", "equal"), ("0.8.10", "behind"), ("dev", "unknown")])
+def test_the_displayed_version_never_authorizes_mismatched_files(updater, monkeypatch, tmp_path, version, direction):
+    release, local = tmp_path / "signed", tmp_path / "local"
+    for base, number in ((release, "0.9.0"), (local, version)):
+        (base / "bin").mkdir(parents=True)
+        (base / "VERSION").write_text(number)
+        (base / "bin/kuwai-update-root").write_text(base.name)
+    (release / "bin/kuwai-verify").touch()
+    monkeypatch.setattr(updater, "RELEASE", str(release))
+    monkeypatch.setattr(updater, "RELEASE_VERIFY", str(release / "bin/kuwai-verify"))
+    monkeypatch.setattr(updater, "HELPER_SRC", str(local / "bin/kuwai-update-root"))
+    monkeypatch.setattr(updater, "HELPER", str(tmp_path / "absent"))
+    assert updater.helper_state() == {"trust":"mismatch", "state":"missing", "direction":direction}
+    (local / "bin/kuwai-update-root").write_text(release.name)
+    assert updater.helper_state()["trust"] == "release"

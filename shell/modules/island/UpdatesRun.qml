@@ -51,14 +51,16 @@ Flickable {
                 }
                 Label {
                     width: parent.width
-                    wrapMode: !Updates.running && Updates.runError ? Text.Wrap : Text.NoWrap
-                    maximumLineCount: !Updates.running && Updates.runError ? 3 : 1
-                    elide: Text.ElideRight
-                    text: Updates.running ? (Updates.app.doing ? Updates.app.stage : Updates.phaseLabel)
-                        : Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason ? runCol.res.reason : "") || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.undone ? runCol.res.undone + (runCol.res.undone === 1 ? " package" : " packages") + " went back" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
-                                                             runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
-                                                             runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")
-                    size: Theme.tSub; color: Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason) ? Theme.orange : Theme.textTertiary
+                    wrapMode: Text.Wrap
+                    visible: text !== ""
+                    text: Updates.running ? (Updates.app.doing ? Updates.app.stage : Updates.phaseLabel) : Updates.safety.summary(runCol.res)
+                    size: Theme.tSub; color: Theme.textSecondary
+                }
+                Label {
+                    width: parent.width; wrapMode: Text.Wrap
+                    visible: text !== ""
+                    text: Updates.running ? (Updates.currentLine === "Finishing the active package change." ? Updates.currentLine : "") : Updates.safety.problem(runCol.res, Updates.runError)
+                    size: Theme.tSub; color: Theme.activityWarning
                 }
             }
         }
@@ -78,13 +80,6 @@ Flickable {
             }
         }
 
-        Label {
-            visible: Updates.running && !panel.showLog
-            width: parent.width; elide: Text.ElideRight
-            text: Updates.currentLine
-            size: Theme.tFootnote; font.family: Theme.fontMono; color: Theme.textTertiary
-        }
-
         UpdaterNotice {}
         Notice {
             visible: Updates.systemHasDrift && !Updates.running
@@ -95,16 +90,16 @@ Flickable {
             onActed: Updates.syncSystem()
         }
         Notice {
-            readonly property string next: Updates.restartOutcome
+            readonly property string next: Updates.restartOutcome || (runCol.res?.restart || Updates.restartPending ? "restart" : "")
             readonly property bool review: next === "review" || Updates.restartReview
             visible: !Updates.running && !!runCol.res && (next !== "" || review)
             icon: review ? "warning" : "arrow-counter-clockwise"
             tone: review ? Theme.orange : Theme.accent
-            title: review ? "Check before restarting" : next === "session" ? "Ready at next login" : "Ready to restart?"
+            title: review ? "Check before restarting" : next === "session" ? "Ready at next login" : runCol.ok ? "Ready to restart?" : "Restart needed"
             detailLines: 4
             detail: review ? "An update step failed. Check the update log before restarting."
                 : next === "session" ? "Your desktop can stay open. Sign out when convenient."
-                : "Save your work first. Choose Later to keep working."
+                : !runCol.ok ? "Check what failed before restarting. Save your work first." : (Updates.restartReasons || "Save your work first. Choose Later to keep working.")
             action: !review && next === "restart" && runCol.ok ? "Restart…" : ""
             onActed: if (!review && runCol.ok && !Updates.running) Updates.restart()
 
@@ -124,7 +119,7 @@ Flickable {
             icon: "arrow-counter-clockwise"; tone: Theme.accent
             title: "Arch packages update with " + Omarchy.label
             detail: "Its own update runs them; the rest is done here."
-            action: "Terminal"
+            action: Updates.safety.terminalReady ? "Terminal" : ""
             onActed: { Island.close(); Updates.terminal(); }
         }
         Item {
@@ -136,7 +131,9 @@ Flickable {
                 x: warnMark.width + Theme.s2; anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - x
                 wrapMode: Text.Wrap
-                text: runCol.res && runCol.res.warnings ? runCol.res.warnings : ""
+                text: /startup image|initramfs/i.test(runCol.res?.warnings || "") ? "The startup image may be incomplete. Check the log before restarting."
+                    : /hook/i.test(runCol.res?.warnings || "") ? "An installation step failed. Check the update log."
+                    : "The installer reported a warning. Check the update log."
                 size: Theme.tFootnote; color: Theme.textSecondary
             }
         }
@@ -152,7 +149,7 @@ Flickable {
             width: parent.width
             spacing: 6
             Repeater {
-                model: [
+                model: !Updates.running ? [] : [
                     { id: "check", label: "Space and power" },
                     ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
                     ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
@@ -168,23 +165,20 @@ Flickable {
                     required property var modelData
                     readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
                     readonly property bool now: Updates.running && Updates.phase === modelData.id
-                    readonly property bool failed: !Updates.running && !!runCol.res && !runCol.ok && !runCol.res.cancelled
-                        && (modelData.id === Updates.phase || (runCol.res.phases || []).some(p => p.id === modelData.id && p.ok === false) || (modelData.id === "repo" && runCol.res.repo === false))
-                    readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen && !failed
                     spacing: 10
                     Icon {
                         width: Theme.sp(Theme.glyphS)
                         anchors.verticalCenter: parent.verticalCenter
-                        name: parent.now ? "arrow-circle-down" : parent.failed ? "warning" : parent.seen ? "check" : parent.skipped ? "minus" : "circle-dashed"
+                        name: parent.now ? "arrow-circle-down" : parent.seen ? "check" : "circle-dashed"
                         size: Theme.sp(Theme.tSub)
-                        color: parent.now ? Theme.accent : parent.failed ? Theme.orange : parent.seen ? Theme.green : Theme.textTertiary
+                        color: parent.now ? Theme.accent : parent.seen ? Theme.green : Theme.textTertiary
                     }
                     Label {
                         id: stepLabel
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
                         elide: Text.ElideRight
-                        text: modelData.label + (parent.failed ? " · failed" : parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now || parent.failed ? Theme.wSemibold : Theme.wRegular; color: parent.failed ? Theme.orange : parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
+                        text: modelData.label; size: Theme.tBody; weight: parent.now ? Theme.wSemibold : Theme.wRegular; color: parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
                         HoverHandler { id: stepHover }
                         Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
                     }
@@ -250,15 +244,16 @@ Flickable {
                 required property var modelData
                 icon: "warning"
                 title: modelData.pkg + " wasn't updated"
-                detail: modelData.why
+                detail: Updates.safety.skipped(modelData)
+                detailLines: 4
             }
         }
         Notice {
-            visible: !Updates.running && !!runCol.res && runCol.res.oneprompt === false && (runCol.res.prompts || 0) > 1 && Updates.helperState !== "done"
+            visible: !Updates.running && !Updates.helperStale && !!runCol.res && runCol.res.oneprompt === false && (runCol.res.prompts || 0) > 1 && Updates.helperState !== "done"
             icon: "key"; tone: Theme.accent
             title: Updates.helperState !== "failed" ? "Asked for your password " + (runCol.res ? runCol.res.prompts : 0) + " times"
                  : Updates.helperError ? "Not set up" : "Not set up (cancelled?)"
-            detail: Updates.helperState === "failed" && Updates.helperError ? Updates.helperError
+            detail: Updates.helperState === "failed" ? "Check your password and try again."
                   : "Set up once (your password one more time) and every update after asks just once."
             detailLines: 8
             action: Updates.helperState === "working" ? "" : "Set up"
@@ -268,19 +263,19 @@ Flickable {
         Rectangle {
             visible: panel.showLog
             onVisibleChanged: if (visible) Qt.callLater(() => { if (visible) runFlick.contentY = Math.max(0, runFlick.contentHeight - runFlick.height); })
-            width: parent.width; height: 190; radius: Theme.r2
+            width: parent.width; height: Updates.log.length ? Theme.sp(120) : Theme.sp(48); radius: Theme.r2
             color: Theme.well(0.35)
             ListView {
                 id: logList
                 anchors { fill: parent; margins: 10 }
                 clip: true
-                model: Updates.log
+                model: Updates.safety.logRows(Updates.log, Updates.running, !!runCol.res?.log)
                 onCountChanged: if (atYEnd || count < 3) positionViewAtEnd()
                 delegate: Label {
                     required property var modelData
                     width: logList.width
                     text: modelData
-                    elide: Text.ElideRight
+                    wrapMode: Text.Wrap
                     size: Theme.tCaption
                     font.family: Theme.fontMono; font.letterSpacing: 0
                     color: /error|failed|warning/i.test(modelData) ? Theme.orange : Theme.textSecondary

@@ -222,7 +222,10 @@
   "walls/peaks-front.png": "copy:tests/ui/fixtures/wall-peaks-front.png",
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
- "light": [
+ "light": ["updates/log-missing", "updates/log-saved",
+  "updates/mixed-behind", "updates/mixed-equal",
+  "updates/password-denied", "updates/password-timeout", "updates/password-unavailable", "updates/agent-no-network", "updates/flatpak-check", "updates/flatpak-result", "updates/flatpak-failed", "updates/security-later", "updates/config-unreadable", "updates/arch-allowed", "updates/partial-choice", "updates/password-wait", "updates/recipe-saving", "updates/new-kernel",
+  "updates/mixed-ahead", "updates/checking", "updates/arch-only", "updates/aur-only", "updates/signed-ready", "updates/signed-setup", "updates/signed-steady", "updates/package-lock", "updates/flatpak-lock", "updates/database", "updates/power", "updates/boot-full", "updates/all-held", "updates/interrupted", "updates/password", "updates/in-use", "updates/local-voice", "updates/host-open", "updates/agent-offline", "updates/agent-failed", "updates/firmware-battery", "updates/firmware-failed", "updates/recipe-unreadable", "updates/build-failed", "updates/recipe-changed", "updates/flatpak-done", "updates/unknown-outcome", "updates/undo-locked", "updates/updater-ahead",
   "clipboard/bucket",
   "buckets/picker",
   "buckets/actions",
@@ -998,6 +1001,52 @@
     }]]
    ]
   },
+  {"id": "updates/password-denied", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "cancelledAt", "@now-3000ms"], ["Updates", "cancelledReason", "denied"]]},
+  {"id": "updates/password-timeout", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "cancelledAt", "@now-3000ms"], ["Updates", "cancelledReason", "timeout"]]},
+  {"id": "updates/password-unavailable", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "cancelledAt", "@now-3000ms"], ["Updates", "cancelledReason", "unavailable"]]},
+  {"id": "updates/agent-no-network", "name": "updates", "panel": "UpdatesPanel", "props": {"allAgents": false}, "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}, {"ids": ["codex"], "busy": true, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "codex", "name": "Codex", "source": "npm", "current": "0.98.0", "latest": "0.101.0"}]], ["Moments", "reach", "none"]]},
+  {"id": "updates/flatpak-check", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "repoError": false, "lastUpgrade": "@now-86400s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [{"name": "Example", "id": "user:app/org.example.App/x86_64/stable", "app": "org.example.App", "old": "3.2.8", "new": "3.2.8", "install": "user"}], "flatpakError": true}], ["Updates", "checkError", ""]]},
+  {"id": "updates/flatpak-result", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "result", {"ok": true, "flatpak": true, "flatpakApps": ["org.example.App"]}]], "props": {"view": "run"}},
+  {"id": "updates/flatpak-failed", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "result", {"ok": false, "flatpak": false}]], "props": {"view": "run"}},
+  {"id": "updates/security-later", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "result", {"ok": false, "partial": true, "repo": true, "securityLater": ["sample"]}]], "props": {"view": "run"}},
+  {"id": "updates/config-unreadable", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "repoError": false, "lastUpgrade": "@now-86400s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": []}], ["Updates", "checkError", ""]], "steps": [{"set": [["Updates", "pacnew", [{"name": "system.conf", "path": "/etc/system.conf", "readable": false, "why": "Review the differences first.", "rec": "review"}]]]}]},
+  {"id": "updates/arch-allowed", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch"}}], ["Updates", "trusted", ["sample-bin", "sample-git"]], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}]], ["Updates", "checkError", ""], ["Updates", "excluded", {"sample-bin": true, "sample-git": true}]]},
+  {"id": "updates/partial-choice", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "ok", "trust": "release"}}], ["Updates", "checkError", ""], ["Updates", "trusted", ["sample-bin", "sample-git"]], ["Updates", "includeRepo", false], ["Updates", "excluded", {"sample-git": true}]]},
+  {"id": "updates/password-wait", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "release"}}], ["Updates", "checkError", ""], ["Updates", "trusted", ["sample-bin", "sample-git"]], ["Updates", "helperState", "working"]]},
+  {"id": "updates/recipe-saving", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "reviews", {"sample-bin": {"error": "git exit 1 /tmp/recipe"}}], ["Updates", "mutationError", "The recipe changed. Review it again before installing."]], "props": {"view": "review", "pkg": "sample-bin"}},
+  {"id": "updates/new-kernel", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": true, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch"}}], ["Updates", "checkError", ""]]},
+  {"id": "updates/log-missing", "name": "updates", "panel": "UpdatesPanel", "props": {"view": "run", "showLog": true}, "set": [["Updates", "result", {"ok": false, "unknown": true}], ["Updates", "log", []]]},
+  {"id": "updates/log-saved", "name": "updates", "panel": "UpdatesPanel", "props": {"view": "run", "showLog": true}, "set": [["Updates", "result", {"ok": false, "unknown": true, "log": "fixture.log"}], ["Updates", "log", []]]},
+  {"id": "updates/mixed-ahead", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch", "direction": "ahead"}}], ["Updates", "trusted", ["sample-bin", "sample-git"]], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}]], ["Updates", "checkError", ""]]},
+  {"id": "updates/mixed-behind", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch", "direction": "behind"}}], ["Updates", "trusted", ["sample-bin", "sample-git"]], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}]], ["Updates", "checkError", ""]]},
+  {"id": "updates/mixed-equal", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch", "direction": "equal"}}], ["Updates", "trusted", ["sample-bin", "sample-git"]], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}]], ["Updates", "checkError", ""]]},
+  {"id": "updates/checking", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "checking", true]]},
+  {"id": "updates/arch-only", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch"}}], ["Updates", "checkError", ""]]},
+  {"id": "updates/aur-only", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch"}}], ["Updates", "checkError", ""], ["Updates", "trusted", ["sample-bin", "sample-git"]]]},
+  {"id": "updates/signed-ready", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "ok", "trust": "release"}}], ["Updates", "checkError", ""], ["Updates", "trusted", ["sample-bin", "sample-git"]]]},
+  {"id": "updates/signed-setup", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [{"name": "sample-bin", "old": "1.0", "new": "1.1", "repo": "aur"}, {"name": "sample-git", "old": "1.0", "new": "1.1", "repo": "aur"}], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "release"}}], ["Updates", "checkError", ""], ["Updates", "trusted", ["sample-bin", "sample-git"]]]},
+  {"id": "updates/signed-steady", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "helper": {"state": "stale", "trust": "mismatch"}, "channel": {"channel": "steady", "days": 7}}], ["Updates", "checkError", ""]]},
+  {"id": "updates/package-lock", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "flatpak": [{"name": "Example", "id": "user:app/org.example.App/x86_64/stable", "app": "org.example.App", "old": "3.2.8", "new": "3.2.8", "install": "user"}]}], ["Updates", "checkError", ""], ["Updates", "pacLocked", true]]},
+  {"id": "updates/flatpak-lock", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-600s", "repo": [], "aur": [], "repoError": false, "lastUpgrade": "@now-432000s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [{"name": "Example", "id": "user:app/org.example.App/x86_64/stable", "app": "org.example.App", "old": "3.2.8", "new": "3.2.8", "install": "user"}], "helper": {"state": "stale", "trust": "mismatch"}}], ["Updates", "checkError", ""], ["Updates", "pacLocked", true]]},
+  {"id": "updates/database", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": [], "repoError": "checkupdates failed exit 17 /tmp/fault"}], ["Updates", "checkError", ""]]},
+  {"id": "updates/power", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "flatpak": [], "power": {"ac": false, "battery": 14}}], ["Updates", "checkError", ""]]},
+  {"id": "updates/boot-full", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "flatpak": [], "bootLow": true, "kernel": true}], ["Updates", "checkError", ""]]},
+  {"id": "updates/all-held", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [{"name": "linux-zen", "old": "7.3.4.zen2-2", "new": "7.3.5.zen1-1", "repo": "extra"}, {"name": "mesa", "old": "26.2.1-1", "new": "26.2.2-1", "repo": "extra"}], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "held", {"linux-zen": {"at": 1}, "mesa": {"at": 1}}]]},
+  {"id": "updates/interrupted", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "interrupted", true]]},
+  {"id": "updates/password", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "cancelledAt", "@now-3000ms"]]},
+  {"id": "updates/in-use", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [{"name": "kitty", "repo": "extra", "old": "1.0", "new": "1.1"}, {"name": "firefox", "repo": "extra", "old": "1.0", "new": "1.1"}], "aur": [{"name": "t3-code-bin", "repo": "extra", "old": "1.0", "new": "1.1"}, {"name": "voxtype-bin", "repo": "extra", "old": "1.0", "new": "1.1", "localCopy": true}], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "trusted", ["t3-code-bin", "voxtype-bin"]], ["Updates", "at", "safety.fixtureIds", ["kitty", "firefox", "t3code"]]]},
+  {"id": "updates/local-voice", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [{"name": "voxtype-bin", "repo": "extra", "old": "1.0", "new": "1.1", "localCopy": true}], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "trusted", ["voxtype-bin"]]]},
+  {"id": "updates/host-open", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [{"name": "t3-code-bin", "repo": "extra", "old": "1.0", "new": "1.1"}], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "trusted", ["t3-code-bin"]], ["Updates", "at", "safety.fixtureIds", ["t3code"]]]},
+  {"id": "updates/agent-offline", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "", "reached": false, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}]]]},
+  {"id": "updates/agent-failed", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "The update took too long. Check again.", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}]]]},
+  {"id": "updates/firmware-battery", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "firmware", [{"id": "9ec2f35557ba426df27002d8b03f67b0d4d2e7a3", "name": "System Firmware", "current": "0.1.20", "next": "0.1.24", "needsReboot": false}, {"id": "55ce9dc5944a287f47229229ad17036091ee3c32", "name": "Touchpad", "current": "1.2.0", "next": "1.3.1", "needsReboot": false}]], ["Updates", "unplugged", true]]},
+  {"id": "updates/firmware-failed", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "firmwareFailed", true], ["Updates", "firmwareNote", "The firmware update stopped. Check again."]]},
+  {"id": "updates/recipe-unreadable", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "reviews", {"sample-bin": {"error": "git exit 1 /tmp/recipe"}}]], "props": {"view": "review", "pkg": "sample-bin"}},
+  {"id": "updates/build-failed", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "result", {"ok": false, "partial": true, "repo": true, "installed": [], "restart": true, "skipped": [{"pkg": "sample-bin", "why": "its build failed (exit 1)"}]}]], "props": {"view": "run"}},
+  {"id": "updates/recipe-changed", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "result", {"ok": false, "partial": true, "repo": true, "installed": [], "restart": true, "skipped": [{"pkg": "sample-bin", "why": "it changed after you reviewed it"}]}]], "props": {"view": "run"}},
+  {"id": "updates/flatpak-done", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "result", {"ok": true, "flatpak": true}]], "props": {"view": "run"}},
+  {"id": "updates/unknown-outcome", "name": "updates", "panel": "UpdatesPanel", "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "checkError", ""], ["Updates", "result", {"ok": false, "unknown": true}]], "props": {"view": "run"}},
+  {"id": "updates/undo-locked", "name": "updates", "panel": "UpdatesPanel", "props": {"view": "undo"}, "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "repoError": false, "lastUpgrade": "@now-86400s", "news": [], "freeBytes": 48000000000, "power": {"ac": true, "battery": 100}, "kernel": false, "flatpak": [], "undo": {"possible": true, "at": 1766000000, "count": 3}}], ["Updates", "checkError", ""], ["Updates", "at", "undo.review", {"possible": true, "token": "3:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "at": 1766000000, "count": 3, "missing": [], "packages": [{"name": "firefox", "from": "146.0-1", "to": "145.0.2-1"}, {"name": "mesa", "from": "1:25.3.1-1", "to": "1:25.2.7-1"}, {"name": "pipewire", "from": "1:1.4.9-2", "to": "1:1.4.9-1"}], "notes": [{"id": "restart", "tone": "plain", "title": "Needs a restart", "detail": "It takes back the graphics driver."}, {"id": "data", "tone": "plain", "title": "Your files stay as they are", "detail": "An app that converted its own data for the newer version may not read it with the older one."}]}], ["Updates", "pacLocked", true]]},
   {"id": "updates/agents", "name": "updates", "panel": "UpdatesPanel", "props": {"allAgents": false}, "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.40", "latest": "2.1.52"}, {"ids": ["codex"], "busy": true, "canUpdate": true, "ready": true, "note": "", "reached": true, "id": "codex", "name": "Codex", "source": "npm", "current": "0.98.0", "latest": "0.101.0"}]]]},
   {"id": "updates/agents-current", "name": "updates", "panel": "UpdatesPanel", "props": {"allAgents": true}, "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "agentRows", [{"ids": ["claude"], "busy": false, "canUpdate": false, "ready": false, "note": "", "reached": true, "id": "claude", "name": "Claude Code", "source": "Official updater", "current": "2.1.52", "latest": "2.1.52"}, {"ids": ["codex"], "busy": false, "canUpdate": false, "ready": false, "note": "Managed with system packages.", "reached": true, "id": "codex", "name": "Codex", "source": "Arch", "current": "0.101.0", "latest": "0.101.0"}, {"ids": ["pi"], "busy": false, "canUpdate": false, "ready": false, "note": "", "reached": true, "id": "pi", "name": "Pi", "source": "npm", "current": "1.1.0", "latest": "1.1.0"}]]]},
   {"id": "updates/agents-worst", "name": "updates", "panel": "UpdatesPanel", "kind": "worst", "props": {"allAgents": true}, "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "agentRows", [{"ids": ["nobody"], "busy": true, "canUpdate": true, "ready": true, "note": "The updater stopped before finishing. The disk is full and the previous version was kept.", "reached": true, "id": "nobody", "name": "An agent with a name far longer than any release page would ever use for one", "source": "Official updater", "current": "2026.12.23-nightly.4f1c9a77b2", "latest": "2026.12.24-nightly.99e0d13c41"}, {"ids": ["opencode"], "busy": false, "canUpdate": false, "ready": false, "note": "", "reached": false, "id": "opencode", "name": "OpenCode", "source": "", "current": "", "latest": ""}]]]},
@@ -28766,6 +28815,113 @@
       "helper": {
        "state": "stale",
        "trust": "clone"
+      }
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "pendingStart",
+     {
+      "args": [
+       "/x/kuwai-update",
+       "start",
+       "--repo",
+       "--aur",
+       "quickshell-git"
+      ],
+      "plan": {
+       "repo": true,
+       "aur": [
+        "quickshell-git"
+       ],
+       "flatpak": [],
+       "add": [],
+       "remove": []
+      }
+     }
+    ],
+    [
+     "Updates",
+     "helperState",
+     ""
+    ]
+   ],
+   "kind": "typical"
+  },
+  {
+   "id": "updates/updater-ahead",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-600s",
+      "repo": [
+       {
+        "name": "linux-zen",
+        "old": "7.3.4.zen2-2",
+        "new": "7.3.5.zen1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "mesa",
+        "old": "26.2.1-1",
+        "new": "26.2.2-1",
+        "repo": "extra"
+       },
+       {
+        "name": "qt6-base",
+        "old": "6.12.0-2",
+        "new": "6.12.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "firefox",
+        "old": "151.0-1",
+        "new": "151.0.1-1",
+        "repo": "extra"
+       },
+       {
+        "name": "hyprland",
+        "old": "0.57.0-1",
+        "new": "0.57.1-1",
+        "repo": "extra"
+       }
+      ],
+      "aur": [
+       {
+        "name": "quickshell-git",
+        "old": "0.3.2.r12-1",
+        "new": "0.3.2.r19-1",
+        "repo": "aur"
+       },
+       {
+        "name": "a-package-with-an-unusually-long-name-for-testing-bin",
+        "old": "2026.11.01.r1234.gabcdef0-1",
+        "new": "2026.11.17.r1301.g0123abc-1",
+        "repo": "aur"
+       }
+      ],
+      "repoError": false,
+      "lastUpgrade": "@now-432000s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": true,
+      "flatpak": [],
+      "helper": {
+       "state": "stale",
+       "trust": "mismatch"
       }
      }
     ],

@@ -97,10 +97,10 @@ Item {
         height: Math.max(buttons.implicitHeight, blocked.visible ? blocked.implicitHeight : 0)
         Label {
             id: blocked
-            visible: !!view.r && Updates.blocked
+            visible: !!view.r && !!Updates.safety.undoIssue
             anchors { left: parent.left; right: buttons.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
             wrapMode: Text.Wrap
-            text: Updates.blockedLine
+            text: Updates.safety.undoIssue
             size: Theme.tFootnote; color: Theme.textSecondary
         }
         Row {
@@ -112,9 +112,9 @@ Item {
                 id: goBtn
                 visible: !!view.r
                 primary: true
-                enabled: Updates.undo.ready && !Updates.blocked && !Updates.running
-                text: Undo.button(view.r)
-                Accessible.description: Updates.blocked ? Updates.blockedLine : "Asks for your password first"
+                enabled: Updates.undo.ready && !Updates.safety.undoIssue && !Updates.running
+                text: Updates.safety.undoIssue ? "Undo paused" : Updates.helperStale ? "Set up first" : Undo.button(view.r)
+                label: text + ". " + (Updates.safety.undoIssue || "Asks for your password first")
                 onClicked: Updates.undoLast()
             }
         }
