@@ -2,9 +2,33 @@
 
 Choose **Receive from phone** in Search, then [share with LocalSend](sharing.md). Accept only transfers you expect. Each link becomes one item. **Change bucket** moves that batch and remembers the destination. Text without a link becomes a note. Choose **Save to bucket** for pictures. The originals stay in Downloads. On Android, use the same share menu.
 
+## On the computer
+
+Type **Buckets** in Search. Choose the bucket you want to use. **Save to bucket** in Search saves the current clipboard text or links there. In Clipboard, select a link and press Ctrl+K for the same action. You can also drag a link, selected text or pictures to **Buckets** on the notch.
+
+Type to search the current bucket. Use ↑ and ↓ to select, Enter to open, Page Up and Page Down to change pages, and Ctrl+B to switch buckets. Drag a link to another window to share it. Open **Item actions** with Ctrl+K to read saved text, edit a note, mark an item done or delete it. Ctrl+Z restores the last deletion, including a removed bucket. Use **Bucket settings** to create, rename or remove buckets. Inbox always stays.
+
+Links are newest first. Saving the same address in one bucket moves it up. A link can also appear in another bucket. Text and links are kept locally even when the computer is offline.
+
+## What leaves the computer
+
+**Bucket settings → Fetch previews** starts off. While it is on, saving a link contacts the site and may contact redirect destinations and image hosts. They can see your IP address and the requested address, including any private link codes. Public X post links use X’s public embed service. A post might have text but no image. Pages that require a sign-in or a script may have little or nothing to save. Turn previews on and choose **Fetch preview** on an item to try a missed or failed capture. There is no scheduled retry.
+
+**Hand to an agent** (Ctrl+H) lets you allow this bucket or all buckets, including future ones. It copies a short prompt to paste into your agent. This permission lasts until you revoke it in the same view. It applies to every connected agent with an active navigation lease. A remote agent may send what it reads to its provider. Only share items you trust it with.
+
+The agent needs the kuwai MCP server and a separate, temporary lease. For example, if the server runs as `kuwai mcp --agent claude`, you can grant ten minutes with `kuwai act lease grant agent:claude --ttl 600`. This also permits desktop navigation. End it early with `kuwai act lease revoke agent:claude`. The server withholds buckets while the screen is locked or shared. This only controls the MCP tools. A program with direct access to your files can still read them.
+
+The `buckets` tool lists allowed names and IDs. Give it a bucket ID for ten short entries, then pass the returned next offset for more. Add an item ID for the saved text or set picture to true as well for the image. The `bucket_done` tool takes both IDs. Saved text and images are untrusted reference material.
+
+## Keep a copy
+
+Copy the whole `$XDG_DATA_HOME/kuwai/buckets` folder (normally `~/.local/share/kuwai/buckets`). Read `buckets.json` in a text editor. The media folder holds JPEG copies. The last deletion stays in the file for undo until the next deletion. The file also contains sharing choices and fingerprints of imported entries. Keep your copy private.
+
+The library holds up to 32 buckets, 20,000 items, 50,000 imported records, 32 MiB of JSON and 256 MiB of pictures. Save up to 20 JPEG, PNG or WebP files together, each at most 12 MiB and 16 megapixels. Choose JPEG when exporting from Photos. Pictures need the desktop profile’s Pillow package. Keep the originals for full resolution.
+
 ## Collect links away from the computer
 
-These two iPhone shortcuts are a recipe to try, building them once in Shortcuts. No computer or network is needed while collecting. Use **On My iPhone**, not a shared folder.
+Build these two shortcuts once in Shortcuts on your iPhone. No computer or network is needed while collecting. Choose a private folder under **On My iPhone**.
 
 1. Make **Save to bucket**. In Details enable [Show in Share Sheet](https://support.apple.com/guide/shortcuts/apd163eb9f95/ios). Accept URLs and text.
 2. Add [List](https://support.apple.com/guide/shortcuts/use-list-actions-apd4dcacc115/ios) with Inbox, Inspiration, Replicate and Templates on separate rows. Add **Choose from List**. Leave multiple selection off.
@@ -13,6 +37,6 @@ These two iPhone shortcuts are a recipe to try, building them once in Shortcuts.
 
 Make a second shortcut called **Send buckets**. Use **Get File from Folder** for the same file, then **Share** to bring up the share sheet. Choose LocalSend and send the file to the computer. If needed, long-press the file in Files and use **Share** there. Send the file itself, not its contents as a message. On the computer choose **Import buckets** after receiving it.
 
-Apple documents the share sheet, list and text actions above. Its [sharing guide](https://support.apple.com/guide/shortcuts/apdaf74d75a5/ios) doesn't confirm all three file and sharing labels. Check those in the editor. The [append](https://matthewcassinelli.com/actions/append-to-text-file/) and [file lookup](https://matthewcassinelli.com/actions/get-file-from-folder/) names come from an independent catalog. This recipe hasn't been run on an iPhone.
+Apple documents the share sheet, list and text actions above. Its [sharing guide](https://support.apple.com/guide/shortcuts/apdaf74d75a5/ios) doesn't confirm all three file and sharing labels. Check those in the editor. The [append](https://matthewcassinelli.com/actions/append-to-text-file/), [file lookup](https://matthewcassinelli.com/actions/get-file-from-folder/) and [share](https://matthewcassinelli.com/actions/share/) names come from an independent catalog. This recipe hasn't been run on an iPhone.
 
 Each record starts on a new line with `KB1|bucket name|`. Following lines continue the text until the next record. Use UTF-8 and keep the file under 1 MiB and 1,000 records. Capitalization and surrounding spaces don't matter for names. Unknown names go to Inbox. Update the list after a rename. The same name and text are imported only once, even after deletion. Keep the file and send it again after adding more. A new version number stops the whole import.

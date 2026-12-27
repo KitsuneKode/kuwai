@@ -49,6 +49,8 @@ Singleton {
                         root.next();
                     }
                     worker.receive(result);
+                    if (!result.error && ["save", "move", "history", "clipboard", "import"].includes(worker.job.op))
+                        root.changed();
                 }
             }
             onExited: Qt.callLater(() => worker.destroy())

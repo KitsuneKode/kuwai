@@ -24,6 +24,7 @@ github-cli
 python-aiohttp
 python-pyopenssl
 python-h11
+python-pillow
 qrencode
 dnsmasq
 fwupd

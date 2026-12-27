@@ -16,13 +16,16 @@ def split(text):
         raise ValueError
     urls = []
     for word in re.findall(r"""https?://[^\s<>"'\x00-\x1f]+""", text, re.I):
+        if len(word) > 4096:
+            continue
         url = word.rstrip(".,;!?，。")
         for left, right in ("()", "[]", "{}"):
-            while url.endswith(right) and url.count(right) > url.count(left):
-                url = url[:-1]
+            extra = min(len(url) - len(url.rstrip(right)), url.count(right) - url.count(left))
+            if extra > 0:
+                url = url[:-extra]
         try:
             host = urlsplit(url)
-            if host.hostname and host.username is None and len(url) <= 4096:
+            if host.hostname and host.username is None:
                 urls.append(url)
         except ValueError:
             pass
@@ -128,6 +131,12 @@ def import_file(job, store):
 
 def run(job, store):
     op = job["op"]
+    if op == "read":
+        item = b.get(store.read(), job["key"], job["id"])
+        return dict(body="\n\n".join(dict.fromkeys(item[k] for k in ("title", "note", "text", "readable", "description", "url") if item[k])))
+    if op in ("page", "change"):
+        from kuwai_bucket_view import change, page
+        return (page if op == "page" else change)(store, job)
     if op == "preview":
         return preview(store, job["id"], job.get("explicit", False))
     if op == "import":
@@ -160,7 +169,8 @@ def run(job, store):
 
 if __name__ == "__main__":
     try:
-        result = run(json.loads(sys.stdin.buffer.readline(1 << 20)), b.Store())
+        job = json.loads(sys.stdin.buffer.readline(1 << 20))
+        result = run(job, b.Store())
     except Exception:
         result = dict(error=True, label="Couldn’t save. Check the item and free space.")
     print(json.dumps(result))

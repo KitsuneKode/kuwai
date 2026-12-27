@@ -457,7 +457,7 @@ Scope {
             { id: "read", label: "Read it large", glyph: "\u{f0293}", keys: ["Shift", "Space"], section: "Entry" },
             { id: "pin", label: Clipboard.isPinned(e) ? "Unpin" : "Pin", glyph: "\u{f0403}", keys: ["Ctrl", "P"], section: "Entry" }
         ];
-        if (e.kind === "link" && !e.secret) a.push({ id: "bucket", label: "Save to bucket", icon: "bookmark", section: "Entry" });
+        if (e.kind === "link" && !e.secret) a.splice(2, 0, { id: "bucket", label: "Save to bucket", section: "Entry" });
         if (txt) a.push({ id: "edit", label: "Edit, then paste", glyph: "\u{f03eb}", keys: ["Ctrl", "E"], section: "Entry" });
         if (txt) a.push({ id: "nvim", label: "Edit in Neovim", glyph: "\u{f06e5}", keys: ["Ctrl", "Shift", "E"], section: "Entry" });
         if (img) {

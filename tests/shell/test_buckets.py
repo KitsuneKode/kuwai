@@ -114,3 +114,34 @@ def test_import_again_and_append(store, tmp_path):
     with pytest.raises(ValueError):
         run(job, store)
     assert len(store.read()["items"]) == 2
+
+
+def test_view_and_changes(store):
+    from kuwai_bucket_job import run
+    with store.edit() as s:
+        b.add(s, "inbox", [{"text": f"Study {n}"} for n in range(5000)], "Phone")
+    first = run(dict(op="page"), store)
+    assert first["total"] == 5000 and len(first["rows"]) == 60
+    assert run(dict(op="page", start=60), store)["rows"][0]["title"] == "Study 4939"
+    top = first["rows"][0]["id"]
+    run(dict(op="change", key="inbox", id=top, action="note", value="Coast"), store)
+    assert run(dict(op="page", query="coast"), store)["total"] == 1
+    assert "Coast" in run(dict(op="read", key="inbox", id=top), store)["body"]
+    for action, value in (("grant", "allow"), ("fetch", True)):
+        run(dict(op="change", key="inbox", action=action, value=value), store)
+    assert store.read()["grants"] == ["inbox"] and store.read()["fetch"]
+    run(dict(op="change", key="inbox", action="grant", value="none"), store)
+    assert not store.read()["grants"]
+
+
+def test_full_disk_rolls_back_media(store, monkeypatch):
+    original = b.atomic
+    def full(path, content):
+        if path == store.path:
+            raise OSError(errno.ENOSPC, "full")
+        original(path, content)
+    monkeypatch.setattr(b, "atomic", full)
+    with pytest.raises(OSError), store.edit() as s:
+        b.add(s, "inbox", [dict(picture=store.save_picture(b"one"))], "Test")
+    assert not list(store.media.iterdir())
+    assert not store.read()["items"]

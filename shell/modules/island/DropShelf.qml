@@ -286,6 +286,7 @@ Item {
                 phone.managing = st.managing || null;
                 phone.expanded = !!st.expanded;
                 if (st.menu) Qt.callLater(phone.openMore);
+                if (st.bucketMenu) Qt.callLater(phone.openBuckets);
             }
             else if (st.mode === "computer") { shelf.phase = "computer"; phone.paths = paths; phone.name = st.target || ""; phone.detail = st.detail; }
             else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }

@@ -65,6 +65,7 @@ class Store:
         self.root = Path(base) / "kuwai/buckets"
         self.path = self.root / "buckets.json"
         self.media = self.root / "media"
+        self.created = set()
 
     def read(self):
         try:
@@ -89,6 +90,7 @@ class Store:
         if not path.exists():
             if sum(p.stat().st_size for p in self.media.iterdir()) + len(content) > MEDIA_LIMIT:
                 raise ValueError
+            self.created.add(name)
             atomic(path, content)
         return name
 
@@ -100,6 +102,7 @@ class Store:
             fcntl.flock(lock, fcntl.LOCK_EX)
             state = self.read()
             before = set(media_names(state))
+            self.created.clear()
             try:
                 yield state
                 if len(state["items"]) > 20000 or len(state["receipts"]) > 50000:
@@ -110,7 +113,7 @@ class Store:
                 atomic(self.path, encoded)
             finally:
                 keep = set(media_names(self.read()))
-                for name in (before | set(media_names(state))) - keep:
+                for name in (before | self.created) - keep:
                     self.picture(name).unlink(missing_ok=True)
 
 
@@ -186,8 +189,9 @@ def undo(state):
             raise ValueError
         state["names"][key] = ""
         rename(state, key, trash["name"])
+    known = {i["url"] for i in state["items"] if i["bucket"] == key}
     for row in trash["items"]:
-        if row["url"] and any(i["bucket"] == key and i["url"] == row["url"] for i in state["items"]):
+        if row["url"] and row["url"] in known:
             raise ValueError
     state["items"] = sorted(state["items"] + trash["items"], key=lambda i: i["when"], reverse=True)
     return key

@@ -123,6 +123,7 @@ Column {
         else if (stage === "picker") answer(name);
         else start("phone", name);
     }
+    function openBuckets() { choices.popup(); }
     function openMore() { more.popup(); }
     function remember() {
         if (!candidate || !aliasField.text.trim()) return;
@@ -271,7 +272,7 @@ Column {
             visible: !!card.batch?.ids
             text: "Change bucket"
             agentHidden: true
-            onClicked: choices.popup()
+            onClicked: card.openBuckets()
             Ui.ContextMenu {
                 id: choices
                 target: bucketChoice

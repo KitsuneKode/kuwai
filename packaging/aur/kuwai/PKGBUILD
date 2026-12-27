@@ -94,6 +94,7 @@ optdepends=(
   'python-aiohttp: sending files to a phone or someone nearby'
   'python-pyopenssl: receiving from a phone'
   'python-h11: receiving from a phone'
+  'python-pillow: pictures in buckets'
   "kdeconnect: an Android phone's battery, ringing and replies"
   'songrec: naming the song that is playing'
   'rbw: Bitwarden in the launcher'
