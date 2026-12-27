@@ -42,6 +42,12 @@ ShellRoot {
             const p = loader.item;
             check(until(() => p.page.total === 30), "30 links did not arrive");
             check(name() === "Search", "opening does not focus Search");
+            const next = p.page.rows[1].id;
+            t.keyClick(Qt.Key_2, Qt.ControlModifier);
+            check(until(() => p.page.total === 29 && p.selected?.id === next), "Ctrl+2 must select the next row");
+            check(p.message === "Moved to Inspiration", "Ctrl+2 used the wrong bucket");
+            t.keyClick(Qt.Key_Z, Qt.ControlModifier);
+            check(until(() => p.page.total === 30 && !p.page.undo), "Ctrl+Z must undo the move");
             press("Bucket settings");
             check(p.view === "settings", "settings did not open");
             usable("Bucket settings");

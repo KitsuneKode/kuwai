@@ -168,8 +168,8 @@ Column {
         Icon {
             id: mark
             anchors.verticalCenter: parent.verticalCenter
-            name: card.stage === "done" ? "check-circle" : card.stage === "failed" ? "warning-circle" : "device-mobile"
-            color: card.stage === "done" ? Theme.green : card.stage === "failed" ? Theme.orange : Theme.textSecondary
+            name: card.batch?.error ? "warning-circle" : card.stage === "done" ? "check-circle" : card.stage === "failed" ? "warning-circle" : "device-mobile"
+            color: card.batch?.error ? Theme.orange : card.stage === "done" ? Theme.green : card.stage === "failed" ? Theme.orange : Theme.textSecondary
             size: Theme.sp(Theme.glyphL)
         }
         Label {
@@ -294,7 +294,8 @@ Column {
                 id: choices
                 target: bucketChoice
                 bounds: menuSlot
-                items: Object.keys(card.batch?.names || {}).map(key => ({
+                items: Object.keys(card.batch?.names || {}).map((key, index) => ({
+                    shortcut: index < 9 ? String(index + 1) : "",
                     text: card.batch.names[key], triggered: () => PhoneTransfer.saveBucket({
                         op: "move", from: card.batch.key, ids: card.batch.ids, key
                     })

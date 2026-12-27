@@ -120,7 +120,7 @@ Singleton {
         Buckets.submit(request, result => {
             const previous = event.bucket;
             if (previous?.ids && result.error)
-                result = Object.assign({}, previous, { label: result.label });
+                result = Object.assign({}, previous, { label: result.label, error: true });
             else if (previous?.moreText && request.op === "move" && result.ids)
                 result = Object.assign({}, result, { moreText: true, label: result.label + " · Other lines not saved" });
             const done = Object.assign({}, event, { bucket: result, saving: false });

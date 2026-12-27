@@ -138,18 +138,28 @@ def move(s, job):
     if key not in s["names"] or not rows or any(i["when"] != job["ids"][i["id"]] for i in rows):
         raise ValueError
     known = {i["url"]: i for i in s["items"] if i["bucket"] == key and i["url"]}
+    once = job.get("once")
+    if once and (len(rows) != 1 or key == job["from"]):
+        raise ValueError
     moved = []
     for item in rows:
         other = known.get(item["url"])
+        if once:
+            undo = dict(key=item["bucket"], name="", items=[], position=s["items"].index(item),
+                        destination=key, moved=item["id"])
+            s["trash"] = undo
+            original = other.copy() if other else None
         if other and other is not item and b.absorb(other, item):
             other.update(when=item["when"], done=False, source=item["source"])
+            if once:
+                undo.update(items=[item, original], moved=other["id"])
             s["items"].remove(item)
             moved.append(other)
         else:
             item["bucket"] = key
             moved.append(item)
     s["items"].sort(key=lambda i: i["when"], reverse=True)
-    if not job.get("once"):
+    if not once:
         s["last"] = key
     return receipt(s, key, moved)
 
@@ -243,7 +253,11 @@ def run(job, store):
         return import_file(job, store)
     if op == "move":
         with store.edit() as s:
-            return move(s, job)
+            result = move(s, job)
+        if job.get("once") and "start" in job:
+            from kuwai_bucket_view import page
+            result["page"] = page(store, dict(job, key=job["from"]))
+        return result
     if op == "receive":
         links, more = shared_links(job["text"])
         if not links:

@@ -344,7 +344,7 @@ def test_the_panel_by_keyboard():
         pytest.skip("needs qs, bwrap and dbus-run-session")
     tool = Path(__file__).resolve().parents[2] / "bin/kuwai-ui-test"
     with tempfile.TemporaryDirectory(prefix="kuwai-buckets-") as out:
-        run = subprocess.run([str(tool), "--case", "buckets", "--output", out], capture_output=True, text=True, timeout=240)
+        run = subprocess.run([str(tool), "--case", "buckets", "--backend", "x11", "--output", out], capture_output=True, text=True, timeout=240)
         if run.returncode == 2:
             pytest.skip("sandbox unqualified: " + run.stdout.strip())
         assert run.returncode == 0, (Path(out) / "runtime.log").read_text()[-2000:]
@@ -461,3 +461,18 @@ def test_cleanup_refuses_links_and_paths_outside_downloads(monkeypatch, tmp_path
               dict(name=alias.name, stamp=phone.copy_stamp(alias.lstat()))]
     assert remove_copies(copies)["remaining"] == 2
     assert alias.is_symlink() and outside.read_text() == "keep"
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_undo_one_move_restores_both_buckets(store, existing):
+    from kuwai_bucket_job import run
+    if existing:
+        run(dict(op="save", text="Original https://a.test", key="templates"), store)
+    ids = run(dict(op="save", text="New https://a.test"), store)["ids"]
+    with store.edit() as s:
+        s["items"][0].update(note="Mine", done=True)
+    before = store.read()
+    run({"op": "move", "from": "inbox", "key": "templates", "ids": ids, "once": True}, store)
+    assert run(dict(op="page"), store)["undo"]
+    assert run(dict(op="change", action="undo", key="inbox"), store)["key"] == "inbox"
+    assert store.read() == before

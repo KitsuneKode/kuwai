@@ -114,16 +114,29 @@ FocusScope {
         });
     }
     function places(row) {
-        return Object.keys(page.names || {}).filter(k => k !== key).map(k => ({ text: page.names[k], triggered: () => move(row, k) }));
+        const keys = Object.keys(page.names || {});
+        return keys.map((k, index) => ({
+            text: page.names[k], shortcut: index < 9 ? String(index + 1) : "",
+            triggered: () => row ? move(row, k) : change("select", null, "", k)
+        })).filter((entry, index) => !row || keys[index] !== key);
     }
     function move(row, to) {
-        if (busy || hidden || fixture) return;
+        if (busy || hidden || fixture || shown !== search.text) return;
         const name = page.names[to];
+        const pos = page.rows.findIndex(i => i.id === row.id);
+        const serial = ++request;
         busy = true;
-        Buckets.submit({ op: "move", from: key, key: to, ids: { [row.id]: row.when }, once: true }, result => {
+        Buckets.submit({ op: "move", from: key, key: to, ids: { [row.id]: row.when }, once: true,
+                         start: page.start, query: shown }, result => {
             if (!panel) return;
             panel.busy = false;
-            if (!panel.hidden) panel.message = result.error ? "Couldn’t move it. Try again." : "Moved to " + name;
+            if (panel.hidden) return;
+            panel.message = result.error ? "Couldn’t move it. Try again." : "Moved to " + name;
+            if (result.page && serial === panel.request && panel.shown === search.text) {
+                const same = panel.page.start === result.page.start;
+                panel.page = result.page;
+                list.currentIndex = Math.min(same ? pos : list.count - 1, list.count - 1);
+            }
         });
     }
     function copyLinks() {
@@ -252,6 +265,10 @@ FocusScope {
         else if (ctrl && k === Qt.Key_B) openPicker();
         else if (ctrl && k === Qt.Key_K) openActions();
         else if (ctrl && k === Qt.Key_Z && page.undo) change("undo");
+        else if (event.modifiers === Qt.ControlModifier && k >= Qt.Key_1 && k <= Qt.Key_9) {
+            const to = Object.keys(page.names || {})[k - Qt.Key_1];
+            if (!event.isAutoRepeat && selected && to && to !== key && shown === search.text) move(selected, to);
+        }
         else if (ctrl && k === Qt.Key_H) handoff();
         else if (k === Qt.Key_PageDown && page.start + list.count < page.total) load(key, page.start + list.count);
         else if (k === Qt.Key_PageUp && page.start) load(key, page.start - 60);
@@ -293,9 +310,7 @@ FocusScope {
                     id: choose
                     target: picker
                     bounds: panel
-                    items: Object.keys(panel.page.names || {}).map(k => ({
-                        text: panel.page.names[k], triggered: () => panel.change("select", null, "", k)
-                    }))
+                    items: panel.places(null)
                 }
             }
             Ui.SearchField {
@@ -489,11 +504,21 @@ FocusScope {
         Column {
             id: offer
             anchors { bottom: foot.top; left: parent.left; right: parent.right }
-            visible: panel.browsing && !!panel.page.offer
+            readonly property bool sorting: panel.key === "inbox" && panel.page.total > 3
+            visible: panel.browsing && (!!panel.page.offer || sorting)
             height: visible ? implicitHeight : 0
             spacing: Theme.s1
             bottomPadding: Theme.s2
+            Label {
+                visible: offer.sorting
+                width: parent.width
+                size: Theme.tSub
+                color: Theme.textSecondary
+                wrapMode: Text.Wrap
+                text: "Ctrl+1–9 moves an item · Ctrl+Z puts it back"
+            }
             Row {
+                visible: !!panel.page.offer
                 spacing: Theme.s2
                 Label { anchors.verticalCenter: parent.verticalCenter; text: "Show titles and pictures?"; weight: Theme.wMedium }
                 Ui.Button { text: "Turn on"; agentHidden: true; onClicked: panel.change("fetch", true) }
@@ -504,6 +529,7 @@ FocusScope {
                 size: Theme.tSub
                 color: Theme.textSecondary
                 wrapMode: Text.Wrap
+                visible: !!panel.page.offer
                 text: "Sites and image hosts see your IP address and the link."
             }
         }

@@ -218,9 +218,32 @@ def delete(state, key, uid=""):
             state["last"] = "inbox"
 
 
+def undo_move(state, trash):
+    key = trash["key"]
+    moved = get(state, trash["destination"], trash["moved"])
+    if trash["items"]:
+        source, original = trash["items"]
+        expected = original.copy()
+        absorb(expected, source)
+        expected.update(when=source["when"], done=False, source=source["source"])
+        if all(moved[k] == v for k, v in expected.items() if k not in PREVIEW):
+            moved.update(original)
+    else:
+        state["items"].remove(moved)
+        source = moved
+        source["bucket"] = key
+    other = next((i for i in state["items"] if source["url"] and i["bucket"] == key and i["url"] == source["url"]), None)
+    if not other or not absorb(other, source):
+        state["items"].insert(trash["position"], source)
+    state["items"].sort(key=lambda i: i["when"], reverse=True)
+    return key
+
+
 def undo(state):
     trash = state.pop("trash")
     key = trash["key"]
+    if "moved" in trash:
+        return undo_move(state, trash)
     if trash["name"]:
         if len(state["names"]) >= 32:
             raise ValueError

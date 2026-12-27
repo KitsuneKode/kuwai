@@ -140,3 +140,22 @@ test("phone receipts use the restricted save path and ignore stale responses", (
   jobs[1].finish({ label: "Text not saved" });
   expect(phone.detail.bucket.label).toBe("Text not saved");
 });
+
+
+test("numbered move respects the visible order, stale searches and repeated keys", () => {
+  const moves = [];
+  const panel = functions(path, ["navigate", "places"], {
+    Qt: { Key_1: 49, Key_9: 57, ControlModifier: 1 }, browsing: true, view: "", key: "second",
+    page: { names: { first: "One", second: "Two", third: "Three" } }, search: { text: "" },
+    selected: { id: "a" }, shown: "", move: (row, to) => moves.push([row.id, to]),
+  });
+  const press = (key, isAutoRepeat = false) => panel.navigate({ key, modifiers: 1, isAutoRepeat });
+  press(51);
+  press(51, true);
+  press(50);
+  press(57);
+  panel.search.text = "pending";
+  press(49);
+  expect(moves).toEqual([["a", "third"]]);
+  expect(panel.places(panel.selected).map(i => i.shortcut)).toEqual(["1", "3"]);
+});
