@@ -240,7 +240,7 @@ def test_a_journal_others_wrote_is_refused(tmp_path):
            "KUWAI_SYSROOT": str(sysroot), "WAYLAND_DISPLAY": "wayland-1"}
     journal = sysroot / "var/lib/kuwai/pieces.json"
     journal.parent.mkdir(parents=True, exist_ok=True)
-    for text, mode in (('{"kuwai-wake-root": "00"}', 0o666), ('{"passwd": "00"}', 0o644)):
+    for text, mode in (('{"kuwai-wake-root": "00"}', 0o666), ('{"passwd": "00"}', 0o644), ('{"kuwai-wake-root": "00"}', 0o644)):
         journal.write_text(text)
         journal.chmod(mode)
         done = run_kuwai(["system", "sync", "--stable"], env=env)

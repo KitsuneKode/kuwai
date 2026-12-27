@@ -698,11 +698,15 @@ def drop(path):
 def finish_pieces(wanted, paths, top):
     for name, want in wanted.items():
         path = paths[name]
-        if content(path) != want and content(beside(path)) == want:
+        if not want or want not in (content(path), content(beside(path))):
+            raise RuntimeError(f"Cannot recover {name}: missing or changed replacement. Kept the recovery record.")
+    for name, want in wanted.items():
+        path = paths[name]
+        if content(path) != want:
             swap(beside(path), path)
     on_disk(top)
-    for path in paths.values():
-        drop(beside(path))
+    for name in wanted:
+        drop(beside(paths[name]))
     (top / JOURNAL).unlink()
 
 
@@ -712,7 +716,7 @@ def finish_cut_run(paths, top, uid):
         return
     secure(journal, top, uid)
     wanted = json.loads(journal.read_text())
-    if not wanted.keys() <= paths.keys():
+    if not isinstance(wanted, dict) or not wanted or not wanted.keys() <= paths.keys():
         raise RuntimeError(f"{journal} names pieces kuwai doesn't have")
     for name in wanted:
         for path in (paths[name], beside(paths[name])):
@@ -768,6 +772,9 @@ def apply():
         "kuwai-wake.service": top / "etc/systemd/system/kuwai-wake.service",
         "kuwai-update-root": top / "usr/local/lib/kuwai/kuwai-update-root",
     }
+    secure(top, top, uid)
+    lock = os.open(top, os.O_DIRECTORY | os.O_NOFOLLOW)
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     finish_cut_run(paths, top, uid)
     if "greeter" in hashes:
         check_dest(dest, top, uid)
@@ -799,14 +806,14 @@ def apply():
                          ("kuwai-update-root", "kuwai-wake-root", "shell-auth/kuwai-auth-ctl"))
             replace_pieces(payload, paths, top, uid)
     if uid == 0:
-        subprocess.run(["systemctl", "daemon-reload"], check=True)
+        subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=60)
     if "greeter" in hashes:
         publish(stage / "_greeter", dest, top, hashes["greeter"])
 
 
 try:
     apply()
-except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
     sys.exit(f"kuwai system: {exc}")
 """
 
