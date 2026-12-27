@@ -67,7 +67,7 @@ Item {
             width: parent.width
             size: Theme.tSub
             color: Theme.textSecondary
-            text: [row.modelData.site, row.owner.fetching === row.modelData.id ? "Fetching…" : row.modelData.status === "failed" ? "Preview unavailable" : "", row.modelData.note].filter(Boolean).join(" · ")
+            text: [row.modelData.site, row.owner.fetching === row.modelData.id || row.owner.activePreviews[row.modelData.id] ? "Fetching…" : row.modelData.status === "failed" ? "Preview unavailable" : "", row.modelData.note].filter(Boolean).join(" · ")
             elide: Text.ElideRight
         }
         Tip { shown: hover.hovered && (title.truncated || sub.truncated); text: title.text + "\n" + sub.text; below: true }

@@ -22,6 +22,7 @@ Singleton {
     function submit(job, receive) {
         const p = task.createObject(root, { job, receive });
         p.running = true;
+        return p;
     }
     function save(job) {
         submit(job, result => {

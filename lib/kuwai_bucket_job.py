@@ -52,10 +52,12 @@ def pending(s, rows):
     return [i["id"] for i in rows if i["url"] and not i["status"]] if s["fetch"] else []
 
 
-def preview(store, uid, explicit=False):
+def preview(store, uid, explicit=False, key=None):
     from kuwai_bucket_preview import timed
     initial = store.read()
-    item = next(i for i in initial["items"] if i["id"] == uid)
+    item = next((i for i in initial["items"] if i["id"] == uid), None)
+    if not item or (key and item["bucket"] != key):
+        return {}
     if not initial["fetch"] or not item["url"] or item["status"] == "saved" or (item["status"] and not explicit):
         return {}
     try:
@@ -65,7 +67,7 @@ def preview(store, uid, explicit=False):
         fields, image = dict(status="failed"), None
     with store.edit() as s:
         current = next((i for i in s["items"] if i["id"] == uid), None)
-        if current and s["fetch"] and current["status"] != "saved":
+        if current and (not key or current["bucket"] == key) and s["fetch"] and current["status"] != "saved":
             if image:
                 try:
                     fields["preview"] = store.save_picture(image)
@@ -141,7 +143,7 @@ def run(job, store):
         from kuwai_bucket_view import change, page
         return (page if op == "page" else change)(store, job)
     if op == "preview":
-        return preview(store, job["id"], job.get("explicit", False))
+        return preview(store, job["id"], job.get("explicit", False), job.get("key"))
     if op == "import":
         return import_file(job, store)
     if op == "move":

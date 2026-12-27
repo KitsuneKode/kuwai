@@ -29,3 +29,30 @@ test("Copy links reads the whole bucket without granting access and only copies 
   expect(copies[1].body).not.toContain("lease");
   expect(jobs).toHaveLength(0);
 });
+
+test("preview catch-up runs two at a time and ignores late completions after close", () => {
+  const jobs = [];
+  const panel = functions(path, ["startPreviews", "nextPreview", "stopPreviews"], {
+    key: "inbox", hidden: false, busy: false, page: {}, batch: null, activePreviews: {},
+    Island: { panel: "buckets" },
+    Buckets: { submit: (job, finish) => {
+      const worker = { job, finish, running: true };
+      jobs.push(worker);
+      return worker;
+    } },
+    load() {},
+  });
+  panel.panel = panel;
+  panel.startPreviews(["a", "b", "c", "d"]);
+  expect(jobs.map(w => w.job.id)).toEqual(["a", "b"]);
+  jobs[0].finish({});
+  expect(jobs.map(w => w.job.id)).toEqual(["a", "b", "c"]);
+  panel.Island.panel = "";
+  panel.stopPreviews();
+  expect(jobs.slice(1).every(w => !w.running)).toBe(true);
+  jobs[1].finish({});
+  jobs[2].finish({});
+  panel.startPreviews(["e"]);
+  expect(jobs).toHaveLength(3);
+  expect(panel.activePreviews).toEqual({});
+});

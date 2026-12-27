@@ -63,7 +63,9 @@ def page(store, job):
     rows = [i for i in s["items"] if i["bucket"] == key and
             (not q or any(q in i[k].casefold() for k in ("title", "url", "text", "description", "note", "readable")))]
     start = max(0, min(job.get("start", 0), (len(rows) - 1) // PAGE * PAGE))
-    return dict(key=key, names=s["names"], grants=s["grants"], fetch=s["fetch"], undo=bool(s.get("trash")),
+    offer = not s["fetch"] and not s.get("dismissed") and any(
+        i["bucket"] == key and i["url"] and not i["title"].strip() for i in s["items"])
+    return dict(offer=offer, key=key, names=s["names"], grants=s["grants"], fetch=s["fetch"], undo=bool(s.get("trash")),
                 total=len(rows), start=start, rows=[summary(store, i) for i in rows[start:start + PAGE]])
 
 
@@ -71,6 +73,7 @@ def change(store, job):
     op = job["action"]
     key = job["key"]
     uid = job.get("id", "")
+    backfill = []
     with store.edit() as s:
         if key not in s["names"]:
             raise ValueError
@@ -85,7 +88,11 @@ def change(store, job):
                 key = "inbox"
         elif op == "undo":
             key = b.undo(s)
+        elif op == "dismiss":
+            s["dismissed"] = True
         elif op == "fetch":
+            if not s["fetch"] and job["value"] is True:
+                backfill = [i["id"] for i in s["items"] if i["bucket"] == key and i["url"] and i["status"] != "saved"]
             s["fetch"] = job["value"] is True
         elif op == "grant":
             grants = set(s["grants"])
@@ -106,4 +113,4 @@ def change(store, job):
             b.get(s, key, uid)["done"] = job["value"] is True
         else:
             raise ValueError
-    return dict(key=key)
+    return dict(key=key, backfill=backfill)

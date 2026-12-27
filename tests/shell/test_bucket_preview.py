@@ -75,3 +75,41 @@ def test_offline(monkeypatch, tmp_path):
     job.preview(store, uid, True)
     assert store.read()["items"][0]["title"] == "Online"
     assert not job.run(dict(op="save", text="https://example.org"), store)["pending"]
+
+
+def test_offer_and_one_pass_across_pages(monkeypatch, tmp_path):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    store = b.Store()
+    with store.edit() as state:
+        b.add(state, "templates", [dict(url="https://other.example")], "Phone")
+        b.add(state, "inbox", [dict(text="Notes")], "Phone")
+    assert not job.run(dict(op="page"), store)["offer"]
+    with store.edit() as state:
+        missing, failed, saved = b.add(state, "inbox", [dict(url=f"https://site.test/{i}") for i in range(3)], "Phone")
+        failed["status"] = "failed"
+        saved.update(status="saved", title="Already saved")
+        b.add(state, "inbox", [dict(text="Notes")] * 61, "Phone")
+    assert job.run(dict(op="page", query="Notes"), store)["offer"]
+    def change(action, value=True):
+        return job.run(dict(op="change", key="inbox", action=action, value=value), store)
+    change("dismiss")
+    assert not job.run(dict(op="page"), b.Store())["offer"] and not store.read()["fetch"]
+    assert change("fetch")["backfill"] == [failed["id"], missing["id"]]
+    assert not change("fetch")["backfill"]
+    assert not job.run(dict(op="page"), store)["offer"]
+    calls = []
+    def capture(url):
+        calls.append(url)
+        return {"title": "Found"}, None
+    monkeypatch.setattr(p, "timed", capture)
+    def preview(item):
+        job.run(dict(op="preview", id=item["id"], key="inbox", explicit=True), store)
+    preview(failed)
+    preview(failed)
+    with store.edit() as state:
+        b.get(state, "inbox", missing["id"])["bucket"] = "templates"
+    preview(missing)
+    change("fetch", False)
+    preview(saved)
+    assert calls == [failed["url"]]
+    assert b.get(store.read(), "inbox", failed["id"])["title"] == "Found"

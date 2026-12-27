@@ -12,7 +12,7 @@ FocusScope {
     implicitWidth: Math.min(Theme.panelXL, Theme.sp(Theme.panelM))
     implicitHeight: view === "read" ? Theme.panelMaxH : Math.min(Theme.panelMaxH, Theme.sp(Theme.panelS),
         header.height + foot.height + Theme.s4 * 2 + Theme.s3 * 2 +
-        (browsing ? Math.max(Theme.sp(Theme.rowMin * 3), list.count ? list.contentHeight : empty.implicitHeight + Theme.s4)
+        (browsing ? offer.height + (list.count ? list.contentHeight : empty.implicitHeight + Theme.s4)
                   : controls.implicitHeight + Theme.s4))
     Accessible.role: Accessible.Grouping
     Accessible.name: "Buckets"
@@ -23,6 +23,14 @@ FocusScope {
     property string message: ""
     property string editing: ""
     property string waiting: ""
+    property var batch: null
+    property var activePreviews: ({})
+    Component.onDestruction: stopPreviews()
+    Connections {
+        target: Island
+        function onPanelChanged() { if (Island.panel !== "buckets") panel.stopPreviews(); }
+    }
+    onKeyChanged: if (batch) stopPreviews()
     property bool busy: false
     property int request: 0
     readonly property bool hidden: !fixture && (Saver.sessionAway || Saver.locked || Notifs.sharing || Clipboard.recSince > 0)
@@ -39,7 +47,7 @@ FocusScope {
         if (query) search.text = query;
         if (browsing) search.take(false);
     }
-    onHiddenChanged: if (hidden) { request++; page = {}; view = ""; reading = ""; message = ""; field.clear(); search.clear(); } else if (!fixture) load("", 0)
+    onHiddenChanged: if (hidden) { stopPreviews(); request++; page = {}; view = ""; reading = ""; message = ""; field.clear(); search.clear(); } else if (!fixture) load("", 0)
     Connections {
         target: Buckets
         function onChanged() { if (!panel.hidden && !panel.fixture && !panel.busy) panel.load(panel.key, panel.page.start); }
@@ -72,6 +80,7 @@ FocusScope {
     }
     function change(action, value, uid, bucket) {
         if (busy || hidden || fixture || !page.names) return;
+        if (action === "fetch" || action === "select" || (action === "delete" && !uid)) stopPreviews();
         busy = true;
         message = "";
         Buckets.submit({ op: "change", key: bucket || key, action, value, id: uid || "" }, result => {
@@ -80,6 +89,7 @@ FocusScope {
             if (result.error) { panel.message = result.label; return; }
             if (panel.hidden) return;
             if (action === "grant" && value !== "remove" && value !== "none") panel.copyPrompt();
+            if (result.backfill?.length && result.key === panel.key) panel.startPreviews(result.backfill);
             if (action !== "fetch") panel.back();
             if (result.key !== panel.key) search.clear();
             panel.load(result.key, panel.page.start);
@@ -129,6 +139,39 @@ FocusScope {
             reader.forceActiveFocus();
         });
     }
+    function stopPreviews() {
+        if (!batch) return;
+        batch = null;
+        const old = activePreviews;
+        activePreviews = ({});
+        for (const worker of Object.values(old)) if (worker) worker.running = false;
+    }
+    function startPreviews(ids) {
+        stopPreviews();
+        if (hidden || Island.panel !== "buckets") return;
+        batch = { ids, index: 0 };
+        nextPreview();
+        nextPreview();
+    }
+    function nextPreview() {
+        const pass = batch;
+        if (!pass || hidden || Island.panel !== "buckets") return;
+        if (pass.index >= pass.ids.length) {
+            if (!Object.keys(activePreviews).length) batch = null;
+            return;
+        }
+        const id = pass.ids[pass.index++];
+        const worker = Buckets.submit({ op: "preview", key, id, explicit: true }, result => {
+            if (!panel || panel.batch !== pass) return;
+            const active = Object.assign({}, panel.activePreviews);
+            delete active[id];
+            panel.activePreviews = active;
+            if (result.error) { panel.stopPreviews(); panel.message = "Couldn’t fetch previews."; return; }
+            if (!panel.busy) panel.load(panel.key, panel.page.start);
+            panel.nextPreview();
+        });
+        activePreviews = Object.assign({}, activePreviews, { [id]: worker });
+    }
     function fetch(row) {
         if (waiting || fixture) return;
         waiting = row.id;
@@ -143,7 +186,7 @@ FocusScope {
             { text: "Edit note", triggered: () => edit("note", row.note, row.id) },
             { text: row.done ? "Mark unfinished" : "Mark done", triggered: () => change("done", !row.done, row.id) }
         ];
-        if (row.url && page.fetch && row.status !== "saved" && fetching !== row.id)
+        if (row.url && page.fetch && row.status !== "saved" && fetching !== row.id && !batch)
             items.push({ text: "Fetch preview", triggered: () => fetch(row) });
         items.push({ text: "Delete item", triggered: () => change("delete", null, row.id) });
         return items;
@@ -231,7 +274,7 @@ FocusScope {
         }
         ListView {
             id: list
-            anchors { top: header.bottom; bottom: foot.top; left: parent.left; right: parent.right; topMargin: Theme.s3; bottomMargin: Theme.s3 }
+            anchors { top: header.bottom; bottom: offer.top; left: parent.left; right: parent.right; topMargin: Theme.s3; bottomMargin: Theme.s3 }
             visible: panel.browsing
             clip: true
             reuseItems: true
@@ -360,6 +403,27 @@ FocusScope {
                 }
                 Ui.Button { visible: panel.view === "permission" && !panel.allGranted; text: "Allow all buckets"; agentHidden: true; onClicked: panel.change("grant", "all") }
                 Ui.Button { visible: panel.view === "permission" && panel.granted; text: panel.allGranted ? "Revoke all" : "Revoke"; agentHidden: true; onClicked: panel.change("grant", panel.allGranted ? "none" : "remove") }
+            }
+        }
+        Column {
+            id: offer
+            anchors { bottom: foot.top; left: parent.left; right: parent.right }
+            visible: panel.browsing && !!panel.page.offer
+            height: visible ? implicitHeight : 0
+            spacing: Theme.s1
+            bottomPadding: Theme.s2
+            Row {
+                spacing: Theme.s2
+                Label { anchors.verticalCenter: parent.verticalCenter; text: "Show titles and pictures?"; weight: Theme.wMedium }
+                Ui.Button { text: "Turn on"; agentHidden: true; onClicked: panel.change("fetch", true) }
+                Ui.Button { text: "Not now"; kind: "quiet"; agentHidden: true; onClicked: panel.change("dismiss") }
+            }
+            Label {
+                width: parent.width
+                size: Theme.tSub
+                color: Theme.textSecondary
+                wrapMode: Text.Wrap
+                text: "Sites and image hosts see your IP address and the link."
             }
         }
         Item {
