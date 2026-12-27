@@ -385,6 +385,8 @@ def test_system_status_no_installed_pieces_is_clean(tmp_path):
 def test_signed_release_sync_prepares_without_installing_and_prompts_once(tmp_path, release_keys):
     repo, rev1, _ = make_stable_repo(tmp_path)
     release_keys.signers(repo / "release-signers", release_keys.mine)
+    for path in ("bin/kuwai-system", "bin/kuwai-verify", "greeter/stage.py"):
+        shutil.copy2(ROOT / path, repo / path)
     git(repo, "add", "-A")
     git(repo, "commit", "-qm", "signers")
     release_keys.release(repo, "v9.8.7")
@@ -398,7 +400,11 @@ def test_signed_release_sync_prepares_without_installing_and_prompts_once(tmp_pa
     shutil.copy2(ROOT / "bin/kuwai-verify", tools / "kuwai-verify")
     make_stub(tools / "kuwai-setup", 'exec "$(dirname "$0")/setup" "$@" --source "$TEST_REPO"')
     count = tmp_path / "prompts"
-    make_stub(tools / "pkexec", f'echo call >> "{count}"\nexec "$@"')
+    package = sysroot / "usr/lib/kuwai"
+    (package / "bin").mkdir(parents=True)
+    release_keys.signers(package / "release-signers", release_keys.mine)
+    shutil.copy2(ROOT / "bin/kuwai-verify", package / "bin/kuwai-verify")
+    make_stub(tools / "pkexec", f'echo call >> "{count}"\n[ "$3" = "{package}/bin/kuwai-verify" ] || exit 77\nexec "$@"')
     make_stub(tools / "systemctl", "exit 0")
     make_stub(tools / "sudo", "exit 99")
     env = {
@@ -422,6 +428,17 @@ def test_signed_release_sync_prepares_without_installing_and_prompts_once(tmp_pa
     assert again.returncode == 0, again.stderr
     assert json.loads(again.stdout)["synced"] == []
     assert count.read_text().splitlines() == ["call"]
+
+    installed = current.resolve() / "bin/kuwai-verify"
+    make_stub(tools / "pkexec", f'[ "$3" = "{installed}" ] || exit 77\nexec "$@"')
+    updater = sysroot / "usr/local/lib/kuwai/kuwai-update-root"
+    updater.write_text("old")
+    repaired = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    assert repaired.returncode == 0 and "upd-v2" in updater.read_text()
+    (current / "bin/kuwai-update-root").write_text("changed")
+    refused = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    assert refused.returncode and "changed since" in refused.stderr
+    assert "upd-v2" in updater.read_text()
 
 
 def test_failed_activation_never_looks_synced(tmp_path, monkeypatch, capsys):

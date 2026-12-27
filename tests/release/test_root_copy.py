@@ -331,3 +331,14 @@ def test_reinstall_never_unlinks_the_running_release_or_password_prompt(world, m
         code["place"]("auth-prompt")
     else:
         code["install"](str(stage), info["tagFile"], info["name"], info["digest"], [], False)
+
+
+def test_a_pipe_in_place_of_the_tag_cannot_stall_verification(world):
+    k, _, stage, info, sysroot, lib = world
+    tag = Path(info["tagFile"])
+    tag.unlink()
+    os.mkfifo(tag)
+    r = subprocess.run([VERIFY, "install", "--from", stage, "--tag-file", tag, "--name", info["name"],
+                        "--digest", info["digest"], "--signer", k.mine], env={**GIT_ENV, "KUWAI_SYSROOT": str(sysroot)},
+                       capture_output=True, text=True, timeout=3)
+    assert r.returncode and "not a plain file" in r.stderr and nothing_installed(lib)
