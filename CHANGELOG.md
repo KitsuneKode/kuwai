@@ -42,6 +42,9 @@ is listed here.
   **Settings → Island**.
 - One finished count stays until you look, instead of a message for every agent. Only a new
   question makes the notch move.
+- **Agents** opens on what needs you, then what finished: the last sentence, files changed and
+  whether a test command passed. Mark each one **Done**, or **Clear all**. Undo brings them back.
+  Press G to see it by project.
 - Kuu says when each agent finishes, needs you or stops, not only the first one.
 - The notch no longer warns about temporary space that is almost empty. It speaks up at 90%.
 - **Work in progress · until the job ends or 15:26** now reads **Awake for a task · until it finishes**.
