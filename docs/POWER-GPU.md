@@ -224,6 +224,39 @@ part only handles power while the computer is awake.
 
 ## 5. Memory: one swap layer (parts `zswap`, `session`)
 
+**What the memory meter means (part `sysctl`, 27 December 2026).**
+The headline uses the kernel’s estimate of what is in use,
+`MemTotal − MemAvailable`. “Kept ready” includes free pages on each CPU’s
+local lists, the kernel reserve and the part of file cache and reclaimable
+kernel memory left out of the estimate. Linux can reuse those local pages,
+but it can also start reclaim or swap before they return to the shared pool.
+The shell samples actual list counts while the panel is visible. It leaves
+the headline and low-memory warnings on the kernel estimate.
+
+Keep `vm.watermark_scale_factor = 125` and leave
+`vm.percpu_pagelist_high_fraction` to Linux (default 0). The first sets
+space between the points where background reclaim starts and stops. The
+second lets Linux adjust how many free pages each CPU keeps.
+On this 24 GB laptop, changing 125 to 30 would add about 901 MiB to one
+snapshot’s availability estimate without shrinking any app. The gap that
+absorbs a burst of allocations would also shrink by about 225 MiB.
+
+In a 16-vCPU Zen 7.3.11 guest, setting the fraction to 64 raised reported
+availability after a synthetic startup from 6,201 to 6,806 MiB at 8 GiB.
+Under pressure at 3.75 GiB, the longest 4 MiB allocation in each run rose
+from 91 to 143 ms (medians of three runs). At fraction 0 and scale 30 it
+took 102 ms. In five more passes with a longer burst, scale 30 and 125
+swapped their lead (94 and 112 ms). At scale 125, fraction 64 delayed the
+first compressed swap by 140 MiB of allocations but raised the median
+longest stall to 136 ms. The tests used anonymous pages and compressed
+swap. They do not establish a faster login or a safe cutoff for larger machines.
+See [Linux VM settings](https://docs.kernel.org/admin-guide/sysctl/vm.html#watermark-scale-factor).
+
+`system/tune/install --undo --only sysctl` removes the unchanged files
+recorded for that whole part, including its network settings. Local edits
+are kept. Reboot to return to the remaining system defaults. There is no
+extra service or per-CPU override to undo.
+
 **The conflict.**
 - Today zram (priority 100, 6.6 of 11.6 GiB used) and the disk partition (5.6 GiB
   used) are both active. That is the LRU inversion
