@@ -214,11 +214,17 @@ drop_empty_objects() {
     found=$(find "$objects" -type f -empty -regextype posix-extended -regex '.*/[0-9a-f]{2}/[0-9a-f]{38}' -print -delete 2>/dev/null)
     [ -n "$found" ]
 }
+drop_empty_release_refs() (
+    local common
+    common=$(git -C "$STABLE" rev-parse --path-format=absolute --git-common-dir) || exit 1
+    cd "$common" || exit 1
+    find refs -maxdepth 3 -type f -links 1 -empty \( -path "refs/kuwai/release/$1" -o -path "refs/tags/$1" \) -print -delete | grep -q .
+)
 fetch_release() {
     local spec="+refs/tags/$1:refs/kuwai/release/$1"
     local saved="refs/kuwai/release/$1"
-    if git -C "$STABLE" rev-parse --verify --quiet "$saved" >/dev/null &&
-        ! git -C "$STABLE" rev-list --objects --no-walk --missing=error "$saved" >/dev/null 2>&1; then
+    if drop_empty_release_refs "$1" || { git -C "$STABLE" rev-parse --verify --quiet "$saved" >/dev/null &&
+        ! git -C "$STABLE" rev-list --objects --no-walk --missing=error "$saved" >/dev/null 2>&1; }; then
         drop_empty_objects || true
     else
         net_git fetch --quiet --no-tags origin "$spec" && return 0

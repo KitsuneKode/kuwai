@@ -565,7 +565,7 @@ def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_ke
     assert git(stable, "rev-parse", "HEAD") == a
 
 
-@pytest.mark.parametrize("damage", ["empty", "missing", "tag", "blob"])
+@pytest.mark.parametrize("damage", ["empty", "missing", "tag", "blob", "refs"])
 def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys, damage):
     env, dev, stable, a, _ = make_world(tmp_path)
     git(dev, "worktree", "remove", "--force", str(stable))
@@ -581,7 +581,11 @@ def test_a_download_cut_by_a_power_loss_is_fetched_again(tmp_path, release_keys,
     objects = stable / ".git/objects"
     want = git(dev, "rev-parse", "v0.2.0^{commit}")
     targets = (want, git(dev, "rev-parse", "v0.2.0^{tree}"), git(dev, "rev-parse", "v0.2.0:hypr/extra.lua"))
-    if damage == "tag":
+    if damage == "refs":
+        targets = ()
+        for path in ("refs/kuwai/release/v0.2.0", "refs/tags/v0.2.0"):
+            (stable / ".git" / path).write_bytes(b"")
+    elif damage == "tag":
         targets = (git(dev, "rev-parse", "v0.2.0"),)
     elif damage == "blob":
         targets = targets[-1:]
