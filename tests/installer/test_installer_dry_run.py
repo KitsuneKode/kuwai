@@ -200,6 +200,7 @@ def test_verification_fails_without_a_session_entry_or_receipt(fakes, home, lapt
 def test_undo_preview_explains_what_stays(fakes, home, machine):
     r = installer(fakes, home, machine, "--undo", "--dry-run", "--yes")
     assert "packages" in r.stdout and "settings" in r.stdout and "notes" in r.stdout
+    assert all(word in r.stdout for word in ("accounts", "services", "caches", "boot image"))
     assert "undone;" not in r.stdout
 
 

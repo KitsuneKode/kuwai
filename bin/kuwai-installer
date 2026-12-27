@@ -115,6 +115,7 @@ if [ $UNDO = 1 ]; then
     fi
     [ $DRY = 1 ] || { "$DONE" clear --prefix installer-; "$DONE" clear full-install; }
     say "Installed packages, the checkout, your settings, notes and logs stay. Root keeps its release and any pinned password prompt."
+    say "Packages can leave accounts, services and caches. The boot image may have been rebuilt."
     if [ $DRY = 1 ]; then ok "Preview complete. Nothing changed."
     else ok "undone; the log stays in $STATE/install.log"; fi
     exit 0
