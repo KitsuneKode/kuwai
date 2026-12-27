@@ -94,6 +94,24 @@ Tried with the real program, offline: OpenCode 2.6.6 (finished, failed). The
 others are checked against the fields their documentation names
 (`tests/agent/test_agent_hooks.py`), not against a paid turn.
 
+## Finished and Where we stand
+
+Opening Agents leaves every run unread. The list starts with Needs you, then
+Finished, then Working. More than two working rows fold together. Press G
+or choose By project to see those same groups inside each project.
+
+Enter opens the selected thread or pane. Delete, Backspace or Done puts away
+that run. Ctrl+Z or Undo brings it back during this session while the source
+still lists it. Opening the thread in T3 or sending another message also
+clears the old result. The pill counts the remaining results, including
+failures and stopped runs. Sharing and locking hide the list.
+
+The existing T3 watch reads the latest visible run in each thread. It matches
+the final answer, ready checkpoint and last recognized test command to the
+run. Missing evidence stays blank. A test result describes that command alone.
+The reader checks up to 32 recent command and reply records per run and
+skips payloads over 128 KiB. Replying stays in the original thread.
+
 ## Chart: one agent
 
 ```mermaid
@@ -142,8 +160,8 @@ stateDiagram-v2
     CapsuleNeeds --> CapsuleNeeds: a new ask (a key not asking before) / bloom
     CapsuleNeeds --> CapsuleNeeds: 90 s, not locked, saver off, screens on / bloom
     CapsuleNeeds --> CapsuleWorking: every ask answered
-    CapsuleWorking --> CapsuleDone: all finished, finished since you last looked
-    CapsuleDone --> Quiet: you open the Agents panel
+    CapsuleWorking --> CapsuleDone: a run finishes
+    CapsuleDone --> Quiet: last unread result cleared
     CapsuleWorking --> Quiet: nothing left
     CapsuleNeeds --> Hidden: you hide the capsule
     Hidden --> CapsuleNeeds: the set of sessions or states changes
@@ -179,8 +197,8 @@ stateDiagram-v2
 | Slow | every 60 s | a run was running | `kuwai-t3` | fresh | `shell/services/T3Code.qml` |
 | Slow | unlock or screens on | — | one read | fresh | `shell/services/T3Code.qml:91` |
 | per source | any change | same `identity()` | the most urgent state wins | session | `shell/services/agents.mjs:121-128`, `:149-189` |
-| CapsuleDone | Agents panel opened or closed | — | `lookedAt = now`, kept in a file | ✓ 0 | `shell/services/Agents.qml:82-100`, `agents.mjs:414-421` |
-| any | sessions change | — | capsule summary: done only as many as finished since you looked | Capsule* | `shell/modules/island/islandCarousel.mjs:114-150` (fixed here), `IslandSplit.qml:145` |
+| CapsuleDone | Open or close Agents | — | No read state changes | CapsuleDone | `shell/services/Agents.qml` |
+| CapsuleDone | Done or Undo | Same run | Save or remove the run key | Update count | `shell/services/finished.mjs` |
 | capsule | ask list changes | a key not in the last ask list | `celebrate()`, unhide | bloom | `shell/modules/island/IslandSplit.qml:114-131` (fixed here) |
 | CapsuleNeeds | 90 s | live, not locked, saver off, screens on | `celebrate()` | bloom | `shell/modules/island/IslandSplit.qml:164-173` |
 | any | `Agents.now` | something limited, waiting, or a desktop entry | `now = Date.now()` every 60 s, and when it starts | — | `shell/services/Agents.qml:13-19` (fixed here) |
@@ -203,7 +221,8 @@ stateDiagram-v2
   replaces the last good value (every reader catches the parse error).
 - **The shell restarted.** Moments are in memory: a "needs you" moment isn't
   announced again (the capsule blooms again: the first ask list is new). The
-  ✓ isn't replayed (`lookedAt` is in a file).
+  last 512 Done keys survive in an atomically replaced private file.
+  No titles, replies or filenames go into it.
 - **The same agent from two sources.** A hook with `KITTY_PID` and
   `KITTY_WINDOW_ID` folds into its pane; a hook under T3 exits early.
 - **Sleep and resume.** Kitty rows go stale and come back; T3 and the hook
@@ -220,16 +239,9 @@ stateDiagram-v2
    (`idleScreensWhileWork`, on by default). A run that ended at 1 a.m. kept
    the screens lit till morning. Now T3 is read once a minute while away,
    only while a run was running. Test: `tests/shell/agent-states.test.mjs`.
-2. **The capsule stayed green for days.** Fixed. In split mode (the
-   default) `agentStackSummary` counted every session in `done`, and T3
-   lists a completed, unopened thread for three days (`bin/kuwai-t3:137`),
-   so the capsule stayed up and green until you opened each thread in T3.
-   `docs/PLAN-agents.md` says the ✓ counts only what finished since you last
-   opened the Agents panel, which the headline did and the capsule didn't.
-   The capsule now keeps only the newest finished ones it is told about
-   (`agentsHead.done`); the fan still lists them all. Test:
-   `tests/shell/island-carousel.test.mjs` "the capsule shows only what
-   finished since you last looked…".
+2. **Opening Agents cleared all results.** Fixed. Each result has its own
+   key. Both the pill and the panel read the remaining sessions.
+   Tests live in `tests/shell/finished.test.mjs`.
 3. **A second ask after the first was answered didn't bloom the capsule.**
    Fixed. `lastAskList` is kept for the fade-out, and "grew" compared
    lengths against it, so ask A → answered → ask B (1 > 1) was silent, and
@@ -265,8 +277,8 @@ stateDiagram-v2
 9. **The hook poll ignores `woke` and `goal`.** `Agents.qml:59` polls only
    for working, waiting or `needs` (which no desktop entry has): a `goal`
    entry whose process died keeps Keep-awake's work reason for up to 30 min.
-10. **A clock set back hides new completions from the ✓.** Speculative:
-    `lookedAt` keeps the larger time (`Agents.qml:92`, `agents.mjs:414-421`).
+10. **Clock changes.** Done uses T3 run IDs. The upstream visit comparison
+    and three-day window still depend on timestamps.
 11. **The away recap may miss T3 news.** Speculative: the recap reads 520 ms
     after unlock while T3's first read is still running (`Lock.qml:56`,
     `T3Code.qml:91`).
