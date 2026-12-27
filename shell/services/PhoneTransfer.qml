@@ -17,14 +17,45 @@ Singleton {
     readonly property bool busy: stage === "sending" || stage === "receiving"
     readonly property bool accepted: busy || (submitted && (stage === "allow" || stage === "ask"))
     readonly property bool terminal: ["done", "refused", "failed", "battery", "requested", "forgot", "changed"].includes(stage)
-    readonly property bool marked: !hidden && (running || busy || linger.running)
+    readonly property bool standby: job.mode === "ready" && ["loading", "listening"].includes(stage)
+    readonly property bool marked: !hidden && ((running && !standby) || busy || stage === "ask" || linger.running)
     readonly property real fraction: busy && detail.total ? detail.count / detail.total : 0
     readonly property string label: busy ? (stage === "sending" ? "Sending " : "Receiving ") + Math.floor(fraction * 100) + "%"
+        : stage === "listening" ? "Ready · " + detail.minutes + "m"
         : stage === "done" ? detail.path ? "Saved" : "Sent"
         : stage === "failed" ? "Stopped" : stage === "refused" ? "Declined"
         : stage === "ask" || stage === "allow" ? "Review" : "Phone"
     signal kept(var paths)
     onHiddenChanged: if (hidden && !accepted) cancel()
+    property bool always: false
+    property var pending: null
+    FileView {
+        path: Paths.stateHome + "/kuwai/phone-wifi.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try { root.always = JSON.parse(text()).length > 0; }
+            catch (e) { root.always = false; }
+        }
+        onLoadFailed: root.always = false
+    }
+    Timer {
+        interval: Theme.panelPollMs
+        running: root.always && !root.hidden && !root.running && !root.pending && !Island.shelfOpenOn && !linger.running
+        onTriggered: root.start("ready")
+    }
+    function open(paths, text, mode) {
+        if (hidden || mode === "resume") return;
+        if (standby && running) {
+            pending = { paths, text, mode };
+            worker.running = false;
+            return;
+        }
+        if (running) return;
+        show(paths, text);
+        if (mode) start(mode);
+    }
     function show(paths, text) {
         if (running || hidden) return;
         linger.stop();
@@ -35,16 +66,19 @@ Singleton {
         if (running || hidden || !mode) return;
         linger.stop();
         submitted = false;
+        if (["receive", "browser", "ready"].includes(mode)) job = {};
         job = { mode, paths: job.paths || [], text: job.text || "" };
         detail = { state: "loading" };
         worker.running = true;
     }
     function answer(action, value) {
         if (!running || hidden || submitted) return;
+        if (action === "always") job = Object.assign({}, job, { persist: true });
         submitted = true;
         worker.write(JSON.stringify({ action, ip: value.trim(), pin: value }) + "\n");
     }
     function cancel() {
+        pending = null;
         linger.stop();
         detail = {};
         job = {};
@@ -61,8 +95,10 @@ Singleton {
             return;
         }
         if (event.state === "choose") job = { paths: event.paths };
+        if (event.state === "listening" && job.persist) always = true;
+        if (event.state === "changed" && job.mode === "disable") always = false;
         detail = event;
-        if (terminal && ["phone", "nearby", "receive"].includes(job.mode)) linger.restart();
+        if (terminal && (["phone", "nearby", "receive", "browser"].includes(job.mode) || (job.mode === "ready" && stage !== "failed"))) linger.restart();
     }
     Timer { id: linger; interval: Theme.undoMs * 2 }
     Process {
@@ -77,7 +113,14 @@ Singleton {
             }
         }
         onExited: Qt.callLater(() => {
-            if (!worker.running && !root.terminal && root.stage && !["options", "choose", "empty", "kept"].includes(root.stage))
+            if (root.pending && !worker.running) {
+                const next = root.pending;
+                root.pending = null;
+                root.show(next.paths, next.text);
+                if (next.mode) root.start(next.mode);
+                return;
+            }
+            if (!worker.running && !root.terminal && root.stage && !["options", "choose", "empty", "kept", "offline"].includes(root.stage))
                 root.update({ state: "failed" });
         })
     }

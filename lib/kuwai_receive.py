@@ -1,0 +1,189 @@
+import asyncio
+import json
+from pathlib import Path
+import re
+import secrets
+import shutil
+import subprocess
+from contextlib import suppress
+
+from kuwai_phone import API, Stop, certificate, clean, emit, peer_ip, save, size_check
+from kuwai_local_tls import GROUP, PORT, Listener, multicast, parse, tls_context
+
+
+def blocked(device):
+    if not shutil.which("firewall-cmd"):
+        return False
+    def query(*args):
+        return subprocess.run(["firewall-cmd", *args], timeout=2, capture_output=True, text=True)
+    try:
+        zone = query("--get-zone-of-interface=" + device)
+        if zone.returncode or not re.fullmatch(r"[a-zA-Z0-9_-]+", zone.stdout.strip()):
+            return False
+        option = "--zone=" + zone.stdout.strip()
+        return any(query(option, "--query-port=53317/" + kind).returncode == 1 for kind in ("tcp", "udp"))
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+class Receiver:
+    def __init__(self, local, folder, answer, trusted=()):
+        self.local, self.folder, self.answer = local, folder, answer
+        self.trusted = trusted
+        self.ip = str(local.ip)
+        self.done = asyncio.get_running_loop().create_future()
+        self.session = self.peer = None
+        self.claimed = False
+        self.deadline = asyncio.get_running_loop().time() + 600
+        self.files = {}
+        self.tickets = {}
+        self.active = set()
+        self.completed = []
+
+    async def broadcast(self):
+        with multicast(self.ip) as sock:
+            loop = asyncio.get_running_loop()
+            last = 0
+            while True:
+                packet = json.dumps(dict(self.info, announce=True)).encode()
+                await loop.sock_sendto(sock, packet, (GROUP, PORT))
+                last = loop.time()
+                async with asyncio.timeout(30):
+                    while True:
+                        data, addr = await loop.sock_recvfrom(sock, 4097)
+                        if len(data) > 4096 or loop.time() - last < .3:
+                            continue
+                        with suppress(ValueError, RecursionError, Stop):
+                            peer_ip(addr[0], self.local)
+                            if parse(data).get("announce") is True:
+                                last = loop.time()
+                                packet = json.dumps(dict(self.info, announce=False)).encode()
+                                await loop.sock_sendto(sock, packet, (GROUP, PORT))
+
+    async def announcements(self):
+        while True:
+            try:
+                await self.broadcast()
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+
+    def metadata(self, body):
+        info, files = body.get("info"), body.get("files")
+        if not isinstance(info, dict) or info.get("protocol") != "https" or not isinstance(files, dict) or len(files) != 1:
+            raise ValueError
+        who = clean(info.get("alias"))[:40]
+        items = {}
+        total = 0
+        for fid, item in files.items():
+            if not re.fullmatch("[a-zA-Z0-9_.-]{1,128}", fid) or not isinstance(item, dict) or item.get("id") != fid:
+                raise ValueError
+            name, size = clean(item.get("fileName")), size_check(item.get("size"))
+            digest = item.get("sha256")
+            if digest is not None and (not isinstance(digest, str) or not re.fullmatch("[a-fA-F0-9]{64}", digest)):
+                raise ValueError
+            total = size_check(total + size)
+            items[fid] = (name, size, digest)
+        return who, items, total
+
+    async def prepare(self, req):
+        who, items, total = self.metadata(await req.json())
+        if self.claimed:
+            return await req.reply(409)
+        self.claimed = True
+        self.peer = (req.ip, req.pin)
+        self.files = items
+        name = next(iter(items.values()))[0] if len(items) == 1 else f"{len(items)} files"
+        if not req.pin or req.pin not in self.trusted:
+            emit("ask", sender=who, ip=req.ip, name=name, total=total, countFiles=len(items))
+            if (await asyncio.wait_for(self.answer(), 90)).get("action") != "accept":
+                await req.reply(403)
+                self.done.set_result(dict(state="refused"))
+                return
+        self.session = secrets.token_urlsafe(24)
+        self.tickets = {fid: secrets.token_urlsafe(32) for fid in items}
+        self.deadline = asyncio.get_running_loop().time() + 45
+        emit("receiving", count=0, total=total, speed=0)
+        await req.reply(200, dict(sessionId=self.session, files=self.tickets))
+
+    async def handle(self, req):
+        if req.method == b"GET" and req.path == API + "info":
+            return await req.reply(200, self.info)
+        if req.method != b"POST":
+            return await req.reply(405)
+        if req.path == API + "register":
+            await req.json()
+            return await req.reply(200, self.info)
+        if req.path == API + "prepare-upload":
+            try:
+                return await self.prepare(req)
+            except (OSError, TimeoutError):
+                if self.peer == (req.ip, req.pin) and not self.done.done():
+                    self.done.set_exception(Stop("incomplete"))
+                raise
+        if not self.session or self.peer != (req.ip, req.pin) or req.params.get("sessionId") != self.session:
+            return await req.reply(403)
+        if req.path == API + "cancel":
+            self.session = None
+            for task in self.active:
+                task.cancel()
+            await req.reply(200)
+            if not self.done.done():
+                self.done.set_result(dict(state="refused"))
+            return
+        fid = req.params.get("fileId")
+        if req.path != API + "upload" or fid not in self.tickets or req.params.get("token") != self.tickets[fid]:
+            return await req.reply(403)
+        name, size, digest = self.files[fid]
+        if req.length is not None and req.length != size:
+            return await req.reply(400)
+        del self.tickets[fid]
+        task = asyncio.current_task()
+        self.active.add(task)
+        try:
+            path = await save(req, self.folder, name, size, digest=digest)
+            self.completed.append(path)
+            await req.reply(200)
+            if len(self.completed) == len(self.files) and not self.done.done():
+                self.done.set_result(dict(state="done", path=path, name=Path(path).name))
+        except Exception as exc:
+            try:
+                await req.reply(422 if str(exc) == "checksum" else 400)
+            finally:
+                if not self.done.done():
+                    self.done.set_exception(exc if isinstance(exc, Stop) else Stop("incomplete"))
+        finally:
+            self.active.discard(task)
+            self.deadline = asyncio.get_running_loop().time() + 45
+
+    async def serve(self, port=PORT, advertise=True, device=""):
+        firewall = blocked(device) if device else False
+        context, pin = certificate(self.ip, factory=tls_context)
+        listener = Listener(self.local, context, self.handle)
+        try:
+            server = await asyncio.start_server(listener.accept, self.ip, port, backlog=8)
+        except OSError:
+            raise Stop("port") from None
+        self.port = server.sockets[0].getsockname()[1]
+        self.info = dict(alias="kuwai", version="2.2", deviceType="desktop", protocol="https",
+                         fingerprint=pin.upper(), port=self.port, download=False)
+        announce = asyncio.create_task(self.announcements()) if advertise else None
+        try:
+            async with server:
+                minutes = 0
+                while not self.done.done():
+                    left = self.deadline - asyncio.get_running_loop().time()
+                    if not self.claimed and int(left / 60) + 1 != minutes:
+                        minutes = int(left / 60) + 1
+                        emit("listening", ip=self.ip, minutes=minutes, firewall=firewall)
+                    if not self.active and left <= 0:
+                        raise Stop("expired" if not self.claimed else "incomplete")
+                    await asyncio.wait([self.done], timeout=1)
+                return await self.done
+        finally:
+            if announce:
+                announce.cancel()
+                await asyncio.gather(announce, return_exceptions=True)
+            await listener.close()
+

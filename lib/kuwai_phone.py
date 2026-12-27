@@ -173,12 +173,14 @@ async def guard(expected):
             raise Stop("network")
 
 
-def certificate(ip, client=False):
+def certificate(ip, client=False, factory=None):
     with tempfile.TemporaryDirectory() as d:
         key, cert = Path(d) / "key", Path(d) / "cert"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
                         "-nodes", "-days", "1", "-subj", "/CN=kuwai-" + secrets.token_hex(6), "-addext", f"subjectAltName=IP:{ip}",
                         "-keyout", str(key), "-out", str(cert)], capture_output=True, check=True, timeout=5)
+        if factory:
+            return factory(cert, key), hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT if client else ssl.PROTOCOL_TLS_SERVER)
         if client:
             ctx.check_hostname = False
@@ -222,7 +224,8 @@ async def chunks(source):
         meter.add(len(chunk))
 
 
-async def save(stream, folder, name, total):
+async def save(stream, folder, name, total, digest=None):
+    check = hashlib.sha256() if digest else None
     name = clean(name)
     meter = Progress("receiving", size_check(total))
     folder.parent.mkdir(mode=0o700, exist_ok=True)
@@ -237,9 +240,13 @@ async def save(stream, folder, name, total):
         with os.fdopen(os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=directory), "wb") as out:
             async for chunk in stream.iter_chunked(BLOCK):
                 meter.add(len(chunk))
+                if check:
+                    check.update(chunk)
                 out.write(chunk)
             if meter.count != total:
                 raise Stop("incomplete")
+            if check and check.hexdigest() != digest.lower():
+                raise Stop("checksum")
             out.flush()
             os.fsync(out.fileno())
             for n in range(100):
@@ -411,8 +418,32 @@ def remembered():
     return {}
 
 
+def readiness():
+    return pairing().with_name("phone-wifi.json")
+
+
+def enabled_wifi():
+    try:
+        with os.fdopen(os.open(readiness(), os.O_NOFOLLOW | os.O_RDONLY | os.O_NONBLOCK)) as src:
+            value = json.loads(src.read(2048))
+        if isinstance(value, list):
+            return [v for v in value if isinstance(v, str) and re.fullmatch("[0-9a-fA-F-]{36}", v)][:16]
+    except (OSError, ValueError):
+        pass
+    return []
+
+
+def wifi(expected):
+    return bool(expected[2]) and (Path("/sys/class/net") / expected[0] / "wireless").exists()
+
+
 async def transfer(job, source, local, answer):
-    if job["mode"] in ("nearby", "receive"):
+    if job["mode"] in ("receive", "ready"):
+        from kuwai_receive import Receiver
+        known = remembered()
+        pins = [known["pin"]] if known.get("auto") is True else []
+        return await Receiver(local, Path.home() / "Downloads" / "kuwai", answer, pins).serve(device=job["device"])
+    if job["mode"] in ("nearby", "browser"):
         return await Nearby(local, source, answer, Path.home() / "Downloads" / "kuwai").serve()
     if job["mode"] != "phone":
         raise Stop("file")
@@ -498,11 +529,22 @@ async def plugins(answer):
 
 async def run(job, answer):
     mode = job["mode"]
+    if mode == "disable":
+        readiness().unlink(missing_ok=True)
+        return dict(state="changed", name="Always ready", enabled=False)
+    if mode == "auto":
+        item = remembered()
+        if not item:
+            raise Stop("device")
+        from kuwai_shelf import save as remember
+        item["auto"] = not item.get("auto", False)
+        remember(pairing(), item)
+        return dict(state="changed", name="Automatic acceptance", enabled=item["auto"])
     if mode == "forget":
         pairing().unlink(missing_ok=True)
         return {"state": "forgot"}
     if mode == "options":
-        return dict(state="options", paired=bool(remembered()), kde=bool(shutil.which("kdeconnect-cli")),
+        return dict(state="options", paired=bool(remembered()), auto=bool(remembered().get("auto")), ready=bool(enabled_wifi()), kde=bool(shutil.which("kdeconnect-cli")),
                     settings=bool(shutil.which("kdeconnect-settings")))
     if mode == "shot":
         return dict(state="choose", paths=[newest()])
@@ -517,27 +559,41 @@ async def run(job, answer):
         return dict(state="kept", paths=[note.name])
     with ExitStack() as stack:
         control = mode in ("ring", "clipboard", "battery", "plugins")
-        source = None if control or mode == "receive" else payload(job, stack)
+        source = None if control or mode in ("receive", "ready", "browser") else payload(job, stack)
         choices = links()
         index = 0
-        while True:
+        if mode == "ready":
+            trusted = enabled_wifi()
+            for index, choice in enumerate(choices):
+                expected = network(choice)
+                if wifi(expected) and expected[2] in trusted:
+                    break
+            else:
+                return dict(state="offline")
+        while mode != "ready":
             expected = network(choices[index])
             device, local, _, label = expected
             description = f"{label} · {device}" if device != label else device
             emit("trust", network=f"{description} · {local.network}", name=source[0] if source else "",
                  total=source[1] if source else 0, countFiles=len(job.get("paths", [])),
-                 position=index + 1, connections=1 if control else len(choices))
+                 wifi=mode == "receive" and wifi(expected), position=index + 1, connections=1 if control else len(choices))
             action = (await answer()).get("action")
             if action == "next" and not control and len(choices) > 1:
                 index = (index + 1) % len(choices)
                 continue
-            if action != "trust" or expected != network(choices[index]):
+            if expected != network(choices[index]):
+                raise Stop("network")
+            if action == "always" and mode == "receive" and wifi(expected):
+                from kuwai_shelf import save as remember
+                remember(readiness(), list(dict.fromkeys([expected[2], *enabled_wifi()]))[:16])
+            elif action != "trust":
                 raise Stop("network")
             break
         if control and mode != "plugins":
             return kde(mode)
+        job = dict(job, device=expected[0])
         watch = asyncio.create_task(guard(expected))
-        task = asyncio.create_task(plugins(answer) if mode == "plugins" else transfer(job, source, local, answer))
+        task = asyncio.create_task(plugins(answer) if mode == "plugins" else transfer(job, source, expected[1], answer))
         try:
             done, _ = await asyncio.wait([watch, task], return_when=asyncio.FIRST_COMPLETED)
             return await (watch if watch in done else task)
@@ -552,13 +608,13 @@ async def main():
     await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(stream), sys.stdin)
 
     async def answer():
-        line = await stream.readline()
+        line = await asyncio.wait_for(stream.readline(), 300)
         if not line:
             raise Stop("incomplete")
         return json.loads(line)
 
     try:
-        async with asyncio.timeout(300):
+        async with asyncio.timeout(86400):
             result = await run(await answer(), answer)
             emit(**result)
     except Stop as e:

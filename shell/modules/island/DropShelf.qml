@@ -210,9 +210,7 @@ Item {
     function share(paths, text, mode) {
         if (blocked || talking) return;
         phase = "phone";
-        if (PhoneTransfer.running || mode === "resume") return;
-        phone.show(paths, text);
-        if (mode) phone.start(mode);
+        PhoneTransfer.open(paths, text, mode);
     }
     function sendAway(paths) {
         if (blocked || talking || !paths.length || !Computers.shown.length) return;

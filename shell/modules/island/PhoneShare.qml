@@ -23,16 +23,18 @@ Column {
     readonly property bool tools: options && !!detail.kde
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
     readonly property string title: ({
-        empty: "Send to phone", choose: "Send to phone", trust: "Trust this network for one transfer?",
+        empty: "Send to phone", choose: "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
         pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
-        ask: "Accept a file?", allow: "Share with this person?", waiting: "Waiting for your phone",
+        ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
         pin: "Enter the PIN from LocalSend", sending: "Sending", receiving: "Receiving",
         refused: "Transfer declined", failed: "Transfer stopped", done: saved ? "Saved to Downloads" : "Sent",
         plugins: "Paired phone features", changed: "Phone settings updated", options: "Phone controls", requested: "Request sent", battery: "Phone battery",
         forgot: "Phone forgotten", loading: "Getting ready…"
     })[stage] || ""
     readonly property string problem: ({
-        setup: "Phone sharing needs two packages: python-aiohttp and qrencode.",
+        setup: "Install the phone sharing packages listed in Help.",
+        port: "Close LocalSend on this computer, then start receiving again.",
+        checksum: "The file didn’t match. Ask the sender to send it again.",
         network: "Join a private Wi-Fi or Ethernet network and try again.",
         shot: "Take a screenshot first.", name: "Choose a plain file name without hidden characters.",
         file: "Choose up to 20 readable files. Folders and shortcuts can’t be sent.",
@@ -53,14 +55,15 @@ Column {
         if (stage === "changed") return detail.name + (detail.enabled ? " enabled" : " disabled");
         if (stage === "options") return tools ? "Choose a one-time action or manage paired phone features." : "For battery, ring, notifications, media and clipboard, install KDE Connect on both devices.";
         if (stage === "trust") {
-            const purpose = ({ plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive one file" })[job.mode];
+            const purpose = ({ plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive for ten minutes", browser: "Receive in a browser" })[job.mode];
             const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
+        if (stage === "listening") return "Choose kuwai in LocalSend · " + detail.minutes + " min left\n" + detail.ip + (detail.firewall ? " · Check your firewall. Allow TCP and UDP port 53317 on this network." : " · If missing, allow TCP and UDP port 53317 on this network.");
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
         if (stage === "scan") return "Use the same Wi-Fi. Check the phone browser’s SHA-256 fingerprint. Cancel if you can’t verify it.";
-        if (ask) return detail.sender + " · " + detail.ip + "\n" + detail.name + " · " + Sizes.bytes(detail.total);
+        if (ask) return detail.sender + " · " + detail.ip + "\n" + (detail.countFiles === 1 ? "1 file · " : "") + detail.name + " · " + Sizes.bytes(detail.total);
         if (stage === "waiting") return detail.name + " · " + Sizes.bytes(detail.total);
         if (busy) return Sizes.bytes(detail.count) + " of " + Sizes.bytes(detail.total) + " · " + Sizes.bytes(detail.speed) + "/s";
         if (stage === "battery") return detail.level + "%";
@@ -181,6 +184,7 @@ Column {
         Ui.Button { visible: card.ready && card.selected; text: "My phone"; kind: "primary"; onClicked: card.start("phone") }
         Ui.Button { visible: card.ready && card.selected; text: "Someone nearby"; onClicked: card.start("nearby") }
         Ui.Button { visible: card.ready; text: "Newest screenshot"; onClicked: card.start("shot") }
+        Ui.Button { visible: card.ready; text: "Receive by QR"; onClicked: PhoneTransfer.open([], "", "browser") }
         Ui.Button { visible: card.ready; text: "Receive"; onClicked: card.start("receive") }
         Ui.Button { visible: card.ready || card.stage === "failed"; text: "Phone controls"; onClicked: card.start("options") }
         Ui.Button { visible: card.tools; text: "Paired features"; onClicked: card.start("plugins") }
@@ -202,6 +206,8 @@ Column {
             text: "Manage plugins"
             onClicked: { card.closed(); Apps.run(["kdeconnect-settings"]); }
         }
+        Ui.Button { visible: card.options && !!card.detail.ready; text: "Turn off always ready"; agentHidden: true; onClicked: card.start("disable") }
+        Ui.Button { visible: card.options && !!card.detail.paired; text: card.detail.auto ? "Ask every time" : "Auto-accept paired phone"; agentHidden: true; onClicked: card.start("auto") }
         Ui.Button { visible: card.options && !!card.detail.paired; text: "Forget phone"; onClicked: card.start("forget") }
         Ui.Button { visible: card.entry; text: "Continue"; enabled: !!field.text && !card.submitted; onClicked: card.answer("enter") }
         Ui.Button {
@@ -210,6 +216,13 @@ Column {
             enabled: !card.submitted
             agentHidden: true
             onClicked: card.answer("next")
+        }
+        Ui.Button {
+            visible: card.stage === "trust" && !!card.detail.wifi
+            text: "Always ready on this Wi-Fi"
+            enabled: !card.submitted
+            agentHidden: true
+            onClicked: card.answer("always")
         }
         Ui.Button { visible: card.ask; text: "Refuse"; enabled: !card.submitted; agentHidden: true; onClicked: card.answer("refuse") }
         Ui.Button {
