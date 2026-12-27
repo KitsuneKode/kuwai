@@ -14,6 +14,8 @@ is listed here.
 - **Remember this phone** after a transfer, and sending to it takes one step. When kuwai is always
   ready, only phones you remembered can ask.
 - Up to 200 files at once, without a size limit of our own.
+- If your firewall blocks the phone, kuwai says so. **Allow on this network** opens one port for
+  that Wi-Fi with your password, and **Phone controls** closes it again.
 - An independent review attacked it from the same Wi-Fi, and what it found is fixed. We haven't
   tried it with a real iPhone yet.
 
@@ -25,6 +27,20 @@ is listed here.
 - Sort with Ctrl+1 to Ctrl+9. Save pictures too, including the iPhone's HEIC photos.
 - Titles and pictures of links are fetched only after you turn that on.
 - Two Apple Shortcuts collect links when the computer isn't near. [Buckets](docs/manual/buckets.md)
+
+### Your projects
+- Press Ctrl+Enter on a worktree in Search to open the whole project in a free workspace: a
+  terminal, your own editor and, if you like, Codex, Claude Code or opencode. kuwai asks once per
+  project, and again only when its setup files change.
+- The notch shows how far a long command in Kitty is, when the command reports it.
+- With several agents in one folder, Enter goes to the one that has waited longest. Search finds
+  tasks by branch.
+
+### Motion
+- Search, Controls and Buckets turn around smoothly when you close and reopen them quickly.
+- The volume and brightness display stops at once when you dismiss it, and stays still with
+  Reduce Motion on.
+- The dots on the lock screen react together instead of trailing behind your typing.
 
 ### Two screens
 - Put a screen above or below the other in Displays. Push past an uneven edge to cross it, or turn off **Slide onto the next screen** in Mouse & Trackpad.
