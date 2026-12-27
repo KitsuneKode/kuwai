@@ -10,7 +10,7 @@ def test_launch_and_limit(tmp_path):
     hud = tmp_path / "mangohud"
     hud.write_text('#!/bin/sh\nprintf "%s\\n" "$MANGOHUD_CONFIGFILE" "$__VK_LAYER_NV_optimus" "$@"\n')
     hud.chmod(0o755)
-    env = {"HOME": str(tmp_path), "PATH": f"{tmp_path}:/usr/bin", "SteamAppId": "730"}
+    env = {"HOME": str(tmp_path), "PATH": f"{tmp_path}:/usr/bin", "SteamAppId": "730", "DBUS_SESSION_BUS_ADDRESS": ""}
 
     def call(*args):
         return subprocess.check_output([GAME, *args], text=True, env=env, timeout=5)
