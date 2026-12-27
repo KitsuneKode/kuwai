@@ -175,10 +175,10 @@ def base(lab):
         sh("mcopy", "-i", seed, LAB / "tmp" / name, f"::{name}")
     disk = lab.disk("base.part")
     lab.drop("base.part")
-    sh("qemu-img", "create", "-q", "-f", "qcow2", disk, "30G")
+    sh("qemu-img", "create", "-q", "-f", "qcow2", disk, "20G")
     m = Machine(LAB, disk, "base", PORT, extra=[
         "-kernel", str(boot / "arch/boot/x86_64/vmlinuz-linux"), "-initrd", str(boot / "arch/boot/x86_64/initramfs-linux.img"),
-        "-append", options + " console=ttyS0,115200", "-drive", f"file={iso},media=cdrom,readonly=on,format=raw",
+        "-append", options + " console=ttyS0,115200 systemd.mask=serial-getty@ttyS0.service", "-drive", f"file={iso},media=cdrom,readonly=on,format=raw",
         "-drive", f"if=virtio,file={seed},format=raw,readonly=on"])
     m.serial.unlink(missing_ok=True)
     started = time.time()
@@ -283,6 +283,9 @@ STAGES = {"base": base, "ready": ready, "installed": installed, "released": rele
 def record(name, **what):
     data = json.loads(RESULTS.read_text()) if RESULTS.exists() else {}
     data[name] = what
+    folder = LAB / "evidence" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "result.json").write_text(json.dumps(what, indent=2) + "\n")
     tmp = RESULTS.with_suffix(".tmp")
     tmp.write_text(json.dumps(data, indent=1))
     tmp.replace(RESULTS)
@@ -407,4 +410,6 @@ def main():
 if __name__ == "__main__":
     sys.modules["lab"] = sys.modules[__name__]
     from scenarios import KEPT, SCENARIOS
+    if sys.argv[1:2] == ["list"] or any(name.startswith(("proof-", "shell-")) for name in sys.argv[2:]):
+        import proof
     main()
