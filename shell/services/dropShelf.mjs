@@ -100,6 +100,12 @@ export function title(paths) {
     return list.length + " " + noun;
 }
 
+/** @param {string} name @returns {string} */
+export function brief(name) {
+    const letters = Array.from(String(name || "").replace(/\s+/g, " "));
+    return letters.length <= 64 ? letters.join("") : letters.slice(0, 40).join("") + "…" + letters.slice(-20).join("");
+}
+
 /**
  * The files as a text/uri-list (what a file manager pastes).
  * @param {string[]} paths @returns {string}
@@ -174,7 +180,7 @@ export function phoneStep(state, next) {
         trust: ["trust", "scan", "listening", "picker", "finding", "pair", "waiting", "requested", "battery", "plugins"],
         picker: ["finding", "waiting"], finding: ["waiting"], plugins: ["changed"], listening: ["listening", "ask", "receiving"],
         pair: ["verify"], verify: ["waiting", "changed"], waiting: ["pin", "sending"],
-        pin: ["waiting"], scan: ["ask", "allow"], ask: ["receiving"],
+        pin: ["waiting"], scan: ["ask", "allow"], ask: ["receiving", "listening"],
         allow: ["sending"], sending: ["sending", "done"], receiving: ["receiving", "done"]
     };
     if (!(state in edges)) return false;

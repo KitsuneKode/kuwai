@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 import hashlib
 import json
 from pathlib import Path
@@ -6,10 +7,15 @@ import re
 import secrets
 import shutil
 import subprocess
+import unicodedata
 from contextlib import suppress
 
 from kuwai_phone import API, MAX_FILES, Progress, Stop, certificate, clean, emit, message, peer_ip, room, save, size_check
 from kuwai_local_tls import GROUP, PORT, Listener, multicast, parse, tls_context
+
+PATIENCE = 90
+STALL = 60
+JOINERS = {0x200c: None, 0x200d: None}
 
 
 def blocked(device):
@@ -27,6 +33,13 @@ def blocked(device):
         return False
 
 
+def sender(alias):
+    if not isinstance(alias, str) or len(alias) > 256:
+        raise Stop("name")
+    plain = "".join(" " if c in "/\\:\u2028\u2029" else c for c in alias if unicodedata.category(c)[0] != "C")
+    return clean(plain.strip(" .") or "Phone")[:40].strip()
+
+
 class Receiver:
     def __init__(self, local, folder, answer, trusted=(), paired=None):
         self.local, self.folder, self.answer = local, folder, answer
@@ -34,8 +47,10 @@ class Receiver:
         self.paired = paired or {}
         self.ip = str(local.ip)
         self.done = asyncio.get_running_loop().create_future()
-        self.session = self.peer = None
-        self.claimed = False
+        self.session = self.peer = self.holder = None
+        self.claimed = self.contested = False
+        self.turned = Counter()
+        self.minutes = 0
         self.deadline = asyncio.get_running_loop().time() + 600
         self.files = {}
         self.tickets = {}
@@ -54,6 +69,7 @@ class Receiver:
                 async with asyncio.timeout(30):
                     while True:
                         data, addr = await loop.sock_recvfrom(sock, 4097)
+                        await asyncio.sleep(.02)
                         if len(data) > 4096 or loop.time() - last < .3:
                             continue
                         with suppress(ValueError, RecursionError, Stop):
@@ -76,19 +92,53 @@ class Receiver:
         info, files = body.get("info"), body.get("files")
         if not isinstance(info, dict) or info.get("protocol") != "https" or not isinstance(files, dict) or not 1 <= len(files) <= MAX_FILES:
             raise ValueError
-        who = clean(info.get("alias"))[:40]
+        who = sender(info.get("alias"))
         items = {}
         total = 0
         for fid, item in files.items():
             if not re.fullmatch("[a-zA-Z0-9_.-]{1,128}", fid) or not isinstance(item, dict) or item.get("id") != fid:
                 raise ValueError
-            name, size = clean(item.get("fileName")), size_check(item.get("size"))
+            name = item.get("fileName")
+            name, size = clean(name.translate(JOINERS) if isinstance(name, str) else name), size_check(item.get("size"))
             digest = item.get("sha256")
             if digest is not None and (not isinstance(digest, str) or not re.fullmatch("[a-fA-F0-9]{64}", digest)):
                 raise ValueError
             total = size_check(total + size)
             items[fid] = (name, size, digest)
         return who, items, total
+
+    async def decide(self, req, **about):
+        mark = secrets.token_hex(8)
+        emit("ask", offer=mark, ip=req.ip, fingerprint=req.pin, **about)
+
+        async def spoken():
+            while (reply := await self.answer()).get("offer") != mark:
+                continue
+            return reply.get("action") == "accept"
+
+        said, left = asyncio.create_task(spoken()), asyncio.create_task(req.gone())
+        try:
+            await asyncio.wait([said, left], timeout=PATIENCE, return_when=asyncio.FIRST_COMPLETED)
+            return said.result() if said.done() and not left.done() else None
+        finally:
+            said.cancel()
+            left.cancel()
+            await asyncio.gather(said, left, return_exceptions=True)
+
+    async def release(self, req, chances):
+        self.turned[req.ip] += chances
+        self.claimed = False
+        self.peer = self.holder = None
+        self.listener.keep = ""
+        self.minutes = 0
+        over = sum(self.turned.values()) >= 9
+        if not over:
+            self.listening()
+        try:
+            await req.reply(403)
+        finally:
+            if over:
+                self.done.set_result(dict(state="refused"))
 
     async def prepare(self, req):
         body = await req.json()
@@ -97,26 +147,30 @@ class Receiver:
         text = len(items) == 1 and item.get("fileType") == "text/plain" and item.get("preview") is not None
         if text and (total > 65536 or not isinstance(item["preview"], str)):
             raise ValueError
+        shown = len(item["preview"].encode()) if text else 0
+        if self.turned[req.ip] >= 3:
+            return await req.reply(403)
         if self.claimed or asyncio.get_running_loop().time() >= self.deadline:
+            self.contested = self.contested or (self.claimed and self.peer != (req.ip, req.pin))
             return await req.reply(409)
         self.text = text
         self.claimed = True
-        self.peer = (req.ip, req.pin)
+        self.contested = False
+        self.peer, self.holder = (req.ip, req.pin), req
+        self.listener.keep = req.ip
         self.files = items
         name = next(iter(items.values()))[0] if len(items) == 1 else f"{len(items)} files"
         if text:
             name = "Text"
         if not req.pin or req.pin not in self.trusted:
-            emit("ask", sender=self.paired.get(req.pin, who), paired=req.pin in self.paired,
-                 ip=req.ip, name=name, total=total, countFiles=len(items), message=text, fingerprint=req.pin)
-            if (await asyncio.wait_for(self.answer(), 90)).get("action") != "accept":
-                await req.reply(403)
-                self.done.set_result(dict(state="refused"))
-                return
-            if req.pin not in self.paired and len(self.paired) < 4:
-                self.offer = (who, body["info"].get("fingerprint"), body["info"].get("port", PORT))
+            accepted = await self.decide(req, sender=self.paired.get(req.pin, who), paired=req.pin in self.paired,
+                                         name=name, total=total, countFiles=len(items), message=text)
+            if not accepted:
+                return await self.release(req, 1 if accepted is None or req.pin in self.paired else 2)
+            if req.pin and req.pin not in self.paired and len(self.paired) < 4:
+                self.offer = who
         self.description = dict(sender=self.paired.get(req.pin, who), item=name)
-        if text and len(item["preview"].encode()) == total:
+        if text and shown == total:
             try:
                 value = message(item["preview"])
                 if item.get("sha256") and hashlib.sha256(value.encode()).hexdigest() != item["sha256"].lower():
@@ -153,9 +207,9 @@ class Receiver:
         if req.path == API + "prepare-upload":
             try:
                 return await self.prepare(req)
-            except (OSError, TimeoutError):
-                if self.peer == (req.ip, req.pin) and not self.done.done():
-                    self.done.set_exception(Stop("incomplete"))
+            except Exception as error:
+                if self.holder is req and not self.done.done():
+                    self.done.set_exception(error if isinstance(error, Stop) else Stop("incomplete"))
                 raise
         if not self.session or self.peer != (req.ip, req.pin) or req.params.get("sessionId") != self.session:
             return await req.reply(403)
@@ -205,12 +259,25 @@ class Receiver:
             self.active.discard(task)
             self.deadline = asyncio.get_running_loop().time() + 45
 
+    def listening(self):
+        minutes = int((self.deadline - asyncio.get_running_loop().time()) / 60) + 1
+        if not self.claimed and minutes != self.minutes:
+            self.minutes = minutes
+            emit("listening", ip=self.ip, minutes=max(1, minutes), firewall=self.firewall)
+
+    def stalled(self, now):
+        progress = (self.meter.count // 65536, len(self.completed)) if self.session and self.active else None
+        if progress is None or progress != self.progress:
+            self.progress, self.since = progress, now
+        return now - self.since > STALL
+
     async def serve(self, port=PORT, advertise=True, device=""):
-        firewall = await asyncio.to_thread(blocked, device) if device else False
+        self.firewall = await asyncio.to_thread(blocked, device) if device else False
+        self.progress = self.since = None
         context, pin = certificate(self.ip, factory=tls_context)
-        listener = Listener(self.local, context, self.handle)
+        listener = self.listener = Listener(self.local, context, self.handle)
         try:
-            server = await asyncio.start_server(listener.accept, self.ip, port, backlog=8)
+            server = await asyncio.start_server(listener.accept, self.ip, port, backlog=32)
         except OSError:
             raise Stop("port") from None
         self.port = server.sockets[0].getsockname()[1]
@@ -218,13 +285,11 @@ class Receiver:
                          fingerprint=pin.upper(), port=self.port, download=False)
         announce = asyncio.create_task(self.announcements()) if advertise else None
         try:
-            minutes = 0
             while not self.done.done():
-                left = self.deadline - asyncio.get_running_loop().time()
-                if not self.claimed and int(left / 60) + 1 != minutes:
-                    minutes = int(left / 60) + 1
-                    emit("listening", ip=self.ip, minutes=minutes, firewall=firewall)
-                if not self.active and left <= 0:
+                now = asyncio.get_running_loop().time()
+                self.listening()
+                asking = self.claimed and not self.session
+                if (not self.active and not asking and now >= self.deadline) or self.stalled(now):
                     raise Stop("expired" if not self.claimed else "incomplete")
                 await asyncio.wait([self.done], timeout=1)
             result = await self.done
@@ -238,28 +303,11 @@ class Receiver:
 
         if result["state"] == "done":
             result.update(self.description)
-            if self.offer:
-                candidate = await self.candidate()
-                if candidate:
-                    result["candidate"] = candidate
+            if self.offer and self.contested:
+                result["contested"] = True
+            elif self.offer:
+                result["candidate"] = dict(ip=self.peer[0], pin=self.peer[1], name=self.offer[:18].strip())
         return result
-
-    async def candidate(self):
-        from kuwai_phone import identify
-        alias, claimed, port = self.offer
-        ip, pin = self.peer
-        if not pin:
-            if port != PORT or not isinstance(claimed, str) or not re.fullmatch("[0-9a-fA-F]{64}", claimed):
-                return None
-            try:
-                pin = await asyncio.wait_for(identify(peer_ip(ip, self.local), PORT, local_addr=(self.ip, 0)), 2)
-            except (OSError, TimeoutError, Stop, subprocess.SubprocessError):
-                return None
-            if not secrets.compare_digest(pin, claimed.lower()):
-                return None
-        if pin in self.paired:
-            return None
-        return dict(ip=ip, pin=pin, name=alias[:18].strip())
 
 
 async def discover(local, expected, seconds=4, announce=None):

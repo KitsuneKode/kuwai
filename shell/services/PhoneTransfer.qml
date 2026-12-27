@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
 import qs.config
 import "dropShelf.mjs" as Shelf
 
@@ -19,6 +20,7 @@ Singleton {
     readonly property bool accepted: busy || (approved && (stage === "allow" || stage === "ask"))
     readonly property bool idle: !worker.running && !rearm.running && !linger.running
     readonly property bool unread: stage === "done" && !!detail.text
+    readonly property bool guarded: guard.running
     readonly property bool terminal: ["done", "refused", "failed", "battery", "requested", "forgot", "changed"].includes(stage)
     readonly property bool standby: job.mode === "ready" && ["loading", "listening"].includes(stage)
     readonly property bool marked: !hidden && ((running && !standby) || busy || unread || stage === "ask" || linger.running)
@@ -30,6 +32,7 @@ Singleton {
         : stage === "ask" || stage === "allow" ? "Review" : "Phone"
     signal kept(var paths)
     onHiddenChanged: {
+        tries = 0;
         if (hidden && !accepted) cancel();
         if (!hidden && stage === "done" && !unread) linger.restart();
     }
@@ -47,10 +50,21 @@ Singleton {
         }
         onLoadFailed: root.always = false
     }
+    property int tries: 0
+    readonly property string wifiName: {
+        for (const device of Networking.devices.values) {
+            const net = device.type === DeviceType.Wifi ? device.networks.values.find(n => n.connected) : null;
+            if (net) return net.name;
+        }
+        return "";
+    }
+    onWifiNameChanged: tries = 0
+    onAlwaysChanged: tries = 0
+    Timer { id: guard; interval: Theme.askGuardMs }
     Timer {
         id: rearm
         interval: Theme.panelPollMs
-        running: root.always && !root.hidden && !root.running && !root.pending && !root.unread && !Island.shelfOpenOn && !linger.running
+        running: root.always && root.tries < 6 && !root.hidden && !root.running && !root.pending && !root.unread && !Island.shelfOpenOn && !linger.running
         onTriggered: root.start("ready")
     }
     function open(paths, text, mode) {
@@ -83,11 +97,11 @@ Singleton {
         worker.running = true;
     }
     function answer(action, value) {
-        if (!running || hidden || submitted) return;
+        if (!running || hidden || submitted || (action === "accept" && guarded)) return;
         if (action === "always") job = Object.assign({}, job, { persist: true });
         approved = action === "accept";
         submitted = true;
-        worker.write(JSON.stringify({ action, name: value.trim(), ip: value.trim(), pin: value }) + "\n");
+        worker.write(JSON.stringify({ action, offer: detail.offer || "", name: value.trim(), ip: value.trim(), pin: value }) + "\n");
     }
     function cancel() {
         pending = null;
@@ -106,6 +120,9 @@ Singleton {
         if (!Shelf.phoneStep(stage, event.state)) return;
         submitted = false;
         approved = false;
+        if (event.state === "ask" || event.state === "allow") guard.restart();
+        if (event.state === "listening") tries = 0;
+        else if (job.mode === "ready" && ["offline", "failed"].includes(event.state)) tries++;
         if (event.state === "kept") {
             detail = event;
             Island.shelfKeep(event.paths);
@@ -126,6 +143,7 @@ Singleton {
         if (event.state === "changed" && job.mode === "disable") always = false;
         if (event.state === "done" && event.text) receivedText(event);
         else detail = event;
+        if (hidden && running && !accepted && !terminal) return cancel();
         if (stage === "finding") {
             if (Island.shelfOpenOn && !hidden) answer("find", "");
             else cancel();

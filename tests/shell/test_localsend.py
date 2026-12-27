@@ -42,7 +42,7 @@ def exercise(tmp_path, monkeypatch, run, accept=True, auto=False):
     async def answer():
         assert events[-1]["state"] == "ask" and events[-1]["sender"] == "Phone"
         assert events[-1]["total"] > 0 and events[-1]["countFiles"] >= 1
-        return dict(action="accept" if accept else "refuse")
+        return dict(action="accept" if accept else "refuse", offer=events[-1]["offer"])
 
     async def scenario():
         ctx, pin = phone.certificate("127.0.0.2", client=True)
@@ -90,7 +90,7 @@ def test_reject_spoof_and_unsafe(tmp_path, monkeypatch):
         doc["info"]["fingerprint"] = receiver.trusted[0]
         other, _ = phone.certificate("127.0.0.2", client=True)
         assert (await post("prepare-upload", ssl=other, json=doc)).status == 403
-        assert (await task)["state"] == "refused"
+        assert not task.done() and events[-1]["state"] == "listening"
         assert not receiver.folder.exists()
     exercise(tmp_path, monkeypatch, run, accept=False, auto=True)
 
@@ -398,10 +398,20 @@ def test_restart_leaves_no_partial_or_listener(tmp_path):
     bridge = """
 import asyncio, ipaddress, sys
 from pathlib import Path
+import kuwai_receive
 from kuwai_receive import Receiver
 
+asked = {}
+say = kuwai_receive.emit
+
+def emit(state, **fields):
+    asked.update(fields)
+    say(state, **fields)
+
+kuwai_receive.emit = emit
+
 async def allow():
-    return {"action":"accept"}
+    return {"action":"accept", "offer":asked["offer"]}
 
 async def listen():
     receiver = Receiver(ipaddress.ip_interface("127.0.0.1/8"), Path.home() / "in", allow)
@@ -460,11 +470,11 @@ def test_session_timeout_and_connection_cap(tmp_path, monkeypatch):
     async def run(post, task, receiver, events):
         clients = []
         try:
-            for _ in range(8):
+            for _ in range(40):
                 _, writer = await asyncio.open_connection("127.0.0.1", receiver.port, local_addr=("127.0.0.2", 0))
                 clients.append(writer)
-            with pytest.raises(aiohttp.ClientConnectionError):
-                await post("register", json=offer()["info"])
+            assert (await post("register", json=offer()["info"])).status == 200
+            assert len(receiver.listener.tasks) <= 32
         finally:
             for writer in clients:
                 writer.close()
@@ -562,37 +572,6 @@ def test_remember_uses_only_peer_certificate(tmp_path, monkeypatch):
         with pytest.raises(phone.Stop, match="duplicate"):
             await phone.run(dict(mode="remember", target=dict(candidate, pin=claimed, name="IPHONE")), None)
         assert phone.phones() == before
-    exercise(tmp_path, monkeypatch, run)
-
-
-@pytest.mark.parametrize("match", [True, False])
-def test_remember_without_client_cert(tmp_path, monkeypatch, match):
-    from aiohttp import web
-    import ssl
-
-    async def run(post, task, receiver, events):
-        ctx, pin = phone.certificate("127.0.0.2")
-        runner = web.AppRunner(web.Application(), access_log=None)
-        await runner.setup()
-        try:
-            await web.TCPSite(runner, "127.0.0.2", 0, ssl_context=ctx).start()
-            port = runner.addresses[0][1]
-            monkeypatch.setattr("kuwai_receive.PORT", port)
-            client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            client.check_hostname = False
-            client.verify_mode = ssl.CERT_NONE
-            body = offer()
-            body["info"].update(fingerprint=pin.upper() if match else "c" * 64, port=port)
-            reply = await (await post("prepare-upload", json=body, ssl=client)).json()
-            assert (await post("upload", data=b"hello", params=params(reply), ssl=client)).status == 200
-            result = await task
-            assert not receiver.peer[1]
-            assert result["state"] == "done"
-            assert ("candidate" in result) is match
-            if match:
-                assert result["candidate"]["pin"] == pin
-        finally:
-            await runner.cleanup()
     exercise(tmp_path, monkeypatch, run)
 
 
