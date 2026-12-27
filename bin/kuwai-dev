@@ -12,6 +12,9 @@ import sys
 import time
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "lib"))
+import kuwai_project
+
 FIT = {"half": "colresize 0.5", "wide": "colresize 0.666667", "focus": "fit active",
        "grow": "fit expand", "visible": "fit visible", "all": "fit all"}
 
@@ -34,7 +37,7 @@ def hypr(what, kind):
 
 
 def worktrees(directory):
-    data = read("git", "--no-optional-locks", "-C", directory, "worktree", "list", "--porcelain", "-z")
+    data = read("git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", directory, "worktree", "list", "--porcelain", "-z")
     if data is None:
         raise ValueError("Choose a Git repository with -C PATH.")
     rows = []
@@ -94,8 +97,9 @@ def launcher_rows(folders, root):
             if path in seen and path != str(folder):
                 continue
             seen.add(path)
-            rows.append(dict(path=path, project=project, branch=tree["branch"] or "Detached " + tree["head"],
-                             appId=app_id(path)))
+            branch = tree["branch"] or "Detached " + tree["head"]
+            if project.isprintable() and branch.isprintable():
+                rows.append(dict(path=path, project=project, branch=branch, appId=app_id(path)))
     return rows
 
 
@@ -136,6 +140,19 @@ def pick(rows):
 
 def app_id(path):
     return "kuwai-dev-" + hashlib.sha256(os.fsencode(os.path.realpath(path))).hexdigest()[:20]
+
+
+def review(path):
+    if not os.path.isabs(path) or not path.isprintable() or os.path.realpath(path) != path:
+        raise ValueError("Choose a local checkout.")
+    row = select(worktrees(path), None, path)
+    if row["path"] != path:
+        raise ValueError("Choose the root of the checkout.")
+    plan = kuwai_project.inspect(path)
+    plan["branch"] = row["branch"] or "Detached " + row["head"]
+    if not plan["branch"].isprintable():
+        raise ValueError("Check the branch name.")
+    return plan
 
 
 def terminal(path):
@@ -233,6 +250,13 @@ def main():
     for name in ("status", "list"):
         sub.add_parser(name).add_argument("--json", action="store_true")
     sub.add_parser("launcher", help="List checkouts for the launcher")
+    sub.add_parser("review", help="Show project tools without running them")
+    sub.add_parser("forget", help="Forget the saved project choice")
+    start = sub.add_parser("start", help="Open a reviewed project in Kitty")
+    start.add_argument("--approved", required=True)
+    start.add_argument("--agent", choices=list(kuwai_project.AGENTS), default="")
+    start.add_argument("--remembered", action="store_true")
+    start.add_argument("--notify", action="store_true")
     pick_cmd = sub.add_parser("pick", help="Choose a worktree with fzf")
     pick_cmd.add_argument("--preview", action="store_true")
     op = sub.add_parser("open", help="Open a worktree terminal or focus its existing Kitty window")
@@ -242,6 +266,26 @@ def main():
     size.add_argument("mode", choices=FIT)
     size.add_argument("--preview", action="store_true")
     args = p.parse_args()
+    if args.action == "forget":
+        return kuwai_project.forget(args.directory)
+    if args.action in ("review", "start"):
+        try:
+            if args.action == "review":
+                plan = review(args.directory)
+                del plan["_record"]
+                return print(json.dumps(plan))
+            notice = kuwai_project.start(args.directory, app_id(args.directory) + "-project", review,
+                                         args.approved, args.agent, hypr, read, args.remembered)
+            if notice:
+                if args.notify:
+                    read(str(HERE / "kuwai-notify"), "Project opened", notice)
+                else:
+                    print(notice)
+            return
+        except (OSError, ValueError):
+            if getattr(args, "notify", False):
+                read(str(HERE / "kuwai-notify"), "Couldn’t open the project", "Check your tools and review the project again.")
+            raise
     if args.action == "launcher":
         folders = json.loads(sys.stdin.readline(131072))
         if not isinstance(folders, list):

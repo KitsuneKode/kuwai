@@ -4,7 +4,15 @@ Every way to move between windows, workspaces, screens and panels, in one place.
 
 ## Working across Git branches
 
-In Search, choose **Git worktrees** or type `worktree ` followed by a project or branch. **Needs you** comes first. Enter focuses a known agent or terminal, or opens a terminal in the checkout. Use the row menu to open a separate terminal, or Ctrl+C to copy the path.
+In Search, choose **Git worktrees** or type `worktree ` followed by a project or branch. **Needs you** comes first. When several agents are waiting in a checkout, the row shows how many and Enter goes to the oldest request. To find a particular task, search its branch or T3 worktree name in regular Search. Enter focuses a known agent or terminal, or opens a terminal in the checkout. Use the row menu to open a separate terminal, or Ctrl+C to copy the path.
+
+Press **Ctrl+Enter** on a worktree or choose **Open project…**. The first time, check the branch, editor and tools. Shell hooks, editors and agents can run code from the project. Press **Esc** to go back, or use **↓** and **Enter** to open without an agent or start Codex, Claude Code or opencode if installed. Enter on a worktree with a running T3 thread still goes to that thread.
+
+Next time, **Ctrl+Enter** goes back to the open terminal or editor. If both are closed, it opens the checkout with your last choice. Use the row menu’s **Review project…** to choose a different agent or **Forget this project**. Changing the choice while the project is open leaves your windows alone and saves the choice for the next launch.
+
+Each checkout has its own choice. A commit or branch switch keeps it. Adding, changing or removing a recognized setup file brings back the review and tells you what changed. For example, mise can select runtime versions and package.json can name a package manager. Search checks the files again just before opening. Linked or oversized settings files block opening. The check covers only recognized files. Search runs no setup commands, installs nothing and grants no agent permissions.
+
+Kitty opens on the first free workspace on this screen, or stays here if all are occupied. The shell, a terminal editor and your chosen agent get separate tabs. VS Code, Cursor, VSCodium and Zed open a window beside Kitty. Search checks `KUWAI_EDITOR`, `VISUAL`, `EDITOR`, the default app for plain text and finally Neovim. Use an editor name without arguments. If no supported editor is available, you still get the terminal.
 
 Search checks folders reported by agents and Kitty tabs, plus Git repositories up to two levels below the Projects folder used by Sweep. It spends up to four seconds looking for repositories, so a large collection may be incomplete. Terminals that report neither a folder nor a worktree identifier can’t be matched.
 

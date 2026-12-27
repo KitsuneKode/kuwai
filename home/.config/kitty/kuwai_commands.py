@@ -2,7 +2,8 @@
 goes to the notch (bin/kuwai-command-done), with the pane to jump back to.
 
 kitty loads it through `watcher kuwai_commands.py` (kuwai-commands.conf) and
-calls it for every window; it does nothing until a command ends."""
+calls it for command markers and changes to the tab bar."""
+import json
 import os
 import shutil
 from pathlib import Path
@@ -10,6 +11,78 @@ from pathlib import Path
 FLOOR_S = 5.0
 HELPER = "kuwai-command-done"
 _started: dict = {}
+_program: dict = {}
+_reported: dict = {}
+_pending: dict = {}
+_scheduled = False
+
+
+def amount(window):
+    p = getattr(window, "progress", None)
+    n = getattr(p, "percent", None)
+    if (getattr(getattr(p, "state", None), "name", "") == "set" and type(n) is int and 0 <= n <= 100
+            and getattr(p, "last_update_at", 0) >= _started[window.id]):
+        return n
+    return None
+
+
+def publish(boss, wid, percent, seconds):
+    try:
+        from kitty.utils import open_cmd
+        helper = helper_path()
+        if not helper:
+            return
+        shell = os.environ.get("KUWAI_SHELL_DIR") or str(Path(helper).resolve().parents[1] / "shell")
+        payload = dict(pid=os.getpid(), window=wid, socket=getattr(boss, "listening_on", "") or "",
+                       percent=percent, seconds=seconds, command=_program.get(wid, "Terminal"))
+        open_cmd(["qs", "ipc", "-p", shell, "call", "command", "progress", json.dumps(payload)])
+    except Exception:
+        pass
+
+
+def flush(boss):
+    global _scheduled
+    from kitty.fast_data_types import monotonic
+    _scheduled = False
+    pending = list(_pending.values())
+    _pending.clear()
+    for w in pending:
+        if w.id not in _started:
+            continue
+        seconds = monotonic() - _started[w.id]
+        n = amount(w) if seconds >= FLOOR_S and not focused(boss, w) else None
+        if n == _reported.get(w.id):
+            continue
+        if n is None:
+            _reported.pop(w.id, None)
+        else:
+            _reported[w.id] = n
+        publish(boss, w.id, n, seconds)
+
+
+def on_tab_bar_dirty(boss, window, data):
+    global _scheduled
+    if not _started:
+        return
+    try:
+        from kitty.fast_data_types import add_timer
+        for tab in data["tab_manager"]:
+            for w in tab:
+                if w.id in _started and amount(w) != _reported.get(w.id):
+                    _pending[w.id] = w
+        if _pending and not _scheduled:
+            add_timer(lambda _: flush(boss), 1.0, False)
+            _scheduled = True
+    except Exception:
+        pass
+
+
+def forget(boss, wid):
+    _pending.pop(wid, None)
+    _program.pop(wid, None)
+    if _reported.pop(wid, None) is not None:
+        publish(boss, wid, None, 0)
+    return _started.pop(wid, None)
 
 
 def helper_path(here=None, env=None, home=None):
@@ -52,7 +125,7 @@ def argv_for(helper, window_id, pid, socket, status, seconds, cmdline):
 
 
 def finished(boss, window, data, spawn=None):
-    began = _started.pop(window.id, None)
+    began = forget(boss, window.id)
     if began is None:
         return None
     seconds = float(data.get("time", 0.0)) - float(began)
@@ -78,13 +151,17 @@ def finished(boss, window, data, spawn=None):
 
 def on_cmd_startstop(boss, window, data):
     if data.get("is_start"):
+        forget(boss, window.id)
+        name = str(data.get("cmdline") or "")[:64].split()
+        if name and name[0] in ("cargo", "npm", "bun", "pnpm", "uv", "git", "make", "ninja", "cmake", "curl", "wget", "rsync", "docker", "pip"):
+            _program[window.id] = name[0]
         _started[window.id] = float(data.get("time", 0.0))
         return
     finished(boss, window, data)
 
 
 def on_close(boss, window, data):
-    _started.pop(window.id, None)
+    forget(boss, window.id)
 
 
 def attach(window):

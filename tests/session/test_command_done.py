@@ -315,3 +315,46 @@ def test_watcher_reaches_panes_open_before_a_config_reload():
     mod["on_load"](SimpleNamespace(all_windows=[old]), {})
     assert len(old.watchers.on_cmd_startstop) == 1
     mod["on_load"](SimpleNamespace(), {})
+
+
+def test_progress_is_event_driven_and_bound_to_the_reporting_pane(monkeypatch):
+    mod = watcher()
+    dirty = mod["on_tab_bar_dirty"]
+    timers, sent = [], []
+    types = SimpleNamespace(monotonic=lambda: 115, add_timer=lambda fn, delay, repeat: timers.append(fn))
+    monkeypatch.setitem(sys.modules, "kitty.fast_data_types", types)
+    monkeypatch.setitem(sys.modules, "kitty.utils", SimpleNamespace(open_cmd=sent.append))
+    b = boss(False)
+    p = SimpleNamespace(state=SimpleNamespace(name="set"), percent=31, last_update_at=111)
+    w = Window(id=7, progress=p)
+    front = Window(id=1)
+    data = {"tab_manager": [[front, w]]}
+    for _ in range(1000):
+        dirty(b, front, data)
+    assert not timers and not sent
+    mod["on_cmd_startstop"](b, w, {"is_start": True, "time": 100, "cmdline": "cargo build; $secret"})
+    for _ in range(100):
+        dirty(b, front, data)
+    assert len(timers) == 1
+    p.percent = 42
+    timers.pop()(1)
+    assert len(sent) == 1
+    notice = json.loads(sent[0][-1])
+    assert notice["window"] == 7 and notice["percent"] == 42 and notice["seconds"] == 15
+    assert notice["command"] == "cargo" and "$secret" not in str(sent)
+    dirty(b, front, data)
+    assert not timers
+    p.state.name = "indeterminate"
+    dirty(b, front, data)
+    timers.pop()(2)
+    assert json.loads(sent[-1][-1])["percent"] is None
+    p.state.name = "set"
+    for value in (-1, 101, True, "1", None):
+        p.percent = value
+        dirty(b, front, data)
+    assert not timers
+    p.percent = 80
+    dirty(b, front, data)
+    mod["on_close"](b, w, {})
+    timers.pop()(3)
+    assert len(sent) == 2

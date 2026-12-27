@@ -253,11 +253,15 @@ def desktop_file(name: str) -> Path | None:
     return None
 
 
-def folder_handler() -> str:
+def default_handler(mime: str) -> str:
     if not shutil.which("xdg-mime"):
         return ""
-    r = run(["xdg-mime", "query", "default", FOLDER_MIME])
+    r = run(["xdg-mime", "query", "default", mime])
     return (r.stdout.strip().splitlines() or [""])[0] if r and r.returncode == 0 else ""
+
+
+def folder_handler() -> str:
+    return default_handler(FOLDER_MIME)
 
 
 def luciole_palette() -> Path:

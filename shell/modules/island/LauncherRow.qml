@@ -23,7 +23,8 @@ Item {
     readonly property bool tips: modelData.kind === "tips"
     readonly property bool dock: modelData.kind === "dock"
     width: list.width
-    height: tips ? Theme.sp(84) : header ? Theme.sp(30) : card ? Theme.sp(78) : dock ? (strip.item?.implicitHeight || 0) + Theme.s2 : launcher.rowH
+    readonly property bool projectHeader: !!modelData.projectTitle || !!modelData.projectNote
+    height: projectHeader ? heading.implicitHeight + Theme.s2 : tips ? Theme.sp(84) : header ? Theme.sp(30) : card ? Theme.sp(78) : dock ? (strip.item?.implicitHeight || 0) + Theme.s2 : launcher.rowH
 
     readonly property bool big: Theme.textScale >= 1.5
     readonly property real grown: Math.min(Theme.textScale, 1.5)
@@ -59,11 +60,16 @@ Item {
     }
 
     Label {
+        id: heading
         visible: row.header && !row.tips
+        width: row.projectHeader ? parent.width - Theme.s4 * 2 : implicitWidth
+        wrapMode: row.projectHeader ? Text.Wrap : Text.NoWrap
         x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 6
         text: row.modelData.name
-        size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
-        extraTracking: 0.4
+        size: row.modelData.projectTitle ? Theme.tHeadline : Theme.tFootnote
+        weight: row.modelData.projectNote ? Theme.wRegular : Theme.wSemibold
+        color: row.modelData.projectTitle ? Theme.textPrimary : row.projectHeader ? Theme.textSecondary : Theme.textTertiary
+        extraTracking: row.projectHeader ? 0 : 0.4
     }
 
     Loader {

@@ -45,6 +45,7 @@ FocusScope {
     property var tasks: []
     LauncherProjects { id: projects; owner: launcher }
     property alias projectStage: projects.stage
+    function openProject(r, deliberate) { projects.prepare(r, deliberate); }
     function openTree(r) { projects.openTree(r); }
     function workspaceContext(ws) {
         if (!ws || ws.id <= 0) return "";
@@ -56,6 +57,7 @@ FocusScope {
     property string fileFor: ""
     property int fileGen: 0
     onQueryChanged: {
+        projects.review = null;
         fileGen++;
         const wantFiles = !projects.browsing && !/^\s*todos?(?:\s|$)/i.test(query) && (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
         if (!wantFiles || query.trim() === "" || fileAsk.length < 2) { fileHits = []; fileFor = ""; }
@@ -523,7 +525,7 @@ FocusScope {
     function tipText(t) { return (tipsRow && tipsRow.prefix !== undefined ? tipsRow.prefix : "= ") + t.replace(/^! /, "").replace("×", "*"); }
     function tryTip(t) { field.text = tipText(t); field.cursorPosition = field.text.length; field.forceActiveFocus(); }
     readonly property string spoken: Modes.spokenOf({ rows: results, current: current, dockSel: dockSel, tipSel: selectable ? -1 : tipSel, empty: emptyText })
-    readonly property string emptyText: selectable === 0 && query.trim() !== "" && !calcMode && !procMode && !results.some(r => r.kind === "tips" && !!r.sub)
+    readonly property string emptyText: !projects.preview && selectable === 0 && query.trim() !== "" && !calcMode && !procMode && !results.some(r => r.kind === "tips" && !!r.sub)
         ? emptyNote || "No results for “" + query.trim() + "”" : ""
     function say(text) { if (showing && text) Announce.say(text, { key: "launcher-note" }); }
     readonly property string emptyNote: {
@@ -550,7 +552,7 @@ FocusScope {
             if (at >= 0) { current = at; Qt.callLater(reveal); return; }
         }
         chosen = "";
-        current = results.findIndex(r => launcher.isRow(r));
+        current = projects.preview && !projects.preview.deliberate ? -1 : results.findIndex(r => launcher.isRow(r));
         list.positionViewAtBeginning();
     }
 
@@ -564,7 +566,7 @@ FocusScope {
     function reopened() {
         chosen = "";
         arrive();
-        current = results.findIndex(r => launcher.isRow(r));
+        current = projects.preview && !projects.preview.deliberate ? -1 : results.findIndex(r => launcher.isRow(r));
         list.positionViewAtBeginning();
         field.forceActiveFocus();
         refocusSoon.restart();
@@ -579,6 +581,7 @@ FocusScope {
     }
     function run(r) {
         if (!r) return;
+        if (r.kind === "projectForget" || r.kind === "projectStart") { projects.choose(r); return; }
         if (r.kind.startsWith("todo")) { todos.run(r); return; }
         if (r.kind.startsWith("vault")) { runVault(r, false, false); return; }
         hands.note(r);
@@ -721,6 +724,8 @@ FocusScope {
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (launcher.procMode && launcher.runningKey(event)) { event.accepted = true; return; }
+                if ((k === Qt.Key_Return || k === Qt.Key_Enter) && projects.blockEnter(event.isAutoRepeat, ctrl, list)) { event.accepted = true; return; }
+                if (k === Qt.Key_Escape && projects.back()) { event.accepted = true; return; }
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
                 if (Readline.handleKey(field, event, { home: true })) return;
                 if (k === Qt.Key_Menu || (ctrl && k === Qt.Key_Period) || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
@@ -883,7 +888,8 @@ FocusScope {
         id: footer
         anchors { left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s5 }
         host: launcher
-        hints: hands.hints || Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
+        hints: footer.reviewing && !footer.result ? (launcher.selectable ? [["↓", "Choose"], ["esc", "Back"]] : [["esc", "Back"]])
+            : hands.hints || Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
             tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0,
             opened: running ? running.stopBy : "", held: hands.numbers, numbers: launcher.selectable > 1, last: launcher.query === "" && !!hands.last })
     }
