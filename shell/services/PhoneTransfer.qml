@@ -97,6 +97,7 @@ Singleton {
             kept(event.paths);
             return;
         }
+        if (event.state === "selected") job = { mode: "phone", paths: event.paths };
         if (event.state === "choose") job = { paths: event.paths };
         if (event.state === "listening" && job.persist) always = true;
         if (event.state === "changed" && job.mode === "disable") always = false;

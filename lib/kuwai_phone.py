@@ -681,7 +681,12 @@ async def run(job, answer):
         mode = "phone"
         job = dict(mode=mode, text=await clipboard_text())
     if mode == "shot":
-        return dict(state="choose", paths=[newest()])
+        paths = [newest()]
+        if not phones():
+            return dict(state="choose", paths=paths)
+        emit("selected", paths=paths)
+        mode = "phone"
+        job = dict(mode=mode, paths=paths)
     if mode == "note":
         text = job.get("text", "")
         if not 0 < len(text.encode()) <= 65536:
@@ -706,6 +711,11 @@ async def run(job, answer):
                 return dict(state="offline")
         while mode != "ready":
             expected = network(choices[index])
+            if mode == "phone" and len(choices) == 1 and phones() and wifi(expected) and expected[2] in enabled_wifi():
+                if network(choices[index]) != expected:
+                    raise Stop("network")
+                emit("trusted")
+                break
             device, local, _, label = expected
             description = f"{label} · {device}" if device != label else device
             emit("trust", network=f"{description} · {local.network}", name=summary(source)[0] if source else "",

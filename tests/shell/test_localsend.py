@@ -351,3 +351,39 @@ def test_clipboard(tmp_path, monkeypatch):
         else:
             with pytest.raises(phone.Stop):
                 asyncio.run(phone.clipboard_text())
+
+
+@pytest.mark.parametrize("mode", ["shot", "phone", "paste"])
+@pytest.mark.parametrize("trusted", [True, False])
+def test_actions_to_send(tmp_path, monkeypatch, mode, trusted):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    profile = ("wifi", LOCAL, "a" * 36, "Home")
+    f = tmp_path / "shot.png"
+    f.write_bytes(b"pixels")
+    monkeypatch.setattr(phone, "newest", lambda: str(f))
+    monkeypatch.setattr(phone, "phones", lambda: {"a": {"name": "iPhone"}})
+    monkeypatch.setattr(phone, "links", lambda: [profile[:2]])
+    monkeypatch.setattr(phone, "network", lambda _: profile)
+    monkeypatch.setattr(phone, "wifi", lambda _: True)
+    monkeypatch.setattr(phone, "enabled_wifi", lambda: [profile[2]] if trusted else [])
+    events = []
+    actions = []
+    monkeypatch.setattr(phone, "emit", lambda state, **kw: events.append(state))
+
+    async def paste():
+        return "https://example.org"
+
+    async def answer():
+        actions.append("Trust once")
+        return {"action": "trust"}
+
+    async def transfer(job, source, local, answer):
+        assert job["mode"] == "phone" and local == LOCAL
+        assert source[0][2].read() == (b"https://example.org" if mode == "paste" else b"pixels")
+        return dict(state="done")
+
+    monkeypatch.setattr(phone, "transfer", transfer)
+    monkeypatch.setattr(phone, "clipboard_text", paste)
+    asyncio.run(phone.run(dict(mode=mode, paths=[str(f)]), answer))
+    assert len(actions) == int(not trusted)
+    assert events[-1] == ("trusted" if trusted else "trust")

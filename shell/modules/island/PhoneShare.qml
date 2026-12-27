@@ -27,7 +27,7 @@ Column {
     readonly property bool tools: options && !managing && !!detail.kde
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
     readonly property string title: ({
-        empty: "Send to phone", choose: "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
+        trusted: "Connecting…", selected: "Screenshot selected", empty: "Send to phone", choose: "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
         picker: "Choose a phone", finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
         ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
         pin: "Enter the PIN from LocalSend", sending: "Sending", receiving: "Receiving",

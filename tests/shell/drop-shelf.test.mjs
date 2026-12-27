@@ -137,3 +137,14 @@ test("trust, consent and a complete byte stream come before success", () => {
     expect(phoneStep(state, "sending")).toBe(state === "waiting");
   }
 });
+
+test("paired shortcuts still wait for the correct receiver", () => {
+  for (const steps of ["loading selected trusted waiting sending done", "loading selected trust picker finding waiting sending done",
+    "loading trust listening ask receiving done", "loading listening receiving done", "loading trusted picker waiting refused"]) {
+    const states = steps.split(" ");
+    for (let i = 1; i < states.length; i++) expect(phoneStep(states[i - 1], states[i])).toBe(true);
+  }
+  for (const stage of ["selected", "trusted", "picker", "finding", "listening", "ask"]) {
+    expect(phoneStep(stage, "done")).toBe(false);
+  }
+});
