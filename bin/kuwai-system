@@ -29,7 +29,6 @@ GIT_SAFE = [
 STAGE_LIB = Path(__file__).resolve().parents[1] / "greeter/stage.py"
 staging = SimpleNamespace(**runpy.run_path(str(STAGE_LIB)))
 APPLY_LIBRARY = "__name__ = 'stage'\n" + STAGE_LIB.read_text()
-BOOTSTRAP_VERIFIER = Path(__file__).resolve().with_name("kuwai-verify")
 
 
 def sysroot_path(rel: str) -> Path:
@@ -218,7 +217,11 @@ def resolve_target(mode: str, tag_ref: str, for_sync: bool):
         if not tag_ref:
             raise RuntimeError("--tag requires a ref or release tag")
         rel_dir = sysroot_path(f"/usr/local/lib/kuwai/releases/{tag_ref}")
-        if RELEASE_TAG_RE.fullmatch(tag_ref) and rel_dir.is_dir():
+        current = lib_current_dir()
+        newer = (current.is_symlink() and RELEASE_TAG_RE.fullmatch(tag_ref)
+                 and RELEASE_TAG_RE.fullmatch(current.resolve().name)
+                 and tuple(map(int, tag_ref[1:].split("."))) > tuple(map(int, current.resolve().name[1:].split("."))))
+        if RELEASE_TAG_RE.fullmatch(tag_ref) and rel_dir.is_dir() and not (for_sync and newer):
             return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": str(rel_dir), "git_repo": ""}
         if for_sync and RELEASE_TAG_RE.fullmatch(tag_ref):
             return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": "", "git_repo": "", "fetch_release": True}
@@ -238,8 +241,16 @@ def resolve_target(mode: str, tag_ref: str, for_sync: bool):
             raise RuntimeError(f"--trust-clone: {real} has uncommitted changes in root-owned sources")
         return {"channel": "checkout", "ref": "HEAD", "rev": rev, "short": rev[:8], "source": str(real), "git_repo": str(real)}
 
+    if lib_current_dir().is_symlink() and sdir.is_dir():
+        refs = git(sdir, "for-each-ref", "--points-at=HEAD", "--format=%(refname:strip=3)", "refs/kuwai/release/")
+        for name in refs.stdout.splitlines():
+            if RELEASE_TAG_RE.fullmatch(name):
+                if for_sync:
+                    return resolve_target("tag", name, True)
+                return dict(channel="tag", ref=name, rev=name, short=name, source=str(sdir), git_repo="")
+
     if not for_sync:
-        if sdir.is_dir():
+        if sdir.is_dir() and not lib_current_dir().is_symlink():
             real = sdir.resolve()
             rev = git_head(real)
             if rev:
@@ -698,11 +709,15 @@ def drop(path):
 def finish_pieces(wanted, paths, top):
     for name, want in wanted.items():
         path = paths[name]
-        if content(path) != want and content(beside(path)) == want:
+        if not want or want not in (content(path), content(beside(path))):
+            raise RuntimeError(f"Cannot recover {name}: missing or changed replacement. Kept the recovery record.")
+    for name, want in wanted.items():
+        path = paths[name]
+        if content(path) != want:
             swap(beside(path), path)
     on_disk(top)
-    for path in paths.values():
-        drop(beside(path))
+    for name in wanted:
+        drop(beside(paths[name]))
     (top / JOURNAL).unlink()
 
 
@@ -712,7 +727,7 @@ def finish_cut_run(paths, top, uid):
         return
     secure(journal, top, uid)
     wanted = json.loads(journal.read_text())
-    if not wanted.keys() <= paths.keys():
+    if not isinstance(wanted, dict) or not wanted or not wanted.keys() <= paths.keys():
         raise RuntimeError(f"{journal} names pieces kuwai doesn't have")
     for name in wanted:
         for path in (paths[name], beside(paths[name])):
@@ -749,7 +764,7 @@ def replace_pieces(payload, paths, top, uid):
 
 
 def apply():
-    stage, prefix, dest, manifest, *release = sys.argv[1:]
+    stage, prefix, dest, manifest = sys.argv[1:]
     top = Path(prefix or "/")
     uid = os.geteuid()
     os.umask(0o022)
@@ -768,6 +783,9 @@ def apply():
         "kuwai-wake.service": top / "etc/systemd/system/kuwai-wake.service",
         "kuwai-update-root": top / "usr/local/lib/kuwai/kuwai-update-root",
     }
+    secure(top, top, uid)
+    lock = os.open(top, os.O_DIRECTORY | os.O_NOFOLLOW)
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     finish_cut_run(paths, top, uid)
     if "greeter" in hashes:
         check_dest(dest, top, uid)
@@ -776,22 +794,6 @@ def apply():
             secure(path, top, uid)
         if paths["shell-auth"].exists():
             inventory(paths["shell-auth"], ["."], uid, verify_paths_only=True)
-    if release:
-        base = top / "usr/local/lib/kuwai"
-        secure(base / "releases", top, uid)
-        secure(base / "signers", top, uid)
-        if (base / "signers").exists():
-            inventory(base, ["signers"], uid, verify_paths_only=True)
-        if os.path.lexists(base / "current"):
-            verifier = (base / "current").resolve() / "bin/kuwai-verify"
-            if not verifier.is_relative_to(base / "releases"):
-                raise RuntimeError("Verifier is outside the installed releases")
-            secure(verifier, top, uid)
-            command = [str(verifier)]
-        else:
-            command = ["-c", release[0]]
-        subprocess.run([sys.executable, "-I", *command, "install", *release[1:]],
-                       stdout=sys.stderr, check=True)
     if "system" in hashes:
         with tempfile.TemporaryDirectory(dir=top / "usr" if (top / "usr").is_dir() else top) as tmp:
             payload = Path(tmp) / "payload"
@@ -799,14 +801,14 @@ def apply():
                          ("kuwai-update-root", "kuwai-wake-root", "shell-auth/kuwai-auth-ctl"))
             replace_pieces(payload, paths, top, uid)
     if uid == 0:
-        subprocess.run(["systemctl", "daemon-reload"], check=True)
+        subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=60)
     if "greeter" in hashes:
         publish(stage / "_greeter", dest, top, hashes["greeter"])
 
 
 try:
     apply()
-except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as exc:
     sys.exit(f"kuwai system: {exc}")
 """
 
@@ -963,14 +965,66 @@ def prepare_sync(args, target, work) -> int:
             return prepared.returncode
         release = json.loads(prepared.stdout)
         target["source"] = release["stage"]
-        return sync_target(args, target, work, [BOOTSTRAP_VERIFIER.read_text(), *release["args"]])
+        return sync_target(args, target, work, release["args"])
 
 
 def cut_short() -> bool:
     return sysroot_path("/var/lib/kuwai/pieces.json").exists()
 
 
+def apply_release(tree, channel, pieces):
+    prefix = os.environ.get("KUWAI_SYSROOT", "") if os.geteuid() else ""
+    target = dict(source=tree, channel=channel, rev=Path(tree).name)
+    with tempfile.TemporaryDirectory(dir=Path(tree).parent) as work:
+        stage = Path(work)
+        manifest = stage_pieces(target, pieces, stage)
+        return subprocess.run([sys.executable, "-I", "-c", APPLY_LIBRARY + ROOT_APPLY_SCRIPT,
+                               work, prefix, prefix + "/var/lib/kuwai-greeter", json.dumps(manifest)],
+                              stdin=subprocess.DEVNULL).returncode
+
+
+def sync_release(target, drifted, install_release):
+    try:
+        top = sysroot_path("/")
+        uid = os.geteuid() if os.environ.get("KUWAI_SYSROOT") else 0
+        current = lib_current_dir()
+        if os.path.lexists(current):
+            link = os.readlink(current)
+            if not re.fullmatch(r"releases/v\d+\.\d+\.\d+", link):
+                raise RuntimeError("Invalid installed release link")
+            verifier = current.parent / link / "bin/kuwai-verify"
+        else:
+            verifier = sysroot_path("/usr/lib/kuwai/bin/kuwai-verify")
+        staging.secure(verifier, top, uid)
+        if top != Path("/") and "NoNewPrivs:\t1" not in Path("/proc/self/status").read_text():
+            raise RuntimeError("A test root requires privileges to be disabled.")
+        if not verifier.is_file():
+            raise RuntimeError("Missing installed verifier")
+        if b"kuwai-verify sync CHANNEL" not in verifier.read_bytes():
+            name = target["rev"]
+            if not current.is_symlink() or not install_release or not RELEASE_TAG_RE.fullmatch(name):
+                raise RuntimeError("Install a newer signed release first.")
+            if len(install_release) != 8 or install_release[::2] != ["--from", "--tag-file", "--name", "--digest"] or install_release[5] != name:
+                raise RuntimeError("Invalid release information")
+            if set(drifted) - {"greeter", "auth", "units", "updater"}:
+                raise RuntimeError("Invalid system components")
+            pieces = ",".join(drifted) or "''"
+            post = f"/usr/bin/python3 -I {current}/bin/kuwai-verify sync tag {pieces} --name {name}"
+            cmd = [*as_root_prefix(), "/usr/bin/systemd-run", "--service-type=oneshot", "--wait", "--pipe",
+                   "--collect", "--quiet", "--expand-environment=no", "--property=ExecStartPost=" + post,
+                   "--", "/usr/bin/python3", "-I", str(verifier), "install", *install_release]
+            return subprocess.run(cmd, stdout=sys.stderr, check=False).returncode
+        cmd = [*as_root_prefix(), "/usr/bin/python3", "-I", str(verifier), "sync", target["channel"],
+               ",".join(drifted), *(install_release or ["--name", target["rev"]])]
+        return subprocess.run(cmd, check=False).returncode
+    except (OSError, RuntimeError) as exc:
+        print(f"kuwai system sync: {exc}", file=sys.stderr)
+        return 1
+
+
 def install_pieces(target, drifted, work, install_release) -> int:
+    if not target.get("git_repo") and target.get("channel") in ("tag", "release"):
+        return sync_release(target, drifted, install_release)
     if target.get("git_repo"):
         print(f"kuwai system sync: {target['source']} is not a signed release. Root takes its pieces from that copy as it is, "
               "and your account can change it.", file=sys.stderr)
@@ -989,7 +1043,6 @@ def install_pieces(target, drifted, work, install_release) -> int:
         cmd = [
             *as_root_prefix(), python, "-I", "-c", APPLY_LIBRARY + ROOT_APPLY_SCRIPT, str(stage),
             os.environ.get("KUWAI_SYSROOT", ""), str(greeter_dir()), json.dumps(manifest),
-            *install_release,
         ]
         return subprocess.run(cmd, check=False).returncode
 
@@ -997,7 +1050,7 @@ def install_pieces(target, drifted, work, install_release) -> int:
 def sync_target(args, target, work, install_release) -> int:
     report = compute_status(target)
     drifted = report["drifted"]
-    if not drifted and report["service_ok"] and not cut_short():
+    if not drifted and not install_release and report["service_ok"] and not cut_short():
         if args.json:
             print(json.dumps(dict(report, synced=[])))
         else:
@@ -1014,7 +1067,7 @@ def sync_target(args, target, work, install_release) -> int:
             print(f"system: would sync {', '.join(post_sync)} to {report['target']['channel']} ({report['target']['short']})")
         return 0
 
-    if drifted or cut_short():
+    if drifted or install_release or cut_short():
         result = install_pieces(target, drifted, work, install_release)
         if result:
             return result

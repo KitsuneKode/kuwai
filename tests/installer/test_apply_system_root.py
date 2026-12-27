@@ -230,3 +230,33 @@ def test_as_root_no_override_from_the_callers_environment_survives():
                  "KUWAI_INSTALL_LOG", "KUWAI_SUMMARY_FILE", "KUWAI_SYSROOT"):
         assert f" {name} " in block.replace("\\\n", " ") + " ", name
     assert text.index("unset KUWAI_PACMAN") < text.index("from_release \"$REPO\"")
+
+
+def test_undo_cannot_remove_an_unrecorded_edit_after_a_cut(sysroot, fakes, tmp_path):
+    dest = write(sysroot / "etc/edited", "edited after the crash")
+    record = write(sysroot / "var/lib/kuwai/installer/original/receipt", "orig\t/etc/edited\tabsent\n")
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert r.returncode and record.exists() and dest.read_text() == "edited after the crash"
+
+
+def test_an_undo_retry_accepts_an_original_it_already_restored(sysroot, fakes, tmp_path):
+    dest = write(sysroot / "etc/edited", "original")
+    record = write(sysroot / "var/lib/kuwai/installer/original/receipt",
+                   "orig\t/etc/edited\t0123456789abcdef\nwrote\t/etc/edited\tother\n")
+    write(record.parent / "files/0123456789abcdef", "original")
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert r.returncode == 0 and not record.exists() and dest.read_text() == "original"
+
+
+@pytest.mark.parametrize("unsafe", ["files", "parent", "receipt"])
+def test_undo_refuses_a_redirected_or_writable_receipt(sysroot, fakes, tmp_path, unsafe):
+    dest = write(sysroot / "etc/edited", "keep")
+    record = write(sysroot / "var/lib/kuwai/installer/original/receipt", "orig\t/etc/edited\tabsent\n")
+    if unsafe == "files":
+        (record.parent / "files").symlink_to(tmp_path)
+    elif unsafe == "parent":
+        record.parent.parent.parent.chmod(0o777)
+    else:
+        record.chmod(0o666)
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert r.returncode and record.exists() and dest.read_text() == "keep"

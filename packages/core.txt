@@ -25,6 +25,7 @@ node:nodejs
 :qt6-multimedia
 awww:awww
 checkupdates:pacman-contrib
+fakeroot:fakeroot
 pactl:libpulse
 hyprsunset:hyprsunset
 hyprpicker:hyprpicker

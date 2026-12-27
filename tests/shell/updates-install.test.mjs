@@ -165,3 +165,11 @@ test("an app picked in the launcher installs in the notch; a refused start still
   expect(stale.change("add", "obs-studio", seen)).toBe(false);
   expect(stale.calls).toEqual(["open updates DP-3 pointer"]);
 });
+
+test("build-only updates name the build without repeating the version", () => {
+  const u = functions("shell/services/Updates.qml", ["versionSplit"], {});
+  expect(u.versionSplit("3.2.8", "3.2.8")).toEqual(["", "New build"]);
+  expect(u.versionSplit("3.2.8-1", "3.2.8-2")).toEqual(["", "New build 2"]);
+  expect(u.versionSplit("3.2.8", "3.2.9")).toEqual(["3.2.", "9"]);
+  expect(u.versionSplit("", "")).toEqual(["", ""]);
+});

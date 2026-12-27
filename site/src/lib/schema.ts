@@ -59,7 +59,7 @@ export const FILM: Video = {
     "10:20. One click on Apply, and the picture, the windows and the code change colour together. One click. New colours.",
     "12:02. All windows are gone. A card offers your last session, and they return to their places. Restart. Everything comes back.",
     "16:21. You drag a picture to the notch and drop it on My phone. The phone shows it. The first time, kuwai asks if you trust the network; the film leaves that step out.",
-    "17:11. A plan and a note about a surprise party in a chat app, side by side. You share your screen. Your screen moves aside, and the copy that others get comes in next to it. There, the chat app and the notch are black. What you see. What they see. Private apps stay hidden.",
+    "17:11. A plan and a note about a surprise party in a chat app, side by side. You share your screen. Your screen moves aside, and the copy that others get comes in next to it. There, the chat app and the notch are black. What you see. What they see. This capture covers listed apps. Browser tabs and direct GPU recordings are outside the rule.",
     "17:45. The code lies half off the screen, and a page covers the rest of it. One shortcut puts them side by side. Windows everywhere? One shortcut.",
     "23:12. The screen locks: the moon over still water.",
     "09:41, the next morning. The fox opens nine tails, as it does when a long job is done. Then it watches your pointer. kuwai. Free, for Arch Linux. kuwai.kitsunekode.in",

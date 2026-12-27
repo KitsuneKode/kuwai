@@ -170,12 +170,15 @@ def stub(path, body):
     path.chmod(0o755)
 
 
-@pytest.mark.parametrize("migration", ["exit 0", "exec sleep 60"], ids=["migrated", "migration-hangs"])
-def test_the_client_imports_hyprland_and_restarts_the_unit(tmp_path, migration):
+@pytest.mark.parametrize(("migration", "update"), [
+    ("exit 0", ""), ("exec sleep 60", ""), ("exit 0", "hung"), ("exit 0", "healthy"),
+])
+def test_the_client_imports_hyprland_and_restarts_the_unit(tmp_path, migration, update):
     root = tmp_path / "kuwai"
     (root / "bin").mkdir(parents=True)
     (root / "lib").mkdir()
     (root / "shell").mkdir()
+    shutil.copy(REPO / "shell/qml-cache.sh", root / "shell/qml-cache.sh")
     shutil.copy(REPO / "bin/kuwai-shell", root / "bin/kuwai-shell")
     shutil.copy(REPO / "lib/hyde.sh", root / "lib/hyde.sh")
     stub(root / "bin/kuwai-migrate", migration)
@@ -214,9 +217,18 @@ eval "$cmd"''')
            "KUWAI_SHELL_ENV": "QV4_MM_STATS=1", "SHAZAM_DUP_WINDOW": "0"}
     env.pop("KUWAI_SHELL_LEGACY", None)
     env.pop("KUWAI_HANDOFF_ID", None)
+    if update:
+        (root / ".git").mkdir()
+        (root / ".git/kuwai-update-pending").touch()
+        env["KUWAI_SHELL_SETTLE"] = "0.1"
+        ipc = "exit 124" if update == "hung" else "echo unlocked"
+        stub(fake / "qs", f'if [ "$1" = ipc ]; then {ipc}; else echo \'[]\'; fi')
     try:
         began = time.monotonic()
         r = subprocess.run([root / "bin/kuwai-shell"], env=env, capture_output=True, text=True, timeout=30)
+        if update:
+            assert (r.returncode == 0) == (update == "healthy"), r.stderr
+            return
         assert r.returncode == 0, r.stderr
         assert time.monotonic() - began < 15, "a hung migration delays the shell by its deadline at most"
         lines = calls.read_text().splitlines()

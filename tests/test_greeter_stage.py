@@ -90,3 +90,36 @@ def test_generation_switch_and_rollback(tmp_path, monkeypatch):
     keys = subprocess.check_output([dest / "keys"], text=True, env={"PATH": "/usr/bin:/bin"}).strip()
     assert Path(keys) == dest / "generations" / new / "keys"
     assert stage["check_dest"](dest, tmp_path, os.geteuid()) == Path(keys).parent
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_a_cut_during_the_first_entry_swaps_can_resume(tmp_path, legacy):
+    stage = runpy.run_path(str(ROOT / "greeter/stage.py"))
+    src, dest = tmp_path / "src", tmp_path / "dest"
+    dest.mkdir()
+    shutil.copytree(ROOT / "greeter", src / "greeter")
+    (src / "shell").mkdir()
+    (src / "shell/shell.qml").write_text("new")
+    (src / "code-revision").write_text("new")
+    folder = tmp_path / "prepared"
+    expected = stage["prepare"](src, folder)
+    if legacy:
+        shutil.copytree(folder, dest, dirs_exist_ok=True)
+        (dest / "shell/shell.qml").write_text("old")
+    pid = os.fork()
+    if not pid:
+        def cut(a, b):
+            stage["swap"](a, b)
+            if b == dest / "keys":
+                os._exit(9)
+        stage["publish"].__globals__["swap"] = cut
+        try:
+            stage["publish"](folder, dest, tmp_path, expected)
+        finally:
+            os._exit(1)
+    assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 9
+    stage["check_dest"](dest, tmp_path, os.geteuid())
+    stage["publish"](folder, dest, tmp_path, expected)
+    assert (dest / "current").resolve().name == expected
+    assert (dest / "shell/shell.qml").read_text() == "new"
+    assert not (dest / ".migrating").exists()

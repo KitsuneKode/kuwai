@@ -280,3 +280,9 @@ def test_the_pam_fixture_reads_the_password_from_the_environment_only():
     text = open(os.path.join(HERE, "pamcheck", "shell.qml")).read()
     assert 'Quickshell.env("KUWAI_PAM_PASSWORD")' in text and 'config: "login"' in text
     assert "kuwai-fresh" not in text
+
+
+def test_compare_the_retained_checkout_before_any_cleanup():
+    code = _code("inside.sh")
+    assert "rm -rf ~/.local/share/kuwai" not in code
+    assert code.index("after=$(snap)") < code.index("checkout stays")

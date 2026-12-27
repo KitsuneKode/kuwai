@@ -392,7 +392,7 @@ def test_update_self_redials_a_connection_that_hangs_unless_you_set_your_own_ssh
     env = {**env, "PATH": f"{tmp_path / 'ssh-bin'}:{env['PATH']}"}
     assert ctl(env, "update-self").returncode != 0
     said = log.read_text()
-    assert "ConnectTimeout=5" in said and "ConnectionAttempts=6" in said
+    assert "ConnectTimeout=5" in said and "ConnectionAttempts=1" in said and said.count("ConnectTimeout=5") >= 3
     log.unlink()
     git(stable, "config", "core.sshCommand", str(tmp_path / "ssh-bin/my-ssh"))
     ctl(env, "update-self")
@@ -613,7 +613,7 @@ def test_an_update_is_on_the_disk_before_its_note_and_before_it_goes_on(tmp_path
     shim.write_text(f'#!/bin/sh\n[ -e "{pending}" ] && p=noted || p=before\necho "$p $(git -C "{stable}" rev-parse HEAD)" >>"{calls}"\n')
     shim.chmod(0o755)
     assert ctl(env, "update-self", "--ref", "origin/main").returncode == 0
-    assert calls.read_text().splitlines() == [f"before {a}", f"noted {b}"]
+    assert calls.read_text().splitlines() == [f"before {a}", f"noted {a}", f"noted {b}"]
 
 
 def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
@@ -666,3 +666,54 @@ exit 0
     else:
         assert r.returncode == 1 and git(stable, "rev-parse", "HEAD") == a
         assert seen == ["old hold", "new reload", "new hold", "old reload", "old watch"]
+
+
+@pytest.mark.parametrize("step", ["ls-remote", "fetch"])
+def test_self_update_redials_without_accepting_partial_output(tmp_path, step):
+    env, dev, stable, a, b = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    count = tmp_path / "count"
+    shim = tmp_path / "stubs/git"
+    shim.write_text(f"""#!/bin/sh
+case " $* " in
+  *" {step} "*)
+    echo x >> "{count}"
+    if [ "$(wc -l < "{count}")" -lt 3 ]; then
+      echo 'bad refs/tags/v99.0.0'
+      exit 1
+    fi ;;
+esac
+exec /usr/bin/git "$@"
+""")
+    shim.chmod(0o755)
+    result = ctl(env, "update-self", *(["--ref", "origin/main"] if step == "fetch" else []))
+    assert count.read_text().splitlines() == ["x"] * 3
+    assert "v99.0.0" not in result.stderr
+    assert git(stable, "rev-parse", "HEAD") == (b if step == "fetch" else a)
+
+
+@pytest.mark.parametrize("connected", [True, False])
+def test_git_stalls_end_at_the_connection_or_transfer_deadline(tmp_path, connected):
+    import runpy
+    import time
+    verifier = runpy.run_path(str(ROOT / "bin/kuwai-verify"))
+    fake = tmp_path / "git"
+    fake.write_text("#!/bin/sh\n" + ('echo packet > "$GIT_TRACE_PACKET"\n' if connected else '') + "sleep 20\n")
+    fake.chmod(0o755)
+    started = time.monotonic()
+    r = verifier["network_git"]([str(fake), "fetch"], {"PATH": "/usr/bin"}, connect=0.15, total=0.6, attempts=1)
+    elapsed = time.monotonic() - started
+    assert r.returncode and b"timed out" in r.stderr
+    assert (0.55 <= elapsed < 2) if connected else (0.12 <= elapsed < 0.55)
+
+
+def test_a_damaged_update_note_does_not_stash_local_changes(tmp_path):
+    env, dev, stable, a, _ = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    path = stable / "hypr/init.lua"
+    path.write_text("owner's edit")
+    journal = Path(git(stable, "rev-parse", "--absolute-git-dir")) / "kuwai-update-pending"
+    journal.write_text(f"{a} truncated\n")
+    assert ctl(env, "update-self").returncode
+    assert path.read_text() == "owner's edit"
+    assert not git(stable, "stash", "list")

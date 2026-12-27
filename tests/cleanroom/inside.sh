@@ -75,7 +75,7 @@ fi
 
 check "stable survives the clone moving" as_user "mv '$K' '$K.moved' && git -C ~/.local/share/kuwai status --short >/dev/null && ~/.local/share/kuwai/bin/kuwai-ctl version | grep -q '^stable'; rc=\$?; mv '$K.moved' '$K'; exit \$rc"
 check "Hyprland version gate passes" grep -q 'Hyprland [0-9.]* (0.57 or later)' /tmp/install.log
-check "every core package installed" as_user "cd '$K' && [ -z \"\$(./install.sh --print-missing)\" ]"
+check "every core package installed" as_user "cd '$K' && missing=\$(./install.sh --print-missing) && [ -z \"\$missing\" ]"
 
 installed=$(snap)
 as_user "cd '$K' && ./install.sh" >/tmp/again.log 2>&1
@@ -85,11 +85,12 @@ check "a second install changes nothing" [ "$(snap)" = "$installed" ]
 check "login session adds (trusting the clone)" bash -c "'$K/system/session' --trust-clone && '$K/system/session' --check && [ -f /usr/share/wayland-sessions/kuwai.desktop ]"
 check "login session removes" bash -c "'$K/system/session' --undo --trust-clone && [ ! -e /usr/share/wayland-sessions/kuwai.desktop ] && [ ! -e /usr/local/bin/kuwai-session ]"
 
-as_user "cd '$K' && ./install.sh --uninstall && rm -rf ~/.local/share/kuwai" >/tmp/uninstall.log 2>&1
+as_user "cd '$K' && ./install.sh --uninstall" >/tmp/uninstall.log 2>&1
 check "uninstall exits 0" [ $? -eq 0 ]
 after=$(snap)
-left=$(LC_ALL=C comm -3 <(printf '%s\n' "$before" | LC_ALL=C sort) <(printf '%s\n' "$after" | LC_ALL=C sort) | sed 's/^\t*//' | grep -vE '^\./\.(config|local/state)/kuwai/' || true)
-check "uninstall puts home back (all but ~/.config/kuwai and ~/.local/state/kuwai)" [ -z "$left" ]
+check "the stable checkout stays intact after uninstall" as_user "test -x ~/.local/share/kuwai/bin/kuwai && git -C ~/.local/share/kuwai diff --quiet HEAD --"
+left=$(LC_ALL=C comm -3 <(printf '%s\n' "$before" | LC_ALL=C sort) <(printf '%s\n' "$after" | LC_ALL=C sort) | sed 's/^\t*//' | grep -vE '^\./\.(config|local/state|local/share)/kuwai/' || true)
+check "uninstall puts home back (except the checkout, settings and state)" [ -z "$left" ]
 [ -z "$left" ] || printf 'left behind or changed:\n%s\n' "$left"
 
 printf '\n%s\n' "${results[@]}"
