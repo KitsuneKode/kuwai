@@ -216,8 +216,14 @@ drop_empty_objects() {
 }
 fetch_release() {
     local spec="+refs/tags/$1:refs/kuwai/release/$1"
-    net_git fetch --quiet --no-tags origin "$spec" && return 0
-    drop_empty_objects || return 1
+    local saved="refs/kuwai/release/$1"
+    if git -C "$STABLE" rev-parse --verify --quiet "$saved" >/dev/null &&
+        ! git -C "$STABLE" rev-list --objects --no-walk --missing=error "$saved" >/dev/null 2>&1; then
+        drop_empty_objects || true
+    else
+        net_git fetch --quiet --no-tags origin "$spec" && return 0
+        drop_empty_objects || return 1
+    fi
     echo "kuwai: an earlier download was cut off; fetching $1 again" >&2
     net_git fetch --quiet --no-tags --refetch origin "$spec"
 }
