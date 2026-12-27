@@ -111,6 +111,10 @@ def main():
         if args.case == 'rehearse':
             staged = json.loads(args.scenes.read_text()) if args.scenes else []
             scenes = staged['scenes'] if isinstance(staged, dict) else staged
+            if any(s.get('panel') == 'BucketBench' for s in scenes):
+                shutil.copy2(root/'tests/ui/fixtures/BucketBench.qml', app/'shell/modules/island/BucketBench.qml')
+                for helper in (root/'lib').glob('kuwai_bucket*.py'):
+                    shutil.copy2(helper, app/'lib'/helper.name)
             for where, content in (staged.get('seed', {}) if isinstance(staged, dict) else {}).items():
                 target = (home/where).resolve()
                 if home.resolve() not in target.parents: raise SystemExit('seed outside the private home: ' + where)
