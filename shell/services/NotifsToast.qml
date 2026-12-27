@@ -17,7 +17,7 @@ Scope {
         if (item.severity === "critical") return [];
         const prev = Tidy.superseded(n.items, item, n.held, i => stays(i) || (n.otpOf(i) !== "" && n.otpOf(item) === ""));
         const front = n.popups.find(i => !i.leaving && !i.flung);
-        const spot = prev.find(p => p.face && (p === front || p.waiting));
+        const spot = prev.find(p => (!item.screen || item.screen === p.screen) && p.face && (p === front || p.waiting));
         if (spot) { item.screen = spot.screen; item.from = spot.face.snapshot(); }
         for (const p of prev) item.burst += 1 + p.burst;
         return prev.map(p => ({ item: p, spot: p === spot }));

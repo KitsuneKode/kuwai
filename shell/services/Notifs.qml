@@ -92,8 +92,8 @@ Singleton {
     readonly property bool listOpen: centerOpen && centerTab === "notifications"
     onListOpenChanged: {
         if (!listOpen) { markSeen(); return; }
-        peekQueue = [];
-        peek = null;
+        peekQueue = peekQueue.filter(i => i.screen !== centerScreen);
+        if (peek && peekOn === centerScreen) nextPeek();
     }
     property real closedAt: 0
     property string centerVia: "key"                // what opened/closed it: key | pointer
@@ -157,8 +157,6 @@ Singleton {
     function receive(n) {
         n.tracked = true;
         if (n.lastGeneration) {
-            // Before the history is read, hold it: it was dropped, and its
-            // row came back dead (Reply, Archive, Mark as Read did nothing).
             if (!loaded) { carried.push(n); return; }
             attachCarried(n);
             return;
@@ -166,10 +164,6 @@ Singleton {
         const a = NotifAdapters.adapt(n); if (AgentPrefs.mutes(n, a)) { n.dismiss(); return; }
         if (a.shot) { lastShotAt = Date.now(); copyFallback.stop(); }
         if (a.silent) {
-            // The clipboard pill says it, with what was copied (a thumbnail,
-            // the text): one "Copied", not a bare one here and that one too.
-            // Only if the clipboard didn't change (the same thing again) is
-            // it said here.
             if (a.copied) { copyAskedAt = Date.now(); copyFallback.restart(); }
             n.dismiss();
             return;
@@ -199,6 +193,7 @@ Singleton {
         }
         const item = itemComp.createObject(root, { notification: n });
         item.apply(n, a);
+        item.screen = Screens.focusedName;
         if (echo) { item.echo = echo; item.quiet = true; }
         if (agentDone(item)) {
             deliver(item, a.calm);
@@ -206,30 +201,20 @@ Singleton {
             retire.later(item);
             return;
         }
-        // A kitty pane in front of you (its sudo prompt, an agent done there):
-        // into the list, no toast, no notch, no missed dot.
         if (item.jump && Kittymux.onScreen(item.jump)) {
             if (item.agentState === "done") { n.dismiss(); item.destroy(); return; }
             item.quiet = true;
         }
-        // While the center is open the new one just lands in its list; so
-        // does a quiet one (a bot's pull request, say).
         item.popup = toastsFor(item);
         item.fleeting = fleeting;
         if (fleeting && !item.popup && !Triage.tellsAnyway(item, { away: away, calm: !!a.calm, place: placeOf(item) })) { n.dismiss(); item.destroy(); return; }
-        // One app, one toast: a burst (14 meeting reminders) replaces its own
-        // toast on screen instead of pushing everyone else's off. The earlier
-        // ones stay in the history; the toast counts them (+13).
         const prev = item.popup ? toastCtl.supersede(item) : [];
         items = [item, ...items];
         toastCtl.replace(prev);
         for (const r of Tidy.repeats(items, item)) remove(r);
-        // Sound only where it earns its place: critical alerts (they also
-        // break through do-not-disturb), unless the sender asked for silence.
         if ((!GameSession.playing || gameAllows(item)) && item.severity === "critical" && !(n.hints && n.hints["suppress-sound"])) alertSound.running = true;
 
         deliver(item, a.calm);
-        // Too many on screen: the oldest steps out.
         toastCtl.bound();
         trim();
         save();
@@ -238,22 +223,30 @@ Singleton {
     function gameAllows(i) { return Games.gameInterrupt(i, GameSession.allowed, muted); }
     function rank(i) { return Triage.rankOf(i); }
     readonly property bool fullscreenNow: Island.filmWs(Hyprland.focusedWorkspace)
-    function fullscreenRankOk(i, fullscreen = fullscreenNow) { return GameSession.playing ? gameAllows(i) : !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
+    function fullscreenRankOk(i, fullscreen = filmOn(i?.screen)) { return GameSession.playing ? gameAllows(i) : !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
     function fullscreenLevelOk(level, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.levelRank(level), muted); }
     function fullscreenCardOk(card, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.cardRank(card), muted); }
-    readonly property bool islandCovered: Assistant.open || Island.panel !== "" || Island.spread || Clipboard.open
+    function filmOn(name) { return Island.filmOn(Screens.screenNamed(name)); }
+    function coveredOn(name) {
+        return (Assistant.open && Assistant.targetScreen === name) || (!!Island.panel && Island.screen === name)
+            || !!Island.spreadOn[name] || (Clipboard.open && Clipboard.screen?.name === name)
+            || (Island.authShowing && Island.authScreen === name) || (centerOpen && centerScreen === name);
+    }
     function placeOf(i) {
-        if (GameSession.playing) return !centerOpen && gameAllows(i) ? "side" : "centre";
-        return Triage.placeFor(i, { bar: Settings.bar, fullscreen: fullscreenNow, fullscreenMode: Settings.notifFullscreen, muted: muted,
-                                    centerOpen: listOpen, covered: islandCovered, agentsOpen: Island.panel === "agents" });
+        const name = Screens.place(i.screen);
+        const list = listOpen && centerScreen === name;
+        if (GameSession.playing) return !list && gameAllows(i) ? "side" : "centre";
+        return Triage.placeFor(i, { bar: Settings.bar, fullscreen: filmOn(name), fullscreenMode: Settings.notifFullscreen, muted: muted,
+                                    centerOpen: list, covered: coveredOn(name), agentsOpen: Island.panel === "agents" });
     }
     function interrupts(i) { const p = placeOf(i); return p === "notch" || p === "side"; }
     function islandFor(i) { return !Triage.isAgent(i) && placeOf(i) === "notch"; }
     function agentDone(i) { return Triage.kindOf(i) === "agent-done"; }
     function toastsFor(i) {
         if (away) return false;
+        i.screen = Screens.place(i.screen);
         const p = placeOf(i);
-        return p === "side" || (p === "notch" && Settings.notifSurface === "both" && !fullscreenNow && !Triage.isAgent(i));
+        return p === "side" || (p === "notch" && Settings.notifSurface === "both" && !filmOn(i.screen) && !Triage.isAgent(i));
     }
     function deliver(item, calm) {
         if (!item.popup || Settings.notifSurface === "both") {
@@ -272,7 +265,6 @@ Singleton {
         arrived(item);
     }
 
-    // ── Privacy: hide message bodies for chat/mail apps (title = who) ─────
     // Private chats, matched on the app's name only (a GitHub title that says
     // "mail" is not a chat). Gmail and GitHub are previews you asked for.
     readonly property var sensitiveApps: Privacy.chatApps
@@ -302,8 +294,6 @@ Singleton {
             return sharing ? "Hidden while sharing your screen" : "Message hidden · open to read";
         return Tidy.preview(item.body).replace(/\s+/g, " ");
     }
-    // The reading view (expanded peek, a selected row): the whole message
-    // when the sender sent it, paragraphs kept; else the body.
     function fullForDisplay(item) {
         if (!item) return "";
         if (bodyHidden(item, true)) return bodyForDisplay(item, true);
@@ -320,23 +310,36 @@ Singleton {
         const top = root.popups.find(i => !i.leaving);
         return !!top && (root.openOrRead(top, "key"), true);
     }
-    // The screen it came up on: it stays there while it shows (it jumped
-    // to the other monitor mid-read when focus moved).
     property string peekOn: ""
     property var peekQueue: []
     property bool peekHeld: false
     property bool peekExpanded: false
-    // After openInCenter: NotificationsView selects this row (and optional reply).
     property var centerFocusItem: null
     property bool centerFocusReply: false
     property string centerMorphFrom: ""          // "" | "peek" | "toast"
     property var centerMorphFromRect: null
     onPeekChanged: {
-        peekExpanded = false; peekFor.interval = peekMs();
+        peekOn = peek ? Screens.place(peek.screen) : "";
+        if (peek) {
+            peek.screen = peekOn;
+            if (!peek.peekUntil) peek.peekUntil = Date.now() + peekMs();
+        }
+        peekExpanded = false;
+        peekFor.interval = peekMs();
         Qt.callLater(endFleeting);
-        if (!peek) peekOn = ""; else if (!peekOn || !Screens.present(peekOn)) peekOn = Screens.focusedName;
     }
-    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: islandCovered || Alerts.showing, centerOpen: centerOpen, away: away })
+    Connections {
+        target: Screens
+        function onUsableChanged() {
+            for (const i of root.peekQueue) i.screen = Screens.place(i.screen);
+            if (root.peek) {
+                root.peekOn = Screens.place(root.peekOn);
+                root.peek.screen = root.peekOn;
+            }
+        }
+    }
+    readonly property bool peekObscured: Defer.obscured({ panelOpen: coveredOn(peekOn) || (Alerts.showing && Alerts.bannerOn === peekOn), away: away })
+        || (!!peek && (!peekOn || !fullscreenRankOk(peek)))
     readonly property bool peekShowing: peek !== null && !peekObscured && !peekWaits && fullscreenRankOk(peek)
     readonly property bool peekAhead: peek !== null && !peek.discard && !peekWaits && !away && fullscreenRankOk(peek) && Triage.offersNow(peek)
     property real peekAwayAt: 0
@@ -350,7 +353,7 @@ Singleton {
     readonly property bool peekPaused: peekHeld || peekObscured
     readonly property int peekLine: peekObscured ? Defer.MAX_HELD - 1 : 2
     function peekEntry(i) { return Defer.entry(String(i.nid), Defer.classOfPeek({ critical: i.severity === "critical" || !!i.call }, isCode(i)), i.time || Date.now(), 5000, i, !!i.call); }
-    function peekMs() { return peek && peek.call ? Calls.ringLeft(peek.time, Date.now()) : 5000; }
+    function peekMs() { return peek?.peekUntil ? Math.max(1, peek.peekUntil - Date.now()) : peek?.call ? Calls.ringLeft(peek.time, Date.now()) : 5000; }
     onPeekObscuredChanged: {
         if (peekObscured) { peekFor.stop(); return; }
         const at = Defer.judgedAt(Date.now(), peekAwayAt);
@@ -361,9 +364,11 @@ Singleton {
         peek = r.show ? r.show.payload : null;
         if (!peek) return;
         peekFor.interval = peek.call ? peekMs() : Defer.dwell(peekFor.interval);
+        if (!peek.call) peek.peekUntil = Date.now() + peekFor.interval;
         if (!peekPaused) peekFor.restart();
     }
     function showPeek(item) {
+        item.screen = Screens.place(item.screen);
         if (!peek) { peek = item; if (!peekPaused) peekFor.restart(); return; }
         if (rank(item) < rank(peek) || (item.call && !peek.call && rank(peek) > 0)) {               // more urgent: it goes first
             peekQueue = [peek, ...peekQueue].slice(0, peekLine);
@@ -375,11 +380,10 @@ Singleton {
             peekQueue = [...peekQueue, item].sort((a, b) => rank(a) - rank(b) || b.time - a.time);
             return;
         }
-        // The line is full: a toast instead, so nothing is lost or late.
         if (!item.popup && !away && interrupts(item)) item.popup = true;
     }
     function nextPeek() {
-        const q = peekQueue.filter(i => !i.discard && !i.leaving);
+        const q = peekQueue.filter(i => !i.discard && !i.leaving && (!i.peekUntil || i.peekUntil > Date.now()));
         peek = q.length ? q[0] : null;
         peekQueue = q.slice(1);
         if (peek && !peekPaused) peekFor.restart();
@@ -398,18 +402,14 @@ Singleton {
     function drop(item) { toastCtl.drop(item); }
     onPeekHeldChanged: if (peekHeld) peekFor.stop(); else if (peek && !peekObscured) peekFor.restart()
     Timer { id: peekFor; interval: 5000; onTriggered: if (!root.peekPaused && !root.peekWaits) root.nextPeek() }
-    readonly property bool peekWaits: !!peek && (Moments.cardFirst || rank(peek) > 0 && peek !== DictationLive.keptPeek && (DictationLive.live || DictationLive.writing))
+    readonly property bool peekWaits: !!peek && ((Moments.cardFirst && Moments.cardOn === peekOn) || rank(peek) > 0 && peek !== DictationLive.keptPeek && DictationLive.takeScreen === peekOn && (DictationLive.live || DictationLive.writing))
     onPeekWaitsChanged: if (!peekWaits && peek && !peekPaused) peekFor.restart()
 
-    // Read it in the island: the Read & Reply panel (modules/island/
-    // ReadPanel), with the keyboard, so you can answer right there. (It used
-    // to expand the floating peek, which can't take typing.)
     property var reading: null
 
     function otpOf(item) { return Otp.otpOf(item); }
     function otpLikely(item) { return Otp.otpLikely(item); }
     function codeShaped(text) { return Otp.codeShaped(text); }
-    // "482913" → "482 913"; "12345678" → "1234 5678".
     function spacedCode(c) {
         if (c.length === 6) return c.slice(0, 3) + " " + c.slice(3);
         if (c.length === 8) return c.slice(0, 4) + " " + c.slice(4);
@@ -432,7 +432,7 @@ Singleton {
         if (peek === item) dropPeek();
         if (item.popup && !item.leaving) item.leaving = true;
         reading = item;
-        Island.open("read", Screens.focusedName, via || "pointer", "island");
+        Island.open("read", Screens.place(item.screen), via || "pointer", "island");
     }
     function openable(item) {
         const n = item ? item.notification : null;
@@ -478,6 +478,7 @@ Singleton {
         if (!peek || peek.call) return;
         peekExpanded = true;
         peekFor.interval = 12000;
+        peek.peekUntil = Date.now() + peekFor.interval;
         if (!peekPaused) peekFor.restart();
     }
 
@@ -511,6 +512,7 @@ Singleton {
             if (centerOpen && centerScreen !== s) {
                 centerScreen = s;
                 setCenter(false, "pointer");
+                closedAt = 0;
                 Qt.callLater(() => setCenter(true, "pointer"));
                 return;
             }
@@ -519,7 +521,7 @@ Singleton {
                 setCenter(true, "pointer");
             }
         };
-        if (screenName) go(screenName);
+        if (screenName || item.screen) go(Screens.place(screenName || item.screen));
         else Screens.refresh(go);
     }
 
@@ -530,7 +532,6 @@ Singleton {
         return out.item ? out : null;
     }
 
-    // ── Card interactions ────────────────────────────────────────────────
     // A notification you act on is handled: like macOS, it leaves the history
     // as well as the screen (click, an action button, opening it from the
     // center). Ones the app withdraws go too (NotifItem: read in the app).
@@ -671,7 +672,6 @@ Singleton {
     function removeApp(app, surface) { clear(items.filter(x => x.app === app), surface); }
     function clearAll(surface) { clear(items.slice(), surface); }
 
-    // ── Undo for clears (notifUndo.mjs, tests/shell/notif-undo.test.mjs) ──
     // A clear from a surface ("center", "island") is held for Theme.undoMs:
     // out of the list and out of the history file at once (a restart in the
     // window keeps the clear), but alive, its sender not yet told, so that
@@ -810,7 +810,6 @@ Singleton {
         }
     }
 
-    // ── Persistence ──────────────────────────────────────────────────────
     Component.onCompleted: {
         mkdir.running = true;
         // A share may already be running (this shell restarted mid-share): the

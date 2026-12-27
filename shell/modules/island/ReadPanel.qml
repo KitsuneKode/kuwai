@@ -56,6 +56,7 @@ FocusScope {
         if (!note.ready(t)) return;
         const feed = !!item.feed;          // the feed says "Reply sent" itself
         Notifs.reply(item, t, all);
+        item.draft = "";
         sent = true;
         if (!feed) Moments.show({ kind: "reply", glyph: "\u{f012c}", label: "Reply sent", value: "", ring: -1, tone: Theme.green }, 1600);
         Island.close();
@@ -311,6 +312,8 @@ FocusScope {
                 boundsBehavior: Flickable.StopAtBounds
                 TextEdit {
                     id: composer
+                    text: rp.item?.draft || ""
+                    onTextChanged: if (rp.item && !rp.sent) rp.item.draft = text
                     width: composeFlick.width
                     textFormat: TextEdit.PlainText
                     Accessible.multiLine: true

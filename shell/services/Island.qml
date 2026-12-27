@@ -302,6 +302,11 @@ Singleton {
     // itself (typing would land in it). Tab or ←→ between its buttons, ↵
     // presses, Esc gives the keyboard back; off once the card goes.
     property bool cardKeys: false
+    property string cardHost: ""
+    readonly property var visibleCards: [Alerts.showing ? Alerts.bannerOn : "", Notifs.peekShowing ? Notifs.peekOn : "",
+        Moments.card && !Moments.cardObscured ? Moments.cardOn : ""].filter(n => !!n)
+    onCardKeysChanged: cardHost = cardKeys ? (visibleCards.includes(Screens.focusedName) ? Screens.focusedName : visibleCards[0] || "") : ""
+    onVisibleCardsChanged: if (cardKeys && !visibleCards.includes(cardHost)) cardKeys = false
     property bool notchMenu: false
     property string notchMenuScreen: ""
     property bool rehearseReminder: false
@@ -382,7 +387,7 @@ Singleton {
         if (peek) { closePeek(); return; }
         Screens.underPointer(looking => {
             if (Saver.locked) return;
-            root.peekScreen = looking || Screens.focusedName;
+            root.peekScreen = Screens.place(looking);
             root.peekKeys = false;
             root.peek = true;
             peekTimer.interval = ms || 4000;
@@ -443,7 +448,7 @@ Singleton {
         name = canon(name);
         if (Notifs.centerOpen && !hostsCenter) Notifs.setCenter(false, how === "key" ? "key" : "pointer");
         previewing = !!asPreview;
-        const s = screenName || Screens.focusedName;
+        const s = Screens.place(screenName);
         history = name === "live" ? [] : Sections.historyAfter({ history: history, panel: panel, name: name, sameScreen: s === screen, from: from, hostsCenter: hostsCenter });
         screen = s;
         via = how === "key" ? "key" : "pointer";
@@ -533,13 +538,14 @@ Singleton {
     function reopen(o) { if (!Saver.locked && !panel) for (const k of keeps) root[k] = o[k]; }
     function close() { panel = ""; powerChoice = ""; history = []; layers = []; innerBack = null; innerBackLabel = ""; previewing = false; }
     Connections {
-        target: Quickshell
-        function onScreensChanged() {
-            const here = n => Quickshell.screens.some(x => x.name === n);
-            if (root.panel !== "" && root.screen !== "" && !here(root.screen)) root.close();
-            if (root.peek && root.peekScreen !== "" && !here(root.peekScreen)) root.closePeek();
-            if (root.notchMenu && root.notchMenuScreen !== "" && !here(root.notchMenuScreen)) root.closeNotchMenu();
-            if (Notifs.centerOpen && Notifs.centerScreen !== "" && !here(Notifs.centerScreen)) Notifs.setCenter(false, "pointer");
+        target: Screens
+        function onUsableChanged() {
+            if (root.panel) root.screen = Screens.place(root.screen);
+            if (root.peek) root.peekScreen = Screens.place(root.peekScreen);
+            if (root.notchMenu) root.notchMenuScreen = Screens.place(root.notchMenuScreen);
+            if (Notifs.centerOpen) Notifs.centerScreen = Screens.place(Notifs.centerScreen);
+            if (Assistant.open) Assistant.targetScreen = Screens.place(Assistant.targetScreen);
+            if (Clipboard.open) Clipboard.screen = Screens.screenNamed(Clipboard.screen?.name);
         }
     }
     // Opened by resting the pointer (the music's art): it folds away when the

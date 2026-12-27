@@ -39,7 +39,7 @@ Scope {
             if (!n.centerOpen) n.centerScreen = s;
             setCenter(!n.centerOpen, via);
         };
-        if (screenName) go(screenName); else Screens.refresh(go);
+        if (screenName) go(Screens.place(screenName)); else Screens.refresh(go);
     }
 
     function setCenter(open, via) {

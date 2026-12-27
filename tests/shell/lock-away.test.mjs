@@ -297,7 +297,8 @@ describe("the lock's island", () => {
     expect(notifs).toContain("if (!item.popup && !away && interrupts(item)) item.popup = true;");
     expect(notifs).toContain("if (away) { toastsPinned = false; for (const i of popups.slice()) left(i); }");
     const popups = read("shell/modules/notifications/Popups.qml");
-    expect(popups).toContain("readonly property bool active: !Saver.sessionAway && stack.length > 0 && (!Notifs.listOpen || fadeOut.running)");
+    expect(popups).toContain("readonly property bool active: !Saver.sessionAway && stack.length > 0");
+    expect(popups).toContain("Screens.present(name) && (!Notifs.listOpen || Notifs.centerScreen !== name || fadeOut.running)");
     expect(popups).toContain("if (placing || Saver.sessionAway) return;");
   });
 

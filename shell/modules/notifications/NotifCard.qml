@@ -75,6 +75,7 @@ Item {
     readonly property bool canOpen: item.hasDefault || !!item.file || !!item.focusClass || !!item.jump || /^https?:\/\//.test(item.url || "")
     property bool canReply: Notifs.canReply(item)
     property bool replying: false
+    onReplyingChanged: if (replying) toastReply.text = item.draft || ""
     property bool replyingAll: false
     property string everyone: Notifs.replyPeople(item)
     readonly property bool typingHere: card.engaged && card.canReply && card.replying
@@ -587,6 +588,7 @@ Item {
                     border.color: toastReply.activeFocus ? Theme.focusRing : Theme.edge(1)
                     LineInput {
                         id: toastReply
+                        onTextChanged: if (card.replying && card.item) card.item.draft = text
                         anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.textPrimary

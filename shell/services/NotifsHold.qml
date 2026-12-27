@@ -27,6 +27,8 @@ Scope {
     function wake(item) {
         const n = hold.notifs;
         item.snoozedUntil = 0;
+        item.screen = "";
+        item.peekUntil = 0;
         n.snoozed = n.snoozed.filter(i => i !== item);
         item.time = Date.now();
         item.seen = false;
