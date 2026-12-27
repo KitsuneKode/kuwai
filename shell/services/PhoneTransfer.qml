@@ -35,6 +35,7 @@ Singleton {
     }
     property bool always: false
     property var pending: null
+    property var receipt: null
     FileView {
         path: Paths.stateHome + "/kuwai/phone-wifi.json"
         watchChanges: true
@@ -62,6 +63,7 @@ Singleton {
         if (running) return;
         show(paths, text);
         if (mode) start(mode);
+        else if (stage === "choose") start("list");
     }
     function show(paths, text) {
         if (running || hidden) return;
@@ -74,6 +76,7 @@ Singleton {
         linger.stop();
         submitted = false;
         approved = false;
+        receipt = mode === "remember" ? detail : null;
         if (["receive", "browser", "ready", "paste"].includes(mode)) job = {};
         job = { mode, target, paths: job.paths || [], text: job.text || "" };
         detail = { state: "loading" };
@@ -88,6 +91,7 @@ Singleton {
     }
     function cancel() {
         pending = null;
+        receipt = null;
         linger.stop();
         detail = {};
         job = {};
@@ -95,8 +99,8 @@ Singleton {
         approved = false;
         worker.running = false;
     }
-    function receivedText(text) {
-        detail = { state: "done", text };
+    function receivedText(event) {
+        detail = event;
     }
     function update(event) {
         if (!Shelf.phoneStep(stage, event.state)) return;
@@ -108,11 +112,19 @@ Singleton {
             kept(event.paths);
             return;
         }
+        if (job.mode === "remember" && receipt) {
+            const changes = event.state === "changed" ? { candidate: null, remembered: event.name, rememberError: "" }
+                : { rememberError: event.reason || "name" };
+            detail = Object.assign({}, receipt, changes);
+            receipt = null;
+            job = { mode: "receive" };
+            return;
+        }
         if (event.state === "selected") job = { mode: "phone", paths: event.paths };
-        if (event.state === "choose") job = { paths: event.paths };
+        if (event.state === "choose" && event.paths) job = { paths: event.paths };
         if (event.state === "listening" && job.persist) always = true;
         if (event.state === "changed" && job.mode === "disable") always = false;
-        if (event.state === "done" && event.text) receivedText(event.text);
+        if (event.state === "done" && event.text) receivedText(event);
         else detail = event;
         if (stage === "finding") {
             if (Island.shelfOpenOn && !hidden) answer("find", "");
@@ -138,6 +150,7 @@ Singleton {
                 root.pending = null;
                 root.show(next.paths, next.text);
                 if (next.mode) root.start(next.mode);
+                else if (root.stage === "choose") root.start("list");
                 return;
             }
             if (!worker.running && !root.terminal && root.stage && !["options", "choose", "empty", "kept", "offline"].includes(root.stage))

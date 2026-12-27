@@ -274,7 +274,14 @@ Item {
             const paths = Array.isArray(st.paths) ? st.paths.map(String) : [];
             if (st.mode === "keep") { if (paths.length) shelf.keep(DropShelfLogic.parseDrop(paths, "")); }
             else if (st.mode === "targets") { shelf.stagedTarget = st.target || ""; shelf.dragPaths = paths; shelf.phase = "targets"; }
-            else if (st.mode === "phone") { shelf.share(paths, "", ""); if (st.action) phone.job = { paths: paths, mode: st.action }; phone.detail = st.detail; if (st.managing) phone.managing = st.managing; }
+            else if (st.mode === "phone") {
+                shelf.phase = "phone";
+                phone.job = { paths, mode: st.action || "" };
+                phone.detail = st.detail;
+                phone.managing = st.managing || null;
+                phone.expanded = !!st.expanded;
+                if (st.menu) Qt.callLater(phone.openMore);
+            }
             else if (st.mode === "computer") { shelf.phase = "computer"; phone.paths = paths; phone.name = st.target || ""; phone.detail = st.detail; }
             else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }
             else if (st.mode === "read") { shelf.readPaths = paths; shelf.readText = String(st.text || ""); shelf.showRead(); }

@@ -17,6 +17,14 @@ ShellRoot {
             while (!condition() && Date.now() < end) clock.wait(10);
             if (!condition()) throw new Error(label + " at " + PhoneTransfer.stage);
         }
+        function field(root) {
+            if (root.placeholder === "Phone name" && root.visible) return root;
+            for (const child of root.children || []) {
+                const found = field(child);
+                if (found) return found;
+            }
+            return null;
+        }
         function run() {
             Notifs.shareKnown = true;
             expect(() => !PhoneTransfer.hidden && PhoneTransfer.idle, "idle");
@@ -38,6 +46,17 @@ ShellRoot {
             expect(() => PhoneTransfer.marked, "receipt");
             Island.phoneShow("test", "resume");
             expect(() => shelf.phone && shelf.phone.saved, "saved file");
+            const aliasBox = field(shelf.phone);
+            if (!aliasBox || aliasBox.text !== "Test") throw new Error("prefill");
+            aliasBox.text = "Family";
+            shelf.phone.remember();
+            expect(() => PhoneTransfer.detail.remembered === "Family" && shelf.phone.saved && !PhoneTransfer.running, "remember");
+            shelf.close();
+            Island.phoneFile("test", "/home/test/photo.png");
+            expect(() => PhoneTransfer.stage === "choose" && !PhoneTransfer.running, "picker");
+            clock.wait(100);
+            clock.keyClick(Qt.Key_Return);
+            expect(() => PhoneTransfer.stage === "done" && !PhoneTransfer.running, "Enter sends");
             shelf.close();
             Island.phoneShow("test", "receive");
             expect(() => PhoneTransfer.stage === "trust", "second request");
