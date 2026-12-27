@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -19,9 +20,19 @@ import kuwai_sandbox_session as session
 from kuwai_sandbox_scenarios import MEMORY_PANEL_GROWTH_MB, shell_pid, _send_notes
 
 
-def freeze(dest):
-    for folder in ("shell", "hypr", "bin", "lib", "tests/ui/fixtures"):
-        shutil.copytree(ROOT / folder, dest / folder, symlinks=True)
+def freeze(dest, revision):
+    folders = ("shell", "hypr", "bin", "lib", "tests/ui/fixtures")
+    if revision:
+        commit = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options", revision + "^{commit}"],
+                                         cwd=ROOT, text=True).strip()
+        with tempfile.TemporaryFile(dir=dest) as archive:
+            subprocess.run(["git", "archive", commit, "--", *folders], cwd=ROOT, stdout=archive, check=True)
+            archive.seek(0)
+            with tarfile.open(fileobj=archive) as tar:
+                tar.extractall(dest, filter="data")
+    else:
+        for folder in folders:
+            shutil.copytree(ROOT / folder, dest / folder, symlinks=True)
     seed = json.loads((ROOT / "tests/ui/scenes.json").read_text())["seed"]
     history = seed.pop("state/kuwai/notifications.json")
     samples = history["history"]
@@ -46,7 +57,13 @@ def cli(*args):
     r = subprocess.run([ROOT / "bin/kuwai-sandbox-session", *args], capture_output=True, text=True, timeout=120)
     data = json.loads(r.stdout.strip().splitlines()[-1])
     if not data["ok"]:
-        raise RuntimeError(args[0], data.get("error", {}).get("code"))
+        error = data.get("error", {})
+        why = error.get("code")
+        if why == "shell_failed_to_load" and "within" in error.get("message", ""):
+            why += " (startup timeout)"
+        if why == "shell_failed_to_load" and "caused by" in error.get("message", ""):
+            why += " " + error["message"].split("caused by")[-1][:160]
+        raise RuntimeError(args[0], why)
     return data
 
 
@@ -206,6 +223,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--cycles", type=int, default=0)
+    p.add_argument("--revision", help="freeze this local commit instead of the working tree")
     p.add_argument("--gate", action="store_true")
     p.add_argument("--profile", action="store_true")
     p.add_argument("--worker", action="store_true")
@@ -216,7 +234,7 @@ def main():
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.out) as d:
         dest = Path(d)
-        freeze(dest)
+        freeze(dest, args.revision)
         disk = None
         if args.busy:
             disk = dest / "load"

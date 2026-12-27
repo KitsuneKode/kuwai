@@ -6,6 +6,7 @@
 #include <QTimer>
 #include <QElapsedTimer>
 #include <QSet>
+#include <ctime>
 #include <jemalloc/jemalloc.h>
 
 class Probe : public QObject {
@@ -14,20 +15,36 @@ class Probe : public QObject {
     QElapsedTimer clock;
     qint64 last = 0, worst = 0, frame = 0, gap = 0;
     int frames = 0;
+    qint64 prevCpu = 0, worstCpu = 0, busiest = 0, worstAt = 0, syncCpu = 0;
+    static qint64 cpu() {
+        timespec ts{};
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+        return ts.tv_sec * 1000000000LL + ts.tv_nsec;
+    }
 public:
     Probe() {
         beat.setTimerType(Qt::PreciseTimer);
         connect(&beat, &QTimer::timeout, this, [this] {
             auto now = clock.nsecsElapsed();
-            worst = qMax(worst, now - last);
+            const auto used = cpu();
+            if (now - last > worst) {
+                worst = now - last;
+                worstAt = last;
+                worstCpu = used - prevCpu;
+            }
+            busiest = qMax(busiest, used - prevCpu);
+            prevCpu = used;
             last = now;
         });
     }
     Q_INVOKABLE void begin() {
         last = worst = frame = gap = frames = 0;
+        prevCpu = cpu();
+        worstCpu = busiest = worstAt = syncCpu = 0;
         clock.start();
         beat.start(2);
     }
+    Q_INVOKABLE void opened() { syncCpu = cpu() - prevCpu; }
     Q_INVOKABLE void tick() {
         auto now = clock.nsecsElapsed();
         gap = qMax(gap, now - frame);
@@ -36,7 +53,9 @@ public:
     }
     Q_INVOKABLE QVariantMap end() {
         beat.stop();
-        return {{"frames", frames}, {"frame_ms", gap / 1e6}, {"beat_ms", worst / 1e6}};
+        return {{"frames", frames}, {"frame_ms", gap / 1e6}, {"beat_ms", worst / 1e6},
+                {"beat_start_ms", worstAt / 1e6}, {"beat_cpu_ms", worstCpu / 1e6},
+                {"max_cpu_ms", busiest / 1e6}, {"sync_cpu_ms", syncCpu / 1e6}};
     }
     Q_INVOKABLE QVariantMap count(QObject *root, QJSValue services) {
         QSet<QObject *> seen;

@@ -14,6 +14,7 @@
             beatFrames.running = true;
             if (name === "lock") lockMod.lock();
             else Island.open(name, "HEADLESS-1", "key");
+            meter.opened();
             shellRoot.syncTime = Date.now() - start;
         }
         function stop(): string {
