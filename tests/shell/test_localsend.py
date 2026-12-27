@@ -594,3 +594,62 @@ def test_remember_without_client_cert(tmp_path, monkeypatch, match):
         finally:
             await runner.cleanup()
     exercise(tmp_path, monkeypatch, run)
+
+
+def test_identity_lifetime(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    phone.remember_phone({}, "127.0.0.2", "a" * 64, "Phone")
+    path = phone.identity_file()
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+    before = hashlib.sha256(path.read_bytes()).digest()
+    phone.remember_phone(phone.phones(), "127.0.0.3", "b" * 64, "Pixel")
+    assert before == hashlib.sha256(path.read_bytes()).digest()
+    asyncio.run(phone.run(dict(mode="rotate"), None))
+    assert before != hashlib.sha256(path.read_bytes()).digest()
+    asyncio.run(phone.run(dict(mode="forget", target="Phone"), None))
+    assert path.exists()
+    asyncio.run(phone.run(dict(mode="forget", target="Pixel"), None))
+    assert not path.exists()
+
+
+def test_identity_is_private(tmp_path, monkeypatch):
+    import io
+    from kuwai_local_tls import Listener, tls_context
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(phone, "emit", lambda *args, **kw: None)
+
+    async def scenario():
+        observed = []
+
+        async def handle(req):
+            body = await req.json()
+            assert req.pin == body["info"]["fingerprint"].lower()
+            observed.append(req.pin)
+            await req.reply(403)
+
+        ctx, pin = phone.certificate("127.0.0.2", factory=tls_context)
+        phone.remember_phone({}, "127.0.0.2", pin, "Phone")
+        listener = Listener(ipaddress.ip_interface("127.0.0.2/8"), ctx, handle)
+        async with await asyncio.start_server(listener.accept, "127.0.0.2", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            source = [("a", 1, io.BytesIO(b"a"))]
+            for trusted in [True, True, False, False]:
+                await phone.send_phone(source, "127.0.0.2", pin, None, port, local_addr=("127.0.0.1", 0), trusted=trusted)
+            assert observed[0] == observed[1] and len(set(observed)) == 3
+            await phone.run(dict(mode="rotate"), None)
+            await phone.send_phone(source, "127.0.0.2", pin, None, port, trusted=True)
+            assert observed[-1] not in observed[:-1]
+            with pytest.raises(phone.Stop, match="identity"):
+                await phone.send_phone(source, "127.0.0.2", "a" * 64, None, port, trusted=True)
+            assert len(observed) == 5
+        await listener.close()
+
+        receiver = Receiver(LOCAL, tmp_path, None, [pin], {pin: "Phone"})
+        task = asyncio.create_task(receiver.serve(0, False))
+        async with await connect(receiver) as unknown:
+            result = await (await unknown.get(API + "info")).json()
+            assert result["fingerprint"].lower() not in observed
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    asyncio.run(asyncio.wait_for(scenario(), 8))

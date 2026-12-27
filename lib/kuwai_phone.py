@@ -443,23 +443,77 @@ class Nearby:
             await runner.cleanup()
 
 
-async def identify(ip, port, *, local_addr=None):
+async def peer_certificate(ip, port, *, local_addr=None):
     ctx, _ = certificate("127.0.0.1", client=True)
     _, writer = await asyncio.open_connection(ip, port, ssl=ctx, local_addr=local_addr)
     try:
-        cert = writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
-        return hashlib.sha256(cert).hexdigest()
+        return writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
     finally:
         writer.close()
 
 
-async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None, text=""):
+async def identify(ip, port, *, local_addr=None):
+    der = await peer_certificate(ip, port, local_addr=local_addr)
+    return hashlib.sha256(der).hexdigest()
+
+
+def identity_file():
+    return pairing().parent / "phone-identity" / "client.pem"
+
+
+def ensure_identity(rotate=False):
+    path = identity_file()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder = path.parent.lstat()
+    if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != os.getuid() or folder.st_mode & 0o077:
+        raise Stop("folder")
+    if not rotate and path.exists():
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o777 != 0o600:
+            raise Stop("identity")
+        return path
+    with tempfile.TemporaryDirectory(dir=path.parent) as root:
+        key, cert = Path(root) / "key", Path(root) / "cert"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
+                        "-nodes", "-days", "3650", "-subj", "/CN=kuwai-" + secrets.token_hex(8),
+                        "-keyout", str(key), "-out", str(cert)], capture_output=True, check=True, timeout=5)
+        with key.open("ab") as pem:
+            os.fchmod(pem.fileno(), 0o600)
+            pem.write(cert.read_bytes())
+            pem.flush()
+            os.fsync(pem.fileno())
+        os.replace(key, path)
+    return path
+
+
+async def private_client(ip, port, pin, local_addr):
+    if pin not in phones():
+        raise Stop("identity")
+    der = await asyncio.wait_for(peer_certificate(ip, port, local_addr=local_addr), 4)
+    if not secrets.compare_digest(hashlib.sha256(der).hexdigest(), pin):
+        raise Stop("identity")
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    ctx.load_verify_locations(cadata=der)
+    path = ensure_identity()
+    ctx.load_cert_chain(path)
+    pem = path.read_text()
+    own = ssl.PEM_cert_to_DER_cert(pem[pem.index("-----BEGIN CERTIFICATE-----"):])
+    return ctx, hashlib.sha256(own).hexdigest()
+
+
+async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None, text="", trusted=False):
     import aiohttp
     sources = [source] if isinstance(source, tuple) else source
     name, size = summary(sources)
     base = f"https://{ip}:{port}" + API
     tls = aiohttp.Fingerprint(bytes.fromhex(pin))
-    identity, fingerprint = certificate("127.0.0.1", client=True)
+    if trusted:
+        identity, fingerprint = await private_client(ip, port, pin, local_addr)
+    else:
+        identity, fingerprint = certificate("127.0.0.1", client=True)
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls, local_addr=local_addr), auto_decompress=False,
                                      timeout=aiohttp.ClientTimeout(total=None, sock_connect=6, sock_read=120)) as client:
         by_id = {secrets.token_hex(16): item for item in sources}
@@ -543,7 +597,11 @@ def phones():
 
 def store_phones(items):
     from kuwai_shelf import save as remember
+    if items:
+        ensure_identity()
     remember(pairing(), list(items.values()))
+    if not items:
+        identity_file().unlink(missing_ok=True)
 
 
 def remember_phone(items, ip, pin, name):
@@ -640,7 +698,8 @@ async def transfer(job, source, local, answer):
             store_phones(items)
     import aiohttp
     try:
-        return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0), text=job.get("text", ""))
+        return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0), text=job.get("text", ""),
+                                trusted=bool(known and job.get("trusted_wifi")))
     except aiohttp.ServerFingerprintMismatch:
         raise Stop("identity") from None
 
@@ -708,6 +767,11 @@ async def plugins(answer):
 
 async def run(job, answer):
     mode = job["mode"]
+    if mode == "rotate":
+        if not phones():
+            raise Stop("device")
+        ensure_identity(rotate=True)
+        return dict(state="changed", name="New identity", enabled=True)
     if mode == "remember":
         target = job["target"]
         return remember_phone(phones(), target["ip"], target["pin"], target["name"])
@@ -789,7 +853,7 @@ async def run(job, answer):
             break
         if control and mode != "plugins":
             return kde(mode)
-        job = dict(job, device=expected[0])
+        job = dict(job, device=expected[0], trusted_wifi=wifi(expected) and expected[2] in enabled_wifi())
         watch = asyncio.create_task(guard(expected))
         task = asyncio.create_task(plugins(answer) if mode == "plugins" else transfer(job, source, expected[1], answer))
         try:
