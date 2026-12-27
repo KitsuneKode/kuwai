@@ -4,6 +4,14 @@ Open Settings with **`Super+Ctrl+I`**, from the launcher (`Settings`, or any set
 
 Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, validated against [shell/config/settings-schema.json](../../shell/config/settings-schema.json). Every modified row shows a reset action to return to its schema default.
 
+## Keep Settings or Agents open
+
+Use **Open in a window** in the header or press **Ctrl+Shift+O**. Your page, search and selection go with you. Use the same key or **Back to the notch** to return. In a narrow window the button beside Search shows the pages.
+
+**Super+Ctrl+I** and **Super+Shift+N** focus an existing Settings or Agents window. Escape clears a search. **Super+Q** closes the window. Locking closes both.
+
+Both start in the notch. To change that, choose **Settings → Island → Panels** and set **Open Settings in** or **Open Agents in**. For just this time, run `kuwai settings --window [section]` or `kuwai agents --window`.
+
 ## Sections
 
 | Section | ID (`kuwai settings <id>`) | What it configures |
