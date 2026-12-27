@@ -158,7 +158,7 @@ def room(folder, total):
 
 
 def networks():
-    info = subprocess.run(["ip", "-j", "-4", "address", "show", "up", "scope", "global"],
+    info = subprocess.run(["/usr/bin/ip", "-j", "-4", "address", "show", "up", "scope", "global"],
                           capture_output=True, check=True, timeout=2)
     for item in json.loads(info.stdout):
         device = item["ifname"]
@@ -186,11 +186,12 @@ def network(link):
         if link not in links():
             raise Stop("network")
         label, uuid = device, ""
-        if shutil.which("nmcli"):
-            fields = cli("nmcli", "-e", "no", "-g", "GENERAL.CON-UUID,GENERAL.CONNECTION", "device", "show", device).splitlines()
+        if shutil.which("/usr/bin/nmcli"):
+            fields = cli("/usr/bin/nmcli", "-e", "no", "-g", "GENERAL.CON-UUID,GENERAL.CONNECTION", "device", "show", device).splitlines()
             if len(fields) < 2 or not re.fullmatch("[0-9a-fA-F-]{36}", fields[0]):
                 raise Stop("network")
-            uuid, label = fields[0], fields[1][:40]
+            uuid = fields[0]
+            label = "".join(c for c in fields[1] if unicodedata.category(c)[0] != "C")[:40] or device
         elif (Path("/sys/class/net") / device / "wireless").exists():
             raise Stop("network")
         return device, local, uuid, label
@@ -682,7 +683,7 @@ def wifi(expected):
     if not expected[2] or not (Path("/sys/class/net") / expected[0] / "wireless").exists():
         return False
     try:
-        kind = cli("nmcli", "-g", "802-11-wireless-security.key-mgmt", "connection", "show", "uuid", expected[2])
+        kind = cli("/usr/bin/nmcli", "-g", "802-11-wireless-security.key-mgmt", "connection", "show", "uuid", expected[2])
     except (OSError, subprocess.SubprocessError):
         return False
     return kind in ("wpa-psk", "sae", "wpa-eap", "wpa-eap-suite-b-192")
@@ -698,7 +699,7 @@ async def transfer(job, source, local, answer):
         known = phones()
         pins = [p["pin"] for p in known.values() if p["auto"]]
         paired = {pin: item["name"] for pin, item in known.items()}
-        return await Receiver(local, downloads(), answer, pins, paired, job["mode"] == "ready").serve(device=job["device"])
+        return await Receiver(local, downloads(), answer, pins, paired, job["mode"] == "ready").serve(expected=job.get("expected"))
     if job["mode"] in ("nearby", "browser"):
         return await Nearby(local, source, answer, downloads()).serve()
     if job["mode"] not in ("phone", "add"):
@@ -747,12 +748,12 @@ async def transfer(job, source, local, answer):
             if not secrets.compare_digest(actual, pin):
                 raise Stop("identity")
         except (OSError, TimeoutError, Stop):
-            from kuwai_receive import discover
+            from kuwai_receive import find_phone
             emit("finding")
             if (await answer()).get("action") != "find":
                 raise Stop("address")
             verified = None
-            ip = await discover(local, pin)
+            ip = await find_phone(local, pin, job.get("expected"), answer)
             known["ip"] = ip
             store_phones(items)
     import aiohttp
@@ -851,8 +852,11 @@ async def run(job, answer):
         return dict(state="changed", name="Auto-accept from " + item["name"], enabled=item["auto"])
     if mode == "list":
         return dict(state="choose", phones=choices_for(phones()))
-    if mode == "options":
-        return dict(state="options", phones=choices_for(phones()), ready=bool(enabled_wifi()), kde=bool(shutil.which("kdeconnect-cli")),
+    if mode in ("options", "revoke"):
+        from kuwai_firewall import removals, revoke
+        permission = await revoke(job["target"]) if mode == "revoke" else ""
+        return dict(state="options", rules=removals(), permission=permission,
+                    phones=choices_for(phones()), ready=bool(enabled_wifi()), kde=bool(shutil.which("kdeconnect-cli")),
                     settings=bool(shutil.which("kdeconnect-settings")))
     if mode == "paste":
         mode = "phone"
@@ -912,7 +916,7 @@ async def run(job, answer):
             break
         if control and mode != "plugins":
             return kde(mode)
-        job = dict(job, device=expected[0], trusted_wifi=wifi(expected) and expected[2] in enabled_wifi())
+        job = dict(job, expected=expected, device=expected[0], trusted_wifi=wifi(expected) and expected[2] in enabled_wifi())
         watch = asyncio.create_task(guard(expected))
         task = asyncio.create_task(plugins(answer) if mode == "plugins" else transfer(job, source, expected[1], answer))
         try:

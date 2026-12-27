@@ -5,32 +5,16 @@ import json
 from pathlib import Path
 import re
 import secrets
-import shutil
-import subprocess
 import unicodedata
 from contextlib import suppress
 
+import kuwai_firewall as firewall
 from kuwai_phone import API, MAX_FILES, Progress, Stop, certificate, clean, emit, message, peer_ip, room, save, size_check
 from kuwai_local_tls import GROUP, PORT, Listener, multicast, parse, tls_context
 
 PATIENCE = 90
 STALL = 60
 JOINERS = {0x200c: None, 0x200d: None}
-
-
-def blocked(device):
-    if not shutil.which("firewall-cmd"):
-        return False
-    def query(*args):
-        return subprocess.run(["firewall-cmd", *args], timeout=2, capture_output=True, text=True)
-    try:
-        zone = query("--get-zone-of-interface=" + device)
-        if zone.returncode or not re.fullmatch(r"[a-zA-Z0-9_-]+", zone.stdout.strip()):
-            return False
-        option = "--zone=" + zone.stdout.strip()
-        return any(query(option, "--query-port=53317/" + kind).returncode == 1 for kind in ("tcp", "udp"))
-    except (OSError, subprocess.SubprocessError):
-        return False
 
 
 def sender(alias):
@@ -76,6 +60,9 @@ class Receiver:
         self.active = set()
         self.completed = []
         self.offer = None
+        self.reading = None
+        self.permission = self.subnet = ""
+        self.policy = None
 
     async def broadcast(self):
         with multicast(self.ip) as sock:
@@ -182,6 +169,8 @@ class Receiver:
             return await req.reply(409)
         self.text = text
         self.claimed = True
+        if self.reading:
+            self.reading.cancel()
         self.contested = self.unfit = False
         self.peer, self.holder = (req.ip, req.pin), req
         self.listener.keep = req.ip
@@ -295,7 +284,8 @@ class Receiver:
         minutes = int((self.deadline - asyncio.get_running_loop().time()) / 60) + 1
         if not self.claimed and minutes != self.minutes:
             self.minutes = minutes
-            emit("listening", ip=self.ip, minutes=max(1, minutes), firewall=self.firewall, unfit=self.unfit)
+            emit("listening", ip=self.ip, minutes=max(1, minutes), firewall=bool(self.policy and self.policy.blocked),
+                 subnet=self.subnet, permission=self.permission, temporary=bool(self.policy and self.policy.zone), unfit=self.unfit)
 
     def stalled(self, now):
         progress = (self.meter.count // 65536, len(self.completed)) if self.session and self.active else None
@@ -303,8 +293,36 @@ class Receiver:
             self.progress, self.since = progress, now
         return now - self.since > STALL
 
-    async def serve(self, port=PORT, advertise=True, device=""):
-        self.firewall = await asyncio.to_thread(blocked, device) if device else False
+    async def permission_request(self, expected):
+        if not self.subnet or self.claimed:
+            await asyncio.wait([self.done], timeout=1)
+            return False
+        if not self.reading:
+            self.reading = asyncio.create_task(self.answer())
+        await asyncio.wait([self.done, self.reading], timeout=1)
+        if self.done.done() or not self.reading.done():
+            return False
+        task, self.reading = self.reading, None
+        if task.cancelled() or self.claimed or self.done.done():
+            return False
+        try:
+            if task.result().get("action") != "firewall":
+                return False
+        except TimeoutError:
+            return False
+        self.permission, self.minutes = "asking", 0
+        self.listening()
+        self.permission, current = await firewall.change(expected, self.policy)
+        if current:
+            self.policy = current
+        self.subnet = await asyncio.to_thread(firewall.offer, expected, current)
+        self.minutes = 0
+        return self.permission == "allowed"
+
+    async def serve(self, port=PORT, advertise=True, expected=None):
+        if expected:
+            self.policy = await asyncio.to_thread(firewall.inspect, *expected[:2])
+            self.subnet = await asyncio.to_thread(firewall.offer, expected, self.policy)
         self.progress = self.since = None
         context, pin = certificate(self.ip, factory=tls_context)
         listener = self.listener = Listener(self.local, context, self.handle)
@@ -323,9 +341,15 @@ class Receiver:
                 asking = self.claimed and not self.session
                 if (not self.active and not asking and now >= self.deadline) or self.stalled(now):
                     raise Stop("expired" if not self.claimed else "incomplete")
-                await asyncio.wait([self.done], timeout=1)
+                if await self.permission_request(expected) and announce:
+                    announce.cancel()
+                    await asyncio.gather(announce, return_exceptions=True)
+                    announce = asyncio.create_task(self.announcements())
             result = await self.done
         finally:
+            if self.reading:
+                self.reading.cancel()
+                await asyncio.gather(self.reading, return_exceptions=True)
             server.close()
             await listener.close()
             await server.wait_closed()
@@ -386,7 +410,11 @@ async def discover(local, expected, seconds=4, announce=None):
                 await asyncio.sleep(.01)
 
     listener = Listener(local, context, register)
-    async with await asyncio.start_server(listener.accept, ip, 0, backlog=8) as server:
+    try:
+        server = await asyncio.start_server(listener.accept, ip, PORT, backlog=8)
+    except OSError:
+        raise Stop("port") from None
+    async with server:
         info = dict(alias="kuwai", version="2.2", protocol="https", port=server.sockets[0].getsockname()[1],
                     deviceType="desktop", fingerprint=fingerprint.upper(), download=False)
         sender = asyncio.create_task(announce(info) if announce else exchange())
@@ -400,3 +428,32 @@ async def discover(local, expected, seconds=4, announce=None):
                 task.cancel()
             await asyncio.gather(sender, *probes, return_exceptions=True)
             await listener.close()
+
+
+async def find_phone(local, pin, expected, answer):
+    while True:
+        try:
+            return await discover(local, pin)
+        except Stop as error:
+            if str(error) != "identity" or not expected:
+                raise
+            policy = await asyncio.to_thread(firewall.inspect, *expected[:2])
+            if not policy or not policy.blocked:
+                raise
+        permission = ""
+        while True:
+            subnet = await asyncio.to_thread(firewall.offer, expected, policy)
+            fields = dict(firewall=True, subnet=subnet, temporary=bool(policy and policy.zone))
+            emit("blocked", permission=permission, **fields)
+            action = (await answer()).get("action")
+            if action == "find":
+                break
+            if action != "firewall" or not subnet:
+                raise Stop("identity")
+            emit("blocked", permission="asking", **fields)
+            permission, policy = await firewall.change(expected, policy)
+            if permission == "allowed":
+                break
+        emit("finding", permission=permission)
+        if (await answer()).get("action") != "find":
+            raise Stop("address")

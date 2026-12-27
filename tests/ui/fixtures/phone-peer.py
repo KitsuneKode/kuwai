@@ -24,6 +24,16 @@ async def main():
         return
     print(json.dumps(dict(state="trust", network="Test Wi-Fi", total=10)), flush=True)
     assert json.loads(sys.stdin.readline())["action"] == "trust"
+    if job.get("target") == "firewall":
+        for status in ("", "cancelled", "allowed"):
+            print(json.dumps(dict(state="listening", ip="127.0.0.1", minutes=10, firewall=status != "allowed",
+                                  permission=status, subnet="192.168.11.0/24")), flush=True)
+            if status == "allowed":
+                await asyncio.sleep(10)
+                return
+            assert json.loads(sys.stdin.readline())["action"] == "firewall"
+            print(json.dumps(dict(state="listening", firewall=True, permission="asking")), flush=True)
+            await asyncio.sleep(.2)
     print(json.dumps(dict(state="listening", ip="127.0.0.1", minutes=10)), flush=True)
     print(json.dumps(dict(state="ask", ip="127.0.0.2", name="Picture", sender="Test", total=10, offer="one")), flush=True)
     assert job["mode"] == "receive"
