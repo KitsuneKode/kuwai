@@ -151,6 +151,9 @@ def ancestry(db, thread):
     return {}
 
 
+ACTIVE_CHILD = ("running", "waiting", "needs", "starting", "preparing")
+
+
 def helpers(db, thread, run, order, pending, visited, depth=0):
     if not run or depth >= 32:
         return []
@@ -180,7 +183,7 @@ def helpers(db, thread, run, order, pending, visited, depth=0):
         visited.add(child)
         title, rid, status, completed, requested = row
         state = "needs" if child in pending else status or phase
-        info = dict(thread=child, title=title, status=state, at=max(at or "", completed or requested or ""))
+        info = dict(thread=child, run=rid, title=title, status=state, at=max(at or "", completed or requested or ""))
         if state == "failed" and phase == "failed" and rid and completed:
             info["terminal"] = rid
         nested = helpers(db, child, rid, order, pending, visited, depth + 1)
@@ -201,8 +204,8 @@ def wait_target(db, thread, run, env, children):
         limit 2""", (thread, run)).fetchall()
     if len(waits) == 1:
         target, remote, rid, tool = waits[0]
-        if tool in ("t3_thread_wait", "mcp__t3_code__t3_thread_wait") and (not remote or remote == env) and not rid:
-            if any(h["thread"] == target and h["status"] in ("running", "waiting", "needs", "starting", "preparing") for h in children):
+        if tool in ("t3_thread_wait", "mcp__t3_code__t3_thread_wait") and (not remote or remote == env):
+            if any(h["thread"] == target and (not rid or rid == h["run"]) and h["status"] in ACTIVE_CHILD for h in children):
                 return target
     return None
 
@@ -211,6 +214,7 @@ def snapshot(db):
     tables = {x[0][len(PREFIX):] for x in db.execute("select name from sqlite_master where type='table'")}
     columns = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_turn_items)")}
     order = "ordinal" if "ordinal" in columns else "rowid"
+    updated = "updated_at" if "updated_at" in columns else order
     messages = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_messages)")}
     request_columns = {x[1] for x in db.execute("pragma table_info(orchestration_v2_projection_runtime_requests)")}
     capability = "json_extract(payload_json,'$.responseCapability.type')" if "payload_json" in request_columns else "'live'"
@@ -274,11 +278,11 @@ def snapshot(db):
                 then 'workspace_credits' else json_extract(ti.payload_json, '$.failure.class') end from orchestration_v2_projection_turn_items ti
            where l.status = 'failed' and ti.thread_id = l.thread_id and ti.run_id = l.run_id
              and ti.type = 'error' and ti.status = 'failed'
-           order by ti.updated_at desc limit 1) as failure,
+           order by ti.{updated} desc limit 1) as failure,
          (select json_extract(ti.payload_json, '$.failure.resetAt') from orchestration_v2_projection_turn_items ti
            where l.status = 'failed' and ti.thread_id = l.thread_id and ti.run_id = l.run_id
              and ti.type = 'error' and ti.status = 'failed'
-           order by ti.updated_at desc limit 1) as failure_reset,
+           order by ti.{updated} desc limit 1) as failure_reset,
          {holding} as holding,
          json_extract(th.pj, '$.modelSelection.model') as model,
          (select json_extract(o.value, '$.value') from json_each(th.pj, '$.modelSelection.options') o
@@ -341,7 +345,7 @@ def snapshot(db):
             children = helpers(db, tid, rid, order, pending, {tid})
             if children:
                 item["helpers"] = children
-                if any(h.get("terminal") for h in children):
+                if (active or r["latest"] == "completed") and any(h.get("terminal") for h in children):
                     item["helperFailed"] = True
                     item["failureRun"] = rid
                 if r["blocked"]:
@@ -355,7 +359,7 @@ def snapshot(db):
                     ask["request"] = None
                 wait.append(dict(item, status="waiting", **ask))
             continue
-        if active or r["holding"] or any(h["status"] in ("running", "starting", "preparing", "waiting", "needs", "queued") for h in item.get("helpers", ())):
+        if active or r["holding"] or any(h["status"] in (*ACTIVE_CHILD, "queued") for h in item.get("helpers", ())):
             item.update(status="running", blocked=bool(r["blocked"] or not active), held=not active, at=r["active_at"] or r["latest_at"])
             running.append(item)
             if item["blocked"]:

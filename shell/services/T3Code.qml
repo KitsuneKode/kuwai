@@ -24,6 +24,7 @@ Singleton {
     id: root
     property bool alive: false
     property real lastGoodAt: 0
+    property bool readOk: false
     readonly property bool stale: !alive && lastGoodAt > 0 && rawItems.length > 0
     property int running: 0
     property int waiting: 0
@@ -94,38 +95,45 @@ Singleton {
             else root.settling = false;          // two answers agree: watch again
         }
     }
+    function applyRead(text) {
+        root.lastChanged = text !== root.lastText;
+        if (!root.lastChanged) {
+            if (root.readOk && root.alive) root.lastGoodAt = Date.now();
+            return;
+        }
+        root.lastText = text;
+        let d = null;
+        try { d = JSON.parse(text); } catch (e) {}
+        root.readOk = !!d && !d.error && typeof d.alive === "boolean" && Array.isArray(d.items);
+        const up = root.readOk && d.alive;
+        if (!up) root.alive = false;
+        root.byProvider = up ? (d.byProvider || {}) : {};
+        root.allRunning = up ? (d.running || 0) : 0;
+        root.running = Math.max(0, root.allRunning - root.unseen.running);
+        root.waiting = up ? (d.waiting || 0) : 0;
+        if (up) {
+            root.lastGoodAt = Date.now();
+            root.rawFinished = d.finished || 0;
+            root.env = d.env || "";
+            if (JSON.stringify(d.items) !== JSON.stringify(root.rawItems)) root.rawItems = d.items;
+            root.alive = true;
+        } else if (root.lastGoodAt === 0) {
+            root.rawFinished = 0;
+            root.env = "";
+            if (root.rawItems.length > 0) root.rawItems = [];
+        }
+    }
     Process {
         id: poll
         command: [root.bin]
-        onExited: if (!again.running) again.restart()   // no output at all: still rest, then watch
+        onExited: code => {
+            if (code !== 0) root.applyRead("");
+            if (!again.running) again.restart();
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                root.lastChanged = text !== root.lastText;
+                root.applyRead(text);
                 again.restart();
-                // Unchanged output: nothing to parse or compare.
-                if (!root.lastChanged) return;
-                root.lastText = text;
-                try {
-                    const d = JSON.parse(text);
-                    if (d.error) { root.alive = true; return; }
-                    const up = !!d.alive;
-                    root.alive = up;
-                    root.byProvider = up ? (d.byProvider || {}) : {};
-                    root.allRunning = up ? (d.running || 0) : 0;
-                    root.running = Math.max(0, root.allRunning - root.unseen.running);
-                    root.waiting = up ? (d.waiting || 0) : 0;
-                    const next = d.items || [];
-                    if (up) {
-                        root.lastGoodAt = Date.now();
-                        root.rawFinished = d.finished || 0;
-                        root.env = d.env || "";
-                        if (JSON.stringify(next) !== JSON.stringify(root.rawItems)) root.rawItems = next;
-                    } else if (root.lastGoodAt === 0) {
-                        root.rawFinished = 0;
-                        root.env = "";
-                        if (root.rawItems.length > 0) root.rawItems = [];
-                    }
-                } catch (e) {}
             }
         }
     }
@@ -135,6 +143,8 @@ Singleton {
     // desktop app routes a second launch's link to that thread). Without the
     // ids it falls back to bringing the window forward.
     function openThread(thread) {
+        const request = liveItems.find(i => i.thread === thread && i.openOnly);
+        if (request) thread = request.openThread;
         if (!thread || !env) { focus(); return; }
         Apps.open("t3code://threads/" + encodeURIComponent(env) + "/" + encodeURIComponent(thread));
         focus();
@@ -144,7 +154,7 @@ Singleton {
     // listed: just the window.
     function openBest() {
         const it = items.find(i => i.thread);
-        if (it) openThread(it.thread); else focus();
+        if (alive && it) openThread(it.openThread || it.thread); else focus();
     }
     property var answers: ({})
     function setAnswer(id, v) {

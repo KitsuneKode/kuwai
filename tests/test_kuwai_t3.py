@@ -450,3 +450,35 @@ def test_families_terminal_failure_once_and_recovery(tmp_path):
     with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
         run(db, "recovered", "check", "completed", LATER, 3)
     assert not parent().get("helperFailed")
+
+
+def test_families_optional_column_and_unknown_lineage(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        child(db, "check")
+        db.execute("alter table orchestration_v2_projection_turn_items drop column updated_at")
+    result = read(tmp_path)
+    assert result["waiting"] == 3
+    assert not any("helpers" in r for r in result["items"])
+
+
+def test_families_do_not_guess_which_run_or_environment(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        child(db, "check")
+        db.execute("create table orchestration_v2_projection_provider_threads (thread_id,payload_json)")
+    for env, rid, matches in [("other", "child-check", False), ("env-1", "old", False), ("env-1", "child-check", True)]:
+        with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+            db.execute("update orchestration_v2_projection_turn_items set payload_json=? where type='dynamic_tool'",
+                       (json.dumps({"toolName": "t3_thread_wait", "input": {"environmentId": env, "threadId": "check", "runId": rid}}),))
+        row = next(i for i in read(tmp_path)["items"] if i["thread"] == "t-wait")
+        assert bool(row.get("awaited")) == matches
+
+
+def test_families_completed_parent_waits_for_active_child(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        child(db, "check", "t-done", "r-done")
+    result = read(tmp_path)
+    assert result["finished"] == 2
+    assert next(i for i in result["items"] if i["thread"] == "t-done")["held"]

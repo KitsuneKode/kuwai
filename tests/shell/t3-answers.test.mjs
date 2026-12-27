@@ -13,3 +13,25 @@ test("each answer starts its own process, which carries its own request", () => 
 test("the process outlives its output, then goes", () => {
   expect(body).toMatch(/onExited: destroy\(\d+\)/);
 });
+
+test("failed and malformed snapshots preserve the good read time without presenting old rows as live", async () => {
+  const {functions} = await import("../helpers/qml.mjs");
+  let now = 1;
+  const store = functions("shell/services/T3Code.qml", ["applyRead"], {
+    lastText:"", lastGoodAt:0, rawItems:[], unseen:{running:0}, Date:{now:()=>now++}
+  });
+  const sample = JSON.stringify({alive:true,running:1,items:[{thread:"task"}]});
+  store.applyRead(sample);
+  store.applyRead(sample);
+  expect(store.lastChanged).toBe(false);
+  expect(store.lastGoodAt).toBe(2);
+  for (const bad of ["{", "", '{"alive":true,"error":"query"}']) {
+    store.applyRead(bad);
+    expect(store.alive || store.readOk).toBe(false);
+    expect(store.lastGoodAt).toBe(2);
+    expect(store.rawItems).toHaveLength(1);
+  }
+  store.applyRead(sample);
+  expect(store.alive && store.readOk).toBe(true);
+  expect(store.lastGoodAt).toBe(3);
+});
