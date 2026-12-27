@@ -36,6 +36,7 @@ QtObject {
         { name: "Screenshot OCR", sub: "Pick a region and copy its text", also: "ocr copy text extract read screen", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "ocr"]) },
         { name: "Screenshot window", sub: "Capture the active window", also: "shot active window capture", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "window"]) },
         { name: "Send to phone", sub: "From the shelf or a screenshot", also: "nearby share android iphone transfer airdrop localsend", run: () => Island.phoneShow(Island.screen, "") },
+        { name: "Send clipboard to phone", sub: "Text or a link with LocalSend", also: "send to iphone share android link text", run: () => Island.phoneShow(Island.screen, "paste") },
         { name: "Send newest screenshot", sub: "Choose a phone or someone nearby", also: "latest shot transfer share", run: () => Island.phoneShow(Island.screen, "shot") },
         { name: "Receive from phone", sub: "Ask for one file nearby", also: "nearby share android iphone transfer airdrop localsend", run: () => Island.phoneShow(Island.screen, "receive") },
         { name: "Screenshot delay", sub: "Capture this monitor after 3 seconds", also: "delayed timer screenshot wait 3s", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "delay"]) },

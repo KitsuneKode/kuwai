@@ -85,12 +85,44 @@ def newest():
     return str(path)
 
 
+def message(value):
+    if not isinstance(value, str) or not value.strip() or len(value.encode()) > 65536:
+        raise Stop("size")
+    if any(c not in "\n\t" and (unicodedata.category(c)[0] == "C" or c in "\u2028\u2029") for c in value):
+        raise Stop("text")
+    return value
+
+
+async def clipboard_text():
+    from kuwai_clipstore import is_secret
+
+    async def read(*options):
+        process = await asyncio.create_subprocess_exec("wl-paste", *options, stdout=asyncio.subprocess.PIPE,
+                                                       stderr=asyncio.subprocess.DEVNULL, limit=65537)
+        try:
+            async with asyncio.timeout(3):
+                try:
+                    await process.stdout.readexactly(65537)
+                    raise Stop("size")
+                except asyncio.IncompleteReadError as e:
+                    if await process.wait() != 0:
+                        raise Stop("text")
+                    return e.partial.decode()
+        finally:
+            if process.returncode is None:
+                process.kill()
+                await process.communicate()
+
+    types = (await read("--list-types")).splitlines()
+    if not types or is_secret(types) or not any(t.startswith("text/plain") for t in types):
+        raise Stop("text")
+    return message(await read("--no-newline", "--type", "text/plain"))
+
+
 def payload(job, stack):
     paths, text = job.get("paths", []), job.get("text", "")
     if text and not paths:
-        raw = text.encode()
-        if len(raw) > 65536:
-            raise Stop("size")
+        raw = message(text).encode()
         return [("Note.txt", len(raw), io.BytesIO(raw))]
     if not 1 <= len(paths) <= MAX_FILES or text:
         raise Stop("file")
@@ -389,7 +421,7 @@ async def identify(ip, port, *, local_addr=None):
         writer.close()
 
 
-async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None):
+async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None, text=""):
     import aiohttp
     sources = [source] if isinstance(source, tuple) else source
     name, size = summary(sources)
@@ -403,6 +435,8 @@ async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None):
                     fingerprint=fingerprint.upper(), download=False)
         meta = {fid: dict(id=fid, fileName=n, size=length, fileType=mimetypes.guess_type(n)[0] or "application/octet-stream")
                 for fid, (n, length, _) in by_id.items()}
+        if text:
+            next(iter(meta.values())).update(fileType="text/plain", preview=message(text), fileName="Text")
         params = {}
         for attempt in range(2):
             emit("waiting", name=name, total=size)
@@ -415,6 +449,9 @@ async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None):
                         raise Stop("pin")
                     params = {"pin": code}
                     continue
+                if response.status == 204 and text:
+                    Progress("sending", size).add(size)
+                    return {"state": "done"}
                 if response.status == 403:
                     return {"state": "refused"}
                 if response.status != 200:
@@ -554,7 +591,7 @@ async def transfer(job, source, local, answer):
             store_phones(items)
     import aiohttp
     try:
-        return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0))
+        return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0), text=job.get("text", ""))
     except aiohttp.ServerFingerprintMismatch:
         raise Stop("identity") from None
 
@@ -640,6 +677,9 @@ async def run(job, answer):
     if mode == "options":
         return dict(state="options", phones=choices_for(phones()), ready=bool(enabled_wifi()), kde=bool(shutil.which("kdeconnect-cli")),
                     settings=bool(shutil.which("kdeconnect-settings")))
+    if mode == "paste":
+        mode = "phone"
+        job = dict(mode=mode, text=await clipboard_text())
     if mode == "shot":
         return dict(state="choose", paths=[newest()])
     if mode == "note":

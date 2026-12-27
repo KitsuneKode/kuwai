@@ -22,7 +22,7 @@ Singleton {
     readonly property real fraction: busy && detail.total ? detail.count / detail.total : 0
     readonly property string label: busy ? (stage === "sending" ? "Sending " : "Receiving ") + Math.floor(fraction * 100) + "%"
         : stage === "listening" ? "Ready · " + detail.minutes + "m"
-        : stage === "done" ? detail.path ? "Saved" : "Sent"
+        : stage === "done" ? detail.text ? "Text" : detail.path ? "Saved" : "Sent"
         : stage === "failed" ? "Stopped" : stage === "refused" ? "Declined"
         : stage === "ask" || stage === "allow" ? "Review" : "Phone"
     signal kept(var paths)
@@ -66,7 +66,7 @@ Singleton {
         if (running || hidden || !mode) return;
         linger.stop();
         submitted = false;
-        if (["receive", "browser", "ready"].includes(mode)) job = {};
+        if (["receive", "browser", "ready", "paste"].includes(mode)) job = {};
         job = { mode, target, paths: job.paths || [], text: job.text || "" };
         detail = { state: "loading" };
         worker.running = true;
@@ -85,6 +85,9 @@ Singleton {
         submitted = false;
         worker.running = false;
     }
+    function receivedText(text) {
+        detail = { state: "done", text };
+    }
     function update(event) {
         if (!Shelf.phoneStep(stage, event.state)) return;
         submitted = false;
@@ -97,12 +100,13 @@ Singleton {
         if (event.state === "choose") job = { paths: event.paths };
         if (event.state === "listening" && job.persist) always = true;
         if (event.state === "changed" && job.mode === "disable") always = false;
-        detail = event;
+        if (event.state === "done" && event.text) receivedText(event.text);
+        else detail = event;
         if (stage === "finding") {
             if (Island.shelfOpenOn && !hidden) answer("find", "");
             else cancel();
         }
-        if (terminal && (["phone", "nearby", "receive", "browser"].includes(job.mode) || (job.mode === "ready" && stage !== "failed"))) linger.restart();
+        if (terminal && (["phone", "nearby", "receive", "browser", "paste"].includes(job.mode) || (job.mode === "ready" && stage !== "failed"))) linger.restart();
     }
     Timer { id: linger; interval: Theme.undoMs * 2 }
     Process {

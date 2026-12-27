@@ -182,7 +182,7 @@ def test_no_room(tmp_path, monkeypatch):
     exercise(tmp_path, monkeypatch, run)
 
 
-@pytest.mark.parametrize("mode", ["batch", "decline", "cut", "cancel"])
+@pytest.mark.parametrize("mode", ["batch", "decline", "cut", "cancel", "text"])
 def test_outbound_peer(mode, monkeypatch):
     import io
     from aiohttp import web
@@ -196,6 +196,10 @@ def test_outbound_peer(mode, monkeypatch):
             files = (await req.json())["files"]
             if mode == "decline":
                 return web.Response(status=403)
+            if mode == "text":
+                item, = files.values()
+                assert item["preview"] == "hi" and item["fileType"] == "text/plain" and item["size"] == 2
+                return web.Response(status=204)
             for fid, entry in files.items():
                 keys[fid] = entry["fileName"]
             return web.json_response({"sessionId": "test", "files": keys})
@@ -229,6 +233,11 @@ def test_outbound_peer(mode, monkeypatch):
             files = [(f"f{i}.txt", 1, io.BytesIO(bytes([i]))) for i in range(200)]
             if mode == "cancel":
                 files = [("big", 16 * 2**20, io.BytesIO(b"x" * (16 * 2**20)))]
+            if mode == "text":
+                result = await phone.send_phone([("Note.txt", 2, io.BytesIO(b"hi"))], "127.0.0.2", pin, None,
+                                                runner.addresses[0][1], text="hi")
+                assert result == {"state": "done"} and not received
+                return
             task = asyncio.create_task(phone.send_phone(files, "127.0.0.2", pin, None, runner.addresses[0][1]))
             if mode == "cancel":
                 await started.wait()
@@ -312,3 +321,33 @@ def test_two_phones(tmp_path, monkeypatch):
     asyncio.run(phone.run(dict(mode="forget", target="My phone"), None))
     assert list(phone.phones()) == ["2" * 64]
     assert phone.pairing().stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("value,code", [("https://example.org/a", 204), ("Notes 一", 204), ("bad\u202etxt", 422)])
+def test_receive_text(tmp_path, monkeypatch, value, code):
+    async def run(post, task, receiver, events):
+        body = offer(value.encode(), name="Text", preview=value)
+        body["files"]["1"]["fileType"] = "text/plain"
+        assert (await post("prepare-upload", json=body)).status == code
+        if code == 204:
+            assert (await task)["text"] == value
+        else:
+            with pytest.raises(phone.Stop):
+                await task
+        assert not receiver.folder.exists()
+    exercise(tmp_path, monkeypatch, run)
+
+
+def test_clipboard(tmp_path, monkeypatch):
+    import sys
+    tool = tmp_path / "wl-paste"
+    monkeypatch.setenv("PATH", str(tmp_path))
+    for data, types, expected in [("abc", "text/plain", True), ("x" * 70000, "text/plain", False),
+                                  ("secret", "text/plain\nx-kde-passwordManagerHint", False)]:
+        tool.write_text(f"#!{sys.executable}\nimport sys\nprint({types!r} if '--list-types' in sys.argv else {data!r}, end='')")
+        tool.chmod(0o700)
+        if expected:
+            assert asyncio.run(phone.clipboard_text()) == data
+        else:
+            with pytest.raises(phone.Stop):
+                asyncio.run(phone.clipboard_text())

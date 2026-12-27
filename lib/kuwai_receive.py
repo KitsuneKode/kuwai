@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -7,7 +8,7 @@ import shutil
 import subprocess
 from contextlib import suppress
 
-from kuwai_phone import API, MAX_FILES, Progress, Stop, certificate, clean, emit, peer_ip, room, save, size_check
+from kuwai_phone import API, MAX_FILES, Progress, Stop, certificate, clean, emit, message, peer_ip, room, save, size_check
 from kuwai_local_tls import GROUP, PORT, Listener, multicast, parse, tls_context
 
 
@@ -88,21 +89,43 @@ class Receiver:
         return who, items, total
 
     async def prepare(self, req):
-        who, items, total = self.metadata(await req.json())
+        body = await req.json()
+        who, items, total = self.metadata(body)
+        item = next(iter(body["files"].values()))
+        text = len(items) == 1 and item.get("fileType") == "text/plain" and item.get("preview") is not None
+        if text and (total > 65536 or not isinstance(item["preview"], str)):
+            raise ValueError
         if self.claimed:
             return await req.reply(409)
+        self.text = text
         self.claimed = True
         self.peer = (req.ip, req.pin)
         self.files = items
         name = next(iter(items.values()))[0] if len(items) == 1 else f"{len(items)} files"
+        if text:
+            name = "Text"
         if not req.pin or req.pin not in self.trusted:
             emit("ask", sender=who, ip=req.ip, name=name, total=total, countFiles=len(items))
             if (await asyncio.wait_for(self.answer(), 90)).get("action") != "accept":
                 await req.reply(403)
                 self.done.set_result(dict(state="refused"))
                 return
+        if text and len(item["preview"].encode()) == total:
+            try:
+                value = message(item["preview"])
+                if item.get("sha256") and hashlib.sha256(value.encode()).hexdigest() != item["sha256"].lower():
+                    raise Stop("checksum")
+            except Stop as exc:
+                await req.reply(422)
+                self.done.set_exception(exc)
+                return
+            Progress("receiving", total).add(total)
+            await req.reply(204)
+            self.done.set_result(dict(state="done", text=value))
+            return
         try:
-            room(self.folder, total)
+            if not text:
+                room(self.folder, total)
         except Stop as error:
             await req.reply(507)
             self.done.set_exception(error)
@@ -148,6 +171,19 @@ class Receiver:
         task = asyncio.current_task()
         self.active.add(task)
         try:
+            if self.text:
+                raw = bytearray()
+                async for chunk in req.iter_chunked(65536):
+                    self.meter.add(len(chunk))
+                    raw.extend(chunk)
+                if len(raw) != size:
+                    raise Stop("incomplete")
+                if digest and hashlib.sha256(raw).hexdigest() != digest.lower():
+                    raise Stop("checksum")
+                value = message(raw.decode())
+                await req.reply(200)
+                self.done.set_result(dict(state="done", text=value))
+                return
             path = await save(req, self.folder, name, size, digest=digest, meter=self.meter)
             self.completed.append(path)
             await req.reply(200)

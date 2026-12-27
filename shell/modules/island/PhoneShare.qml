@@ -5,6 +5,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/dropShelf.mjs" as Shelf
+import "../../services/links.mjs" as Links
 import "../../services/sizes.mjs" as Sizes
 
 Column {
@@ -17,6 +18,8 @@ Column {
     readonly property bool ask: stage === "allow" || stage === "ask"
     readonly property bool selected: !!job.text || !!job.paths?.length
     readonly property bool saved: stage === "done" && !!detail.path
+    readonly property bool received: stage === "done" && !!detail.text
+    readonly property bool link: received && /^https?:\/\//i.test(detail.text) && Links.safeLink(detail.text)
     readonly property bool ready: stage === "choose" || stage === "empty"
     readonly property bool options: stage === "options"
     readonly property bool terminal: ["done", "refused", "failed", "battery", "requested", "forgot", "changed"].includes(stage)
@@ -28,7 +31,7 @@ Column {
         picker: "Choose a phone", finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
         ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
         pin: "Enter the PIN from LocalSend", sending: "Sending", receiving: "Receiving",
-        refused: "Transfer declined", failed: "Transfer stopped", done: saved ? "Saved to Downloads" : "Sent",
+        refused: "Transfer declined", failed: "Transfer stopped", done: received ? link ? "Link received" : "Text received" : saved ? "Saved to Downloads" : "Sent",
         plugins: "Paired phone features", changed: "Phone settings updated", options: managing?.name || "Phone controls", requested: "Request sent", battery: "Phone battery",
         forgot: "Phone forgotten", loading: "Getting ready…"
     })[stage] || ""
@@ -40,6 +43,7 @@ Column {
         shot: "Take a screenshot first.", name: "Choose a plain file name without hidden characters.",
         file: "Choose up to 200 readable files. Folders and shortcuts can’t be sent.",
         size: "Choose nonempty files or a shorter note.",
+        text: "Choose plain text without hidden characters or a password marker.",
         space: "Free up space in Downloads and try again.",
         full: "Forget a phone before adding another.",
         duplicate: "That phone or name is already paired.",
@@ -57,11 +61,11 @@ Column {
         if (stage === "choose") return summary;
         if (stage === "plugins") return detail.device + " · Changes persist in KDE Connect. Clipboard sync can share passwords.";
         if (stage === "changed") return detail.name + (detail.enabled ? " enabled" : " disabled");
-        if (stage === "picker") return summary;
+        if (stage === "picker") return job.mode === "paste" ? "Clipboard text" : summary;
         if (stage === "options" && managing) return managing.auto ? "Files are accepted automatically." : "Ask before accepting files.";
         if (stage === "options") return tools ? "Choose a one-time action or manage paired phone features." : "For battery, ring, notifications, media and clipboard, install KDE Connect on both devices.";
         if (stage === "trust") {
-            const purpose = ({ add: "Pair another phone", plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive for ten minutes", browser: "Receive in a browser" })[job.mode];
+            const purpose = ({ add: "Pair another phone", paste: "Send clipboard text", plugins: "Review paired phone features", clipboard: "Send the current clipboard", ring: "Ring my phone", battery: "Check phone battery", receive: "Receive for ten minutes", browser: "Receive in a browser" })[job.mode];
             const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
@@ -74,6 +78,7 @@ Column {
         if (stage === "waiting") return detail.name + " · " + Sizes.bytes(detail.total);
         if (busy) return Sizes.bytes(detail.count) + " of " + Sizes.bytes(detail.total) + " · " + Sizes.bytes(detail.speed) + "/s";
         if (stage === "battery") return detail.level + "%";
+        if (received) return detail.text;
         if (saved) return detail.name;
         if (stage === "done" && job.mode === "nearby") return "Tap Save file on the phone.";
         if (stage === "refused") return "No file was transferred.";
@@ -106,7 +111,7 @@ Column {
     PanelKeys { id: nav; scope: card }
     Timer {
         interval: Theme.undoMs
-        running: card.terminal && card.stage !== "failed" && !card.saved && !hover.hovered
+        running: card.terminal && card.stage !== "failed" && !card.saved && !card.received && !hover.hovered
         onTriggered: card.closed()
     }
     HoverHandler { id: hover }
@@ -152,6 +157,8 @@ Column {
                 width: parent.width
                 visible: text !== ""
                 text: card.description()
+                maximumLineCount: card.received ? 5 : 8
+                elide: Text.ElideRight
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                 color: Theme.textSecondary
                 size: Theme.tSub
@@ -191,6 +198,9 @@ Column {
         spacing: Theme.s2
         Ui.Button { visible: card.ready && card.selected; text: "My phone"; kind: "primary"; onClicked: card.start("phone") }
         Ui.Button { visible: card.ready && card.selected; text: "Someone nearby"; onClicked: card.start("nearby") }
+        Ui.Button { visible: card.ready; text: "Send clipboard text"; agentHidden: true; onClicked: card.start("paste") }
+        Ui.Button { visible: card.received; text: "Copy"; kind: "primary"; agentHidden: true; onClicked: { Clipboard.copyText(card.detail.text); card.closed(); } }
+        Ui.Button { visible: card.link; text: "Open"; agentHidden: true; onClicked: { if (card.link) Apps.open(card.detail.text); card.closed(); } }
         Ui.Button { visible: card.ready; text: "Newest screenshot"; onClicked: card.start("shot") }
         Ui.Button { visible: card.ready; text: "Receive by QR"; onClicked: PhoneTransfer.open([], "", "browser") }
         Ui.Button { visible: card.ready; text: "Receive"; onClicked: card.start("receive") }
