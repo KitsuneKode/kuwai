@@ -36,11 +36,15 @@ def read_proc_sample(pid, proc_root="/proc", clk_tck=None):
     }
 
 
+def sample_time(sample):
+    return sample.get("elapsed_s", sample["ts"])
+
+
 def linear_slope_mb_per_hour(samples):
     if len(samples) < 2:
         return 0.0
-    t0 = samples[0]["ts"]
-    xs = [(s["ts"] - t0) / 3600.0 for s in samples]
+    t0 = sample_time(samples[0])
+    xs = [(sample_time(s) - t0) / 3600.0 for s in samples]
     ys = [s["pss_anon_mb"] + s.get("swap_mb", 0.0) for s in samples]
     n = len(xs)
     mx = sum(xs) / n
@@ -55,7 +59,7 @@ def linear_slope_mb_per_hour(samples):
 def analyze_samples(samples, budget_mb=450.0, max_growth_mb=40.0, max_slope_mb_hr=4.0, *,
                     min_samples=3, min_coverage=0.9, target_s=None, elapsed_s=None,
                     pid_changes=0, exit_reason="completed"):
-    duration_s = max(0.0, samples[-1]["ts"] - samples[0]["ts"]) if samples else 0.0
+    duration_s = max(0.0, sample_time(samples[-1]) - sample_time(samples[0])) if samples else 0.0
     elapsed = duration_s if elapsed_s is None else elapsed_s
     coverage = min(1.0, max(0.0, elapsed / target_s)) if target_s else float(elapsed > 0)
     if exit_reason == "completed":
@@ -78,7 +82,7 @@ def analyze_samples(samples, budget_mb=450.0, max_growth_mb=40.0, max_slope_mb_h
     slope = linear_slope_mb_per_hour(samples) if duration_s >= 60.0 else 0.0
     cpus = []
     for a, b in zip(samples, samples[1:]):
-        dt = b["ts"] - a["ts"]
+        dt = sample_time(b) - sample_time(a)
         if dt > 0 and b.get("clk_tck", 100) > 0:
             pct = ((b["cpu_ticks"] - a["cpu_ticks"]) / b.get("clk_tck", 100)) / dt * 100.0
             cpus.append(max(0.0, pct))
@@ -166,6 +170,7 @@ def main(argv=None):
             if not samples:
                 first = now
             elapsed = now - first
+            sample["elapsed_s"] = elapsed
             samples.append(sample)
             if out_fh:
                 out_fh.write(json.dumps(sample) + "\n")

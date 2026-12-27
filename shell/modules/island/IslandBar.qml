@@ -36,7 +36,7 @@ Scope {
             readonly property var monitor: Hyprland.monitorFor(modelData)
             property var screenWs: monitor ? monitor.activeWorkspace : null
             readonly property bool screenFullscreen: Island.filmWs(screenWs)
-            readonly property string screenName: modelData ? modelData.name : screen ? screen.name : ""
+            readonly property string screenName: modelData ? modelData.name : ""
             readonly property var screenPrefs: Settings.islandFor(screenName)
             readonly property bool notch: screenPrefs.notch
             readonly property string restMode: screenPrefs.rest

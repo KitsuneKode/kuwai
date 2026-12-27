@@ -652,7 +652,6 @@ Singleton {
         printErrors: false
         onLoaded: { try { const d = JSON.parse(text()); root.uses = d.counts || d || {}; } catch (e) { root.uses = {}; } }
     }
-    Timer { id: usesSave; interval: 800; onTriggered: usesFile.setText(JSON.stringify({ counts: root.uses })) }
     property var panelOpens: ({})
     FileView {
         id: opensFile
@@ -661,12 +660,34 @@ Singleton {
         printErrors: false
         onLoaded: { try { root.panelOpens = PanelCounts.clean(JSON.parse(text()).weeks); } catch (e) { root.panelOpens = {}; } }
     }
-    Timer { id: opensSave; interval: 800; onTriggered: opensFile.setText(JSON.stringify({ weeks: root.panelOpens })) }
+    Timer {
+        id: countsSave
+        interval: 800
+        property bool launcher: false
+        property bool panels: false
+        onTriggered: {
+            if (countsWriter.running) { restart(); return; }
+            countsWriter.running = true;
+        }
+    }
+    Process {
+        id: countsWriter
+        command: ["python3", "-S", Paths.root + "/lib/kuwai_counts.py"]
+        stdinEnabled: true
+        onStarted: {
+            const changes = {};
+            if (countsSave.launcher) changes.launcher = { counts: root.uses };
+            if (countsSave.panels) changes.panels = { weeks: root.panelOpens };
+            write(JSON.stringify(changes) + "\n");
+            countsSave.launcher = countsSave.panels = false;
+        }
+    }
     function countOpen(name) {
         Qt.callLater(() => {
             if (root.previewing || root.panel !== name) return;
             root.panelOpens = PanelCounts.bump(root.panelOpens, name, Date.now());
-            opensSave.restart();
+            countsSave.panels = true;
+            countsSave.restart();
         });
     }
     function frecency(id) {
@@ -679,7 +700,8 @@ Singleton {
         const u = c[id] || { n: 0, t: 0 };
         c[id] = { n: u.n + 1, t: Date.now() };
         uses = c;
-        usesSave.restart();
+        countsSave.launcher = true;
+        countsSave.restart();
     }
 
     IpcHandler {

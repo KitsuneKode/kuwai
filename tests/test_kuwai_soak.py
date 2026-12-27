@@ -95,3 +95,25 @@ def test_pid_reuse_and_unreadable_sample_fail(monkeypatch, capsys):
         ticks = iter([1, tick])
         assert kuwai_soak.main(["--pid", "23"]) == 1
         assert json.loads(capsys.readouterr().out)["exit_reason"] == reason
+
+
+def test_clock_step_cannot_hide_growth_or_distort_cpu(monkeypatch, capsys):
+    elapsed = 0
+    readings = iter([0, 1, 2])
+
+    def sample(*args, **kwargs):
+        nonlocal elapsed
+        i = next(readings)
+        elapsed = 300 * i
+        return {"ts": 1700000000 + 300 * i - (3600 if i else 0),
+                "pss_anon_mb": 100 + i, "cpu_ticks": 3000 * i, "clk_tck": 100}
+
+    monkeypatch.setattr(kuwai_soak, "read_proc_sample", sample)
+    monkeypatch.setattr(kuwai_soak.time, "monotonic", lambda: elapsed)
+    monkeypatch.setattr(kuwai_soak.time, "sleep", lambda _: None)
+    status = kuwai_soak.main(["--pid", "42", "--duration", "600", "--interval", "300"])
+    data = json.loads(capsys.readouterr().out)
+    assert data["duration_s"] == 600
+    assert data["slope_mb_hr"] == 12
+    assert data["median_cpu_pct"] == 10
+    assert status == 1

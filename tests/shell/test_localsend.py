@@ -705,3 +705,43 @@ def test_link_copies(tmp_path, monkeypatch, second, auto):
         outcome = run(dict(op="removeCopies", copies=result["copies"]), store)
         assert outcome["remaining"] == 1 and not a.exists() and other.read_bytes() == b"mine"
     exercise(tmp_path, monkeypatch, upload)
+
+
+@pytest.mark.parametrize("change", ["forget", "auto"])
+def test_address_refresh_preserves_newer_phone_choices(tmp_path, monkeypatch, change):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    pin = "a" * 64
+    phone.store_phones({pin: dict(pin=pin, ip="127.0.0.2", name="Pixel", auto=True)})
+    monkeypatch.setattr(phone, "emit", lambda *args, **kwargs: None)
+
+    async def unavailable(*args, **kwargs):
+        raise TimeoutError
+
+    async def answer():
+        return {"action": "find"}
+
+    async def relocate(*args):
+        await phone.run(dict(mode=change, target="Pixel"), None)
+        return "127.0.0.3"
+
+    async def send(*args, **kwargs):
+        pytest.fail("A changed pairing needs a fresh selection")
+
+    monkeypatch.setattr(phone, "identify", unavailable)
+    monkeypatch.setattr("kuwai_receive.discover", relocate)
+    monkeypatch.setattr(phone, "send_phone", send)
+    with pytest.raises(phone.Stop, match="device"):
+        asyncio.run(phone.transfer({"mode": "phone"}, None, LOCAL, answer))
+    if change == "forget":
+        assert not phone.phones() and not phone.identity_file().exists()
+    else:
+        assert not phone.phones()[pin]["auto"]
+
+
+def test_saving_a_late_pairing_cannot_discard_another_phone(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    earlier = phone.phones()
+    phone.remember_phone({}, "127.0.0.2", "a" * 64, "Pixel")
+    with pytest.raises(phone.Stop, match="device"):
+        phone.remember_phone(earlier, "127.0.0.3", "b" * 64, "Phone")
+    assert list(phone.phones()) == ["a" * 64]
