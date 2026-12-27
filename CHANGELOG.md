@@ -84,6 +84,9 @@ is listed here.
 
 ### Faster and steadier
 - Settings opens about three times sooner.
+- Settings and other panels stay open when a window elsewhere closes. They used to close by
+  themselves now and then.
+- Menus and cards give back all their memory when they close.
 - Opening Controls and Notifications again and again no longer adds memory each time, or much less.
 - Settings are saved safely when the disk is full.
 - Search finds the Git worktrees of your projects.
