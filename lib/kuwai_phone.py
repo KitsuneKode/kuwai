@@ -486,10 +486,11 @@ def ensure_identity(rotate=False):
     return path
 
 
-async def private_client(ip, port, pin, local_addr):
+async def private_client(ip, port, pin, local_addr, der):
     if pin not in phones():
         raise Stop("identity")
-    der = await asyncio.wait_for(peer_certificate(ip, port, local_addr=local_addr), 4)
+    if der is None:
+        der = await asyncio.wait_for(peer_certificate(ip, port, local_addr=local_addr), 4)
     if not secrets.compare_digest(hashlib.sha256(der).hexdigest(), pin):
         raise Stop("identity")
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
@@ -504,14 +505,14 @@ async def private_client(ip, port, pin, local_addr):
     return ctx, hashlib.sha256(own).hexdigest()
 
 
-async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None, text="", trusted=False):
+async def send_phone(source, ip, pin, answer, port=53317, *, local_addr=None, text="", trusted=False, verified=None):
     import aiohttp
     sources = [source] if isinstance(source, tuple) else source
     name, size = summary(sources)
     base = f"https://{ip}:{port}" + API
     tls = aiohttp.Fingerprint(bytes.fromhex(pin))
     if trusted:
-        identity, fingerprint = await private_client(ip, port, pin, local_addr)
+        identity, fingerprint = await private_client(ip, port, pin, local_addr, verified)
     else:
         identity, fingerprint = certificate("127.0.0.1", client=True)
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls, local_addr=local_addr), auto_decompress=False,
@@ -668,6 +669,8 @@ async def transfer(job, source, local, answer):
             known = next((item for item in items.values() if item["name"] == choice), None)
             if not known:
                 raise Stop("device")
+    trusted = bool(known and job.get("trusted_wifi"))
+    verified = None
     if not known:
         if len(items) >= 4:
             raise Stop("full")
@@ -685,7 +688,11 @@ async def transfer(job, source, local, answer):
         pin = known["pin"]
         try:
             ip = peer_ip(known["ip"], local)
-            actual = await asyncio.wait_for(identify(ip, 53317, local_addr=(str(local.ip), 0)), 1.5)
+            if trusted:
+                verified = await asyncio.wait_for(peer_certificate(ip, 53317, local_addr=(str(local.ip), 0)), 1.5)
+                actual = hashlib.sha256(verified).hexdigest()
+            else:
+                actual = await asyncio.wait_for(identify(ip, 53317, local_addr=(str(local.ip), 0)), 1.5)
             if not secrets.compare_digest(actual, pin):
                 raise Stop("identity")
         except (OSError, TimeoutError, Stop):
@@ -693,13 +700,14 @@ async def transfer(job, source, local, answer):
             emit("finding")
             if (await answer()).get("action") != "find":
                 raise Stop("address")
+            verified = None
             ip = await discover(local, pin)
             known["ip"] = ip
             store_phones(items)
     import aiohttp
     try:
         return await send_phone(source, ip, pin, answer, local_addr=(str(local.ip), 0), text=job.get("text", ""),
-                                trusted=bool(known and job.get("trusted_wifi")))
+                                trusted=trusted, verified=verified)
     except aiohttp.ServerFingerprintMismatch:
         raise Stop("identity") from None
 

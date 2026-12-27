@@ -653,3 +653,43 @@ def test_identity_is_private(tmp_path, monkeypatch):
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
     asyncio.run(asyncio.wait_for(scenario(), 8))
+
+
+@pytest.mark.parametrize("trusted", [True, False])
+def test_selected_phone_on_chosen_profile(tmp_path, monkeypatch, trusted):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    img = tmp_path / "photo.jpg"
+    img.write_bytes(b"image")
+    peer_der = b"second"
+    pin = hashlib.sha256(peer_der).hexdigest()
+    phone.remember_phone({}, "127.0.0.2", "1" * 64, "Pixel")
+    phone.remember_phone(phone.phones(), "127.0.0.3", pin, "iPhone")
+    profile = ("wifi", LOCAL, "b" * 36, "LAN")
+    monkeypatch.setattr(phone, "network", lambda _: profile)
+    monkeypatch.setattr(phone, "links", lambda: [profile[:2]])
+    monkeypatch.setattr(phone, "wifi", lambda _: True)
+    monkeypatch.setattr(phone, "enabled_wifi", lambda: [profile[2]] if trusted else [])
+    monkeypatch.setattr(phone, "emit", lambda *a, **kw: None)
+    probes = []
+
+    async def probe(ip, port, **kw):
+        probes.append(ip)
+        return peer_der
+
+    async def answer():
+        assert not trusted
+        return dict(action="trust")
+
+    async def send(source, ip, expected, respond, **kwargs):
+        assert expected == pin and ip == "127.0.0.3"
+        assert kwargs["trusted"] == trusted
+        assert kwargs["verified"] == (peer_der if trusted else None)
+        return dict(state="done")
+
+    monkeypatch.setattr(phone, "peer_certificate", probe)
+    monkeypatch.setattr(phone, "send_phone", send)
+    job = dict(mode="phone", paths=[str(img)], target="iPhone")
+    assert asyncio.run(phone.run(job, answer))["state"] == "done"
+    assert probes == ["127.0.0.3"]
+    with pytest.raises(phone.Stop, match="device"):
+        asyncio.run(phone.run(dict(job, target="Missing"), answer))
