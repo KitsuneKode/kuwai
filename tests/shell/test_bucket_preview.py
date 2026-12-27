@@ -198,3 +198,18 @@ def test_turning_previews_off_says_so(monkeypatch, tmp_path):
     uid, = job.run(dict(op="save", text="https://example.org"), store)["ids"]
     monkeypatch.setattr(p, "timed", lambda url: pytest.fail("fetched while off"))
     assert job.preview(store, uid) == {"off": True}
+
+
+@pytest.mark.parametrize("content_type,body,title,words", [
+    ("text/html; charset=windows-1252", b"<meta charset=utf-8><title>Caf\xe9</title><p>\x801", "Café", "€1"),
+    ("text/plain; charset=iso-8859-1", b"Cr\xe8me", "", "Crème"),
+    ("text/html", '<META charset="shift_jis"><title>東京</title><p>日本'.encode("shift_jis"), "東京", "日本"),
+    ("text/html", b"<meta content='text/html; charset=windows-1252' http-equiv='Content-Type'><p>\x93Hi\x94", "", "“Hi”"),
+    ("text/html", b"<meta charset=unicode_escape><title>\\u0041</title><p>\\n", r"\u0041", r"\n"),
+    ("text/html", b"<meta charset=base64><title>Readable</title><p>Hi", "Readable", "Hi"),
+])
+def test_preview_page_charset(monkeypatch, content_type, body, title, words):
+    reply = b"HTTP/1.1 200 OK\r\nContent-Type: " + content_type.encode() + b"\r\n\r\n" + body
+    resolve = route(monkeypatch, "192.168.1.5", "8.8.8.8", reply)
+    fields, _ = p.capture("http://site.test", lambda url, limit: p.download(url, limit, resolve))
+    assert fields["title"] == title and fields["readable"] == words

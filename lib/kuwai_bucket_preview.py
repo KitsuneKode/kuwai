@@ -74,16 +74,53 @@ def download(url, limit, resolve=socket.getaddrinfo, allowed=public):
                 raw = r.read(limit + 1)
                 if len(raw) > limit:
                     raise ValueError
-                return url, r.headers.get_content_type(), raw
+                mime = r.headers.get_content_type()
+                if mime in ("text/plain", "text/html"):
+                    charset = encoding(r.headers.get_content_charset())
+                    if charset:
+                        mime += "; charset=" + charset
+                return url, mime, raw
         finally:
             conn.close()
     raise ValueError
+
+
+CHARSETS = {
+    "utf8": "utf-8", "ascii": "ascii", "usascii": "ascii", "latin1": "cp1252",
+    "iso88591": "cp1252", "shiftjis": "cp932", "sjis": "cp932", "windows31j": "cp932",
+    "eucjp": "euc_jp", "euckr": "cp949", "gb2312": "gb18030", "gbk": "gb18030",
+    "gb18030": "gb18030", "big5": "big5", "koi8r": "koi8_r", "koi8u": "koi8_u",
+    "utf16": "utf-16", "utf16le": "utf-16-le", "utf16be": "utf-16-be",
+    **{f"iso8859{n}": f"iso8859-{n}" for n in range(2, 17) if n != 12},
+    **{f"windows{n}": f"cp{n}" for n in range(1250, 1259)},
+    **{f"cp{n}": f"cp{n}" for n in [932, 949, *range(1250, 1259)]},
+}
+
+
+def encoding(label):
+    if not label or not re.fullmatch(r"[a-zA-Z0-9_-]{1,40}", label):
+        return None
+    return CHARSETS.get(label.lower().replace("-", "").replace("_", ""))
+
+
+def decode_page(raw, mime, charset):
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw.decode("utf-8-sig", "replace")
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return raw.decode("utf-16", "replace")
+    codec = encoding(charset)
+    if not codec and mime == "text/html":
+        head = Page()
+        head.feed(raw[:4096].decode("latin1"))
+        codec = head.charset
+    return raw.decode(codec or "utf-8", "replace")
 
 
 class Page(HTMLParser):
     def __init__(self):
         super().__init__()
         self.meta = {}
+        self.charset = None
         self.headline = []
         self.words = []
         self.hidden = ""
@@ -98,6 +135,13 @@ class Page(HTMLParser):
             self.title = True
         if tag == "meta":
             props = dict(attrs)
+            if not self.charset:
+                label = props.get("charset") or ""
+                if (props.get("http-equiv") or "").lower() == "content-type":
+                    match = re.search(r"""(?:^|;)\s*charset\s*=\s*["']?([a-z0-9_-]{1,40})""", props.get("content") or "", re.I)
+                    if match:
+                        label = match[1]
+                self.charset = encoding(label.strip())
             key = (props.get("property") or props.get("name") or "").lower()
             self.meta.setdefault(key, props.get("content") or "")
 
@@ -120,6 +164,7 @@ def capture(url, fetch=download):
         target = "https://twitter.com" + parts.path
         url = "https://publish.twitter.com/oembed?" + urlencode(dict(url=target, omit_script="true"))
     final, mime, raw = fetch(url, 2 << 20)
+    mime, _, charset = mime.partition("; charset=")
     if mime in ("image/png", "image/jpeg", "image/webp"):
         return {}, jpeg(raw)
     page = Page()
@@ -129,9 +174,9 @@ def capture(url, fetch=download):
         title = str(doc.get("author_name") or "")
         page.feed(doc["html"])
     elif mime == "text/html":
-        page.feed(raw.decode(errors="replace"))
+        page.feed(decode_page(raw, mime, charset))
     elif mime == "text/plain":
-        page.words.append(raw.decode(errors="replace"))
+        page.words.append(decode_page(raw, mime, charset))
     else:
         raise ValueError
     meta = page.meta
