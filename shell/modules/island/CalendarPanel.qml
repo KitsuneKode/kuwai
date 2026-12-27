@@ -293,7 +293,7 @@ FocusScope {
                                 }
                                 Label {
                                     width: parent.width; elide: Text.ElideRight
-                                    text: (evRow.tone === "now" ? "Now · " : "") + Calendar.timeOf(evRow.modelData) + (evRow.modelData.location ? " · " + evRow.modelData.location : "")
+                                    text: (evRow.tone === "now" ? "Now · " : "") + Calendar.timeOf(evRow.modelData) + (evRow.modelData.location && evRow.modelData.location !== joinCall.url ? " · " + evRow.modelData.location : "")
                                     size: Theme.tFootnote; color: Theme.textTertiary
                                     tabular: true
                                 }

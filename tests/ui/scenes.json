@@ -223,6 +223,7 @@
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
  "light": [
+  "settings/from-launcher", "launcher/setting-control", "calendar/rescheduled",
    "bluetooth/devices", "bluetooth/new-machine", "bluetooth/pairing-confirm", "bluetooth/forget-dialog", "wifi/forget-dialog", "commands/list", "commands/loading", "commands/unavailable", "read/new-machine", "sweep/typical", "sweep/failed", "sweep/empty", "welcome/whats-new", "sound/ask", "sound/island-ask", "record/here-private", "record/keystrokes", "record/paused", "record/saving", "focus/calendar-day", "settings/aids-contrast", "read/message-contrast", "focus/theme-card", "auth/idle", "auth/error", "auth/details", "auth/unknown", "strip/agents", "strip/notifications", "strip/system", "desktops/none", "desktops/watching", "desktops/not-shown", "fullscreen/alarm-card", "fullscreen/critical-notification", "companion/light", "wifi/networks", "wifi/refused", "bluetooth/off", "read/conversation", "read/reply",
    {"id": "lock/notifications", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]}, {"id": "lock/media-bright", "set": [["@setting", "lockFaceLook", ["quiet:notifs=full"]], ["Theme", "covered", true]]},
    "settings/pointer",
@@ -889,6 +890,16 @@
     "today": "@date:2026-11-18T10:10:00",
     "now": "@date:2026-11-18T10:10:00"
    }
+  },
+  {
+   "id": "calendar/rescheduled",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "props": {"today": "@date:2026-11-18T10:10:00", "now": "@date:2026-11-18T10:10:00"},
+   "set": [["Calendar", "configured", true], ["Calendar", "events", [
+    {"start": 1794999600000, "end": 1795001400000, "title": "Stand-up (rescheduled)", "location": "https://meet.google.com/aaa-bbbb-ccc"}
+   ]]]
   },
   {
    "id": "calendar/events",
@@ -4171,6 +4182,21 @@
    "props": {
     "menuAt": -2
    }
+  },
+  {
+   "id": "launcher/setting-control",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": { "query": "reduce motion" },
+   "set": [["Island", "prefill", "reduce motion"]]
+  },
+  {
+   "id": "settings/from-launcher",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "set": [["Island", "settingsRow", {"label": "Reduce motion", "group": ""}], ["Island", "settingsPage", "motion"]]
   },
   {
    "id": "launcher/time",

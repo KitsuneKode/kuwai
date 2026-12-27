@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { SETTINGS_JUMPS, settingsJumps } from "../../shell/modules/island/launcherModes.mjs";
+import { functions } from "../helpers/qml.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
@@ -39,7 +40,7 @@ describe("where the launcher offers them", () => {
   test("> lists every Controls jump and every settings page", () => {
     for (const name of ["Wi-Fi", "Bluetooth", "Display", "Sound", "Power", "Controls"])
       expect(launcher).toContain(`{ name: "${name}", sub:`);
-    expect(launcher).toContain('section("Settings", Modes.settingsJumps(n).map(launcher.jumpRow))');
+    expect(launcher).toContain('section("Settings", settingRows(n))');
   });
 
   test("Display opens Controls without toggling it shut, with a Phosphor mark", () => {
@@ -47,13 +48,48 @@ describe("where the launcher offers them", () => {
     expect(launcher).toContain("mark: a.mark, brand: a.brand })");
   });
 
-  test("a plain search puts jumps first, then pages the index finds, never the same page twice", () => {
-    expect(launcher).toContain("const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);");
-    expect(launcher).toContain("filter(x => !jumps.some(j => j.page === x.id))");
+  test("both search paths preserve a specific control and avoid duplicate pages", () => {
+    const row = { label: "Hover delay", group: "On hover", key: "hoverDelay" };
+    const section = { id: "island", label: "Island", glyph: "pill" };
+    const scope = functions("shell/modules/island/LauncherPanel.qml", ["settingRows", "jumpRow"], {
+      Modes: { settingsJumps }, SettingsIndex: { find: () => [{ section, row }, { section, row: null }] }
+    });
+    scope.launcher = scope;
+    expect(scope.settingRows("")).toHaveLength(SETTINGS_JUMPS.length);
+    expect(scope.settingRows("hover delay")).toEqual([{
+      kind: "setting", name: row.label, sub: "Settings · Island · On hover",
+      glyph: section.glyph, page: section.id, control: row
+    }]);
+    expect(launcher).toContain("Island.openSettings(r.page, r.control)");
+    scope.SettingsIndex.find = () => [
+      { section: { id: "lock", label: "Lock Screen" }, row: { label: "Notifications" } },
+      { section: { id: "notifs", label: "Notifications" }, row: null }
+    ];
+    expect(scope.settingRows("notifications")[0].page).toBe("notifs");
   });
-
-  test("a jump is a setting row, so it opens Settings on its page", () => {
-    expect(launcher).toContain('function jumpRow(j) { return { kind: "setting", name: j.name, sub: j.sub, glyph: j.glyph, page: j.page }; }');
-    expect(launcher).toContain("Qt.callLater(() => Island.openSettings(r.page));");
+  test("opening a control consumes its target once, without editing it", () => {
+    const Island = { settingsRow: { label: "Hover delay", key: "hoverDelay", group: "On hover" }, settingsPage: "island" };
+    const s = functions("shell/modules/island/SettingsPanel.qml", ["goTo"], {
+      Island, SettingsIndex: { page: id => id }, sections: [{ id: "island" }], current: 0,
+      query: "", settings: { Window: {}, inPage: () => false }, markLater: { restart() {} },
+      target: "", targetKey: "", targetGroup: "", goPending: false
+    });
+    s.goTo("island");
+    expect([s.target, s.targetKey, s.targetGroup, s.goPending]).toEqual(["Hover delay", "hoverDelay", "On hover", true]);
+    expect(Island.settingsRow).toBeNull();
+    s.goTo("island");
+    expect([s.target, s.targetKey, s.targetGroup, s.goPending]).toEqual(["", "", "", false]);
   });
+});
+test("a Controls match carries its destination through the launcher", () => {
+  const row = {label: "Wi-Fi", go: ["controls", "wifi"]};
+  const section = {id: "@controls", label: "Controls", elsewhere: true};
+  const scope = functions("shell/modules/island/LauncherPanel.qml", ["settingRows", "jumpRow"], {
+    Modes: { settingsJumps }, SettingsIndex: { find: () => [{section, row}] }
+  });
+  scope.launcher = scope;
+  const [hit] = scope.settingRows("internet");
+  expect(hit.sub).toBe("Opens Controls");
+  expect(hit.control.go).toEqual(["controls", "wifi"]);
+  expect(launcher).toContain("SettingsIndex.openPlace(Array.from(r.control.go))");
 });
