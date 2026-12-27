@@ -7,6 +7,18 @@ import qs.config
 
 Singleton {
     id: root
+    property var queue: []
+    property string fetching: ""
+    signal changed()
+    function next() {
+        if (fetching || !queue.length) return;
+        fetching = queue.shift();
+        submit({ op: "preview", id: fetching }, () => {
+            fetching = "";
+            changed();
+            next();
+        });
+    }
     function submit(job, receive) {
         const p = task.createObject(root, { job, receive });
         p.running = true;
@@ -32,6 +44,10 @@ Singleton {
                     let result;
                     try { result = JSON.parse(text); }
                     catch (e) { result = { error: true, label: "Couldn’t open Buckets." }; }
+                    if (result.pending?.length && worker.job.op !== "move") {
+                        root.queue = [...new Set(root.queue.concat(result.pending))];
+                        root.next();
+                    }
                     worker.receive(result);
                 }
             }

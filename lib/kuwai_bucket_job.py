@@ -45,10 +45,37 @@ def jpeg(content):
         return out.getvalue()
 
 
+def pending(s, rows):
+    return [i["id"] for i in rows if i["url"] and not i["status"]] if s["fetch"] else []
+
+
+def preview(store, uid, explicit=False):
+    from kuwai_bucket_preview import timed
+    initial = store.read()
+    item = next(i for i in initial["items"] if i["id"] == uid)
+    if not initial["fetch"] or not item["url"] or item["status"] == "saved" or (item["status"] and not explicit):
+        return {}
+    try:
+        fields, image = timed(item["url"])
+        fields["status"] = "saved"
+    except Exception:
+        fields, image = dict(status="failed"), None
+    with store.edit() as s:
+        current = next((i for i in s["items"] if i["id"] == uid), None)
+        if current and s["fetch"] and current["status"] != "saved":
+            if image:
+                try:
+                    fields["preview"] = store.save_picture(image)
+                except (ValueError, OSError):
+                    pass
+            current.update(fields)
+    return {}
+
+
 def receipt(s, key, rows):
     n = len(rows)
     kind = "link" if all(i["url"] for i in rows) else "picture" if all(i["picture"] for i in rows) else "item"
-    return dict(key=key, names=s["names"], label=f"{n} {kind}{'s' if n != 1 else ''} → {s['names'][key]}",
+    return dict(pending=pending(s, rows), key=key, names=s["names"], label=f"{n} {kind}{'s' if n != 1 else ''} → {s['names'][key]}",
                 ids={i["id"]: i["when"] for i in rows})
 
 
@@ -96,11 +123,13 @@ def import_file(job, store):
         added = []
         for key, rows in groups.items():
             added.extend(b.add(s, key, rows, job.get("source") or "Phone"))
-        return dict(label=f"Imported {len(added)}" if added else "Already imported", imported=True)
+        return dict(label=f"Imported {len(added)}" if added else "Already imported", imported=True, pending=pending(s, added))
 
 
 def run(job, store):
     op = job["op"]
+    if op == "preview":
+        return preview(store, job["id"], job.get("explicit", False))
     if op == "import":
         return import_file(job, store)
     if op == "move":
