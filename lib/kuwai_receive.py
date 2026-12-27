@@ -28,9 +28,10 @@ def blocked(device):
 
 
 class Receiver:
-    def __init__(self, local, folder, answer, trusted=()):
+    def __init__(self, local, folder, answer, trusted=(), paired=None):
         self.local, self.folder, self.answer = local, folder, answer
         self.trusted = trusted
+        self.paired = paired or {}
         self.ip = str(local.ip)
         self.done = asyncio.get_running_loop().create_future()
         self.session = self.peer = None
@@ -95,7 +96,7 @@ class Receiver:
         text = len(items) == 1 and item.get("fileType") == "text/plain" and item.get("preview") is not None
         if text and (total > 65536 or not isinstance(item["preview"], str)):
             raise ValueError
-        if self.claimed:
+        if self.claimed or asyncio.get_running_loop().time() >= self.deadline:
             return await req.reply(409)
         self.text = text
         self.claimed = True
@@ -105,7 +106,8 @@ class Receiver:
         if text:
             name = "Text"
         if not req.pin or req.pin not in self.trusted:
-            emit("ask", sender=who, ip=req.ip, name=name, total=total, countFiles=len(items))
+            emit("ask", sender=self.paired.get(req.pin, who), paired=req.pin in self.paired,
+                 ip=req.ip, name=name, total=total, countFiles=len(items), message=text)
             if (await asyncio.wait_for(self.answer(), 90)).get("action") != "accept":
                 await req.reply(403)
                 self.done.set_result(dict(state="refused"))
@@ -185,8 +187,8 @@ class Receiver:
                 self.done.set_result(dict(state="done", text=value))
                 return
             path = await save(req, self.folder, name, size, digest=digest, meter=self.meter)
-            self.completed.append(path)
             await req.reply(200)
+            self.completed.append(path)
             if len(self.completed) == len(self.files) and not self.done.done():
                 self.done.set_result(dict(state="done", path=path, name=Path(path).name if len(self.files) == 1 else f"{len(self.files)} files", countFiles=len(self.files)))
         except Exception as exc:
@@ -200,7 +202,7 @@ class Receiver:
             self.deadline = asyncio.get_running_loop().time() + 45
 
     async def serve(self, port=PORT, advertise=True, device=""):
-        firewall = blocked(device) if device else False
+        firewall = await asyncio.to_thread(blocked, device) if device else False
         context, pin = certificate(self.ip, factory=tls_context)
         listener = Listener(self.local, context, self.handle)
         try:
@@ -212,22 +214,23 @@ class Receiver:
                          fingerprint=pin.upper(), port=self.port, download=False)
         announce = asyncio.create_task(self.announcements()) if advertise else None
         try:
-            async with server:
-                minutes = 0
-                while not self.done.done():
-                    left = self.deadline - asyncio.get_running_loop().time()
-                    if not self.claimed and int(left / 60) + 1 != minutes:
-                        minutes = int(left / 60) + 1
-                        emit("listening", ip=self.ip, minutes=minutes, firewall=firewall)
-                    if not self.active and left <= 0:
-                        raise Stop("expired" if not self.claimed else "incomplete")
-                    await asyncio.wait([self.done], timeout=1)
-                return await self.done
+            minutes = 0
+            while not self.done.done():
+                left = self.deadline - asyncio.get_running_loop().time()
+                if not self.claimed and int(left / 60) + 1 != minutes:
+                    minutes = int(left / 60) + 1
+                    emit("listening", ip=self.ip, minutes=minutes, firewall=firewall)
+                if not self.active and left <= 0:
+                    raise Stop("expired" if not self.claimed else "incomplete")
+                await asyncio.wait([self.done], timeout=1)
+            return await self.done
         finally:
+            server.close()
+            await listener.close()
+            await server.wait_closed()
             if announce:
                 announce.cancel()
                 await asyncio.gather(announce, return_exceptions=True)
-            await listener.close()
 
 
 async def discover(local, expected, seconds=4, announce=None):
@@ -248,7 +251,7 @@ async def discover(local, expected, seconds=4, announce=None):
     def consider(address, data, pin=""):
         if data.get("protocol") != "https" or data.get("port", PORT) != PORT:
             return
-        if pin and pin != expected or address in tried or len(tried) >= 12:
+        if (pin and pin != expected) or address in tried or len(tried) >= 12:
             return
         if not pin and str(data.get("fingerprint", "")).lower() != expected:
             return

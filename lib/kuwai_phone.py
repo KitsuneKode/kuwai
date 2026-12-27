@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import errno
 from contextlib import ExitStack
 import hashlib
 import ipaddress
@@ -12,6 +13,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import ssl
 import stat
 import subprocess
@@ -19,7 +21,6 @@ import sys
 import tempfile
 import time
 import unicodedata
-import errno
 
 
 LIMIT = (1 << 53) - 1
@@ -39,11 +40,11 @@ def emit(state, **fields):
 
 
 def clean(name):
-    if not isinstance(name, str):
+    if not isinstance(name, str) or len(name) > 256:
         raise Stop("name")
     name = unicodedata.normalize("NFKC", name)
     if not name or name.startswith(".") or name != name.strip() or len(name.encode()) > 180 or any(
-            c in '/\\:' or unicodedata.category(c)[0] == "C" for c in name):
+            c in '/\\:\u2028\u2029' or unicodedata.category(c)[0] == "C" for c in name):
         raise Stop("name")
     if name.lower().endswith((".desktop", ".lnk", ".url", ".appimage", ".service")):
         raise Stop("name")
@@ -116,7 +117,8 @@ async def clipboard_text():
     types = (await read("--list-types")).splitlines()
     if not types or is_secret(types) or not any(t.startswith("text/plain") for t in types):
         raise Stop("text")
-    return message(await read("--no-newline", "--type", "text/plain"))
+    mime = next((t for t in types if t.lower() == "text/plain;charset=utf-8"), "text/plain")
+    return message(await read("--no-newline", "--type", mime))
 
 
 def payload(job, stack):
@@ -284,7 +286,8 @@ async def save(stream, folder, name, total, digest=None, meter=None):
                 if written > total:
                     raise Stop("size")
                 if written // (4 * 1024 ** 2) != (written - len(chunk)) // (4 * 1024 ** 2):
-                    if os.fstatvfs(directory).f_bavail * os.fstatvfs(directory).f_frsize < RESERVE + len(chunk):
+                    space = os.fstatvfs(directory)
+                    if space.f_bavail * space.f_frsize < RESERVE + len(chunk):
                         raise Stop("space")
                 meter.add(len(chunk))
                 if check:
@@ -324,8 +327,6 @@ class Nearby:
 
     async def handle(self, request):
         from aiohttp import web
-        if len(self.runner.server.connections) > 8:
-            raise web.HTTPTooManyRequests()
         if request.host != self.host or ipaddress.ip_address(request.remote) not in self.local.network:
             raise web.HTTPForbidden()
         if request.method == "GET":
@@ -392,6 +393,30 @@ class Nearby:
             self.done.set_exception(error if isinstance(error, Stop) else Stop("incomplete"))
             return web.Response(status=400)
 
+    async def accept(self, sock, server, context):
+        loop = asyncio.get_running_loop()
+        pending = set()
+
+        async def handshake(client):
+            try:
+                await loop.connect_accepted_socket(server, client, ssl=context, ssl_handshake_timeout=5)
+            except (OSError, TimeoutError, ConnectionError):
+                client.close()
+
+        try:
+            while True:
+                client, address = await loop.sock_accept(sock)
+                if len(pending) + len(server.connections) >= 8 or ipaddress.ip_address(address[0]) not in self.local.network:
+                    client.close()
+                    continue
+                task = asyncio.create_task(handshake(client))
+                pending.add(task)
+                task.add_done_callback(pending.discard)
+        finally:
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+
     async def serve(self):
         from aiohttp import web
         ip = str(self.local.ip)
@@ -400,13 +425,19 @@ class Nearby:
         app.router.add_get("/", self.handle)
         app.router.add_post("/offer", self.handle)
         app.router.add_post("/file", self.handle)
-        self.runner = runner = web.AppRunner(app, access_log=None, shutdown_timeout=1, auto_decompress=False, keepalive_timeout=5)
+        runner = web.AppRunner(app, access_log=None, shutdown_timeout=1, auto_decompress=False, keepalive_timeout=5)
         await runner.setup()
         try:
-            await web.TCPSite(runner, ip, 0, ssl_context=ctx, backlog=8).start()
-            self.host = f"{ip}:{runner.addresses[0][1]}"
-            emit("scan", qr=qr("https://" + self.host + "/#" + self.token), fingerprint=fingerprint)
-            return await asyncio.wait_for(self.done, 300)
+            with socket.create_server((ip, 0), backlog=8) as sock:
+                sock.setblocking(False)
+                self.host = f"{ip}:{sock.getsockname()[1]}"
+                emit("scan", qr=qr("https://" + self.host + "/#" + self.token), fingerprint=fingerprint)
+                accepting = asyncio.create_task(self.accept(sock, runner.server, ctx))
+                try:
+                    return await asyncio.wait_for(self.done, 300)
+                finally:
+                    accepting.cancel()
+                    await asyncio.gather(accepting, return_exceptions=True)
         finally:
             await runner.cleanup()
 
@@ -540,8 +571,10 @@ def wifi(expected):
 async def transfer(job, source, local, answer):
     if job["mode"] in ("receive", "ready"):
         from kuwai_receive import Receiver
-        pins = [p["pin"] for p in phones().values() if p["auto"]]
-        return await Receiver(local, Path.home() / "Downloads" / "kuwai", answer, pins).serve(device=job["device"])
+        known = phones()
+        pins = [p["pin"] for p in known.values() if p["auto"]]
+        paired = {pin: item["name"] for pin, item in known.items()}
+        return await Receiver(local, Path.home() / "Downloads" / "kuwai", answer, pins, paired).serve(device=job["device"])
     if job["mode"] in ("nearby", "browser"):
         return await Nearby(local, source, answer, Path.home() / "Downloads" / "kuwai").serve()
     if job["mode"] not in ("phone", "add"):

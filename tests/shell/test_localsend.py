@@ -116,7 +116,7 @@ def test_interrupted(tmp_path, monkeypatch, how):
                 else:
                     task.cancel()
                     with pytest.raises(asyncio.CancelledError):
-                        await task
+                        await asyncio.wait_for(task, 1)
             else:
                 assert (await transfer).status == (422 if how == "checksum" else 400)
                 with pytest.raises(phone.Stop):
@@ -387,3 +387,155 @@ def test_actions_to_send(tmp_path, monkeypatch, mode, trusted):
     asyncio.run(phone.run(dict(mode=mode, paths=[str(f)]), answer))
     assert len(actions) == int(not trusted)
     assert events[-1] == ("trusted" if trusted else "trust")
+
+
+def test_restart_leaves_no_partial_or_listener(tmp_path):
+    import subprocess
+    import sys
+    import json
+    import select
+    lib = Path(phone.__file__).parent
+    bridge = """
+import asyncio, ipaddress, sys
+from pathlib import Path
+from kuwai_receive import Receiver
+
+async def allow():
+    return {"action":"accept"}
+
+async def listen():
+    receiver = Receiver(ipaddress.ip_interface("127.0.0.1/8"), Path.home() / "in", allow)
+    serve = asyncio.create_task(receiver.serve(0, False))
+    while not hasattr(receiver, "port"):
+        await asyncio.sleep(.01)
+    print(receiver.port, flush=True)
+    await serve
+asyncio.run(listen())
+"""
+    parent = """
+import subprocess,sys
+p = subprocess.Popen(["setpriv", "--pdeathsig", "KILL", "--", sys.executable, "-c", sys.argv[1]])
+sys.stdin.read(1)
+"""
+    env = dict(PATH="/usr/bin", HOME=str(tmp_path), TMPDIR=str(tmp_path), PYTHONPATH=str(lib))
+    with subprocess.Popen([sys.executable, "-c", parent, bridge], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, env=env, bufsize=0) as shell:
+        def line():
+            assert select.select([shell.stdout], [], [], 5)[0]
+            return shell.stdout.readline()
+
+        async def scenario():
+            assert json.loads(line())["state"] == "listening"
+            port = int(line())
+            ctx, _ = phone.certificate("127.0.0.2", client=True)
+            connector = aiohttp.TCPConnector(local_addr=("127.0.0.2", 0), ssl=ctx)
+            async with aiohttp.ClientSession(f"https://127.0.0.1:{port}", connector=connector) as client:
+                reply = await (await client.post(API + "prepare-upload", json=offer())).json()
+
+                async def interrupted():
+                    yield b"hi"
+                    await asyncio.sleep(30)
+
+                task = asyncio.create_task(client.post(API + "upload", params=params(reply), data=interrupted()))
+                try:
+                    assert json.loads(line())["state"] == "ask"
+                    assert json.loads(line())["count"] == 0
+                    assert json.loads(await asyncio.to_thread(line))["count"] == 2
+                    shell.stdin.close()
+                    shell.wait(5)
+                    assert line() == b""
+                    with pytest.raises(OSError):
+                        await asyncio.open_connection("127.0.0.1", port)
+                    assert list((tmp_path / "in").iterdir()) == []
+                finally:
+                    task.cancel()
+                    await asyncio.gather(task, return_exceptions=True)
+        try:
+            asyncio.run(asyncio.wait_for(scenario(), 15))
+        finally:
+            shell.stdin.close()
+
+
+def test_session_timeout_and_connection_cap(tmp_path, monkeypatch):
+    async def run(post, task, receiver, events):
+        clients = []
+        try:
+            for _ in range(8):
+                _, writer = await asyncio.open_connection("127.0.0.1", receiver.port, local_addr=("127.0.0.2", 0))
+                clients.append(writer)
+            with pytest.raises(aiohttp.ClientConnectionError):
+                await post("register", json=offer()["info"])
+        finally:
+            for writer in clients:
+                writer.close()
+        receiver.deadline = 0
+        with pytest.raises(phone.Stop, match="expired"):
+            await task
+    exercise(tmp_path, monkeypatch, run)
+
+
+def test_invalid_metadata_does_not_consume_offer(tmp_path, monkeypatch):
+    async def run(post, task, receiver, events):
+        for bad in (b'{"files":{},"files":{}}', b'{"info":[]}', b"[" * 5000, b"null"):
+            assert (await post("prepare-upload", data=bad)).status == 400
+        for bad in ("1", -1, 0, 2**63, True, None):
+            doc = offer()
+            doc["files"]["1"]["size"] = bad
+            assert (await post("prepare-upload", json=doc)).status == 400
+        doc = offer()
+        doc["files"] = {str(i): dict(id=str(i), fileName="x", size=2) for i in range(201)}
+        assert (await post("prepare-upload", json=doc)).status == 400
+        assert all(e["state"] == "listening" for e in events)
+        assert (await post("prepare-upload", json=offer())).status == 403
+    exercise(tmp_path, monkeypatch, run, accept=False)
+
+
+def test_relocate_only_after_proof(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    pin = "c" * 64
+    phone.store_phones({pin: dict(pin=pin, ip="127.0.0.2", name="iPhone", auto=True)})
+    calls = []
+    monkeypatch.setattr(phone, "emit", lambda state, **kw: calls.append(state))
+
+    async def old_address(*args, **kwargs):
+        return "e" * 64
+
+    async def new_address(local, expected):
+        assert expected == pin and local == LOCAL
+        return "127.0.0.3"
+
+    async def send(source, ip, expected, *args, **kwargs):
+        assert expected == pin and ip == "127.0.0.3"
+        calls.append("upload")
+        return dict(state="done")
+
+    async def answer():
+        return {"action": "find" if len(calls) == 2 else "cancel"}
+
+    monkeypatch.setattr(phone, "identify", old_address)
+    monkeypatch.setattr(phone, "send_phone", send)
+    monkeypatch.setattr("kuwai_receive.discover", new_address)
+    with pytest.raises(phone.Stop, match="address"):
+        asyncio.run(phone.transfer({"mode": "phone"}, None, LOCAL, answer))
+    assert phone.phones()[pin]["ip"] == "127.0.0.2"
+    asyncio.run(phone.transfer({"mode": "phone"}, None, LOCAL, answer))
+    assert calls == ["finding", "finding", "upload"]
+    assert phone.phones()[pin] == dict(pin=pin, ip="127.0.0.3", name="iPhone", auto=True)
+
+
+def test_token_reuse_and_cancel_by_stranger(tmp_path, monkeypatch):
+    async def run(post, task, receiver, events):
+        doc = offer()
+        doc["files"]["2"] = dict(id="2", fileName="next.png", size=5)
+        reply = await (await post("prepare-upload", json=doc)).json()
+        first = params(reply)
+        assert (await post("upload", params=first, data=b"hello")).status == 200
+        assert (await post("upload", params=first, data=b"other")).status == 403
+        assert (await post("cancel", params=dict(sessionId="wrong"))).status == 403
+        async with await connect(receiver, ip="127.0.0.3") as stranger:
+            result = await stranger.post(API + "cancel", params=dict(sessionId=reply["sessionId"]))
+            assert result.status == 403
+        assert (await post("upload", params=params(reply, "2"), data=b"there")).status == 200
+        assert (await task)["state"] == "done"
+        assert (receiver.folder / "from-phone.png").read_bytes() == b"hello"
+    exercise(tmp_path, monkeypatch, run)
