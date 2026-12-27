@@ -35,12 +35,23 @@ ShellRoot {
     function check(ok, why) {
         if (!ok) { faults++; console.log("UI_SMOKE_FAILED: " + why); }
     }
+    function testShelf(shelf) {
+        Notifs.shareKnown = true;
+        shelf.phase = "targets";
+        check(shelf.visible && shelf.opacity === 0, "shelf flashes at full opacity before entry");
+        driver.wait(Theme.handoffMs);
+        shelf.phase = "";
+        driver.wait(Theme.enterMs + Theme.hoverMs);
+        check(!shelf.visible && shelf.opacity === 0, "shelf keeps entering after it is hidden");
+    }
     function testPanel(w) {
         if (Theme.reduceMotion) return;
         Island.screen = w.screenName;
         Island.via = "key";
         Island.panel = "launcher";
         const p = w.panelScope;
+        w.pv.value = 0.3;
+        check(p.opacity > 0 && w.restRow.opacity === 0, "the resting clock overlaps a key-opened panel");
         w.pv.value = 0.5;
         w.sh.value = p.height / 2;
         const alpha = p.opacity, scale = p.scale;
@@ -106,6 +117,7 @@ ShellRoot {
                 if (!Theme.reduceMotion) root.check(w.peekLoader.shown === shown, "a pre-existing peek loses its text on exit");
                 driver.wait(Theme.durGentle);
                 root.testHud(wins.find(w => w && w.hudState));
+                root.testShelf(w.dropShelf);
                 root.testPanel(w);
                 root.testPill();
                 root.testBucket();

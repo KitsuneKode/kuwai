@@ -69,7 +69,7 @@ Item {
         width: Math.max(0, rw.value)
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round((win.restH - height) / 2) + win.pullGesture.give
-        opacity: Morph.restIn(Math.max(m.value, pv.value, mv.value, bv.value, nv.value, dv.value))
+        opacity: Morph.restIn(Math.max(m.value, win.keyed ? pv.value * 2 : pv.value, mv.value, bv.value, nv.value, dv.value))
                  * Math.max(0, Math.min(1, (frame.height / Math.max(1, win.restH) - 0.5) / 0.4))
         enabled: opacity > 0.01
         visible: enabled || win.returning
