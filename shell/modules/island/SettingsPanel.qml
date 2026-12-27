@@ -165,11 +165,9 @@ FocusScope {
         activate: false
         onMoved: i => settings.current = i
     }
-    Keys.onShortcutOverride: event => {
-        if (page.status === Loader.Loading) page.asynchronous = false;
-        event.accepted = false;
-    }
+    function finishPage() { if (page.status === Loader.Loading) page.asynchronous = false; }
     Keys.onPressed: event => {
+        finishPage();
         if (searchBox.shortcut(event)) return;
         if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier && settings.undo()) { event.accepted = true; return; }
         if (search.activeFocus && settings.sideKeys.handle(event)) { event.accepted = true; return; }
@@ -290,6 +288,7 @@ FocusScope {
                 onMoved: i => settings.current = i
             }
             Keys.onPressed: e => {
+                settings.finishPage();
                 if (keys.handle(e) || ((e.key === Qt.Key_Right || Nav.activates(e.key)) && settings.pagePath.enter(true))) e.accepted = true;
             }
 
