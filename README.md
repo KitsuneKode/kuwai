@@ -43,6 +43,8 @@ It's young, one person builds it, and it has lived on one laptop with NVIDIA gra
 
 **Send it to your phone.** Drag a file, a picture or some text onto the island and drop it on **My phone** or **Someone nearby**. What others send you waits for your yes. A phone uses the LocalSend app or just its browser, over your own Wi-Fi, with no account. [Send and receive files](docs/manual/sharing.md)
 
+**Keep what you find.** Share a link from your phone and it lands in a bucket. Sort them, then copy the whole list for a coding agent, or let your agents read it. [Buckets](docs/manual/buckets.md)
+
 **Move without the mouse, or with it.** `Super+Tab` shows every workspace; type to find a window. Drag a floating window to an edge for half the screen, to a corner for a quarter. Hold `Super` to see every shortcut. [Getting around](docs/manual/getting-around.md)
 
 **Plug in a screen.** The island asks which side it sits on and remembers. A new scale or refresh rate goes back by itself after 16 seconds unless you keep it. `Super+Ctrl+.` moves a whole workspace across. [Use a second monitor](docs/manual/second-monitor.md)

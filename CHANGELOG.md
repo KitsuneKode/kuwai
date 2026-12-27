@@ -7,6 +7,25 @@ is listed here.
 
 ## Unreleased
 
+### Your phone
+- Send pictures, files, text and links from an iPhone or Android phone with the LocalSend app.
+  Choose **Receive from phone** in Search, or keep a home network **Always ready**. You say yes
+  before anything arrives.
+- **Remember this phone** after a transfer, and sending to it takes one step. When kuwai is always
+  ready, only phones you remembered can ask.
+- Up to 200 files at once, without a size limit of our own.
+- An independent review attacked it from the same Wi-Fi, and what it found is fixed. We haven't
+  tried it with a real iPhone yet.
+
+### Buckets
+- Links you share from the phone land in a bucket, such as Inspiration, Replicate or Templates.
+  Text without a link is only saved when you ask.
+- **Copy links** puts everything unfinished on the clipboard as one list for any coding agent.
+  Or let connected agents read a bucket. That gives them nothing else.
+- Sort with Ctrl+1 to Ctrl+9. Save pictures too, including the iPhone's HEIC photos.
+- Titles and pictures of links are fetched only after you turn that on.
+- Two Apple Shortcuts collect links when the computer isn't near. [Buckets](docs/manual/buckets.md)
+
 ### Two screens
 - Put a screen above or below the other in Displays. Push past an uneven edge to cross it, or turn off **Slide onto the next screen** in Mouse & Trackpad.
 - Floating windows keep their size when they fit and recover it on the way back. Screenshots keep the original pixels at fractional scales. A region recording stays on the screen showing most of the selection.
