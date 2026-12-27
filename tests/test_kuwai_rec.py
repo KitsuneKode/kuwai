@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import subprocess
 
@@ -242,3 +243,115 @@ def test_replay_buffer_start_save_and_stop(recorder, tmp_path):
     assert (signal.SIGRTMIN + 2) in json.loads(sigs_file.read_text())
     assert run('replay', 'stop').returncode == 0
     assert json.loads(run('replay', 'status', '--json').stdout)['state'] == 'idle'
+
+
+SCREENS = [
+    {"name": "LEFT", "x": 0, "y": 360, "width": 2560, "height": 1440, "scale": 1.3333334, "transform": 0, "focused": False},
+    {"name": "RIGHT", "x": 1920, "y": 0, "width": 2560, "height": 1440, "scale": 1, "transform": 0, "focused": True},
+]
+
+
+def recorder_frame(screens, geometry):
+    """What gpu-screen-recorder 6.2 makes of a region: its screen, the pixels read from it, the
+    even size of the video, and the part of the video those pixels fill."""
+    w, h, x, y = (int(v) for v in re.fullmatch(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)", geometry).groups())
+    for s in screens:
+        pw, ph = (s["width"], s["height"]) if s["transform"] % 2 == 0 else (s["height"], s["width"])
+        lw, lh = round(pw / s["scale"]), round(ph / s["scale"])
+        if s["x"] <= x + w // 2 <= s["x"] + lw and s["y"] <= y + h // 2 <= s["y"] + lh:
+            break
+    else:
+        raise AssertionError("no screen")
+    k = pw / lw
+    left, top, wide, high = int((x - s["x"]) * k), int((y - s["y"]) * k), int(w * k), int(h * k)
+    video = (wide + wide % 2, high + high % 2)
+    fw, fh = video[0], int(video[0] * (high / wide))
+    if fh > video[1]:
+        fw, fh = int(video[1] * (fw / fh)), video[1]
+    return s["name"], (left, top, left + wide, top + high), (pw, ph), video, (fw, fh)
+
+
+def fit(env, tmp_path, screens, geometry):
+    (tmp_path / 'screens.json').write_text(json.dumps(screens))
+    hypr = tmp_path / 'tools/hyprctl'
+    hypr.write_text(f'#!/bin/sh\nexec /usr/bin/cat {tmp_path}/screens.json\n')
+    slurp = tmp_path / 'tools/slurp'
+    slurp.write_text(f"#!/bin/sh\necho '{geometry}'\n")
+    slurp.chmod(0o755)
+    env['REC_TEST_ARGS'] = str(tmp_path / 'args.json')
+
+
+def turned(scale, transform=0):
+    return [dict(SCREENS[0], x=0, y=0, scale=scale, transform=transform)]
+
+
+@pytest.mark.parametrize('screens,geometry', [
+    (SCREENS, '801x601+101+471'),
+    (SCREENS, '800x400+1500+500'),
+    (SCREENS, '700x500+-40+1000'),
+    (SCREENS, '901x333+3000+7'),
+    (turned(1.25), '333x777+11+13'),
+    (turned(1.5), '333x777+11+13'),
+    (turned(1.6), '333x777+11+13'),
+    (turned(2), '333x777+11+13'),
+    (turned(4 / 3, 1), '333x777+11+13'),
+])
+def test_a_recorded_region_is_even_full_and_on_one_screen(recorder, tmp_path, screens, geometry):
+    run, _, _, _, env = recorder
+    fit(env, tmp_path, screens, geometry)
+    result = run('start', 'region', 'none')
+    assert result.returncode == 0, result.stderr
+    sent = json.loads((tmp_path / 'args.json').read_text())
+    given = sent[sent.index('-region') + 1]
+    _, (left, top, right, bottom), (pw, ph), video, filled = recorder_frame(screens, given)
+    assert 0 <= left and 0 <= top and right <= pw and bottom <= ph, 'nothing black from beside the screen'
+    assert video == (right - left, bottom - top), 'the size is even as it is'
+    assert filled == video, 'no black line at an edge, no scaling'
+    run('stop')
+
+
+def test_the_plain_region_would_have_had_black_edges():
+    _, _, _, video, filled = recorder_frame(SCREENS, '801x601+101+471')
+    assert video != filled or video != (1068, 801)
+    _, (_, _, right, _), (pw, _), _, _ = recorder_frame(SCREENS, '800x400+1400+500')
+    assert right > pw
+
+
+def test_every_size_has_a_fit_within_a_few_pixels(tmp_path):
+    source = (ROOT / 'bin/kuwai-rec').read_text()
+    body = source[source.index('fit_region() {'):source.index('resolve_window() {')]
+    (tmp_path / 'screens.json').write_text(json.dumps(SCREENS))
+    (tmp_path / 'hyprctl').write_text(f'#!/bin/sh\nexec /usr/bin/cat {tmp_path}/screens.json\n')
+    (tmp_path / 'hyprctl').chmod(0o755)
+    asked = [f'{w}x{h}+{x}+{y}' for w, h, x, y in
+             [(200 + 37 * i, 150 + 23 * i, 5 + 7 * i, 370 + 3 * i) for i in range(20)]
+             + [(201 + 41 * i, 160 + 29 * i, 1925 + 11 * i, 3 + 5 * i) for i in range(20)]]
+    out = subprocess.run(['/usr/bin/bash', '-c', body + '\nfor g in "$@"; do fit_region "$g" || exit 1; done', 'sh', *asked],
+                         env={'PATH': f'{tmp_path}:/usr/bin'}, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    for before, after in zip(asked, out.stdout.split(), strict=True):
+        w0, h0 = (int(v) for v in before.split('+')[0].split('x'))
+        w1, h1 = (int(v) for v in after.split('+')[0].split('x'))
+        assert 0 <= w0 - w1 <= 4 and 0 <= h0 - h1 <= 4, (before, after)
+        _, box, _, video, filled = recorder_frame(SCREENS, after)
+        assert filled == video == (box[2] - box[0], box[3] - box[1])
+
+
+@pytest.mark.parametrize('geometry,expected', [
+    ('800x400+1500+500', 'LEFT'),
+    ('800x400+1850+500', 'RIGHT'),
+    ('800x400+0+-500', None),
+    ('1x1+100+500', None),
+])
+def test_the_visible_majority_wins_or_the_recorder_never_starts(recorder, tmp_path, geometry, expected):
+    run, _, marker, _, env = recorder
+    fit(env, tmp_path, SCREENS, geometry)
+    result = run('start', 'region', 'none')
+    if expected is None:
+        assert result.returncode != 0
+        assert not marker.exists()
+        return
+    assert result.returncode == 0, result.stderr
+    sent = json.loads((tmp_path / 'args.json').read_text())
+    assert recorder_frame(SCREENS, sent[sent.index('-region') + 1])[0] == expected
+    assert run('stop').returncode == 0
