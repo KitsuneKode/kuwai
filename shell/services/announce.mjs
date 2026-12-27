@@ -12,7 +12,7 @@ export function plain(text) {
     return s.length > LONGEST ? s.slice(0, LONGEST - 1).replace(/\s+$/, "") + "…" : s;
 }
 
-export function fresh() { return { waiting: [], said: {}, lastAt: -Infinity }; }
+export function fresh() { return { waiting: [], said: [], lastAt: -Infinity }; }
 
 function keep(state, waiting) { return Object.assign({}, state, { waiting }); }
 
@@ -20,7 +20,7 @@ export function push(state, now, ask) {
     const text = plain(ask.text), key = String(ask.key || "");
     const others = state.waiting.filter(w => !key || w.key !== key);
     if (!text) return keep(state, others);
-    const last = state.said[key], again = !!ask.again || state.waiting.some(w => !!key && w.key === key && w.again);
+    const last = state.said.find(entry => entry.key === key), again = !!ask.again || state.waiting.some(w => !!key && w.key === key && w.again);
     if (!again && last && last.text === text && now - last.at < REPEAT_MS) return keep(state, others);
     if (!key && others.some(w => w.text === text)) return state;
     return keep(state, [...others, { key, text, again, at: now + Math.max(0, ask.wait || 0) }].slice(-MOST));
@@ -30,8 +30,10 @@ export function take(state, now) {
     if (now - state.lastAt < GAP_MS) return { state, text: "" };
     const next = state.waiting.filter(w => w.at <= now).sort((a, b) => a.at - b.at)[0];
     if (!next) return { state, text: "" };
+    const said = state.said.filter(entry => entry.key !== next.key && now - entry.at < REPEAT_MS);
+    said.push({ key: next.key, text: next.text, at: now });
     return {
-        state: { waiting: state.waiting.filter(w => w !== next), said: Object.assign({}, state.said, { [next.key]: { text: next.text, at: now } }), lastAt: now },
+        state: { waiting: state.waiting.filter(w => w !== next), said, lastAt: now },
         text: next.text,
     };
 }

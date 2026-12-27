@@ -79,7 +79,7 @@ test("a long answer is read in whole sentences, in order, without markup", () =>
 });
 
 test("coming back to a field says its row again, however soon", () => {
-    const s = { ...fresh(), said: { row: { text: "Editor", at: 1000 } }, lastAt: 1000 };
+    const s = take(push(fresh(), 1000, { text: "Editor", key: "row" }), 1000).state;
     expect(push(s, 1200, { text: "Editor", key: "row" }).waiting).toEqual([]);
     expect(push(s, 1200, { text: "Editor", key: "row", again: true }).waiting.length).toBe(1);
 });
@@ -104,4 +104,17 @@ test("what waits to be said again is still said when the text settles on the sam
     s = push(s, 500, { key: "list", text: "No notifications", wait: 200, again: true });
     s = push(s, 600, { key: "list", text: "1 notification", wait: 200 });
     expect(take(s, 900).text).toBe("1 notification");
+});
+
+test("reopening a speaking field keeps only the keys still eligible for deduplication", () => {
+    let s = fresh();
+    for (let i = 0; i < 1000; i++) {
+        const now = i * GAP_MS;
+        s = take(push(s, now, { text: "Results", key: "spoken-" + i }), now).state;
+    }
+    expect(Object.keys(s.said).length).toBe(Math.ceil(REPEAT_MS / GAP_MS));
+    const recent = { text: "Results", key: "spoken-999" };
+    expect(push(s, s.lastAt + REPEAT_MS - 1, recent).waiting).toEqual([]);
+    expect(push(s, s.lastAt + REPEAT_MS, recent).waiting).toHaveLength(1);
+    expect(push(s, s.lastAt + 1, { ...recent, key: "spoken-998" }).waiting).toEqual([]);
 });
