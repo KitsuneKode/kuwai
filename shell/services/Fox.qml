@@ -10,7 +10,7 @@ Singleton {
     id: root
 
     readonly property string level: Settings.notchFox
-    readonly property bool on: level === "quiet" || level === "lively"
+    readonly property bool on: !Settings.desktopCompanion && (level === "quiet" || level === "lively")
     property var cue: null
     property int seq: 0
     property string screen: ""

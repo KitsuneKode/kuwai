@@ -19,6 +19,8 @@
     "shell/services/skills.mjs",
     "shell/services/fox.mjs",
     "shell/services/foxShape.mjs",
+    "shell/services/companionReactions.mjs",
+    "shell/services/companionShape.mjs",
     "shell/components/rowWindow.mjs",
     "shell/components/wheelPick.mjs",
     "shell/components/scrollHint.mjs",
