@@ -104,7 +104,7 @@ Item {
         return true;
     }
     readonly property bool calm: Settings.onlyNeeded
-    readonly property var agentsEvery: IslandCarousel.agentStackSummary(Agents.sessions, Agents.finished)
+    readonly property var agentsEvery: IslandCarousel.agentStackSummary(Agents.restItems, Agents.finished)
     readonly property var agentsSummaryNow: calm ? IslandCarousel.waitingSummary(agentsEvery) : agentsEvery
     property var lastAgentsSummary: ({ avatars: [], total: 0, status: "", needs: 0, error: 0, working: 0, done: 0, items: [] })
     onAgentsSummaryNowChanged: if (agentsSummaryNow.total > 0) lastAgentsSummary = agentsSummaryNow

@@ -95,7 +95,7 @@ Singleton {
     readonly property var everySession: A.withResets(A.sessions(Inbox.paneResults(panes, Kittymux.inbox.events || []), T3Code.alive ? T3Code.everyItem : [], hooks, { home: Quickshell.env("HOME") || "" }), Limits.windows, Limits.now)
     readonly property var sessions: Inbox.unread(AgentPrefs.sessions(everySession), doneKeys)
     readonly property var desktop: sessions.filter(s => s.src === "desktop").map(s => s.hook)
-    readonly property var tally: A.counts(sessions)
+    readonly property var tally: A.counts(inbox)
     property var previous: ({})
     property var delivered: ({})
     property int told: 0
@@ -162,23 +162,23 @@ Singleton {
         if (!writer.running) writer.running = true;
     }
     property real lookedAt: 0
-    property string lookedOn: ""
-    function look() {
-        if (privateView) return;
-        lookedAt = Date.now();
-        lookedFile.setText(JSON.stringify({ at: lookedAt }));
+    property var seenKeys: []
+    function look(keys) {
+        if (!keys.length || privateView || away) return;
+        seenKeys = Inbox.changeAll(seenKeys, keys, true);
+        lookedFile.setText(JSON.stringify({ at: lookedAt, keys: seenKeys }));
     }
     FileView {
         id: lookedFile
         path: Paths.stateHome + "/kuwai/agents-looked.json"
         printErrors: false
-        onLoaded: { try { const d = JSON.parse(text()); if (d && d.at > root.lookedAt) root.lookedAt = d.at; } catch (e) {} }
-    }
-    Connections {
-        target: Island
-        function onPanelChanged() {
-            if (Island.panel === "agents" || root.lookedOn === "agents") root.look();
-            root.lookedOn = Island.panel;
+        blockLoading: true
+        onLoaded: {
+            try {
+                const d = JSON.parse(text());
+                root.lookedAt = Number(d.at) || 0;
+                root.seenKeys = Inbox.restore(JSON.stringify(d.keys));
+            } catch (e) {}
         }
     }
     Process {
@@ -198,15 +198,17 @@ Singleton {
     }
     readonly property var inbox: Inbox.requests(sessions, T3Code.liveItems)
     readonly property int t3FailedCount: sessions.filter(s => s.src === "t3" && s.state === "error").length
-    readonly property int finished: Inbox.fresh(sessions, lookedAt).length
-    readonly property var head: A.headlineOf(sessions, finished, 0, 0)
+    readonly property var freshResults: Inbox.fresh(sessions, lookedAt, seenKeys)
+    readonly property int finished: freshResults.length
+    readonly property var restItems: inbox.filter(s => s.state !== "done" || freshResults.includes(s))
+    readonly property var head: A.headlineOf(inbox, finished, 0, 0)
     readonly property var next: A.targetOf(sessions)
     readonly property var failedList: A.failedOf(sessions)
     readonly property var nextError: failedList.length ? failedList[0] : null
     readonly property var items: A.ranked(sessions)
     readonly property int needN: tally.needs
     readonly property int workN: tally.working
-    function stack(only) { return A.stackList(sessions, only); }
+    function stack(only) { return A.stackList(inbox, only); }
     function providerId(name) { return A.providerId(name); }
     readonly property var extraLimited: A.limitedOf(sessions).map(it => ({
         key: it.key,
@@ -245,7 +247,10 @@ Singleton {
 
     function go(it) {
         if (!it) return false;
-        if (it.src === "t3") T3Code.openThread(it.thread);
+        if (it.src === "t3") {
+            if (!T3Code.alive || (it.t3?.env && it.t3.env !== T3Code.env)) return false;
+            T3Code.openThread(it.t3?.openThread || it.thread);
+        }
         else if (it.src === "desktop") {
             if (!focusDesktop(it)) return false;
             remember(Inbox.runKey(it));

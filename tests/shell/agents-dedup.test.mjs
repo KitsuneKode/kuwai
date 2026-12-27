@@ -25,8 +25,9 @@ describe("Agents panel", () => {
     expect(panel).toContain("Agents.remember(r.runKey)");
     expect(panel).toContain("onClicked: Agents.undo()");
     const agents = read("services/Agents.qml");
-    const look = agents.slice(agents.indexOf("function look()"), agents.indexOf("id: lookedFile"));
-    expect(look).toContain("lookedAt = Date.now()");
+    const look = agents.slice(agents.indexOf("function look(keys)"), agents.indexOf("id: lookedFile"));
+    expect(look).toContain("Inbox.changeAll(seenKeys, keys, true)");
+    expect(agents).not.toContain("lookedAt = Date.now()");
     expect(look).not.toMatch(/doneKeys|finish\(|remember\(/);
   });
   test("radii come from Theme", () => {

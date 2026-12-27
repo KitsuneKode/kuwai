@@ -119,6 +119,7 @@ describe("every surface reads the one list", () => {
     expect(src("services/Moments.qml")).toContain("const waiting = Agents.tally.needs;");
     const a = src("services/Agents.qml");
     expect(a).toContain("readonly property int needN: tally.needs");
-    expect(a).toContain("A.headlineOf(sessions");
+    expect(a).toContain("A.headlineOf(inbox");
+    expect(a).toContain("tally: A.counts(inbox)");
   });
 });

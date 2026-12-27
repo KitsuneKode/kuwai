@@ -19,5 +19,5 @@ test('a working row is calm: no breathing brand glow, one line without progress 
   expect(src).not.toContain('brandOf');
   expect(src).not.toContain('Ui.Chip');
   expect(src).not.toContain('stepRow');
-  expect(src).toContain('forceStacked: !work');
+  expect(src).toContain('forceStacked: (!work || family) && Theme.textScale >= 1.5');
 });

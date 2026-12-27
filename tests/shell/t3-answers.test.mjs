@@ -35,3 +35,17 @@ test("failed and malformed snapshots preserve the good read time without present
   expect(store.alive && store.readOk).toBe(true);
   expect(store.lastGoodAt).toBe(3);
 });
+
+test("a delegated request opens only the verified ancestor or focuses T3 when orphaned", async () => {
+  const {functions} = await import("../helpers/qml.mjs");
+  const links = [];
+  let focused = 0;
+  const store = functions("shell/services/T3Code.qml", ["openThread"], {
+    env:"local", liveItems:[{thread:"inner",openOnly:true,openThread:"parent"}, {thread:"orphan",openOnly:true}],
+    Apps:{open:link=>links.push(link)}, focus:()=>focused++
+  });
+  store.openThread("inner");
+  store.openThread("orphan");
+  expect(links).toEqual(["t3code://threads/local/parent"]);
+  expect(focused).toBe(2);
+});
