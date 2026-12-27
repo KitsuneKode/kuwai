@@ -6,7 +6,7 @@ Choose **Receive from phone** in Search, then [share with LocalSend](sharing.md)
 
 Type **Buckets** in Search. Choose the bucket you want to use. **Save to bucket** in Search saves the current clipboard text or links there. In Clipboard, select a link and press Ctrl+K for the same action. You can also drag a link, selected text or pictures to **Buckets** on the notch.
 
-Type to search the current bucket. Use ↑ and ↓ to select, Enter to open, Page Up and Page Down to change pages, and Ctrl+B to switch buckets. Drag a link to another window to share it. Open **Item actions** with Ctrl+K to read saved text, edit a note, mark an item done or delete it. Ctrl+Z restores the last deletion, including a removed bucket. Use **Bucket settings** to create, rename or remove buckets. Inbox always stays.
+Type to search the current bucket. Use ↑ and ↓ to select, Enter to open, Page Up and Page Down to change pages, and Ctrl+B to switch buckets. Drag a link to another window to share it. Open **Item actions** with Ctrl+K to read saved text, edit a note, mark an item done or delete it. In **Read saved text**, use Tab to reach **Open link** and **Copy**. Ctrl+C copies the whole item. Ctrl+Z restores the last deletion, including a removed bucket. Use **Bucket settings** to create, rename or remove buckets. Inbox always stays.
 
 Links are newest first. Saving the same address in one bucket moves it up. A link can also appear in another bucket. Text and links are kept locally even when the computer is offline.
 

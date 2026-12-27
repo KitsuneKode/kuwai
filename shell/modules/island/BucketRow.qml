@@ -74,6 +74,7 @@ Item {
     }
     Item {
         anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: more.left }
+        Accessible.ignored: true
         Drag.dragType: Drag.Automatic
         Drag.supportedActions: Qt.CopyAction
         Drag.mimeData: ({ "text/uri-list": row.modelData.url + "\r\n", "text/plain": row.modelData.url })

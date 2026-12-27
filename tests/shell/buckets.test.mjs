@@ -56,3 +56,33 @@ test("preview catch-up runs two at a time and ignores late completions after clo
   expect(jobs).toHaveLength(3);
   expect(panel.activePreviews).toEqual({});
 });
+
+test("reader focuses Open link or Copy and Ctrl+C copies the displayed item", () => {
+  const calls = [];
+  const panel = functions(path, ["readItem", "navigate", "copyReading", "focusReading"], {
+    key: "inbox", hidden: false, fixture: null, reader: { contentY: 90 }, browsing: false,
+    Qt: { Key_C: 67, Key_Down: 40, Key_Up: 38, ControlModifier: 1, TabFocusReason: 1 },
+    Theme: { rowMin: 46, sp: n => n },
+    Buckets: { submit: (job, finish) => finish({ body: "Saved", url: job.id }) },
+    Clipboard: { run: (args, body) => calls.push(body) },
+    openLink: { forceActiveFocus: () => calls.push("open") },
+    copyItem: { forceActiveFocus: () => calls.push("copy") },
+    Links: { safeLink: url => url.startsWith("https://") },
+  });
+  panel.panel = panel;
+  panel.readItem({ id: "https://example.org" });
+  expect(panel.reader.contentY).toBe(0);
+  expect(panel.readUrl).toBe("https://example.org");
+  const key = { key: 67, modifiers: 1 };
+  panel.navigate(key);
+  expect(key.accepted).toBe(true);
+  Object.assign(panel.reader, { height: 60, contentHeight: 100 });
+  expect(panel.navigate({ key: 40 })).toBe(true);
+  expect(panel.reader.contentY).toBe(40);
+  expect(panel.navigate({ key: 40 })).toBe(false);
+  panel.navigate({ key: 38 });
+  expect(panel.reader.contentY).toBe(0);
+  panel.readItem({ id: "file:///private" });
+  expect(panel.readUrl).toBe("");
+  expect(calls).toEqual(["open", "Saved", "copy"]);
+});

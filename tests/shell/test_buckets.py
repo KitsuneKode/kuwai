@@ -183,3 +183,13 @@ def test_copy_limits_and_empty(store):
     result = run(job, store)
     assert 0 < result["count"] < 6 and result["count"] + result["omitted"] == 110
     assert len(result["body"].encode()) <= 32768 and "…" in result["body"]
+
+
+def test_reader_uses_the_item_url_not_links_in_the_note(store):
+    from kuwai_bucket_job import run
+    with store.edit() as s:
+        item, note = b.add(s, "inbox", [dict(url="https://test.org"), dict(text="https://other.org")], "Test")
+        item["note"] = "Read https://other.org"
+    result = run(dict(op="read", key="inbox", id=item["id"]), store)
+    assert result["url"] == item["url"] and result["body"].endswith(item["url"])
+    assert not run(dict(op="read", key="inbox", id=note["id"]), store)["url"]

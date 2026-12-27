@@ -10,10 +10,12 @@ FocusScope {
     id: panel
     focus: true
     implicitWidth: Math.min(Theme.panelXL, Theme.sp(Theme.panelM))
-    implicitHeight: view === "read" ? Theme.panelMaxH : Math.min(Theme.panelMaxH, Theme.sp(Theme.panelS),
-        header.height + foot.height + Theme.s4 * 2 + Theme.s3 * 2 +
-        (browsing ? offer.height + (list.count ? list.contentHeight : empty.implicitHeight + Theme.s4)
-                  : controls.implicitHeight + Theme.s4))
+    readonly property real bodyHeight: view === "read" ? savedText.implicitHeight + readActions.height
+        : !browsing ? controls.implicitHeight + (message ? foot.height : 0)
+        : offer.height + foot.height + (list.count ? list.contentHeight : Math.max(Theme.sp(Theme.rowMin * 2), empty.implicitHeight + Theme.s4))
+    readonly property real heightLimit: view === "read" ? Theme.panelMaxH : Math.min(Theme.panelMaxH, Theme.sp(Theme.panelS))
+    implicitHeight: hidden ? Theme.sp(Theme.rowMin) + Theme.s5 * 2
+        : Math.min(heightLimit, header.height + Theme.s4 * 2 + Theme.s3 * 2 + bodyHeight)
     Accessible.role: Accessible.Grouping
     Accessible.name: "Buckets"
     property var fixture: null
@@ -47,7 +49,7 @@ FocusScope {
         if (query) search.text = query;
         if (browsing) search.take(false);
     }
-    onHiddenChanged: if (hidden) { stopPreviews(); request++; page = {}; view = ""; reading = ""; message = ""; field.clear(); search.clear(); } else if (!fixture) load("", 0)
+    onHiddenChanged: if (hidden) { stopPreviews(); request++; page = {}; view = ""; reading = ""; readUrl = ""; message = ""; field.clear(); search.clear(); } else if (!fixture) load("", 0)
     Connections {
         target: Buckets
         function onChanged() { if (!panel.hidden && !panel.fixture && !panel.busy) panel.load(panel.key, panel.page.start); }
@@ -69,6 +71,7 @@ FocusScope {
         view = "";
         editing = "";
         reading = "";
+        readUrl = "";
         field.clear();
         search.take(false);
     }
@@ -128,15 +131,26 @@ FocusScope {
         else readItem(selected);
     }
     property string reading: ""
+    property string readUrl: ""
+    function copyReading() {
+        if (hidden || fixture || !reading) return;
+        Clipboard.run(["copy-text", "-"], reading);
+        message = "Copied";
+    }
+    function focusReading() {
+        (readUrl ? openLink : copyItem).forceActiveFocus(Qt.TabFocusReason);
+    }
     function readItem(row) {
         if (fixture || hidden) return;
         Buckets.submit({ op: "read", key, id: row.id }, result => {
             if (!panel || panel.hidden) return;
             if (result.error) { panel.message = result.label; return; }
-            panel.reading = result.body;
+            panel.message = "";
+            panel.reading = result.body || "Picture";
+            panel.readUrl = Links.safeLink(result.url) && /^https?:/i.test(result.url) ? result.url : "";
             panel.view = "read";
             reader.contentY = 0;
-            reader.forceActiveFocus();
+            panel.focusReading();
         });
     }
     function stopPreviews() {
@@ -197,7 +211,13 @@ FocusScope {
         const k = event.key;
         const ctrl = event.modifiers & Qt.ControlModifier;
         if (k === Qt.Key_Escape && !browsing) back();
-        else if (!browsing) return;
+        else if (view === "read" && ctrl && k === Qt.Key_C) copyReading();
+        else if (view === "read" && (k === Qt.Key_Down || k === Qt.Key_Up)) {
+            const step = Theme.sp(Theme.rowMin) * (k === Qt.Key_Down ? 1 : -1);
+            const next = Math.max(0, Math.min(reader.contentHeight - reader.height, reader.contentY + step));
+            if (next === reader.contentY) return false;
+            reader.contentY = next;
+        } else if (!browsing) return false;
         else if (ctrl && k === Qt.Key_F) search.take(true);
         else if (ctrl && k === Qt.Key_B) openPicker();
         else if (ctrl && k === Qt.Key_K) openActions();
@@ -205,16 +225,18 @@ FocusScope {
         else if (ctrl && k === Qt.Key_H) handoff();
         else if (k === Qt.Key_PageDown && page.start + list.count < page.total) load(key, page.start + list.count);
         else if (k === Qt.Key_PageUp && page.start) load(key, page.start - 60);
-        else if (k === Qt.Key_Down) list.incrementCurrentIndex();
-        else if (k === Qt.Key_Up) list.decrementCurrentIndex();
-        else if (selected && (k === Qt.Key_Return || k === Qt.Key_Enter)) activate(list.currentIndex);
+        else if (search.typing && k === Qt.Key_Down) list.incrementCurrentIndex();
+        else if (search.typing && k === Qt.Key_Up) list.decrementCurrentIndex();
+        else if (selected && search.typing && (k === Qt.Key_Return || k === Qt.Key_Enter)) activate(list.currentIndex);
         else if (selected && ctrl && k === Qt.Key_D) change("done", !selected.done, selected.id);
         else if (selected && ctrl && k === Qt.Key_E) edit("note", selected.note, selected.id);
         else if (selected && ctrl && k === Qt.Key_Delete) change("delete", null, selected.id);
-        else return;
+        else return false;
         event.accepted = true;
+        return true;
     }
-    Keys.onPressed: event => navigate(event)
+    Keys.forwardTo: [commands]
+    PressKeys { id: commands; command: event => panel.navigate(event) }
     Timer { id: filter; interval: Theme.hoverMs; onTriggered: panel.load(panel.key, 0) }
     Item {
         id: contents
@@ -305,10 +327,8 @@ FocusScope {
             id: reader
             visible: panel.view === "read"
             clip: true
-            anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Theme.s3; bottom: parent.bottom }
+            anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Theme.s3; bottom: readActions.top; bottomMargin: Theme.s3 }
             contentHeight: savedText.height
-            Keys.onDownPressed: contentY = Math.min(Math.max(0, contentHeight - height), contentY + Theme.sp(Theme.rowMin))
-            Keys.onUpPressed: contentY = Math.max(0, contentY - Theme.sp(Theme.rowMin))
             Label {
                 id: savedText
                 width: reader.width - Theme.s4
@@ -318,6 +338,33 @@ FocusScope {
         }
         ScrollFade { flickable: reader }
         ScrollHint { flickable: reader; inside: true }
+        Row {
+            id: readActions
+            visible: panel.view === "read"
+            anchors { right: parent.right; bottom: parent.bottom }
+            spacing: Theme.s2
+            Label {
+                visible: !!panel.message
+                anchors.verticalCenter: parent.verticalCenter
+                color: Theme.textSecondary
+                text: panel.message
+            }
+            Ui.Button {
+                id: openLink
+                visible: !!panel.readUrl
+                text: "Open link"
+                icon: "arrow-square-out"
+                agentHidden: true
+                onClicked: if (Links.safeLink(panel.readUrl)) Apps.open(panel.readUrl)
+            }
+            Ui.Button {
+                id: copyItem
+                text: "Copy"
+                icon: "copy"
+                agentHidden: true
+                onClicked: panel.copyReading()
+            }
+        }
         Column {
             id: controls
             anchors { left: parent.left; right: parent.right; top: header.bottom; topMargin: Theme.s4 }
@@ -430,10 +477,10 @@ FocusScope {
             id: foot
             visible: panel.view !== "read"
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-            height: hand.height
+            height: panel.browsing && !panel.page.names ? 0 : hand.height
             Row {
                 id: buttons
-                visible: panel.browsing
+                visible: panel.browsing && !!panel.page.names
                 anchors.right: parent.right
                 spacing: Theme.s2
                 Ui.Button { visible: !!panel.page.start; icon: "caret-left"; label: "Previous page"; kind: "quiet"; onClicked: panel.load(panel.key, panel.page.start - 60) }
