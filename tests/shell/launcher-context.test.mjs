@@ -86,7 +86,7 @@ test("resume uses the unified attention order and searchable project, not prompt
         [{ thread: "a", status: "running", title: "Compile", project: "api" }],
         [{ id: "b", state: "waiting", ask: "approval", project: "rice", title: "Test", question: "private" }]
     );
-    const { taskRows } = functions(panel, ["taskRows"], {});
+    const { taskRows } = functions("shell/modules/island/launcher/LauncherProjects.qml", ["taskRows"], {});
     const rows = taskRows(Agents.ranked(sessions), Agents.targetOf(sessions), 2);
     expect(rows.filter(r => r.priority).map(r => r.name)).toEqual(["Test"]);
     expect(rows[0].sub).toContain("Approval · rice");
@@ -101,7 +101,7 @@ test("resume uses the unified attention order and searchable project, not prompt
 
 test("a stale return never silently jumps to another task", () => {
     const log = [];
-    const scope = functions(panel, ["returnToTask"], {
+    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["returnToTask"], {
         Island: { close: () => log.push("close"), open: name => log.push(name) },
         Agents: { items: [{ key: "other" }, { key: "chosen" }], go: it => log.push(it.key) }
     });
@@ -136,4 +136,29 @@ test("switcher click commits its own card, not the keyboard preview", () => {
     const Switcher = { index: 1, commit: () => commits.push(Switcher.index) };
     functions("shell/modules/island/SwitcherPanel.qml", ["activate"], { Switcher, card: { index: 4 } }).activate();
     expect(commits).toEqual([4]);
+});
+
+test("worktrees match the deepest checkout and focus the waiting session without disclosing its prompt", () => {
+    const path = "/home/me/repo";
+    const trees = [path, path + "/dev", path + "/other"].map((p, i) => ({project: "App", path:p, branch:["main","work","other"][i], appId:"id"+i}));
+    const sessions = [{key:"a", agent:"Codex", state:"needs", t3:{worktree:path+"/dev"}, question:"private"},
+                      {key:"b", agent:"Claude", state:"working", hook:{cwd:path+"/dev/src"}}];
+    const tabs = [{tabs:[{cwd:"~/repo/dev/src", action:{tab:1}}, {cwd:path+"-other", needsYou:true}]}];
+    const calls = [];
+    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["folder","treeRows","activate","openTree"], {
+        live:true, trees, Agents:{sessions, go(it){calls.push(it.key);return true;}},
+        Island:{close(){}}, Paths:{bin:"/bin"}, Apps:{run(args){calls.push(args);}}
+    });
+    const rows = scope.rows = scope.treeRows("worktree ", trees, sessions, tabs, [{cls:"id0",toplevel:{}}], false, "/home/me");
+    expect(rows[1]).toMatchObject({name:"App · work",sub:"Needs you · Codex · Terminal",focusable:true});
+    expect(JSON.stringify(rows)).not.toContain("private");
+    expect(rows[2].sub).toBe("Terminal");
+    expect(rows[3].focusable).toBe(false);
+    expect(Modes.verbOf(rows[1])).toBe("Focus");
+    expect(Modes.verbOf(rows[3])).toBe("Open");
+    scope.activate(rows[1]);
+    scope.activate(rows[3]);
+    scope.live = false;
+    scope.activate(rows[1]);
+    expect(calls).toEqual(["a", ["/bin/kuwai-dev", "-C", path + "/other", "open"]]);
 });

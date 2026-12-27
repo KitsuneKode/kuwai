@@ -86,6 +86,7 @@ const ACTIONS = Object.freeze({
     "Files (Shiori)": { icon: "folder-open", aid: "SUPER+SHIFT+E" },
     "Idle Projects": { icon: "broom", tone: "amber", brand: "kuwai-sweep" },
     "Now Playing": { icon: "music-notes" },
+    "Git worktrees": { icon: "git-branch", tone: "green" },
     "T3 Code": { icon: "code", aid: "SUPER+SHIFT+I" },
     "Bluetooth": { icon: "bluetooth", aid: "SUPER+ALT+B" },
     "Cleanup": { icon: "broom" },
@@ -240,6 +241,7 @@ export function markOf(row, bind) {
     if (kind === "setting") return mark(named(r.glyph) || "gear", PAGES[r.page] || "graphite");
     if (kind === "skill") return mark("sparkle", "purple", String(r.skill && r.skill.agents[0] || ""));
     if (kind === "agentModel") return mark("robot", "purple", "devin");
+    if (kind === "worktree") return mark("git-branch", "green");
     if (kind === "task") return mark("robot", "purple", String(r.agent || "").toLowerCase());
     if (kind === "pkg") return r.pkg && r.pkg.installed ? mark("check-circle", "green") : mark("package", "green");
     if (kind === "catalog") {

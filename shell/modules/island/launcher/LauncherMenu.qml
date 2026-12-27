@@ -57,6 +57,11 @@ ContextMenu {
         text: "Send to phone…"
         onTriggered: rowMenu.host.offerFile(rowMenu.what)
     }
+    ContextMenuItem {
+        visible: rowMenu.what.kind === "worktree" && !!rowMenu.what.focusable
+        text: "Open terminal"
+        onTriggered: rowMenu.host.openTree(rowMenu.what)
+    }
     ContextMenuItem { visible: rowMenu.file; text: "Open enclosing folder"; glyph: "\u{f024b}"; shortcut: "Ctrl+↵"; onTriggered: rowMenu.host.fileFolder(rowMenu.what) }
     ContextMenuItem { visible: !!rowMenu.app; text: "Open another window"; glyph: "\u{f05af}"; shortcut: "Ctrl+↵"; onTriggered: rowMenu.host.hands.another(rowMenu.subject) }
     ContextMenuItem { visible: !!rowMenu.app; text: "Open in an empty workspace"; glyph: "\u{f0570}"; shortcut: "Ctrl+0"; onTriggered: rowMenu.host.hands.inWorkspace(rowMenu.subject, 0) }

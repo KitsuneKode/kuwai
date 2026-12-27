@@ -43,32 +43,9 @@ FocusScope {
     property alias skillStage: skills.stage
     function runCatalog(r, held) { catalog.run(r, held); }
     property var tasks: []
-    function taskRows(items, next, done) {
-        const rows = items.map(it => {
-            const pane = it.pane || {}, thread = it.t3 || {}, hook = it.hook || {};
-            const project = pane.project || (thread.project !== "No project" && thread.project) || hook.project
-                || String(pane.where || hook.cwd || "").split("/").filter(Boolean).pop() || "";
-            const first = next && next.key === it.key;
-            const status = it.word || "Working";
-            const model = String(thread.model || hook.model || pane.model || "").slice(0, 96);
-            return { kind: "task", key: it.key, agent: it.agent, priority: !!first, name: it.title || project || it.agent,
-                sub: [status, project, it.agent, model].filter(Boolean).join(" · "), glyph: "\u{f0e7b}",
-                also: "agent task project " + model.replace(/(\d)[-_](\d)/g, "$1.$2") + (first ? " return resume next away attention" : "") };
-        });
-        if (!next && done > 0) rows.unshift({ kind: "task", priority: true, name: "Review finished work",
-            sub: done + (done === 1 ? " task finished" : " tasks finished") + " since you checked Agents",
-            glyph: "\u{f0e7b}", also: "return resume next away attention" });
-        return rows;
-    }
-    function returnToTask(key) {
-        const screenName = Island.screen;
-        const item = key && Agents.items.find(it => it.key === key);
-        if (item) {
-            Island.close();
-            if (Agents.go(item)) return;
-        }
-        Island.open("agents", screenName, "key");
-    }
+    LauncherProjects { id: projects; owner: launcher }
+    property alias projectStage: projects.stage
+    function openTree(r) { projects.openTree(r); }
     function workspaceContext(ws) {
         if (!ws || ws.id <= 0) return "";
         return ["workspace " + Windows.workspaceLabel(ws.id), ws.monitor && ws.monitor.name].filter(Boolean).join(" · ");
@@ -80,7 +57,7 @@ FocusScope {
     property int fileGen: 0
     onQueryChanged: {
         fileGen++;
-        const wantFiles = !/^\s*todos?(?:\s|$)/i.test(query) && (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
+        const wantFiles = !projects.browsing && !/^\s*todos?(?:\s|$)/i.test(query) && (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
         if (!wantFiles || query.trim() === "" || fileAsk.length < 2) { fileHits = []; fileFor = ""; }
         if (!recalling) tapeSel = -1;
         hands.searchAt = -1;
@@ -99,7 +76,7 @@ FocusScope {
         if (r.kind === "vaultRetry") sources.retryVault();
         else Vault.request(r, Modes.vaultField(!!ctrl, !!alt));
     }
-    readonly property var kuraAsk: !todoMode && Modes.modeOf(query) === "search" && !webBang ? K.peekOf(query) : null
+    readonly property var kuraAsk: !projects.browsing && !todoMode && Modes.modeOf(query) === "search" && !webBang ? K.peekOf(query) : null
     readonly property bool kuraOnly: !!kuraAsk && kuraAsk.only
     readonly property string fileAsk: mode === "vault" ? "" : (kuraAsk ? kuraAsk.text : query).trim()
     readonly property bool kuraLive: Island.panel === "launcher" && !!kuraAsk
@@ -336,6 +313,7 @@ FocusScope {
         settling = false;
     }
     function findRows() {
+        if (projects.browsing) return projects.rows;
         if (todoMode) return todos.rows;
         const q = query.trim().toLowerCase();
         const out = [];
@@ -577,7 +555,7 @@ FocusScope {
 
     function arrive() {
         pinOrder = (Settings.launcherPins || []).slice();
-        tasks = taskRows(Agents.items, Agents.next, Agents.head.done);
+        tasks = projects.taskRows(Agents.items, Agents.next, Agents.head.done);
         snapWindows();
         if (Island.prefill) { field.text = Island.prefill; field.cursorPosition = field.text.length; Island.prefill = ""; }
         else field.text = "";
@@ -606,7 +584,8 @@ FocusScope {
         if (r.kind === "bind") { hands.runBind(r, false); return; }
         if (r.kind === "skill") { skills.copy(r); Island.close(); return; }
         if (r.kind === "agentModel") { agentHere("devin", r.id); return; }
-        if (r.kind === "task") { returnToTask(r.key); return; }
+        if (r.kind === "worktree") { projects.activate(r); return; }
+        if (r.kind === "task") { projects.returnToTask(r.key); return; }
         if (r.kind === "ext") {
             if (r.ext.url) { if (Links.safeLink(r.ext.url)) Apps.open(r.ext.url); }
             else if (r.ext.run) Apps.run(r.ext.run);

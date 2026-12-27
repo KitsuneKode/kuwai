@@ -4,6 +4,10 @@ Every way to move between windows, workspaces, screens and panels, in one place.
 
 ## Working across Git branches
 
+In Search, choose **Git worktrees** or type `worktree ` followed by a project or branch. **Needs you** comes first. Enter focuses a known agent or terminal, or opens a terminal in the checkout. Use the row menu to open a separate terminal, or Ctrl+C to copy the path.
+
+Search checks folders reported by agents and Kitty tabs, plus Git repositories up to two levels below the Projects folder used by Sweep. It spends up to four seconds looking for repositories, so a large collection may be incomplete. Terminals that report neither a folder nor a worktree identifier can’t be matched.
+
 Run `kuwai dev pick` from a repository. Type part of a branch or path,
 press **Enter** to open it or **Escape** to cancel. The keyboard picker uses
 `fzf`. For a specific project, use `kuwai dev -C ~/Projects/rice pick`.

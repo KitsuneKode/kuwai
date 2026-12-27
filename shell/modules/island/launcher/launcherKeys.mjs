@@ -35,7 +35,7 @@ export function splitTarget(target) {
 /** @param {any} r @returns {{ text: string, what: string }} */
 export function copyOf(r) {
     if (!r || r.kind === "header" || r.kind === "tips" || r.kind === "dock" || String(r.kind).startsWith("vault")) return { text: "", what: "" };
-    if (r.kind === "file") return { text: r.path || "", what: "path" };
+    if (r.kind === "file" || r.kind === "worktree") return { text: r.path || "", what: "path" };
     if (r.kind === "kura") return r.onDisk ? { text: r.hit && r.hit.path || "", what: "path" } : { text: "", what: "" };
     if (r.kind === "web") return { text: r.url || "", what: "link" };
     if (r.kind === "ext" && r.ext && r.ext.url) return { text: r.ext.url, what: "link" };

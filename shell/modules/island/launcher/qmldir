@@ -6,6 +6,7 @@ LauncherFooter 1.0 LauncherFooter.qml
 LauncherHands 1.0 LauncherHands.qml
 LauncherMark 1.0 LauncherMark.qml
 LauncherMenu 1.0 LauncherMenu.qml
+LauncherProjects 1.0 LauncherProjects.qml
 LauncherRemote 1.0 LauncherRemote.qml
 LauncherSkills 1.0 LauncherSkills.qml
 LauncherTodos 1.0 LauncherTodos.qml

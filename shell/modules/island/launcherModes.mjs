@@ -15,7 +15,7 @@ import { withKeys } from "../../services/rowKeys.mjs";
  * @typedef {"search" | "vault" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell" | "skill"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
- * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, checked?: boolean, destructive?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean, app?: string } }} Row
+ * @typedef {{ kind?: string, name?: string, focusable?: boolean, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, checked?: boolean, destructive?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean, app?: string } }} Row
  * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean, opened?: string }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
@@ -204,6 +204,7 @@ export function verbOf(row) {
     if (!row || !row.kind) return "";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed ? (row.pkg.app ? "Open" : "Remove") : row.pkg && row.pkg.aur ? "Review" : "Install";
     if (row.kind === "catalog") return catalogVerb(/** @type {any} */ (row));
+    if (row.kind === "worktree") return row.focusable ? "Focus" : "Open";
     if (row.kind === "kura" && !row.onDisk) return "Show";
     if (row.kind === "bind") return row.fixed ? "Show" : row.name === GUARDED ? "Quit" : "Run";
     return VERBS[row.kind] || "";

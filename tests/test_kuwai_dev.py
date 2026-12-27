@@ -111,3 +111,20 @@ def test_status_separates_cpu_stalls_memory_and_stops(dev):
     assert report["agents"] == {"memoryBytes":100, "swapBytes":200, "tasks":15, "pressureStopsRecorded":1}
     assert "private" not in json.dumps(report)
     assert dev["clean"]("repo\x1bname") == "repo?name"
+
+
+def test_launcher_finds_project_groups_and_live_folders_without_following_links(tmp_path, dev):
+    root = tmp_path / "Projects"
+    inside = root / "tools" / "App with spaces"
+    outside = tmp_path / "Other"
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1"}
+    for folder in (inside, outside, tmp_path / "Skip"):
+        folder.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", folder], env=env, check=True)
+    (root / "alias").symlink_to(tmp_path / "Skip")
+    result = subprocess.run([ROOT / "bin/kuwai-dev", "launcher"], env=env, text=True,
+                            input=json.dumps([str(outside / "lib"), str(inside), str(inside), None]),
+                            capture_output=True, check=True)
+    rows = json.loads(result.stdout)
+    assert sorted(r["project"] for r in rows) == ["App with spaces", "Other"]
+    assert all(r["branch"] == "main" and r["appId"] == dev["app_id"](r["path"]) for r in rows)

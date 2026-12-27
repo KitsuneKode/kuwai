@@ -51,6 +51,7 @@ QtObject {
         { name: "Agent desktops", sub: AgentDesktops.count ? AgentDesktops.countText + " · watch or take over" : "Watch an agent try out apps, apart from yours", also: "isolated private virtual desktop sandbox screen watch take over claude codex", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => AgentDesktops.open(Island.screen, "key")), keep: true },
         { name: "Agent usage", was: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
         { name: "Files (Shiori)", power: "files", sub: "Find a file by kind, source and date · or type f", also: "shiori kura find search documents pdf photos screenshots downloads", mark: "files", run: () => Qt.callLater(() => Island.open("kura", Island.screen, "key")), keep: true },
+        { name: "Git worktrees", sub: "Branches, terminals and agents", also: "projects repos checkout", keep: true, run: () => launcher.enterMode("worktree ") },
         { name: "Idle projects", was: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
         { name: "Now Playing", sub: "Player, queue, and output", glyph: "\u{f075a}", run: () => Qt.callLater(() => Island.open("media", Island.screen, "key")), keep: true },
         { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },

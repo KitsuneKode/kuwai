@@ -182,6 +182,7 @@ Singleton {
             active: !!t.active,
             title: clean(t.title) || t.tab_title || t.agent || "Terminal",
             place: placeOf(t),
+            cwd: t.cwd || "",
             project: t.project || "",
             hue: typeof t.hue === "string" && /^#[0-9A-Fa-f]{6}$/.test(t.hue) ? t.hue : "",
             agent: t.agent || "",

@@ -84,6 +84,14 @@ ShellRoot {
             t.keyClick(Qt.Key_Return);
             if (!waitFor(() => !Settings.pending && Settings.launcherPins.length === 2)) return "unpin failed";
             if (Settings.launcherPins.includes(ids[1]) || panel.dockRow.items[1].entry.id !== ids[1]) return "wrong tile unpinned or moved";
+            panel.enterMode("worktree ");
+            if (!waitFor(() => current()?.kind === "worktree" && current().name === "Sample · main")) return "worktree discovery failed";
+            panel.enterMode("worktree missing");
+            if (!waitFor(() => panel.results[0]?.sub === "No matching worktrees")) return "worktree filter failed";
+            panel.enterMode("worktree main");
+            if (!waitFor(() => current()?.path === "/repo")) return "worktree filter lost the checkout";
+            Island.close();
+            if (!waitFor(() => !panel.results.length)) return "closed launcher retained worktree results";
             return "";
         }
         Timer {

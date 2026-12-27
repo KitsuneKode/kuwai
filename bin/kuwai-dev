@@ -49,6 +49,56 @@ def worktrees(directory):
     return rows
 
 
+def repositories(folders, root):
+    for raw in folders:
+        if not isinstance(raw, str) or not raw.startswith(("/", "~/")) or "\0" in raw:
+            continue
+        path = Path(raw).expanduser()
+        for candidate in (path, *path.parents):
+            if (candidate / ".git").exists():
+                yield candidate
+                break
+    pending = [(root, 0)]
+    while pending:
+        directory, depth = pending.pop()
+        if (directory / ".git").exists():
+            yield directory
+        elif depth < 2:
+            try:
+                pending.extend((p, depth + 1) for p in sorted(directory.iterdir(), reverse=True)
+                               if not p.name.startswith(".") and not p.is_symlink() and p.is_dir())
+            except OSError:
+                continue
+
+
+def launcher_rows(folders, root):
+    seen, rows = set(), []
+    deadline = time.monotonic() + 4
+    for folder in repositories(folders, root):
+        if time.monotonic() >= deadline:
+            break
+        if str(folder) in seen:
+            continue
+        seen.add(str(folder))
+        try:
+            trees = worktrees(str(folder))
+        except ValueError:
+            continue
+        if not trees:
+            continue
+        project = Path(trees[0]["path"]).name
+        for tree in trees:
+            path = tree["path"]
+            if not tree["available"] or not path.startswith("/") or not path.isprintable():
+                continue
+            if path in seen and path != str(folder):
+                continue
+            seen.add(path)
+            rows.append(dict(path=path, project=project, branch=tree["branch"] or "Detached " + tree["head"],
+                             appId=app_id(path)))
+    return rows
+
+
 def select(rows, query, directory):
     if not query:
         target = Path(directory).resolve()
@@ -182,6 +232,7 @@ def main():
     sub = p.add_subparsers(dest="action")
     for name in ("status", "list"):
         sub.add_parser(name).add_argument("--json", action="store_true")
+    sub.add_parser("launcher", help="List checkouts for the launcher")
     pick_cmd = sub.add_parser("pick", help="Choose a worktree with fzf")
     pick_cmd.add_argument("--preview", action="store_true")
     op = sub.add_parser("open", help="Open a worktree terminal or focus its existing Kitty window")
@@ -191,6 +242,12 @@ def main():
     size.add_argument("mode", choices=FIT)
     size.add_argument("--preview", action="store_true")
     args = p.parse_args()
+    if args.action == "launcher":
+        folders = json.loads(sys.stdin.readline(131072))
+        if not isinstance(folders, list):
+            raise ValueError("Expected project folders")
+        root = Path(os.environ.get("KUWAI_SWEEP_ROOT") or Path.home() / "Projects")
+        return print(json.dumps(launcher_rows(folders[:128], root)))
     if args.action in (None, "status"):
         report = status()
         return print(json.dumps(report)) if getattr(args, "json", False) else describe(report)

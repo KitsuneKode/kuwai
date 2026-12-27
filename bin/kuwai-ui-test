@@ -134,6 +134,12 @@ def main():
                 stub.write_text('#!/bin/sh\nexit 99\n')
                 stub.chmod(0o755)
         shutil.copy2(root/'bin/kuwai-settings', helpers/'kuwai-settings')
+        if args.case == 'launcher-todos':
+            (helpers/'kuwai-dev').write_text("""#!/bin/sh
+[ "$1" = launcher ] || exit 99
+IFS= read -r folders || exit 98
+echo '[{"path":"/repo","project":"Sample","branch":"main","appId":"kuwai-dev-test"}]'
+""")
         if args.case == 'center-controls':
             fixture_path = root/'tests/ui/fixtures/wifi-sharing'
             shutil.copyfile(fixture_path, helpers/'kuwai-wifi-share')
