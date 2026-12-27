@@ -99,6 +99,9 @@ else
     receipt_ready || exit 1
     exec 9<"$KUWAI_KEEP"
     flock -n 9 || { echo "another installer pass holds $KUWAI_KEEP; nothing was changed" >&2; exit 1; }
+    if [ -z "$ROOT" ] && { [ "$RESUME" = 1 ] || [ "$MODE" = undo ]; }; then
+        recover_package_lock "$(< /proc/sys/kernel/random/boot_id)" "$(awk '$1 == "btime" {print $2}' /proc/stat)"
+    fi
     QUEUE=$KUWAI_KEEP/queue
     [ ! -L "$QUEUE" ] || { echo "refused: $QUEUE is a link" >&2; exit 1; }
     install -d -m 0700 "$QUEUE"

@@ -45,6 +45,10 @@ done <"$dropped"
 
 live_run() { [ -z "$KUWAI_TARGET" ] && [ "$KUWAI_DRY" = 0 ]; }
 if live_run; then
+    if [ "$EUID" = 0 ]; then
+        [ ! -e /var/lib/pacman/db.lck ] && [ ! -L /var/lib/pacman/db.lck ] || die "Another package operation holds the lock. Wait for it to finish, then resume."
+        receipt_set pacman started "$(< /proc/sys/kernel/random/boot_id)"
+    fi
     "$KUWAI_PACMAN" -Sy || die "couldn't fetch Arch's package lists, so no package was installed. Check the network, then: kuwai-installer --resume"
     offered=$("$KUWAI_PACMAN" -Ssq 2>/dev/null || true)
     if [ -n "$offered" ]; then
@@ -76,4 +80,5 @@ if ! live_run; then
 fi
 for p in "${new[@]}"; do record_pkg "$p"; done
 "$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}" || die "pacman didn't finish the transaction, so nothing after it ran (kuwai-installer --resume tries again)"
+if [ "$EUID" = 0 ]; then receipt_set pacman started -; fi
 summary_add installed "${#new[@]} packages (profile $KUWAI_PROFILE)"

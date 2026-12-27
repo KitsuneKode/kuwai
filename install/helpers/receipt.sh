@@ -72,6 +72,15 @@ receipt_set() {
     sync -- "$RECEIPT_DIR"
 }
 
+recover_package_lock() {
+    local lock=$KUWAI_TARGET/var/lib/pacman/db.lck started
+    started=$(receipt_field pacman started 3)
+    [[ $started =~ ^[0-9a-f-]{36}$ && $started != "$1" && $2 =~ ^[1-9][0-9]*$ ]] || return 0
+    [ -f "$lock" ] && [ ! -L "$lock" ] || return 0
+    private_path "$lock" || return 1
+    find "$lock" -maxdepth 0 -type f -uid "$EUID" -perm 000 -links 1 -empty ! -newerct "@$(($2 - 1))" -delete
+}
+
 record_ran() { receipt_add ran "$1"; }
 record_pkg() { receipt_add pkg "$1"; }
 record_unit() { receipt_add unit "$1" "${2:-unknown}"; }

@@ -260,3 +260,29 @@ def test_undo_refuses_a_redirected_or_writable_receipt(sysroot, fakes, tmp_path,
         record.chmod(0o666)
     r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
     assert r.returncode and record.exists() and dest.read_text() == "keep"
+
+
+@pytest.mark.parametrize("owner", ["torn", "same-boot", "active", "unmarked", "linked", "multiple", "named", "ordinary"])
+def test_only_an_old_installer_package_lock_is_reclaimed(tmp_path, owner):
+    import subprocess
+    root = tmp_path / "root"
+    lock = root / "var/lib/pacman/db.lck"
+    lock.parent.mkdir(parents=True)
+    lock.write_text("someone else's lock" if owner == "named" else "")
+    lock.chmod(0o644 if owner == "ordinary" else 0)
+    if owner == "linked":
+        lock.rename(root / "outside")
+        lock.symlink_to(root / "outside")
+    if owner == "multiple":
+        os.link(lock, root / "outside")
+    current, previous = "a" * 36, "b" * 36
+    marker = current if owner == "same-boot" else previous
+    receipt = root / "var/lib/kuwai/installer/original/receipt"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text("" if owner == "unmarked" else f"pacman\tstarted\t{marker}\n")
+    since = int(lock.lstat().st_ctime) + (-1 if owner == "active" else 10)
+    result = subprocess.run(["bash", "-c", '. "$1"; recover_package_lock "$2" "$3"', "test",
+                             INSTALL / "helpers/receipt.sh", current, str(since)],
+                            env={"PATH": "/usr/bin:/bin", "KUWAI_TARGET": str(root)}, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert os.path.lexists(lock) == (owner != "torn")
