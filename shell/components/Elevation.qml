@@ -3,7 +3,6 @@
 // soft ambient one lifts the card off the page. Put it under the card's
 // glass and point `target` at it; `strength` fades all three (0–1).
 import QtQuick
-import QtQuick.Effects
 import qs.config
 
 Item {
@@ -14,7 +13,7 @@ Item {
     visible: e.strength > 0.005
     anchors.fill: target
 
-    RectangularShadow {
+    SoftShadow {
         anchors.fill: parent
         radius: e.radius
         offset.y: 30
@@ -22,7 +21,7 @@ Item {
         spread: -14
         color: Theme.shadow(0.42 * e.strength)
     }
-    RectangularShadow {
+    SoftShadow {
         anchors.fill: parent
         radius: e.radius
         offset.y: 10
@@ -30,7 +29,7 @@ Item {
         spread: -6
         color: Theme.shadow(0.30 * e.strength)
     }
-    RectangularShadow {
+    SoftShadow {
         anchors.fill: parent
         radius: e.radius
         offset.y: 1 / Theme.pixelRatio(this)

@@ -30,7 +30,6 @@
 // Click the card to engage (Open / actions); right click or the hover
 // close button dismisses. Engaged: explicit Open, then activate.
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Widgets
 import qs.config
@@ -255,7 +254,7 @@ Item {
     }
 
     // ── Material ─────────────────────────────────────────────────────────
-    RectangularShadow {
+    SoftShadow {
         anchors.fill: glass
         radius: glass.radius
         offset.y: 6

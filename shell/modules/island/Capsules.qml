@@ -21,7 +21,6 @@
 // (`hovered`), so the pills stay clickable.
 // `bar` is the island bar window (screenName, activeWs, wsList, mine, special, focusedHere, others).
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import qs.config
@@ -205,7 +204,7 @@ Item {
             Behavior on lit { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             readonly property bool hot: caps.hotCap === cap
             readonly property real rest: cap.used ? (cap.hot ? 0.45 : 0.3) : (cap.hot ? 0.3 : 0.16)
-            RectangularShadow {
+            SoftShadow {
                 anchors.fill: pill
                 radius: pill.radius
                 blur: 9
@@ -263,7 +262,7 @@ Item {
         width: 24 * caps.scale * Math.min(1, special.value)
         height: caps.height
         Spring { id: special; tier: Theme.springModerate; target: caps.bar.special ? 1 : 0 }
-        RectangularShadow {
+        SoftShadow {
             anchors.fill: chip
             radius: chip.radius
             blur: 10; spread: 1
@@ -327,7 +326,7 @@ Item {
                 objectName: "wsdot-" + modelData.id
                 width: caps.px(8 * caps.scale)
                 height: caps.height
-                RectangularShadow {
+                SoftShadow {
                     anchors.fill: dotPill
                     radius: dotPill.radius
                     blur: 6; spread: 0

@@ -73,6 +73,7 @@ Skeleton 1.0 Skeleton.qml
 SkeletonRows 1.0 SkeletonRows.qml
 Slider 1.0 Slider.qml
 SliderKeys 1.0 SliderKeys.qml
+SoftShadow 1.0 SoftShadow.qml
 Spoken 1.0 Spoken.qml
 Spring 1.0 Spring.qml
 SpringCaret 1.0 SpringCaret.qml
