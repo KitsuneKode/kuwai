@@ -127,7 +127,7 @@ Column {
     function openBuckets() { choices.popup(); }
     function openMore() { more.popup(); }
     function remember() {
-        if (!candidate || !aliasField.text.trim()) return;
+        if (!candidate || detail.saving || !aliasField.text.trim()) return;
         start("remember", { name: aliasField.text.trim(), ip: candidate.ip, pin: candidate.pin });
     }
     function start(mode, target) { if (visible) PhoneTransfer.start(mode, target); }
@@ -320,7 +320,7 @@ Column {
             enabled: !card.detail.saving
             text: "Save full text"
             agentHidden: true
-            onClicked: PhoneTransfer.saveBucket({ op: "save", key: card.batch.key, text: card.detail.text, source: card.detail.sender || "Phone" })
+            onClicked: PhoneTransfer.saveBucket({ op: "save", key: card.batch.key, fullText: true, text: card.detail.text, source: card.detail.sender || "Phone" })
         }
         Ui.Button {
             visible: !!card.detail.copies?.length && !!card.batch?.ids
@@ -389,7 +389,7 @@ Column {
             visible: !!card.candidate && !card.expanded
             text: "Remember this phone"
             kind: card.received ? "secondary" : "primary"
-            enabled: !!aliasField.text.trim()
+            enabled: !!aliasField.text.trim() && !card.detail.saving
             agentHidden: true
             onClicked: card.remember()
         }

@@ -34,7 +34,26 @@ ShellRoot {
             return false;
         }
         function save(text) { let done = false; Buckets.submit({ op: "save", text: text, key: "inbox" }, () => done = true); until(() => done); }
+        function receive(text) {
+            PhoneTransfer.receivedText({ state: "done", text, sender: "Phone" });
+            check(until(() => !PhoneTransfer.detail.saving), "the receipt did not finish");
+            return PhoneTransfer.detail.bucket || {};
+        }
+        function phonePage(query) {
+            let page = null;
+            Buckets.submit({ op: "page", query }, result => page = result);
+            check(until(() => !!page), "the phone page did not load");
+            return page || {};
+        }
         function run() {
+            const note = receive("made-up-code-4582");
+            check(!note.ids && note.label === "Text not saved" && phonePage("").total === 0, "a private message was saved");
+            const mixed = receive("private line\nA link https://site29.test/post");
+            check(mixed.moreText && mixed.ids && phonePage("private").total === 0 && phonePage("A link").total === 1, "the wrong lines were saved");
+            PhoneTransfer.saveBucket({ op: "save", key: mixed.key, text: PhoneTransfer.detail.text, fullText: true });
+            check(until(() => PhoneTransfer.detail.bucket?.label === "1 link → Inbox · Full text saved") && phonePage("private").total === 1,
+                  "explicitly saving the full message did not work");
+            PhoneTransfer.cancel();
             const links = [];
             for (let i = 0; i < 30; i++) links.push("https://site" + i + ".test/post");
             save(links.join("\n"));

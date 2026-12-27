@@ -476,3 +476,13 @@ def test_undo_one_move_restores_both_buckets(store, existing):
     assert run(dict(op="page"), store)["undo"]
     assert run(dict(op="change", action="undo", key="inbox"), store)["key"] == "inbox"
     assert store.read() == before
+
+
+def test_receipt_confirms_full_text_after_explicit_save(store):
+    from kuwai_bucket_job import run
+    text = "extra\nSee https://a.test"
+    first = run(dict(op="receive", text=text), store)
+    assert first["moreText"] and "extra" not in store.path.read_text()
+    saved = run(dict(op="save", key=first["key"], text=text, fullText=True), store)
+    assert saved["label"] == "1 link → Inbox · Full text saved"
+    assert store.read()["items"][0]["text"] == text

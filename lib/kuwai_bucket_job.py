@@ -3,8 +3,8 @@ import hashlib
 import io
 import json
 import os
-import stat
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -127,7 +127,8 @@ def preview(store, uid, explicit=False, key=None):
 
 def receipt(s, key, rows):
     n = len(rows)
-    kind = "link" if all(i["url"] for i in rows) else "picture" if all(i["picture"] for i in rows) else "note" if all(not i["url"] and not i["picture"] for i in rows) else "item"
+    kinds = {"link" if i["url"] else "picture" if i["picture"] else "note" for i in rows}
+    kind = kinds.pop() if len(kinds) == 1 else "item"
     return dict(pending=pending(s, rows), key=key, names=s["names"], label=f"{n} {kind}{'s' if n != 1 else ''} → {s['names'][key]}",
                 ids={i["id"]: i["when"] for i in rows})
 
@@ -288,7 +289,10 @@ def run(job, store):
     with store.edit() as s:
         key = job.get("key") or s["last"]
         rows.extend(dict(picture=store.save_picture(content)) for content in pictures)
-        return receipt(s, key, b.add(s, key, rows, job.get("source") or "Computer"))
+        saved = receipt(s, key, b.add(s, key, rows, job.get("source") or "Computer"))
+        if job.get("fullText"):
+            saved["label"] += " · Full text saved"
+        return saved
 
 
 FAILED = dict.fromkeys(("page", "read", "copy"), "Couldn’t open Buckets.") | {"import": "Couldn’t import. Check the file.", "removeCopies": "Couldn’t remove the copies."}
