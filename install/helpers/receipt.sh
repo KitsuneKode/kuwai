@@ -82,6 +82,12 @@ receipt_set() {
     sync -- "$RECEIPT_DIR"
 }
 
+finish_packages() {
+    sync -f -- /usr /etc /var/lib/pacman || return 1
+    receipt_set pacman started - || return 1
+    rm -f -- "$KUWAI_KEEP/queue/before"
+}
+
 recover_package_lock() {
     local lock=$KUWAI_TARGET/var/lib/pacman/db.lck started
     started=$(receipt_field pacman started 3)

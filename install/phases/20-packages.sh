@@ -99,5 +99,5 @@ if [ "$EUID" = 0 ]; then
     sync -f -- /var/cache/pacman/pkg
 fi
 "$KUWAI_PACMAN" "${flags[@]}" "${kept[@]}" || die "pacman didn't finish the transaction, so nothing after it ran (kuwai-installer --resume tries again)"
-if [ "$EUID" = 0 ]; then receipt_set pacman started -; rm -f -- "$before"; fi
+if [ "$EUID" = 0 ]; then finish_packages; fi
 summary_add installed "${#new[@]} packages (profile $KUWAI_PROFILE)"

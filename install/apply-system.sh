@@ -174,7 +174,10 @@ run_step() {
     shift
     if [ $RESUME = 1 ] && done_step "$name"; then ok "$name: done in an earlier pass"; return 0; fi
     KUWAI_LOG_PHASE=$name run_logged "$name" "$@" || die "$name stopped (above); kuwai-installer --resume continues from here"
-    [ $DRY = 1 ] || printf '%s\n' "$name" >>"$PROGRESS"
+    if [ $DRY = 0 ]; then
+        printf '%s\n' "$name" >>"$PROGRESS"
+        sync -- "$PROGRESS" "$KUWAI_KEEP"
+    fi
 }
 
 how=""
