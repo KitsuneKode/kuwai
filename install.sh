@@ -371,7 +371,6 @@ default_wallpaper() {
 }
 
 clone_stable() (
-    local stage up
     mkdir -p -- "$DATA" || exit 1
     stage=$(mktemp -d "$DATA/.kuwai-install.XXXXXXXX") || exit 1
     trap 'rm -rf -- "$stage"' EXIT
