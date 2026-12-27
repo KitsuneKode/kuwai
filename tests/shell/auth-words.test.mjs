@@ -1,3 +1,4 @@
+import * as Request from "../../shell-auth/components/request.mjs";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { functions } from "../helpers/qml.mjs";
@@ -13,7 +14,7 @@ test("every phrase the prompt can write is one the island shows, and no other", 
   const said = new Set();
   for (const message of ["upgrade install", "pacnew", "clean-cache", "undo=2:" + "a".repeat(64)].map(o => "Authentication is needed to run `/usr/local/lib/kuwai/kuwai-update-root " + o + "' as the super user").concat(["anything else"]))
     for (const id of [...ids, "org.example.unknown"])
-      said.add(functions("shell-auth/shell.qml", ["describe"], { message }).describe(id));
+      said.add(functions("shell-auth/shell.qml", ["describe"], { message, Request }).describe(id));
   expect([...said].sort()).toEqual([...WORDS].sort());
 });
 

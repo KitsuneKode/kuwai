@@ -1,93 +1,38 @@
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Polkit
 import qs.config
 import qs.components
+import "components/request.mjs" as Request
 
 ShellRoot {
     id: root
     readonly property string runtime: (Quickshell.env("XDG_RUNTIME_DIR") || (Quickshell.env("HOME") + "/.cache/kuwai/runtime")).replace(/\/+$/, "")
 
-    property bool fallback: false
-    property bool registered: false
-    property bool asking: false
-    property bool requested: false
-    property int serial: 0
-    property int current: 0
-    property int generation: 0
-    property int queued: 0
-    property var facts: ({})
-    property string notice: ""
-    readonly property var agent: fallback ? nativeAgent.item : null
-    readonly property var flow: agent ? agent.flow : asking ? listener : null
-    readonly property string listenerPath: Theme.pinnedRoot ? "/usr/local/share/kuwai/shell-auth/listener.py" : Quickshell.shellDir + "/listener.py"
-    LazyLoader {
-        id: nativeAgent
-        active: root.fallback
-        PolkitAgent {
-            onAuthenticationRequestStarted: if (!hold.running) root.begin()
-            onIsActiveChanged: if (!isActive && !root.succeeded) root.finish()
-            onFlowChanged: if (flow && !root.open && !hold.running) root.begin()
-        }
+    PolkitAgent {
+        id: agent
+        onAuthenticationRequestStarted: root.begin()
+        onIsActiveChanged: if (!isActive && !root.succeeded) root.ended()
+        onFlowChanged: if (flow) root.begin()
     }
-    Process {
-        id: listener
-        stdinEnabled: true
-        running: true
-        command: ["/usr/bin/setpriv", "--pdeathsig", "KILL", "--", "/usr/bin/python3", "-I", "-B", "-u", root.listenerPath]
-        onExited: {
-            if (root.registered) { root.finish(); Qt.exit(1); }
-            else root.fallback = true;
-        }
-        stdout: SplitParser {
-            onRead: line => {
-                let e;
-                try { e = JSON.parse(line); } catch (_) { Qt.exit(1); return; }
-                root.receive(e);
-            }
-        }
-    }
-    function receive(e) {
-        if (e.event === "ready") { registered = true; return; }
-        if (e.event === "begin") {
-            hold.stop();
-            open = false;
-            asking = true;
-            requested = false;
-            current = serial = e.serial;
-            queued = e.count;
-            actionId = e.action;
-            message = e.message;
-            facts = e.facts;
-            who = e.who;
-            notice = promptText = "";
-            echo = false;
-            begin();
-        } else if (e.event === "queue") queued = e.count;
-        else if (e.event === "prompt") {
-            serial = e.serial;
-            promptText = e.prompt.replace(/[\s:]+$/, "");
-            echo = e.echo;
-            requested = true;
-            busy = false;
-        } else if (e.event === "notice") notice = e.text;
-        else if (e.event === "wrong") failed();
-        else if (e.event === "success") { asking = false; approved(); }
-        else if (e.event === "cancel") { asking = false; finish(); }
-    }
-    function failed() {
-        wrong = true;
-        busy = false;
-        if (meValid && who === me) faillock.running = true;
-    }
-    function approved() {
-        succeeded = true;
-        busy = false;
-        hold.restart();
-    }
+    readonly property var flow: agent.flow
 
+    property var currentFlow: null
+    property int generation: 0
+    property string layoutName: ""
+    property bool replaced: false
+    Timer { id: recent; interval: Theme.sweepMs }
+    Timer { id: pauseInput; interval: Theme.sweepMs }
+    Timer { id: changeNotice; interval: Theme.sweepMs * 3 }
+    function guardReplacement() {
+        if (!replaced || !open) return;
+        replaced = false;
+        pauseInput.restart();
+        changeNotice.restart();
+    }
     property bool open: false
     property bool tucked: false
     property string screenName: ""
@@ -119,26 +64,28 @@ ShellRoot {
     }
 
     function begin() {
-        const f = agent ? agent.flow : null;
+        const f = agent.flow;
+        if (!f || f.isCompleted || f === currentFlow) return;
+        replaced = open || recent.running;
+        currentFlow = f;
+        hold.stop();
         generation++;
+        guardReplacement();
         used = true;
         tucked = false;
         openedAt = Date.now();
         succeeded = false; wrong = false; busy = false;
-        if (f) {
-            message = (f.message || "").slice(0, 513);
-            actionId = f.actionId || "";
-            facts = {};
-        }
+        message = (f.message || "").slice(0, 2049);
+        actionId = (f.actionId || "").slice(0, 257);
         fails = 0;
-        lockedPermanent = false;
         lockedUntil = 0;
+        lockedPermanent = false;
         Theme.reloadColors();
         selectMe();
         syncPrompt();
-        if (root.meValid && who === me) faillock.running = true;
-        capsProbe.running = true;
+        refreshFailures();
         where.running = true;
+        if (open) { refreshKeys.restart(); syncPending(); }
     }
     function syncPending() {
         if (!authCtl.running) return;
@@ -152,15 +99,20 @@ ShellRoot {
         tucked = true;
         syncPending();
     }
+    function ended() {
+        if (wrong && (faillock.running || lockLeft > 0 || lockedPermanent)) return;
+        finish();
+    }
     function finish() {
+        if (open) recent.restart();
+        currentFlow = null;
+        pauseInput.stop();
+        changeNotice.stop();
+        message = "";
         open = false;
-        requested = false;
-        facts = {};
-        message = notice = "";
         tucked = false;
         busy = false;
         syncPending();
-        Qt.callLater(() => { if (agent && agent.flow && !agent.flow.isCompleted && !root.open) root.begin(); });
     }
     readonly property string ctlBin: Theme.pinnedRoot
         ? "/usr/local/share/kuwai/shell-auth/kuwai-auth-ctl"
@@ -219,22 +171,22 @@ ShellRoot {
     }
     Timer { id: uiCool; interval: 600; onTriggered: root.uiWarm = root.open || root.tucked }
     onOpenChanged: {
-        if (open) { uiWarm = true; uiCool.stop(); } else uiCool.restart();
+        if (open) { guardReplacement(); uiWarm = true; uiCool.stop(); } else uiCool.restart();
         syncPending();
     }
     onTuckedChanged: {
         if (tucked) { uiWarm = true; uiCool.stop(); } else if (!open) uiCool.restart();
     }
     function syncPrompt() {
-        const f = agent ? agent.flow : null;
+        const f = agent.flow;
         if (!f) return;
         const id = f.selectedIdentity;
         who = id && id.string ? id.string : me;
-        promptText = (f.inputPrompt || "").replace(/[\s:]+$/, "");
+        promptText = (f.inputPrompt || "").slice(0, 256).replace(/[\s:]+$/, "");
         echo = !!f.responseVisible;
     }
     function selectMe() {
-        const f = agent ? agent.flow : null;
+        const f = agent.flow;
         if (!f || !f.identities || f.identities.length < 2 || !me) return;
         for (let i = 0; i < f.identities.length; i++) {
             const id = f.identities[i];
@@ -245,36 +197,34 @@ ShellRoot {
         }
     }
     function submit(value) {
-        const f = agent ? agent.flow : null;
-        if (!open || tucked || sessionLocked || succeeded || !value || busy || lockLeft > 0 || lockedPermanent) return false;
-        if (f ? !f.isResponseRequired : !asking || !requested) return false;
+        const f = agent.flow;
+        if (!open || tucked || sessionLocked || succeeded || pauseInput.running || f !== currentFlow) return false;
+        if (!f || f.isCompleted || !f.isResponseRequired || !value || busy || lockLeft > 0 || lockedPermanent) return false;
         busy = true;
         wrong = false;
-        if (f) f.submit(value);
-        else {
-            requested = false;
-            listener.write(JSON.stringify({serial, reply: value}) + "\n");
-        }
+        f.submit(value);
         return true;
     }
     function cancel() {
-        const f = agent ? agent.flow : null;
-        if (asking) {
-            listener.write(JSON.stringify({cancel: current}) + "\n");
-            asking = false;
-        }
-        if (f && !f.isCompleted) f.cancelAuthenticationRequest();
-        finish();
+        const f = agent.flow;
+        if (f && f === currentFlow && !f.isCompleted) f.cancelAuthenticationRequest();
+        if (!f || !currentFlow || currentFlow === f) finish();
     }
     Connections {
-        target: root.agent ? root.agent.flow : null
+        target: root.flow
         ignoreUnknownSignals: true
         function onAuthenticationFailed() {
             if (root.switching) return;
-            root.failed();
+            root.wrong = true;
+            root.busy = false;
+            root.refreshFailures();
         }
-        function onAuthenticationSucceeded() { root.approved(); }
-        function onAuthenticationRequestCancelled() { root.finish(); }
+        function onAuthenticationSucceeded() {
+            root.succeeded = true;
+            root.busy = false;
+            hold.restart();
+        }
+        function onAuthenticationRequestCancelled() { root.ended(); }
         function onIsResponseRequiredChanged() { root.syncPrompt(); if (root.flow && root.flow.isResponseRequired) root.busy = false; }
         function onInputPromptChanged() { root.syncPrompt(); }
         function onResponseVisibleChanged() { root.syncPrompt(); }
@@ -282,22 +232,9 @@ ShellRoot {
     }
     Timer { id: hold; interval: 520; onTriggered: root.finish() }
 
-    function claim() {
-        if (registered || (agent && agent.isRegistered)) return;
-        if (!fallback) {
-            fallback = true;
-            listener.running = false;
-        }
-        settle.restart();
-    }
     Timer {
         interval: 6000; running: true
-        onTriggered: root.claim()
-    }
-    Timer {
-        id: settle
-        interval: 6000
-        onTriggered: if (!root.registered && (!agent || !agent.isRegistered)) { console.warn("kuwai-auth: another polkit agent owns this session"); Qt.exit(3); }
+        onTriggered: if (!agent.isRegistered) { console.warn("kuwai-auth: another polkit agent owns this session"); Qt.exit(3); }
     }
 
     Process {
@@ -310,16 +247,27 @@ ShellRoot {
                 if (!Quickshell.screens.some(s => s.name === name))
                     name = Quickshell.screens.length ? Quickshell.screens[0].name : "";
                 root.screenName = name;
-                root.open = !!root.flow;
+                if (root.currentFlow && root.currentFlow === agent.flow) root.open = true;
             }
         }
     }
+    Connections {
+        target: root.open && !root.tucked && !root.sessionLocked ? Hyprland : null
+        function onRawEvent(event) {
+            if (event.name === "activelayout" || event.name === "configreloaded") refreshKeys.restart();
+        }
+    }
+    Timer { id: refreshKeys; interval: Theme.hoverMs; onTriggered: capsProbe.running = true }
     Process {
         id: capsProbe
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { root.caps = JSON.parse(text).keyboards.some(k => k.main && k.capsLock); } catch (e) {}
+                try {
+                    const cue = Request.keyboard(JSON.parse(text));
+                    root.caps = cue.caps;
+                    root.layoutName = cue.layout;
+                } catch (e) {}
             }
         }
     }
@@ -333,36 +281,59 @@ ShellRoot {
     property real now: Date.now()
     readonly property int left: Math.max(0, deny - fails)
     readonly property int lockLeft: Math.max(0, Math.ceil((lockedUntil - now) / 1000))
-    Timer { interval: 1000; repeat: true; running: root.open && root.lockedUntil > root.now; onTriggered: root.now = Date.now() }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.open && root.lockedUntil > root.now
+        onTriggered: {
+            root.now = Date.now();
+            if (!root.lockLeft) {
+                root.wrong = false;
+                root.fails = 0;
+                if (!agent.isActive) root.finish();
+            }
+        }
+    }
     FileView {
         path: "/etc/security/faillock.conf"
         printErrors: false
         onLoaded: {
             const get = k => { const m = text().match(new RegExp("^\\s*" + k + "\\s*=\\s*(\\d+)", "m")); return m ? parseInt(m[1]) : -1; };
-            if (get("deny") > 0) root.deny = get("deny");
+            if (get("deny") >= 0) root.deny = get("deny");
             if (get("fail_interval") > 0) root.failInterval = get("fail_interval");
             if (get("unlock_time") >= 0) root.unlockTime = get("unlock_time");
         }
     }
+    function refreshFailures() {
+        if (!meValid || who !== me) return;
+        if (faillock.running) { faillock.again = true; return; }
+        faillock.at = generation;
+        faillock.running = true;
+    }
+    function applyFailures(text, t) {
+        const valid = [];
+        for (const line of text.split("\n")) {
+            const m = line.match(/^\s*(\d{4}-\d\d-\d\d)\s+(\d\d:\d\d:\d\d)\s+\S+(?:\s+\S+)?\s+V\s*$/);
+            if (m) valid.push(new Date(m[1] + "T" + m[2]).getTime());
+        }
+        now = t;
+        const last = valid.reduce((a, b) => b > a ? b : a, 0);
+        const reached = deny > 0 && valid.filter(at => last - at <= failInterval * 1000).length >= deny;
+        lockedPermanent = reached && unlockTime === 0;
+        lockedUntil = reached && unlockTime > 0 ? last + unlockTime * 1000 : 0;
+        fails = reached && !lockedPermanent && lockedUntil <= now ? 0 : valid.filter(at => t - at <= failInterval * 1000).length;
+    }
     Process {
         id: faillock
+        property int at: 0
+        property bool again: false
         command: ["faillock", "--user", root.me]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (root.who !== root.me) return;
-                const t = Date.now();
-                let n = 0, last = 0;
-                for (const l of text.split("\n")) {
-                    const m = l.match(/^\s*(\d{4})-(\d\d)-(\d\d)\s+(\d\d):(\d\d):(\d\d)\s+\S+(?:\s+\S+)?\s+V\s*$/);
-                    if (!m) continue;
-                    const at = new Date(parseInt(m[1]), parseInt(m[2]) - 1, parseInt(m[3]), parseInt(m[4]), parseInt(m[5]), parseInt(m[6])).getTime();
-                    if (t - at <= root.failInterval * 1000) { n++; last = Math.max(last, at); }
-                }
-                root.now = t;
-                root.fails = n;
-                root.lockedPermanent = n >= root.deny && root.unlockTime === 0;
-                root.lockedUntil = n >= root.deny && root.unlockTime > 0 ? last + root.unlockTime * 1000 : 0;
-            }
+        stdout: StdioCollector { id: records }
+        onExited: code => {
+            if (again) { again = false; root.refreshFailures(); return; }
+            if (!code && root.who === root.me && at === root.generation)
+                root.applyFailures(records.text, Date.now());
+            if (root.wrong && !agent.isActive) root.ended();
         }
     }
 
@@ -383,6 +354,7 @@ ShellRoot {
             "org.kuwai.update.cache": "Clean the package cache",
             "org.kuwai.update.undo": "Undo the last update",
             "org.freedesktop.policykit.exec": "Run a command as administrator",
+            "org.freedesktop.packagekit.package-remove": "Remove software",
             "org.freedesktop.packagekit.package-install": "Install software",
             "org.freedesktop.packagekit.system-update": "Update the system",
             "org.freedesktop.udisks2.filesystem-mount-system": "Mount a drive",
@@ -394,7 +366,8 @@ ShellRoot {
             "org.freedesktop.timedate1.set-time": "Change the date and time",
             "org.freedesktop.hostname1.set-hostname": "Rename this computer"
         };
-        return Object.prototype.hasOwnProperty.call(m, id) ? m[id] : "Administrator access";
+        const key = Request.action(id, root.message);
+        return Object.prototype.hasOwnProperty.call(m, key) ? m[key] : "Administrator access";
     }
 
     LazyLoader {
@@ -435,7 +408,7 @@ ShellRoot {
                 swiping = false;
                 wheelSum = 0;
                 wheelSnap.stop();
-                if (here) content.forceActiveFocus();
+                if (here) { content.forceActiveFocus(); refreshKeys.restart(); }
             }
 
             Spring {
@@ -465,7 +438,7 @@ ShellRoot {
                 Rectangle {
                     required property int index
                     readonly property real spread: 2 + index * index * 0.9
-                    x: card.x - spread + shake.x; y: card.y - spread + 3 + index * 2.2
+                    x: card.x - spread; y: card.y - spread + 3 + index * 2.2
                     width: card.width + spread * 2; height: card.height + spread * 2
                     radius: card.radius + spread
                     color: Qt.rgba(0, 0, 0, 0.085 * Math.exp(-index * 0.42) * Math.min(1, win.p) * card.opacity)
@@ -474,7 +447,7 @@ ShellRoot {
 
             NotchShape {
                 visible: win.rest.notch && card.opacity > 0.01
-                x: card.x - ear + shake.x
+                x: card.x - ear
                 y: card.y
                 w: card.width; h: card.height
                 ear: 9 + 5 * Math.min(1, win.p)
@@ -495,7 +468,6 @@ ShellRoot {
                 y: win.rest.top
                 readonly property real radius: Math.min(height / 2, win.rest.h / 2 + (30 - win.rest.h / 2) * Math.min(1, win.p))
                 opacity: Math.min(1, win.p * 5)
-                transform: Translate { id: shake; x: 0 }
                 clip: win.p < 0.98 || win.pullY > 0.5
 
                 GlassCard {
@@ -594,21 +566,12 @@ ShellRoot {
                     }
                 }
 
-                SequentialAnimation {
-                    id: shaker
-                    NumberAnimation { target: shake; property: "x"; to: -10; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                    NumberAnimation { target: shake; property: "x"; to: 9; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-                    NumberAnimation { target: shake; property: "x"; to: -6; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-                    NumberAnimation { target: shake; property: "x"; to: 3; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-                    NumberAnimation { target: shake; property: "x"; to: 0; duration: Theme.shakeStepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                }
                 AuthCard {
                     id: content
                     width: card.fullW
                     room: Math.min(Theme.panelMaxH, win.height - win.rest.top - Theme.s6)
                     showing: win.here
                     actionId: root.actionId
-                    facts: root.facts
                     message: root.message
                     who: root.who
                     prompt: root.promptText
@@ -618,23 +581,24 @@ ShellRoot {
                     wrong: root.wrong
                     caps: root.caps
                     sharing: Theme.sharing
-                    queued: root.queued
-                    ready: root.agent ? !!root.flow && root.flow.isResponseRequired : root.requested
+                    layoutName: root.layoutName
+                    changing: pauseInput.running
+                    changedRequest: changeNotice.running
+                    ready: !!root.flow && root.flow === root.currentFlow && root.flow.isResponseRequired
                     locked: root.lockedPermanent
                     seconds: root.lockLeft
                     tries: root.who === root.me ? root.left : -1
-                    notice: root.agent && root.flow ? root.flow.supplementaryMessage || "" : root.notice
+                    notice: root.flow ? (root.flow.supplementaryMessage || "").slice(0, 256) : ""
                     opacity: (win.here ? Math.max(0, Math.min(1, (win.p - 0.55) / 0.4))
                                        : Math.max(0, Math.min(1, (win.p - 0.7) / 0.3))) * (1 - win.dragK * 0.75)
                     transform: Translate { y: (1 - content.opacity) * Theme.s1 - Math.min(Theme.s3, win.pullY * 0.14) }
                     onSubmitted: value => root.submit(value)
                     onCancelled: root.cancel()
                     onTucked: root.tuck()
-                    onCapsPressed: { root.caps = !root.caps; capsProbe.running = true; }
+                    onCapsPressed: { root.caps = !root.caps; refreshKeys.restart(); }
                     Connections {
                         target: root
                         function onGenerationChanged() { content.reset(); }
-                        function onWrongChanged() { if (root.wrong && win.here && !Theme.reduceMotion) shaker.restart(); }
                     }
                 }
             }

@@ -600,7 +600,7 @@ auth_audit() {
     if [ -n "$talk" ]; then bad "shell-auth config/ or components/ talk to other programs: $talk"; bad_=1; fi
     if grep -E 'execDetached|XMLHttpRequest|IpcHandler|Socket\s*\{|Qt\.openUrlExternally|qs\.services|qs\.modules|\.command\s*=|setText\([^)]*field\.text' "$A/shell.qml" >/dev/null; then bad "shell-auth/shell.qml uses IPC, sockets, URL open, dynamic command, password write, or the shell's services"; bad_=1; fi
     local unknown
-    unknown=$(grep -E '^\s*command:' "$A/shell.qml" | grep -vE '"hyprctl", "repl", "return kuwai.where\(\)"|"hyprctl", "devices", "-j"|"faillock", "--user", root\.me|"/usr/bin/setpriv", "--pdeathsig", "KILL", "--", "/usr/bin/python3", "-I", "-B", "-u", root\.listenerPath|"setpriv", "--pdeathsig", "TERM", "--", root\.ctlBin, "serve"' )
+    unknown=$(grep -E '^\s*command:' "$A/shell.qml" | grep -vE '"hyprctl", "repl", "return kuwai.where\(\)"|"hyprctl", "devices", "-j"|"faillock", "--user", root\.me|"sh", "-c", .f="\$HOME/\.face"|"setpriv", "--pdeathsig", "TERM", "--", root\.ctlBin, "serve"' )
     if [ -n "$unknown" ]; then bad "shell-auth/shell.qml runs a command not on its list:"; printf '      %s\n' "$unknown"; bad_=1; fi
     local udir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
     if [ -f "$AUTH_PINNED/shell.qml" ]; then

@@ -2,11 +2,11 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import qs.config
 import "request.mjs" as Request
+import "readline.mjs" as Readline
 
 FocusScope {
     id: panel
     property string actionId: ""
-    property var facts: ({})
     property string message: ""
     property string who: ""
     property string prompt: ""
@@ -19,7 +19,9 @@ FocusScope {
     property bool locked: false
     property int seconds: 0
     property int tries: -1
-    property int queued: 0
+    property bool changing: false
+    property bool changedRequest: false
+    property string layoutName: ""
     property bool sharing: false
     property bool ready: true
     property bool showing: true
@@ -28,12 +30,13 @@ FocusScope {
     property string look: ""
     property int room: Theme.panelMaxH
     readonly property bool filled: field.length > 0
-    readonly property bool blocked: busy || done || locked || seconds > 0
-    readonly property var request: Request.describe(actionId, facts)
+    readonly property bool blocked: changing || busy || done || locked || seconds > 0
+    readonly property var request: Request.describe(actionId, message)
     readonly property string question: prompt && !/^password$/i.test(prompt) ? Request.clean(prompt) : who ? "Password for " + Request.clean(who) : "Password"
     readonly property string status: Request.status(busy, done, wrong, tries, locked, seconds, notice)
-    readonly property string waiting: queued ? queued === 1 ? "One more request is waiting" : queued + " more requests are waiting" : ""
-    readonly property string news: [request.title, request.risk, question, status, caps ? "Caps Lock is on" : "", waiting, "Escape cancels"].filter(Boolean).join(". ")
+    readonly property string keyboard: [caps ? "Caps Lock" : "", layoutName].filter(Boolean).join(" · ")
+    readonly property string change: changedRequest ? "New request · Check the action" : ""
+    readonly property string news: [change, request.title, request.risk, question, status, keyboard, "Escape cancels"].filter(Boolean).join(". ")
     readonly property real inset: Theme.s4 + Theme.s1
     signal submitted(string value)
     signal cancelled()
@@ -52,6 +55,8 @@ FocusScope {
         target: field.Keys
         function onPressed(event) {
             if (event.key === Qt.Key_CapsLock && !event.isAutoRepeat) panel.capsPressed();
+            if (panel.changing) event.accepted = true;
+            else Readline.handleKey(field, event, { secret: true });
         }
     }
     function reset() {
@@ -75,12 +80,18 @@ FocusScope {
     onWrongChanged: if (wrong) { field.clear(); revealed = false; if (showing) field.forceActiveFocus(); }
     onSharingChanged: if (sharing) revealed = false
     onDetailsChanged: if (!details) { scroll.contentY = 0; command.deselect(); }
-    onNewsChanged: if (showing) tell.restart()
+    onNewsChanged: if (showing && (!seconds || !announcedLock)) tell.restart()
+    property bool announcedLock: false
+    onSecondsChanged: if (!seconds) announcedLock = false
+    onChangingChanged: if (changing) reset()
     onActiveFocusChanged: if (!activeFocus) revealed = false
     Timer {
         id: tell
         interval: Theme.settleMs
-        onTriggered: if (panel.showing) field.Accessible.announce(panel.news, Accessible.Assertive)
+        onTriggered: if (panel.showing) {
+            panel.announcedLock = panel.seconds > 0;
+            field.Accessible.announce(panel.news, Accessible.Assertive);
+        }
     }
     Component.onCompleted: {
         unfold.settle();
@@ -109,16 +120,8 @@ FocusScope {
                     width: Theme.sp(40)
                     height: width
                     anchors.verticalCenter: parent.verticalCenter
-                    Image {
-                        id: appIcon
-                        source: panel.request.icon
-                        anchors.fill: parent
-                        sourceSize: Qt.size(width, height)
-                        visible: status === Image.Ready
-                    }
                     PromptIcon {
                         anchors.centerIn: parent
-                        visible: !appIcon.visible
                         name: panel.request.update ? "arrow-circle-up" : "lock-key"
                         size: Theme.sp(34)
                         color: panel.request.update ? Theme.accent : Theme.textSecondary
@@ -128,7 +131,7 @@ FocusScope {
                     id: headline
                     anchors { left: logo.right; leftMargin: Theme.s3; right: tuckBtn.left; rightMargin: Theme.s1; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap
-                    text: panel.request.title.replace(/ (\d+) packages?$/, tail => tail.replace(/(\d+) /, "$1\u00a0"))
+                    text: panel.request.title
                     weight: Theme.wSemibold
                     size: Theme.tHeadline
                     Accessible.role: Accessible.Heading
@@ -143,6 +146,14 @@ FocusScope {
                     onClicked: panel.tucked()
                 }
             }
+            Label {
+                width: parent.width
+                visible: text !== ""
+                text: panel.change
+                size: Theme.tSub
+                weight: Theme.wSemibold
+                color: Theme.orange
+            }
             Item { width: 1; height: Theme.s4 }
             Rectangle {
                 width: parent.width
@@ -156,22 +167,34 @@ FocusScope {
                     anchors { left: parent.left; leftMargin: Theme.s4; right: capsLabel.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                     height: parent.height
                     verticalAlignment: TextInput.AlignVCenter
-                    readOnly: panel.blocked
-                    echoMode: panel.echo ? TextInput.Normal : TextInput.NoEcho
+                    readOnly: !panel.showing || panel.blocked
+                    echoMode: panel.echo ? TextInput.Normal : TextInput.Password
+                    cursorVisible: panel.echo && activeFocus
+                    selectionColor: panel.echo ? Theme.accent : "transparent"
+                    selectedTextColor: color
                     inputMethodHints: Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhHiddenText | Qt.ImhNoAutoUppercase
                     font.family: Theme.fontText
                     font.pixelSize: Theme.sp(Theme.tCallout)
-                    color: Theme.textPrimary
+                    color: panel.echo ? Theme.textPrimary : "transparent"
                     clip: true
                     focus: true
                     activeFocusOnTab: true
-                    selectByMouse: false
+                    selectByMouse: true
+                    passwordMaskDelay: 0
                     Accessible.role: Accessible.EditableText
                     Accessible.passwordEdit: !panel.echo
                     Accessible.name: panel.question
-                    Accessible.description: panel.request.title
+                    Accessible.readOnly: readOnly
+                    Accessible.description: panel.news
                     onAccepted: panel.submit()
-                    onTextEdited: if (!Theme.reduceMotion && !panel.revealed) pulse.restart()
+                    onTextEdited: {
+                        if (!inputMethodComposing && /[\r\n\u2028\u2029]/.test(text)) {
+                            const end = text.slice(0, cursorPosition).replace(/[\r\n\u2028\u2029]/g, "").length;
+                            text = text.replace(/[\r\n\u2028\u2029]/g, "");
+                            cursorPosition = end;
+                        }
+                        if (!Theme.reduceMotion && !panel.revealed) pulse.restart();
+                    }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
@@ -189,6 +212,13 @@ FocusScope {
                         size: Theme.tCallout
                         text: panel.revealed && !panel.sharing ? field.text : "● ● ● ● ●"
                         Accessible.ignored: true
+                        Rectangle {
+                            anchors.fill: parent
+                            z: -1
+                            radius: Theme.r1
+                            visible: field.selectionStart !== field.selectionEnd
+                            color: Theme.wash(4)
+                        }
                         SequentialAnimation {
                             id: pulse
                             NumberAnimation { target: mask; property: "opacity"; to: 0.55; duration: Theme.hoverMs }
@@ -199,7 +229,9 @@ FocusScope {
                 Label {
                     id: capsLabel
                     anchors { right: reveal.left; verticalCenter: parent.verticalCenter }
-                    text: panel.caps ? "Caps Lock" : ""
+                    width: Math.min(implicitWidth, parent.width * 0.4)
+                    text: panel.keyboard
+                    elide: Text.ElideRight
                     size: Theme.tFootnote
                     weight: Theme.wSemibold
                     color: Theme.orange
@@ -227,7 +259,7 @@ FocusScope {
                 width: parent.width
                 height: Theme.sp(32)
                 verticalAlignment: Text.AlignVCenter
-                text: panel.status || panel.waiting || (panel.sharing ? "Password hidden during screen sharing" : "")
+                text: panel.status || (panel.sharing ? "Password hidden during screen sharing" : "")
                 size: Theme.tSub
                 weight: Theme.wMedium
                 color: panel.done ? Theme.green : panel.busy ? Theme.textSecondary : panel.wrong || panel.locked || panel.seconds ? Theme.redText : panel.tries === 1 ? Theme.orange : Theme.textSecondary
@@ -298,7 +330,7 @@ FocusScope {
                         readOnly: true
                         selectByMouse: true
                         activeFocusOnTab: panel.details
-                        text: panel.details ? Request.details(panel.actionId, panel.facts, panel.message) : ""
+                        text: panel.details ? Request.details(panel.actionId, panel.message) : ""
                         Accessible.name: "Request details"
                         function move(to) {
                             scroll.contentY = Math.max(0, Math.min(scroll.contentHeight - scroll.height, to));
