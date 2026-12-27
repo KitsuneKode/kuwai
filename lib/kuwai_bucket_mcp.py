@@ -37,30 +37,43 @@ def access(server, name, args):
         raise ValueError
     if type(picture) is not bool or ((picture or write) and not uid) or (uid and not key):
         raise ValueError
-    if not server.principal.startswith("agent:") or not act.live_lease(server.ex.store, server.principal, server.b.wall_ms()):
+    authorize(server)
+    store = b.Store()
+    with store.edit() if write else nullcontext(store.read()) as state:
+        if write:
+            authorize(server)
+        return result_for(state, store, write, key, uid, offset, picture)
+
+
+def authorize(server):
+    lease = act.live_lease(server.ex.store, server.principal, server.b.wall_ms())
+    if not server.principal.startswith("agent:") or not lease:
         raise act.Denied("lease_required")
+    if lease.get("paused"):
+        raise act.Denied("lease_paused")
     privacy = server.ex.desk()["privacy"]
     if privacy["locked"] is not False:
         raise act.Denied("privacy_locked")
     if privacy["share_active"] is not False:
         raise act.Denied("privacy_sharing")
-    store = b.Store()
-    with store.edit() if write else nullcontext(store.read()) as state:
-        names = {k: n for k, n in state["names"].items() if k in state["grants"] or "*" in state["grants"]}
-        if not key:
-            return names, None
-        if key not in names:
-            raise act.Denied("denied")
-        if uid:
-            i = b.get(state, key, uid)
-            if write:
-                i["done"] = True
-                return dict(done=True), None
-            if picture:
-                content = b.bounded(store.picture(i["picture"] or i["preview"]), 2 << 20)
-                return dict(id=uid), dict(type="image", mimeType="image/jpeg", data=base64.b64encode(content).decode())
-            return {k: i[k] for k in ("url", "title", "text", "note", "description", "readable", "when", "done")}, None
-        rows = [i for i in state["items"] if i["bucket"] == key]
-        page = [dict(id=i["id"], title=(i["title"] or i["text"] or i["url"])[:120], note=i["note"][:100],
-                     done=i["done"], picture=bool(i["picture"] or i["preview"])) for i in rows[offset:offset+10]]
-        return dict(items=page, next=offset+10 if len(rows) > offset+10 else None), None
+
+
+def result_for(state, store, write, key, uid, offset, picture):
+    names = {k: n for k, n in state["names"].items() if k in state["grants"] or "*" in state["grants"]}
+    if not key:
+        return names, None
+    if key not in names:
+        raise act.Denied("denied")
+    if uid:
+        i = b.get(state, key, uid)
+        if write:
+            i["done"] = True
+            return dict(done=True), None
+        if picture:
+            content = b.bounded(store.picture(i["picture"] or i["preview"]), 2 << 20)
+            return dict(id=uid), dict(type="image", mimeType="image/jpeg", data=base64.b64encode(content).decode())
+        return {k: i[k] for k in ("url", "title", "text", "note", "description", "readable", "when", "done")}, None
+    rows = [i for i in state["items"] if i["bucket"] == key]
+    page = [dict(id=i["id"], title=act.redact(i["title"] or i["text"] or i["url"])[:120], note=act.redact(i["note"])[:100],
+                 done=i["done"], picture=bool(i["picture"] or i["preview"])) for i in rows[offset:offset+10]]
+    return dict(items=page, next=offset+10 if len(rows) > offset+10 else None), None

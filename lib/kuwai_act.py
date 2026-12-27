@@ -164,7 +164,7 @@ def lua_int(n, lo=-1000000, hi=1000000):
 
 
 AUDIT_SCOPES = {a["id"]: a["scope"] for a in cat.ACTIONS}
-AUDIT_SCOPES.update({"desktop.access": "ui", "desktop.change": "ui", "lease_grant": "mutate", "lease_revoke": "mutate", "undo": "mutate",
+AUDIT_SCOPES.update({"buckets": "read", "bucket_done": "mutate", "desktop.access": "ui", "desktop.change": "ui", "lease_grant": "mutate", "lease_revoke": "mutate", "undo": "mutate",
                      "apply": "mutate", "plan": "read", "catalog": "read", "unknown": "mutate"})
 
 

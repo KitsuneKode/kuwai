@@ -146,6 +146,12 @@ def test_bucket_access(tmp_path, monkeypatch):
     with store.edit() as s:
         s["grants"] = ["*"]
     assert "replicate" in call(srv, "buckets")[0]["data"]
+    assert ex.store.audit_entries()[-1]["verb"] == "buckets"
+    leases = ex.store.leases()
+    ex.store.save_leases([dict(lease, paused=True) for lease in leases])
+    assert call(srv, "buckets")[0]["error"]["code"] == "lease_paused"
+    assert call(srv, "bucket_done", args)[1]
+    ex.store.save_leases(leases)
     with store.edit() as s:
         s["grants"] = []
     assert call(srv, "bucket_done", args)[1]
