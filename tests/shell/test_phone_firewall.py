@@ -4,6 +4,10 @@ from pathlib import Path
 
 import pytest
 
+pytest.importorskip("h11")
+pytest.importorskip("aiohttp")
+pytest.importorskip("OpenSSL")
+
 import kuwai_firewall as fw
 import kuwai_phone as phone
 import kuwai_receive as receive
