@@ -809,11 +809,11 @@ def case_once(out, case, title, rule, motion, folder):
 def clock_ground_run(out):
     from PIL import Image
     cg = out / "clock-ground"
-    leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
+    result = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
     seen = [json.loads(m[1]) for m in re.finditer(r"CLOCK_GROUND (\{.*\})", (cg / "runtime.log").read_text(errors="replace"))] if (cg / "runtime.log").is_file() else []
     faults = []
-    if len(seen) != 3:
-        faults.append(gate.Fault("lock clock", "lock-clock", "fail", f"the lock clock's ground was not staged ({cg / 'runtime.log'})", None))
+    if result.returncode or len(seen) != 3:
+        return [gate.Fault("lock clock", "lock-clock", "fail", f"the lock clock's ground was not staged ({cg / 'runtime.log'})", None)], [], []
     for d in seen:
         img = Image.open(cg / f"lock-{d['name']}.png").convert("RGB")
         bg = gate.ground(img, d["box"])

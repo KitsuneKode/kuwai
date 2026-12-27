@@ -507,9 +507,13 @@ def test_a_calm_computer_keeps_every_wrong_scene_wrong(monkeypatch, tmp_path):
     assert (asked, wrong, flaky) == ([], ["a/one @x1", "all @x1", "b/one @x1"], [])
 
 
-def test_clock_ground_in_the_pool_still_fails_when_the_stage_is_missing(monkeypatch, tmp_path):
+@pytest.mark.parametrize("status,lines", [(0, 0), (1, 3)])
+def test_clock_ground_in_the_pool_still_fails_when_missing_or_unsuccessful(monkeypatch, tmp_path, status, lines):
     mod = rehearse_module()
-    monkeypatch.setattr(mod.leftovers, "run", lambda *args, **kwargs: None)
+    folder = tmp_path / "clock-ground"
+    folder.mkdir()
+    (folder / "runtime.log").write_text("CLOCK_GROUND {}\n" * lines)
+    monkeypatch.setattr(mod.leftovers, "run", lambda *args, **kwargs: subprocess.CompletedProcess([], status))
     (faults, shots, flaky), = mod.side_by_side([lambda: mod.clock_ground_run(tmp_path)], 2)
     assert len(faults) == 1 and faults[0].level == "fail"
     assert not shots and not flaky

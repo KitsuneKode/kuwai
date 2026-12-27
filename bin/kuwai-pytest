@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
 from kuwai_workload import test_budget
 
-PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "testpaths=tests"]
 
 
 def shard_lpt(files, count):
@@ -31,7 +31,7 @@ def main():
     opts, args = parser.parse_known_args()
     jobs = test_budget(opts.jobs)
     os.chdir(ROOT)
-    targets = [a for a in args if a != "--collect-only"] or ["tests"]
+    targets = [a for a in args if a not in ("--collect-only", "-q")] or ["tests"]
     if jobs == 1 or os.environ.get("PYTEST_ADDOPTS") or any(a.startswith("-") or "::" in a for a in targets):
         return subprocess.call([*PYTEST, *(args or targets)])
     collected = subprocess.run([*PYTEST, "--collect-only", *targets], stdout=subprocess.PIPE, text=True)
