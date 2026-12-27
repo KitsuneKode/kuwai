@@ -2207,6 +2207,64 @@
       "restartScope": "live"
     },
     {
+      "key": "drawGestures",
+      "type": "boolean",
+      "default": false,
+      "section": "pointer",
+      "label": "Draw gestures",
+      "detail": "Hold right Ctrl and move the pointer. Pause for hints, return to the start or press Esc to cancel.",
+      "group": "Drawing",
+      "searchTerms": "draw strokes mouse gestures trackpad shortcuts marking menu",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "drawForward",
+      "type": "boolean",
+      "default": false,
+      "section": "pointer",
+      "label": "Draw with Forward",
+      "detail": "Hold the forward thumb button to draw instead of navigating forward",
+      "group": "Drawing",
+      "searchTerms": "one handed side mouse button thumb gesture",
+      "requires": ["drawGestures"],
+      "restartScope": "live"
+    },
+    {
+      "key": "drawActions",
+      "type": "array",
+      "default": [
+        "SUPER+V",
+        "SUPER+CTRL+LEFT",
+        "SUPER+CTRL+RIGHT",
+        "SUPER+A",
+        "SUPER+N"
+      ],
+      "maxItems": 5,
+      "maxLength": 80,
+      "section": "pointer",
+      "label": "Stroke actions",
+      "detail": "Choose a shortcut for each direction",
+      "group": "Drawing",
+      "searchTerms": "assign directions up down left right",
+      "requires": ["drawGestures"],
+      "restartScope": "live"
+    },
+    {
+      "key": "drawIgnore",
+      "type": "string",
+      "default": "Blender, Krita, Gimp, Inkscape, Xournal, MyPaint",
+      "pattern": "^[a-zA-Z0-9_., +:-]*$",
+      "maxLength": 256,
+      "section": "pointer",
+      "label": "Excluded windows",
+      "detail": "Skip games, fullscreen windows and these app names",
+      "group": "Drawing",
+      "searchTerms": "exclude drawing painting design games",
+      "requires": ["drawGestures"],
+      "restartScope": "live"
+    },
+    {
       "key": "macKeys",
       "type": "boolean",
       "default": false,

@@ -25,6 +25,7 @@ K.workspaces = K.load("kuwai.workspaces")
 K.load("kuwai.automation")
 K.game = K.load("kuwai.game")
 K.load("kuwai.binds")
+K.load("kuwai.draw")
 K.load("kuwai.mouse")
 K.load("kuwai.extras")
 K.load("kuwai.chatwin")
@@ -103,8 +104,8 @@ function kuwai.palette(all)
 			keys, custom = KK.current(e)
 		end
 		if not (KK and KK.hidden[id]) and (all or keys ~= "") then
-			out[#out + 1] = ('{"id":"b%d","kind":"bind","group":%s,"text":%s,"keys":%s,"aid":%s,"def":%s,"custom":%s,"fixed":%s}'):format(
-				i, j(e.group), j(e.text), j(keys), j(e.aid), j(e.keys), custom and "true" or "false", KK and KK.fixed(e) and "true" or "false")
+			out[#out + 1] = ('{"id":"b%d","kind":"bind","group":%s,"text":%s,"keys":%s,"aid":%s,"def":%s,"custom":%s,"fixed":%s,"drawInstant":%s}'):format(
+				i, j(e.group), j(e.text), j(keys), j(e.aid), j(e.keys), custom and "true" or "false", KK and KK.fixed(e) and "true" or "false", e.drawInstant and "true" or "false")
 		end
 	end
 	for i, o in ipairs(KK and KK.own or {}) do

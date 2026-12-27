@@ -8,6 +8,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.config
 import qs.modules.osd
@@ -196,6 +197,12 @@ ShellRoot {
     VoiceCompanion { id: companion }
     KuuPoint {}
     SnapPreview {}
+    LazyLoader {
+        active: Settings.loaded && Settings.drawGestures
+        readonly property bool disarmed: Settings.loaded && !Settings.drawGestures
+        onDisarmedChanged: if (disarmed) Hyprland.dispatch("kuwai.draw_config(false,'',false)")
+        DrawGestures {}
+    }
     AssistantOverlay {}
     Shortcuts {}
     LauncherRemote {}

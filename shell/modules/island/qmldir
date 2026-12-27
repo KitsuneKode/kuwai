@@ -40,6 +40,7 @@ DictationPage 1.0 DictationPage.qml
 DictationPanel 1.0 DictationPanel.qml
 DictationSatellite 1.0 DictationSatellite.qml
 DictationWords 1.0 DictationWords.qml
+DrawSettings 1.0 DrawSettings.qml
 DropShelf 1.0 DropShelf.qml
 DropShelfChip 1.0 DropShelfChip.qml
 DropShelfTarget 1.0 DropShelfTarget.qml

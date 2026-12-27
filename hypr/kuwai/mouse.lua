@@ -543,6 +543,7 @@ function kuwai.mouse(key, value)
 		return key .. ": not a choice (" .. value .. ")"
 	end
 	K.set_state("mouse." .. key, value ~= spec.default and value or nil)
+	if key == "thumb" and K.draw_thumb_changed then K.draw_thumb_changed() end
 	if key == "thumb" or key == "tilt" then
 		sync_buttons()
 	elseif key == "middle-paste" then
