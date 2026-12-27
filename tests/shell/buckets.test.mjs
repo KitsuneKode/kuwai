@@ -86,3 +86,42 @@ test("reader focuses Open link or Copy and Ctrl+C copies the displayed item", ()
   expect(panel.readUrl).toBe("");
   expect(calls).toEqual(["open", "Saved", "copy"]);
 });
+
+test("Enter right after typing opens the match, never the row that was there before", () => {
+  const jobs = [], opened = [];
+  const panel = functions(path, ["load", "navigate", "activate"], {
+    key: "inbox", hidden: false, fixture: null, browsing: true, view: "", busy: false, request: 0, message: "",
+    shown: "", entering: false, page: { start: 0, rows: [{ url: "https://old.test" }] },
+    search: { text: "dunes", typing: true }, filter: { stop() {} }, list: { currentIndex: 0, count: 1 },
+    get selected() { return this.page.rows[this.list.currentIndex]; },
+    Qt: { Key_Return: 13, Key_Enter: 14, ControlModifier: 1 },
+    Buckets: { submit: (job, finish) => jobs.push({ job, finish }) },
+    Links: { safeLink: () => true }, Apps: { open: url => opened.push(url) },
+  });
+  panel.panel = panel;
+  const enter = () => panel.navigate({ key: 13, modifiers: 0 });
+  enter();
+  expect(opened).toEqual([]);
+  expect(jobs[0].job.query).toBe("dunes");
+  jobs[0].finish({ key: "inbox", start: 0, rows: [{ url: "https://dunes.test" }] });
+  expect(opened).toEqual(["https://dunes.test"]);
+  enter();
+  expect(opened).toHaveLength(2);
+  panel.search.text = "nothing";
+  enter();
+  jobs[1].finish({ key: "inbox", start: 0, rows: [] });
+  expect(opened).toHaveLength(2);
+});
+
+test("turning previews off empties what is still waiting", () => {
+  const jobs = [];
+  const service = functions("shell/services/Buckets.qml", ["next"], {
+    fetching: "", queue: ["a", "b", "c"], submit: (job, finish) => jobs.push({ job, finish }), changed() {},
+  });
+  service.next();
+  jobs[0].finish({});
+  expect(jobs).toHaveLength(2);
+  jobs[1].finish({ off: true });
+  expect(jobs).toHaveLength(2);
+  expect(service.queue).toEqual([]);
+});

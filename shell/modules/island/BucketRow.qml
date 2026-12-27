@@ -15,8 +15,9 @@ Item {
     width: ListView.view.width
     height: Theme.sp(Theme.rowMin + Theme.s4) + Theme.s2
     function openActions() { actions.popup(); }
+    function openPlaces() { places.popup(); }
     Accessible.role: Accessible.ListItem
-    Accessible.name: modelData.title + " " + sub.text
+    Accessible.name: modelData.title + " " + sub.text + (modelData.done ? " · Done" : "")
     Accessible.selected: selected
     Accessible.onPressAction: owner.activate(index)
     Ui.Card {
@@ -82,6 +83,17 @@ Item {
         DragHandler { id: drag; target: null; enabled: row.link }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: row.owner.activate(row.index) }
+    }
+    Item {
+        id: spot
+        anchors { right: more.right; top: more.bottom }
+        Ui.ContextMenu {
+            id: places
+            target: spot
+            bounds: row.owner
+            title: "Move to"
+            items: row.owner.places(row.modelData)
+        }
     }
     Ui.Button {
         id: more

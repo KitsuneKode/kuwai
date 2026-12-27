@@ -13,8 +13,9 @@ Singleton {
     function next() {
         if (fetching || !queue.length) return;
         fetching = queue.shift();
-        submit({ op: "preview", id: fetching }, () => {
+        submit({ op: "preview", id: fetching }, result => {
             fetching = "";
+            if (result.off) queue = [];
             changed();
             next();
         });

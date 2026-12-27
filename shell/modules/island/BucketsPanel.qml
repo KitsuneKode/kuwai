@@ -15,7 +15,8 @@ FocusScope {
         : offer.height + foot.height + (list.count ? list.contentHeight : Math.max(Theme.sp(Theme.rowMin * 2), empty.implicitHeight + Theme.s4))
     readonly property real heightLimit: view === "read" ? Theme.panelMaxH : Math.min(Theme.panelMaxH, Theme.sp(Theme.panelS))
     implicitHeight: hidden ? Theme.sp(Theme.rowMin) + Theme.s5 * 2
-        : Math.min(heightLimit, header.height + Theme.s4 * 2 + Theme.s3 * 2 + bodyHeight)
+        : Math.min(heightLimit, Math.max(browsing && list.count ? menuHeight : 0, header.height + Theme.s4 * 2 + Theme.s3 * 2 + bodyHeight))
+    readonly property real menuHeight: Theme.sp(Theme.rowMark) * 6 + Theme.s5
     Accessible.role: Accessible.Grouping
     Accessible.name: "Buckets"
     property var fixture: null
@@ -49,7 +50,11 @@ FocusScope {
         if (query) search.text = query;
         if (browsing) search.take(false);
     }
-    onHiddenChanged: if (hidden) { stopPreviews(); request++; page = {}; view = ""; reading = ""; readUrl = ""; message = ""; field.clear(); search.clear(); } else if (!fixture) load("", 0)
+    onHiddenChanged: if (hidden) { stopPreviews(); request++; page = {}; view = ""; reading = ""; readUrl = ""; message = ""; field.clear(); search.clear(); }
+        else if (!fixture) { load("", 0); Qt.callLater(() => { if (panel && !panel.hidden) search.take(false); }); }
+    property string shown: ""
+    property bool entering: false
+    Spoken { live: !panel.hidden && !!text; text: panel.message }
     Connections {
         target: Buckets
         function onChanged() { if (!panel.hidden && !panel.fixture && !panel.busy) panel.load(panel.key, panel.page.start); }
@@ -58,14 +63,24 @@ FocusScope {
         if (fixture || hidden) return;
         const serial = ++request;
         const pos = list.currentIndex;
-        Buckets.submit({ op: "page", key: bucket, start: start || 0, query: search.text }, result => {
+        const asked = search.text;
+        Buckets.submit({ op: "page", key: bucket, start: start || 0, query: asked }, result => {
             if (!panel || panel.request !== serial || panel.hidden) return;
+            const enter = panel.entering;
+            panel.entering = false;
             if (result.error) { panel.message = result.label; return; }
+            panel.shown = asked;
             if (panel.message === "Couldn’t open Buckets.") panel.message = "";
             const keep = panel.key === result.key && result.start === panel.page.start;
             panel.page = result;
             list.currentIndex = keep ? Math.max(0, Math.min(pos, result.rows.length - 1)) : 0;
+            if (enter && result.rows.length) panel.activate(0);
         });
+    }
+    function show(mode) {
+        message = "";
+        view = mode;
+        picker.forceActiveFocus(Qt.TabFocusReason);
     }
     function back() {
         view = "";
@@ -93,9 +108,22 @@ FocusScope {
             if (panel.hidden) return;
             if (action === "grant" && value !== "remove" && value !== "none") panel.copyPrompt();
             if (result.backfill?.length && result.key === panel.key) panel.startPreviews(result.backfill);
-            if (action !== "fetch") panel.back();
+            if (action !== "fetch" || panel.browsing) panel.back();
             if (result.key !== panel.key) search.clear();
             panel.load(result.key, panel.page.start);
+        });
+    }
+    function places(row) {
+        return Object.keys(page.names || {}).filter(k => k !== key).map(k => ({ text: page.names[k], triggered: () => move(row, k) }));
+    }
+    function move(row, to) {
+        if (busy || hidden || fixture) return;
+        const name = page.names[to];
+        busy = true;
+        Buckets.submit({ op: "move", from: key, key: to, ids: { [row.id]: row.when }, once: true }, result => {
+            if (!panel) return;
+            panel.busy = false;
+            if (!panel.hidden) panel.message = result.error ? "Couldn’t move it. Try again." : "Moved to " + name;
         });
     }
     function copyLinks() {
@@ -200,6 +228,7 @@ FocusScope {
             { text: "Edit note", triggered: () => edit("note", row.note, row.id) },
             { text: row.done ? "Mark unfinished" : "Mark done", triggered: () => change("done", !row.done, row.id) }
         ];
+        if (Object.keys(page.names || {}).length > 1) items.push({ text: "Move to bucket", triggered: () => openPlaces(row) });
         if (row.url && page.fetch && row.status !== "saved" && fetching !== row.id && !batch)
             items.push({ text: "Fetch preview", triggered: () => fetch(row) });
         items.push({ text: "Delete item", triggered: () => change("delete", null, row.id) });
@@ -207,6 +236,7 @@ FocusScope {
     }
     function openPicker() { choose.popup(); }
     function openActions() { list.currentItem?.openActions(); }
+    function openPlaces(row) { list.itemAtIndex(page.rows.findIndex(r => r.id === row.id))?.openPlaces(); }
     function navigate(event) {
         const k = event.key;
         const ctrl = event.modifiers & Qt.ControlModifier;
@@ -227,7 +257,11 @@ FocusScope {
         else if (k === Qt.Key_PageUp && page.start) load(key, page.start - 60);
         else if (search.typing && k === Qt.Key_Down) list.incrementCurrentIndex();
         else if (search.typing && k === Qt.Key_Up) list.decrementCurrentIndex();
-        else if (selected && search.typing && (k === Qt.Key_Return || k === Qt.Key_Enter)) activate(list.currentIndex);
+        else if (search.typing && !fixture && shown !== search.text && (k === Qt.Key_Return || k === Qt.Key_Enter)) {
+            filter.stop();
+            load(key, 0);
+            entering = true;
+        } else if (selected && search.typing && (k === Qt.Key_Return || k === Qt.Key_Enter)) activate(list.currentIndex);
         else if (selected && ctrl && k === Qt.Key_D) change("done", !selected.done, selected.id);
         else if (selected && ctrl && k === Qt.Key_E) edit("note", selected.note, selected.id);
         else if (selected && ctrl && k === Qt.Key_Delete) change("delete", null, selected.id);
@@ -271,7 +305,7 @@ FocusScope {
                 placeholder: "Search"
                 agentHidden: true
                 description: panel.selected?.title || ""
-                onTextChanged: { list.currentIndex = 0; filter.restart(); }
+                onTextChanged: { panel.entering = false; list.currentIndex = 0; filter.restart(); }
                 onKeyPressed: event => panel.navigate(event)
             }
             Ui.Button {
@@ -281,7 +315,7 @@ FocusScope {
                 label: "Bucket settings"
                 kind: "quiet"
                 agentHidden: true
-                onClicked: panel.view = "settings"
+                onClicked: panel.show("settings")
             }
         }
         Label {
@@ -437,7 +471,7 @@ FocusScope {
                 Ui.Button { visible: panel.form; text: "Save"; agentHidden: true; kind: "primary"; onClicked: panel.change(panel.view, field.text, panel.editing) }
                 Ui.Button { visible: panel.view === "settings"; text: "New bucket"; agentHidden: true; onClicked: panel.edit("create") }
                 Ui.Button { visible: panel.view === "settings" && panel.key !== "inbox"; text: "Rename"; agentHidden: true; onClicked: panel.edit("rename", panel.name) }
-                Ui.Button { visible: panel.view === "settings" && panel.key !== "inbox"; text: "Remove"; agentHidden: true; onClicked: panel.view = "remove" }
+                Ui.Button { visible: panel.view === "settings" && panel.key !== "inbox"; text: "Remove"; agentHidden: true; onClicked: panel.show("remove") }
                 Ui.Button { visible: panel.view === "remove"; text: "Remove bucket"; kind: "danger"; agentHidden: true; onClicked: panel.change("delete") }
                 Ui.Button {
                     visible: panel.view === "permission"
