@@ -37,9 +37,22 @@ is listed here.
   tasks by branch.
 
 ### Quieter
+- At rest the notch shows only what needs you. Working agents, limits and updates wait inside until
+  you open it, and nothing takes turns. Prefer the old way? Turn off **Only what needs you** in
+  **Settings → Island**.
+- One finished count stays until you look, instead of a message for every agent. Only a new
+  question makes the notch move.
+- Kuu says when each agent finishes, needs you or stops, not only the first one.
 - The notch no longer warns about temporary space that is almost empty. It speaks up at 90%.
 - **Work in progress · until the job ends or 15:26** now reads **Awake for a task · until it finishes**.
 - The dictation pill takes the notch's own colours, by day and by night.
+
+### Password prompt
+- The title says what you are approving, such as **Install updates**. The exact command is
+  one click away under **Show details**.
+- It says when a password was wrong, how many tries are left and when a pause ends. If the request
+  changes while you type, it clears the password and tells you.
+- Ctrl+Backspace, Ctrl+U and the other editing keys work.
 
 ### Motion
 - Search, Controls and Buckets turn around smoothly when you close and reopen them quickly.

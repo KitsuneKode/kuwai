@@ -19,6 +19,10 @@ Set **Settings → Island → Finished commands** to choose how long a command m
 
 ## Capsules and sections
 
+At rest the notch keeps to **Only what needs you**: a question from an agent, a problem, your own timer and a count of
+finished tasks. Working agents, limits and updates wait inside until you open it. Turn that off in **Settings → Island** to
+see every activity, as described below.
+
 Background activity floats beside the notch in separate capsules (Settings → Island → *Separate pills*):
 
 - **Agents** on the left use a blue dot for work in progress, amber for a request, red for a failure and green for completion. Hover to read the list. Grouping keeps the status colors and softens the border.
