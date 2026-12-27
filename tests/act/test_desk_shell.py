@@ -93,8 +93,9 @@ def test_a_stranger_is_turned_away_by_the_server_itself(here):
     link = here(agent=2 ** 22 - 3)
     with socket.socket(socket.AF_UNIX) as s:
         s.connect(str(link.path))
-        s.sendall(b'{"argv":["true"]}\n')
         assert json.loads(s.makefile().readline())["error"] == shell.NO_DESKTOP
+        time.sleep(.05)
+        s.sendall(b'{"argv":["true"]}\n')
     assert not here.jobs.all and link.path.stat().st_mode & 0o777 == 0o600
 
 

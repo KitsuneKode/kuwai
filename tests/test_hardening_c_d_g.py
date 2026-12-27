@@ -73,8 +73,8 @@ def test_d8_core_and_shell_runtime_paths():
 def test_e6_dictation_screen_fallback():
     dl = (ROOT / "shell/services/DictationLive.qml").read_text()
     bar = (ROOT / "shell/modules/island/IslandBar.qml").read_text()
-    assert "Screens.present(screen) ? screen : Screens.focusedName" in dl
-    assert "Screens.present(DictationLive.screen) ? DictationLive.screen : Screens.focusedName" in bar
+    assert "readonly property string takeScreen: Screens.place(seatScreen || screen)" in dl
+    assert "readonly property string voxScreen: DictationLive.takeScreen" in bar
 
 
 def test_g2_strict_semver_tag_filter_and_stored_keyring(tmp_path, release_keys):

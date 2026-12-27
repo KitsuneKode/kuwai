@@ -99,9 +99,12 @@ class Link:
             conn.sendall((json.dumps(doc) + "\n").encode())
         with conn:
             try:
-                if not self.known(conn):
-                    return say(error=NO_DESKTOP)
                 conn.settimeout(5)
+                if not self.known(conn):
+                    say(error=NO_DESKTOP)
+                    conn.shutdown(socket.SHUT_WR)
+                    conn.recv(1 << 16)
+                    return
                 with conn.makefile("r", encoding="utf-8") as lines:
                     asked = json.loads(lines.readline(1 << 20))
                 self._run(conn, say, asked)
