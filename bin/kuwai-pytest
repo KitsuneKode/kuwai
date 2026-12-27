@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Run whole test files in parallel. Forward selectors and other options to one pytest."""
+import argparse
+import concurrent.futures
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+from kuwai_workload import test_budget
+
+PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+
+def shard_lpt(files, count):
+    buckets = [[] for _ in range(count)]
+    weights = [0] * count
+    for path in sorted(files, key=lambda p: -p.stat().st_size):
+        i = weights.index(min(weights))
+        buckets[i].append(str(path))
+        weights[i] += path.stat().st_size
+    return [b for b in buckets if b]
+
+
+def main():
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("-j", "--jobs", type=int, default=os.getenv("KUWAI_PYTEST_JOBS", "2"))
+    opts, args = parser.parse_known_args()
+    jobs = test_budget(opts.jobs)
+    os.chdir(ROOT)
+    targets = [a for a in args if a != "--collect-only"] or ["tests"]
+    if jobs == 1 or os.environ.get("PYTEST_ADDOPTS") or any(a.startswith("-") or "::" in a for a in targets):
+        return subprocess.call([*PYTEST, *(args or targets)])
+    collected = subprocess.run([*PYTEST, "--collect-only", *targets], stdout=subprocess.PIPE, text=True)
+    if collected.returncode:
+        print(collected.stdout)
+        return collected.returncode
+    nodes = [line.partition("::")[0] for line in collected.stdout.splitlines() if "::" in line]
+    files = list(dict.fromkeys(map(Path, nodes)))
+    if not files or not re.search(rf"^{len(nodes)} tests? collected", collected.stdout, re.M) or not all(p.is_file() for p in files):
+        return subprocess.call([*PYTEST, *(args or targets)])
+    shards = shard_lpt(files, jobs)
+    flags = ["--collect-only"] if "--collect-only" in args else []
+
+    def run(paths):
+        return subprocess.run([*PYTEST, *flags, *paths], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    failed = False
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        for result in pool.map(run, shards):
+            print(result.stdout, flush=True)
+            failed |= result.returncode != 0
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

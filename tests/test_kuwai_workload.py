@@ -101,3 +101,18 @@ def test_budget_preserves_argv_without_interpretation(monkeypatch):
     assert "--property=MemoryHigh=10%" in args and "--property=MemoryMax=20%" in args
     monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
     assert m.launch(cmd) == 1
+
+
+def test_parallel_tests_require_the_whole_scope_to_be_bounded(monkeypatch, tmp_path):
+    m = module()
+    monkeypatch.setattr(m, "Path", lambda _: tmp_path)
+    monkeypatch.setattr(m, "cgroup", lambda: "0::/")
+    monkeypatch.setattr(m, "manager_runner", lambda: None)
+    for high, limit in [("max", "max"), ("0", "max"), ("0", str((6 << 30) + 1)), (str(5 << 30), "0")]:
+        (tmp_path / "memory.high").write_text(high)
+        (tmp_path / "memory.max").write_text(limit)
+        with pytest.raises(SystemExit):
+            m.test_budget(10000)
+    (tmp_path / "memory.high").write_text(str(4 << 30))
+    (tmp_path / "memory.max").write_text(str(6 << 30))
+    assert 1 <= m.test_budget(10000) <= 4

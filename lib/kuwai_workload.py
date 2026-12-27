@@ -41,6 +41,25 @@ def scope_args(runner, argv):
             "--property=MemorySwapMax=1G", "--", *argv]
 
 
+def test_budget(jobs):
+    group = Path("/sys/fs/cgroup") / cgroup().strip().partition("::")[2].lstrip("/")
+    try:
+        if int((group / "memory.high").read_text()) <= 4 << 30 and int((group / "memory.max").read_text()) <= 6 << 30:
+            return max(1, min(jobs, 4, (os.cpu_count() or 2) // 2))
+    except (OSError, ValueError):
+        pass
+    runner = manager_runner()
+    if not runner or os.environ.get("KUWAI_TEST_SCOPE"):
+        sys.exit("Parallel tests require a memory-limited scope")
+    wait_for_calm()
+    os.environ["KUWAI_TEST_SCOPE"] = "1"
+    args = scope_args(runner, [sys.executable, *sys.argv])
+    total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    args[args.index("--property=MemoryHigh=10%")] = f"--property=MemoryHigh={min(4 << 30, total // 10)}"
+    args[args.index("--property=MemoryMax=20%")] = f"--property=MemoryMax={min(6 << 30, total // 5)}"
+    os.execv(runner, args)
+
+
 def stalled(proc=None):
     """Share of the last ten seconds in which every program waited for memory, or None when unknown."""
     path = Path(proc or os.environ.get("KUWAI_PROC", "/proc")) / "pressure/memory"

@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+"""Use Bun's own test discovery with isolated workers."""
+import os
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+from kuwai_workload import test_budget
+
+jobs = test_budget(int(os.getenv("KUWAI_BUN_JOBS", "2")))
+os.chdir(ROOT)
+if any(arg.startswith("--parallel") for arg in sys.argv[1:]):
+    sys.exit("Use KUWAI_BUN_JOBS to choose the number of workers")
+os.execvp("bun", ["bun", "test", f"--parallel={jobs}", *sys.argv[1:]])

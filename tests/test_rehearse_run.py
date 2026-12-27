@@ -505,3 +505,11 @@ def test_a_busy_computer_gives_a_wrong_scene_a_second_look_and_names_it(monkeypa
 def test_a_calm_computer_keeps_every_wrong_scene_wrong(monkeypatch, tmp_path):
     asked, wrong, flaky = _second_look(monkeypatch, tmp_path, 1, [])
     assert (asked, wrong, flaky) == ([], ["a/one @x1", "all @x1", "b/one @x1"], [])
+
+
+def test_clock_ground_in_the_pool_still_fails_when_the_stage_is_missing(monkeypatch, tmp_path):
+    mod = rehearse_module()
+    monkeypatch.setattr(mod.leftovers, "run", lambda *args, **kwargs: None)
+    (faults, shots, flaky), = mod.side_by_side([lambda: mod.clock_ground_run(tmp_path)], 2)
+    assert len(faults) == 1 and faults[0].level == "fail"
+    assert not shots and not flaky

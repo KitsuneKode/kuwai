@@ -806,6 +806,26 @@ def case_once(out, case, title, rule, motion, folder):
     return [gate.Fault(title, rule, "fail", why, None)], [], []
 
 
+def clock_ground_run(out):
+    from PIL import Image
+    cg = out / "clock-ground"
+    leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
+    seen = [json.loads(m[1]) for m in re.finditer(r"CLOCK_GROUND (\{.*\})", (cg / "runtime.log").read_text(errors="replace"))] if (cg / "runtime.log").is_file() else []
+    faults = []
+    if len(seen) != 3:
+        faults.append(gate.Fault("lock clock", "lock-clock", "fail", f"the lock clock's ground was not staged ({cg / 'runtime.log'})", None))
+    for d in seen:
+        img = Image.open(cg / f"lock-{d['name']}.png").convert("RGB")
+        bg = gate.ground(img, d["box"])
+        r, g, b, a = gate.rgba(d["ink"])
+        ratio = gate.contrast((r * a + bg[0] * (1 - a), g * a + bg[1] * (1 - a), b * a + bg[2] * (1 - a)), bg)
+        if ratio < gate.READABLE_LARGE:
+            faults.append(gate.Fault("lock clock", "lock-clock", "fail", f"over the {d['name']} wallpaper the clock has {ratio:.1f}:1", None))
+        if d["name"] == "night" and d["shade"] > 0.01:
+            faults.append(gate.Fault("lock clock", "lock-clock", "fail", "a dark wallpaper was darkened further", None))
+    return faults, [], []
+
+
 def scenes_run(args, scenes, seed, running, out, targeted):
     whole = not targeted and not args.scale and not RUN.get("strong")
     scales = args.scale or [1, 1.2, 2]
@@ -828,8 +848,9 @@ def scenes_run(args, scenes, seed, running, out, targeted):
     work = [lambda p=p: rehearse_pass(p[3], p[0], p[1], p[2], out, seed, running, where=p[4]) for p in parts]
     if whole:
         work += [lambda c=c: case_run(out, *c) for c in SIDE_CASES]
+        work.append(lambda: clock_ground_run(out))
     try:
-        done = looked_again(side_by_side(work, args.jobs or fair_jobs()), passes, out, seed, running)
+        done = looked_again(side_by_side(work, max(1, min(args.jobs or 5, fair_jobs(), 5))), passes, out, seed, running)
     except Unstaged as why:
         print(f"could not stage: {why} ({out})", file=sys.stderr)
         return 2
@@ -847,23 +868,6 @@ def scenes_run(args, scenes, seed, running, out, targeted):
             found, _, shaky = case_run(out, *c)
             faults.extend(found)
             flaky.extend(shaky)
-
-    if whole:
-        from PIL import Image
-        cg = out / "clock-ground"
-        leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "clock-ground", "--backend", "x11", "--output", str(cg)], capture_output=True, text=True)
-        seen = [json.loads(m[1]) for m in re.finditer(r"CLOCK_GROUND (\{.*\})", (cg / "runtime.log").read_text(errors="replace"))] if (cg / "runtime.log").is_file() else []
-        if len(seen) != 3:
-            faults.append(gate.Fault("lock clock", "lock-clock", "fail", f"the lock clock's ground was not staged ({cg / 'runtime.log'})", None))
-        for d in seen:
-            img = Image.open(cg / f"lock-{d['name']}.png").convert("RGB")
-            bg = gate.ground(img, d["box"])
-            r, g, b, a = gate.rgba(d["ink"])
-            ratio = gate.contrast((r * a + bg[0] * (1 - a), g * a + bg[1] * (1 - a), b * a + bg[2] * (1 - a)), bg)
-            if ratio < gate.READABLE_LARGE:
-                faults.append(gate.Fault("lock clock", "lock-clock", "fail", f"over the {d['name']} wallpaper the clock has {ratio:.1f}:1", None))
-            if d["name"] == "night" and d["shade"] > 0.01:
-                faults.append(gate.Fault("lock clock", "lock-clock", "fail", "a dark wallpaper was darkened further", None))
 
     faults = list({(f.key, f.what): f for f in faults}.values())
     sheet(shots, out / "sheet.png")
