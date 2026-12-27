@@ -613,6 +613,22 @@ def resolved_extra(listed, db=None, conf=None):
     return out[:200]
 
 
+def package_busy():
+    return os.path.lexists("/var/lib/pacman/db.lck")
+
+
+def voice_override(name):
+    if not re.fullmatch(r"(voxtype|shuush)(-bin|-git)?", name):
+        return False
+    binary = name.split("-")[0]
+    path = shutil.which(binary)
+    return bool(path and os.path.realpath(path) != os.path.realpath("/usr/bin/" + binary))
+
+
+def interrupted():
+    return bool(load(os.path.join(LOG_DIR, "in-progress.json"), False))
+
+
 def check(flatpak_on=True):
     c = channel()
     pin = steady_pin(c)
@@ -633,6 +649,9 @@ def check(flatpak_on=True):
         p["trusted"] = p["name"] in trusted
         p["approved"] = approved.get(p["name"], "")
         p["community"] = community.get(p["name"])
+    for p in repo + aur:
+        if voice_override(p["name"]):
+            p["localCopy"] = True
     since = last_upgrade()
     st = os.statvfs("/")
     free = st.f_bavail * st.f_frsize
@@ -660,6 +679,8 @@ def check(flatpak_on=True):
         "lastUpgrade": since,
         "news": news(since),
         "freeBytes": free,
+        "bootLow": bool(check_disk_space(True, False)),
+        "cacheLow": bool(check_disk_space(False, True)),
         "power": power,
         "kernel": kernel,
         "kernelPending": missing_modules(),
@@ -1058,6 +1079,8 @@ class Run:
             self.first_error = ev.get("msg", "")
         if ev.get("e") == "done" and getattr(self, "first_error", "") and not ev.get("reason"):
             ev["reason"] = self.first_error
+        if ev.get("e") in ("plan", "done"):
+            save(os.path.join(LOG_DIR, "in-progress.json"), ev["e"] == "plan")
         line = json.dumps(ev)
         self.events.write(line + "\n")
         try:
@@ -3134,7 +3157,8 @@ def main(argv):
         elif cmd == "follow" and argv[1:] in ([], ["--json"]):
             return follow(as_json=argv[1:] == ["--json"])
         elif cmd == "status":
-            print(json.dumps({"running": sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0}))
+            active = sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0
+            print(json.dumps({"running": active, "interrupted": not active and interrupted()}))
         elif cmd == "cancel":
             active = sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0
             if not active:
@@ -3163,6 +3187,9 @@ def main(argv):
                     raise SystemExit(f"kuwai-update: not a package or app id: {a!r}")
             if sh(["systemctl", "--user", "is-active", "--quiet", UNIT + ".service"]).returncode == 0:
                 print(json.dumps({"error": "An update is already running."}))
+                return 1
+            if package_busy() and any(a in ("--repo", "--aur", "--add", "--remove", "--repo-add") or a.startswith("--undo=") for a in args):
+                print(json.dumps({"locked": True, "error": "Another package manager is working. Wait for it to finish."}))
                 return 1
             sh(["systemctl", "--user", "reset-failed", UNIT + ".service"])
             os.makedirs(RUNTIME, exist_ok=True)

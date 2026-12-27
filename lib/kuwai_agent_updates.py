@@ -199,6 +199,7 @@ def scan(root, home, requested="", now=None, expected=None):
             latest = version(releases.get(name, ""))
             current, source, argv = installation(agent, exe, home, latest)
             note = ""
+            package = ""
             if source == "Arch":
                 package = read(["/usr/bin/pacman", "-Qoq", "--", str(exe)])
                 note = "Managed with system packages."
@@ -214,7 +215,7 @@ def scan(root, home, requested="", now=None, expected=None):
                     current, note = apply(agent, exe, home, ids, current, latest, argv)
             ready = bool(current and latest and numbers(current) < numbers(latest))
             rows.append(dict(id=name, ids=ids, name=agent["product"], current=current, latest=latest, source=source,
-                             ready=ready, canUpdate=bool(argv and ready), note=note, reached=reached))
+                             ready=ready, canUpdate=bool(argv and ready), note=note, reached=reached, package=package))
         busy = running_agents()
         for row in rows:
             row["busy"] = busy is None or bool(busy.intersection(row["ids"]))

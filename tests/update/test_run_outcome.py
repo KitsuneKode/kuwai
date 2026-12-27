@@ -234,3 +234,32 @@ def test_unused_review_refuses_changed_or_recursive_removal(m, monkeypatch, orph
         return SimpleNamespace(returncode=0, stdout=plan)
     monkeypatch.setattr(m, "sh", query)
     assert m.single_orphan("sample") == expected
+
+
+def test_lock_between_review_and_start_only_blocks_package_jobs(m, monkeypatch, capsys):
+    monkeypatch.setattr(m, "package_busy", lambda: True)
+    monkeypatch.setattr(m, "sh", lambda cmd, **kw: SimpleNamespace(returncode=int("is-active" in cmd)))
+    assert m.main(["start", "--repo"]) == 1
+    assert json.loads(capsys.readouterr().out)["locked"]
+    assert m.main(["start", "--flatpak", "user:app/org.example.App/x86_64/stable"]) == 0
+    assert json.loads(capsys.readouterr().out)["started"]
+
+
+def test_voice_copy_only_flags_a_different_executable(m, tmp_path, monkeypatch):
+    local = tmp_path / "voxtype"
+    local.write_text("custom")
+    monkeypatch.setattr(m.shutil, "which", lambda name: str(local))
+    assert m.voice_override("voxtype-bin")
+    assert not m.voice_override("browser")
+    monkeypatch.setattr(m.shutil, "which", lambda name: "/usr/bin/" + name)
+    assert not m.voice_override("voxtype-git")
+
+
+def test_interruption_survives_losing_the_runtime_directory(m, monkeypatch):
+    monkeypatch.setattr(m, "update_running", lambda: False)
+    job = m.Run()
+    job.emit(e="plan", repo=True)
+    Path(m.EVENTS).unlink()
+    assert m.interrupted()
+    job.emit(e="done", ok=True)
+    assert not m.interrupted()
