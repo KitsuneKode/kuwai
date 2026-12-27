@@ -82,6 +82,16 @@ Singleton {
             probeDpms();
         }
     }
+    Process {
+        running: !!Quickshell.env("WAYLAND_DISPLAY")
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "/usr/bin/python3", "-ISB", Paths.root + "/shell-auth/output-power.py"]
+        stdout: SplitParser {
+            onRead: line => {
+                const [name, on] = JSON.parse(line);
+                if (on === !!root.outputOff[name]) root.handleHyprEvent("dpms", name + (on ? ",1" : ",0"));
+            }
+        }
+    }
     function probeDpms() {
         if (dpmsProbe.running) { dpmsProbe.again = true; return; }
         dpmsProbe.running = true;

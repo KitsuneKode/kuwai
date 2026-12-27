@@ -37,7 +37,7 @@ Scope {
             property var screenWs: monitor ? monitor.activeWorkspace : null
             readonly property bool screenFullscreen: Island.filmWs(screenWs)
             readonly property string screenName: modelData ? modelData.name : ""
-            readonly property var screenPrefs: Settings.islandFor(screenName)
+            property var screenPrefs: Settings.islandFor(screenName)
             readonly property bool notch: screenPrefs.notch
             readonly property string restMode: screenPrefs.rest
             readonly property bool splitOn: screenPrefs.split
@@ -146,6 +146,7 @@ Scope {
             Connections {
                 target: win.monitor
                 function onActiveWorkspaceChanged() {
+                    if (!win.monitor?.activeWorkspace) return;
                     if (win.panelHere) Island.close();
                     if (win.notchMenuOpen) Island.closeNotchMenu();
                     if (win.peekKeysHere) win.closePeekKeys();
@@ -261,7 +262,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: !ActConfirm.keyboard && !Island.authShowing && (dropShelf.talking || drag.keys || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || peekKeysHere || split.pinnedHoverKind !== "")
+            WlrLayershell.keyboardFocus: !ActConfirm.keyboard && !Island.authShowing && (dropShelf.talking || drag.keys || (Island.cardKeys && Island.cardHost === screenName && cardHere) || peekKeysHere || split.pinnedHoverKind !== "")
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -422,9 +423,9 @@ Scope {
                 if (h && !hovered) holdCompact = restRow.compact;
                 if (!h) { holdCompact = false; pushed = false; }
                 hovered = h;
-                if (bannerHere || !h) Alerts.held = h && bannerHere;
-                if (peekHere || !h) Notifs.peekHeld = h && peekHere;
-                if (deviceHere || !h) Moments.cardHeld = h && deviceHere;
+                if (screenName === Alerts.bannerOn) Alerts.held = bannerHere && (h || Island.cardHost === screenName);
+                if (screenName === Notifs.peekOn) Notifs.peekHeld = peekHere && (h || Island.cardHost === screenName);
+                if (screenName === Moments.cardOn) Moments.cardHeld = deviceHere && (h || Island.cardHost === screenName);
                 if (agentMoment || !h) Moments.held = h && agentMoment;
             }
             // An agent's moment ("Claude · kuwai  Needs you") is something to act
@@ -604,14 +605,11 @@ Scope {
                           glanceLoader.item ? Math.min(glanceLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(52))
                 : Qt.size(hoverLoader.item ? Math.min(hoverLoader.item.implicitWidth, maxWinW - 40) : Math.min(720, maxWinW - 40),
                           hoverLoader.item ? Math.min(hoverLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(148) + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0))
-            // A warning grows the island too (below panels and hover in priority).
-            readonly property bool bannerHere: Alerts.banner !== null && !Alerts.yields && Notifs.fullscreenLevelOk(Alerts.banner.level, screenFullscreen) && screenName === (Screens.present(Alerts.bannerOn) ? Alerts.bannerOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown
+            readonly property bool bannerHere: Alerts.showing && screenName === Alerts.bannerOn && !panelHere && !notchMenuOpen && !grown
             Spring { id: bv; tier: win.bannerHere ? win.grow : win.shrink; epsilon: 0.001; target: win.bannerHere ? 1 : 0 }
-            // A notification that matters peeks the same way (below a warning).
-            readonly property bool peekHere: Notifs.peek !== null && !Notifs.peek.discard && !Notifs.peekWaits && Notifs.fullscreenRankOk(Notifs.peek, screenFullscreen) && screenName === (Screens.present(Notifs.peekOn) ? Notifs.peekOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown && !bannerHere
+            readonly property bool peekHere: Notifs.peek !== null && Notifs.peekShowing && !Notifs.peek.discard && screenName === Notifs.peekOn && !panelHere && !notchMenuOpen && !grown && !bannerHere
             Spring { id: nv; tier: win.peekHere ? win.grow : win.shrink; epsilon: 0.001; target: win.peekHere ? 1 : 0 }
-            // A device connecting or going (Moments.card), below both.
-            readonly property bool deviceHere: Moments.card !== null && Notifs.fullscreenCardOk(Moments.card, screenFullscreen) && screenName === (Screens.present(Moments.cardOn) ? Moments.cardOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere
+            readonly property bool deviceHere: Moments.card !== null && screenName === Moments.cardOn && !Moments.cardObscured && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere
             Spring { id: dv; tier: win.deviceHere ? win.grow : win.shrink; epsilon: 0.001; target: win.deviceHere ? 1 : 0 }
 
             // ── Pushing a card back ──────────────────────────────────────
@@ -621,8 +619,8 @@ Scope {
             // The island then stays at rest until the pointer leaves.
             readonly property bool cardHere: bannerHere || peekHere || deviceHere
             readonly property bool askingMoment: agentMoment && !!Moments.now && (!!Moments.now.sticky || !!Moments.now.asks) && Notifs.fullscreenLevelOk(Moments.now.sticky ? "crit" : "warn", screenFullscreen)
-            readonly property string voxScreen: DictationLive.screen === "" ? "" : (Screens.present(DictationLive.screen) ? DictationLive.screen : Screens.focusedName)
-            readonly property bool voxHere: DictationLive.inIsland && (voxScreen === "" || voxScreen === screenName)
+            readonly property string voxScreen: DictationLive.takeScreen
+            readonly property bool voxHere: DictationLive.inIsland && voxScreen === screenName
             readonly property bool voxWords: voxHere && DictationLive.wordsHere(screenName) && restRow.activity === "vox" && !panelHere && !notchMenuOpen && !grown && !cardHere
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && surface.voxWordsLoader.item ? surface.voxWordsLoader.item.implicitHeight : 0
@@ -653,7 +651,7 @@ Scope {
             IslandPull { id: pullGesture; win: win }
             function putAway() { pullGesture.putAway(); }
             // The assistant working with its panel closed (or just finished): the edge light below.
-            readonly property bool assistHere: (OllamaService.bgWorking || !!OllamaService.bgDone)
+            readonly property bool assistHere: activitiesShown && !Settings.onlyNeeded && (OllamaService.bgWorking || !!OllamaService.bgDone)
                 && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere && !deviceHere
             // The notch's corners round out as it grows: 14 at rest, 30 from
             // ~24 px taller. (They switched at the first pixel of growth, so
@@ -678,9 +676,7 @@ Scope {
                 if (Agents.go(Agents.next)) return;
                 if (OllamaService.pendingRequest) OllamaService.openSession(OllamaService.draftSessionId);
             }
-            // Lit at rest, glancing and in the hover view; a panel over it says enough.
-            // What's out in a capsule (IslandSplit) lights its capsule instead.
-            readonly property int waitingHere: waitingCount - (split.agentsHold ? Agents.needN : 0)
+            readonly property int waitingHere: activitiesShown && Island.panel !== "agents" ? waitingCount - (split.agentsHold || (Settings.onlyNeeded && !splitOn && restRow.agents.visible) ? Agents.needN : 0) : 0
             readonly property real needTarget: waitingHere > 0 && !panelHere && !notchMenuOpen ? 1 : 0
             property real needGlow: 0
             property int lastWaiting: 0
@@ -857,6 +853,31 @@ Scope {
                 }
             }
             SectionKeys { win: win }
+            readonly property bool rowVisible: visible && frame.visible && frame.opacity > 0 && restRow.visible && restRow.opacity > 0 && restRow.chromeReveal > 0
+            readonly property var corner: RecordSeat.privacyMarks({
+                awake: !Saver.locked && !Saver.showing && !Saver.isOutputOff(screenName),
+                row: rowVisible, mic: Activities.micInUse, cam: Activities.camInUse,
+                known: Notifs.shareKnown, sharing: Notifs.dndMute, recording: Clipboard.recSince > 0,
+                clean: Clipboard.reaperRecording && (recHere || Clipboard.recMode === "follow"),
+                recorded: (rowVisible && restRow.recDot) || (visible && recSat.visible && recSat.out)
+            })
+            LazyLoader {
+                active: win.corner.cam || win.corner.mic || win.corner.share || win.corner.rec
+                PanelWindow {
+                    screen: win.modelData
+                    anchors { top: true; right: true }
+                    margins { top: Theme.s2; right: Theme.s2 }
+                    implicitWidth: dots.implicitWidth
+                    implicitHeight: dots.implicitHeight
+                    exclusionMode: ExclusionMode.Ignore
+                    color: "transparent"
+                    WlrLayershell.namespace: "kuwai.privacy"
+                    WlrLayershell.layer: WlrLayer.Overlay
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                    mask: Region {}
+                    PrivacyOverFilm { id: dots; marks: win.corner }
+                }
+            }
             IslandSurface {
                 id: surface
                 anchors.fill: parent

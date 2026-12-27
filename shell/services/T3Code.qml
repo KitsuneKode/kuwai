@@ -24,8 +24,9 @@ Singleton {
     id: root
     property bool alive: false
     property real lastGoodAt: 0
-    property bool readOk: false
-    readonly property bool stale: !alive && lastGoodAt > 0 && rawItems.length > 0
+    property bool readFailed: false
+    readonly property bool current: alive && !readFailed
+    readonly property bool stale: !current && lastGoodAt > 0 && rawItems.length > 0
     property int running: 0
     property int waiting: 0
     property int allRunning: 0
@@ -37,7 +38,7 @@ Singleton {
     property var rawItems: []
     readonly property var everyItem: rawItems.filter(i => !isDismissed(i))
     readonly property var items: AgentPrefs.threads(everyItem)
-    readonly property var liveItems: alive ? items : []
+    readonly property var liveItems: current ? items : []
     property var dismissed: []
     function keyOf(i) { return String(i.thread) + "@" + String(i.at || ""); }
     function isDismissed(i) { return (i.status === "completed" || i.status === "failed") && dismissed.indexOf(keyOf(i)) >= 0; }
@@ -95,46 +96,44 @@ Singleton {
             else root.settling = false;          // two answers agree: watch again
         }
     }
-    function applyRead(text) {
-        root.lastChanged = text !== root.lastText;
-        if (!root.lastChanged) {
-            if (root.readOk && root.alive) root.lastGoodAt = Date.now();
+    function snapshot(text) {
+        lastChanged = text !== lastText;
+        if (!lastChanged && text && !readFailed) {
+            if (alive) lastGoodAt = Date.now();
             return;
         }
-        root.lastText = text;
-        let d = null;
+        let d;
         try { d = JSON.parse(text); } catch (e) {}
-        root.readOk = !!d && !d.error && typeof d.alive === "boolean" && Array.isArray(d.items);
-        const up = root.readOk && d.alive;
-        if (!up) root.alive = false;
-        root.byProvider = up ? (d.byProvider || {}) : {};
-        root.allRunning = up ? (d.running || 0) : 0;
-        root.running = Math.max(0, root.allRunning - root.unseen.running);
-        root.waiting = up ? (d.waiting || 0) : 0;
-        if (up) {
-            root.lastGoodAt = Date.now();
-            root.rawFinished = d.finished || 0;
-            root.env = d.env || "";
-            if (JSON.stringify(d.items) !== JSON.stringify(root.rawItems)) root.rawItems = d.items;
-            root.alive = true;
-        } else if (root.lastGoodAt === 0) {
-            root.rawFinished = 0;
-            root.env = "";
-            if (root.rawItems.length > 0) root.rawItems = [];
+        const valid = d && !d.error && typeof d.alive === "boolean" && Array.isArray(d.items)
+            && d.items.every(i => i && typeof i.thread === "string");
+        if (!valid || !d.alive) {
+            readFailed = !valid;
+            alive = !!d?.alive;
+            byProvider = {};
+            allRunning = running = waiting = 0;
+            lastText = valid ? text : "";
+            lastChanged = !valid || lastChanged;
+            return;
         }
+        lastText = text;
+        byProvider = d.byProvider || {};
+        allRunning = d.running || 0;
+        running = Math.max(0, allRunning - unseen.running);
+        waiting = d.waiting || 0;
+        rawFinished = d.finished || 0;
+        env = d.env || "";
+        if (JSON.stringify(d.items) !== JSON.stringify(rawItems)) rawItems = d.items;
+        lastGoodAt = Date.now();
+        alive = true;
+        readFailed = false;
     }
     Process {
         id: poll
         command: [root.bin]
+        stdout: StdioCollector { id: result }
         onExited: code => {
-            if (code !== 0) root.applyRead("");
-            if (!again.running) again.restart();
-        }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.applyRead(text);
-                again.restart();
-            }
+            root.snapshot(code === 0 ? result.text : "");
+            again.restart();
         }
     }
     Component.onCompleted: { settling = true; read(); }
@@ -166,7 +165,7 @@ Singleton {
         answers = n;
     }
     function answer(thread, id, decision) {
-        if (!thread || !id || (answers[id] || {}).busy) return;
+        if (!thread || !id || (answers[id] || {}).busy || !liveItems.some(i => i.thread === thread && i.request?.id === id)) return;
         setAnswer(id, { busy: true, done: "", why: "" });
         answerProc.createObject(root, { asked: { id: id, decision: decision },
             command: [Paths.bin + "/kuwai-t3-answer", String(thread), String(id), decision] }).running = true;

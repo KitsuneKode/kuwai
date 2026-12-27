@@ -92,7 +92,7 @@ Singleton {
             };
         });
     }
-    readonly property var everySession: A.withResets(A.sessions(Inbox.paneResults(panes, Kittymux.inbox.events || []), T3Code.alive ? T3Code.everyItem : [], hooks, { home: Quickshell.env("HOME") || "" }), Limits.windows, Limits.now)
+    readonly property var everySession: A.withResets(A.sessions(Inbox.paneResults(panes, Kittymux.inbox.events || []), T3Code.current ? T3Code.everyItem : [], hooks, { home: Quickshell.env("HOME") || "" }), Limits.windows, Limits.now)
     readonly property var sessions: Inbox.unread(AgentPrefs.sessions(everySession), doneKeys)
     readonly property var desktop: sessions.filter(s => s.src === "desktop").map(s => s.hook)
     readonly property var tally: A.counts(inbox)

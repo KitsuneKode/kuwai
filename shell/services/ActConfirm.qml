@@ -13,6 +13,19 @@ Singleton {
     property var prompt: null
     property var surface: null
     property bool keyboard: false
+    property int revision: 0
+    function changeScreen() {
+        if (!prompt) return;
+        revision++;
+        keyboard = false;
+        const screen = Screens.place(prompt.screen);
+        if (screen !== prompt.screen) prompt = Object.assign({}, prompt, { screen });
+    }
+    Connections {
+        target: Screens
+        function onFocusedNameChanged() { root.changeScreen(); }
+        function onUsableChanged() { root.changeScreen(); }
+    }
 
     function refresh() {
         if (blocked) broker.denyAll(blocked);
@@ -20,7 +33,8 @@ Singleton {
         const next = broker.active();
         if (!next || !prompt || next.id !== prompt.id) {
             keyboard = false;
-            prompt = next ? { id: next.id, principal: next.principal, targets: next.targets } : null;
+            revision++;
+            prompt = next ? { screen: Screens.focusedName, id: next.id, principal: next.principal, targets: next.targets } : null;
         }
         expiry.running = broker.size() > 0;
     }
@@ -29,8 +43,8 @@ Singleton {
     Component.onDestruction: broker.denyAll("shutdown")
     Timer { id: expiry; interval: Theme.stepMs; repeat: true; onTriggered: root.refresh() }
 
-    function answer(id, allow) {
-        if (!blocked && prompt && prompt.id === id) {
+    function answer(id, allow, press) {
+        if (!blocked && prompt && prompt.screen && prompt.id === id && press === revision) {
             if (allow) broker.approve(id);
             else broker.deny(id);
         }

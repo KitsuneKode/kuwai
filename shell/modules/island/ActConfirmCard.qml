@@ -11,7 +11,8 @@ FocusScope {
     property bool keyboard: false
     property real furthest: 0
     readonly property bool seen: furthest >= review.contentHeight - 1
-    signal answer(string id, bool allow)
+    property int revision: 0
+    signal answer(string id, bool allow, int press)
     implicitWidth: Theme.cardW
     implicitHeight: content.implicitHeight + Theme.s4 * 2
     focus: true
@@ -35,9 +36,10 @@ FocusScope {
     Timer { id: ready; interval: Theme.settleMs; running: true }
     onSeenChanged: if (seen) ready.restart()
     function scroll(by) { review.contentY = Math.max(0, Math.min(review.contentHeight - review.height, review.contentY + by)); }
-    function respond(allow) {
+    function respond(allow, press = revision) {
+        if (press !== revision) return;
         if (allow && !seen) { scroll(review.height - Theme.sp(Theme.s5)); return; }
-        if (prompt && (!allow || !ready.running)) { Announce.say(allow ? "Allowed" : "Denied", { key: "approval-keys" }); card.answer(prompt.id, allow); }
+        if (prompt && (!allow || !ready.running)) { Announce.say(allow ? "Allowed" : "Denied", { key: "approval-keys" }); card.answer(prompt.id, allow, press); }
     }
     Shortcut { sequences: ["Y", "Return", "Enter"]; enabled: card.keyboard; autoRepeat: false; onActivated: card.respond(true) }
     Shortcut { sequences: ["N", "Esc"]; enabled: card.keyboard; autoRepeat: false; onActivated: card.respond(false) }
@@ -124,13 +126,17 @@ FocusScope {
                 agentHidden: true
                 onClicked: card.respond(false)
             }
-            Ui.Button {
-                width: (parent.width - Theme.s2) / 2
-                text: card.seen ? "Allow · Y" : "See the rest · Y"
-                Accessible.name: card.seen ? "Allow request" : "See the rest of the request"
-                agentHidden: true
-                kind: card.seen ? "primary" : "secondary"
-                onClicked: card.respond(true)
+            Repeater {
+                model: [card.revision]
+                delegate: Ui.Button {
+                    required property int modelData
+                    width: (parent.width - Theme.s2) / 2
+                    text: card.seen ? "Allow · Y" : "See the rest · Y"
+                    Accessible.name: card.seen ? "Allow request" : "See the rest of the request"
+                    agentHidden: true
+                    kind: card.seen ? "primary" : "secondary"
+                    onClicked: card.respond(true, modelData)
+                }
             }
         }
     }

@@ -75,8 +75,8 @@ describe("source: what the island and controls promise", () => {
 
     test("over a fullscreen window the corner dot says mic and camera apart", () => {
         const dot = code("shell/modules/island/PrivacyOverFilm.qml");
-        expect(dot).toContain("Activities.micInUse");
-        expect(dot).toContain("Activities.camInUse");
+        expect(code("shell/modules/island/IslandBar.qml")).toContain("Activities.micInUse");
+        expect(code("shell/modules/island/IslandBar.qml")).toContain("Activities.camInUse");
         expect(dot).toContain("Theme.green");
         expect(dot).toContain("Theme.orange");
         expect(dot).not.toMatch(/wanted:\s*Meeting\.active/);

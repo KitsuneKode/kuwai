@@ -422,7 +422,7 @@ Item {
     readonly property var everything: ({
         music: on && musicLive,
         min: on && minimized.length > 0,
-        agents: on && !agentsMasked && (agentsLive || agentsLinger.running),
+        agents: on && Island.panel !== "agents" && !agentsMasked && (agentsLive || agentsLinger.running),
         sys: on && !sysMasked && (sysLive || sysLinger.running),
         updates: on && !updatesMasked && (updatesLive || updatesLinger.running),
         limits: on && !limitsMasked && (limitsLive || limitsLinger.running),

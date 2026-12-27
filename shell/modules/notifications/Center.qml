@@ -107,11 +107,21 @@ Scope {
             return { x: ox + lerp(from.x, padX, p), y: oy + lerp(from.y, padY, p), w: lerp(from.w, cardW, p), h: lerp(from.h, dh, p), r: lerp(from.r, Theme.r4, Math.min(1, p)) };
         return { x: ox + padX, y: oy + padY, w: cardW, h: dh, r: Theme.r4 };
     }
+    function selectHost() {
+        const target = Screens.screenNamed(Notifs.centerScreen);
+        const reuse = foldAnim.running && target === shownScreen;
+        if (target !== shownScreen) ui = null;
+        shownScreen = target;
+        return reuse;
+    }
+    Connections {
+        target: Notifs
+        function onCenterScreenChanged() { if (root.open && !Screens.present(root.shownScreen?.name)) root.selectHost(); }
+    }
     onOpenChanged: {
         if (open) { warm = true; coolDown.stop(); } else { coolDown.restart(); peeking = false; }
         if (open) {
-            const reopening = foldAnim.running;
-            if (!reopening) shownScreen = (Notifs.centerScreen ? Screens.screenNamed(Notifs.centerScreen) : Screens.focused) || shownScreen;
+            const reopening = selectHost();
             if (!reopening) {
                 const ft = Notifs.frontToast;
                 const pr = Notifs.centerMorphFromRect;

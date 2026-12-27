@@ -65,6 +65,8 @@ QtObject {
     property Item face: null
     property var from: null
     property string screen: ""
+    property real peekUntil: 0
+    property string draft: ""
     onPopupChanged: if (!popup) screen = ""
     property bool discard: false      // drop from history once it has left
     property bool hovered: false
@@ -74,7 +76,7 @@ QtObject {
 
     // All toasts count down together and all pause while the stack is
     // expanded or touched, or nobody can see it, then resume where they were.
-    readonly property bool counting: popup && !leaving && !flung && expireMs > 0 && !Notifs.held && !Notifs.away
+    readonly property bool counting: popup && !leaving && !flung && expireMs > 0 && !Notifs.held && !Notifs.away && Screens.present(screen) && Notifs.fullscreenRankOk(item)
     property double expirySince: 0
     function timeLeft() {
         return expiry.running ? Math.max(1, remaining - Math.max(0, Date.now() - expirySince)) : remaining;

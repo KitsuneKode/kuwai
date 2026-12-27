@@ -427,7 +427,7 @@ describe('the pill sits under the island, on the take\'s screen', () => {
     const live = readFileSync(new URL('../../shell/services/DictationLive.qml', import.meta.url), 'utf8');
     const host = readFileSync(new URL('../../shell/modules/voxtype/VoxtypeHost.qml', import.meta.url), 'utf8');
     const target = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
-    expect(live).toContain('readonly property string takeScreen: seatScreen !== "" && Screens.present(seatScreen) ? seatScreen : Screens.focusedName || screen');
+    expect(live).toContain('readonly property string takeScreen: Screens.place(seatScreen || screen)');
     expect(target).toContain('DictationLive.seatScreen = on && b ? b.monitor : "";');
     expect(host).toContain('? DictationLive.takeScreen : ""');
   });

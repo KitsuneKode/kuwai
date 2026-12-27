@@ -50,7 +50,8 @@ Scope {
         if (!live.length) Notifs.toastsPinned = false;
     }
     onKeyLiveChanged: if (keyLive.length && focusedIdx >= keyLive.length) focusedIdx = keyLive.length - 1
-    readonly property var screenNames: Quickshell.screens.map(s => s.name)
+    readonly property var screenNames: Screens.usable
+    onScreenNamesChanged: placeAll(Screens.focusedName)
     function laneOf(name) { return Lanes.laneOf(stack, name, Screens.focusedName, screenNames); }
     readonly property string keyScreen: Lanes.keyScreen(stack, Screens.focusedName, screenNames)
     readonly property var keyLive: laneOf(keyScreen).filter(i => !i.leaving && !i.flung)
@@ -71,8 +72,12 @@ Scope {
     // keeps its screen until it leaves.
     property bool placing: false
     function placeAll(name) {
-        const there = Lanes.placeOn(name, Screens.focusedName, screenNames);
-        for (const i of Lanes.unplaced(stack)) i.screen = there;
+        for (const i of stack) {
+            const next = Screens.place(i.screen || name);
+            if (next === i.screen) continue;
+            if (i === root.engaged) { root.engaged = null; root.interacting = false; }
+            i.screen = next;
+        }
     }
     function place() {
         if (placing || Saver.sessionAway) return;
@@ -86,20 +91,22 @@ Scope {
         // The center takes over: fade the stack (fast exit), then quietly
         // retire what was on screen; it's all in the center's list anyway.
         function onListOpenChanged() {
-            if (Notifs.listOpen && root.stack.length) fadeOut.restart();
+            if (Notifs.listOpen && root.stack.length) { root.retiring = Notifs.centerScreen; fadeOut.restart(); }
         }
     }
 
+    property string retiring: ""
     property real handoff: 1
     NumberAnimation {
         id: fadeOut; target: root; property: "handoff"; to: 0
         duration: Theme.springFast.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
         onFinished: {
-            for (const i of root.stack.slice()) Notifs.left(i);
+            for (const i of root.laneOf(root.retiring)) Notifs.left(i);
+            root.retiring = "";
             root.handoff = 1;
         }
     }
-    readonly property bool active: !Saver.sessionAway && stack.length > 0 && (!Notifs.listOpen || fadeOut.running)
+    readonly property bool active: !Saver.sessionAway && stack.length > 0
 
     IpcHandler {
         target: "toasts"
@@ -122,7 +129,7 @@ Scope {
             readonly property string name: modelData ? modelData.name : ""
             readonly property var stack: root.laneOf(name)
             readonly property bool here: stack.length > 0
-            active: root.active && here
+            active: root.active && here && Screens.present(name) && (!Notifs.listOpen || Notifs.centerScreen !== name || fadeOut.running)
             onActiveChanged: if (!active) {
                 if (root.hoveredOn === name) root.hoveredOn = "";
                 if (root.keyCard && root.keyCard.lane && root.keyCard.lane.name === name) root.keyCard = null;
@@ -187,7 +194,7 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "kuwai-notifs"
             WlrLayershell.layer: (overFilm && allowOverFilm) || win.typingHere || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
-            WlrLayershell.keyboardFocus: FilmState.toastsTakeKeys({ shown: win.shown, wants: win.typingHere || (root.pinnedOpen && win.keys) }) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: FilmState.toastsTakeKeys({ shown: win.shown && Screens.present(win.name), wants: win.typingHere || (root.pinnedOpen && win.keys) }) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: win.guarded ? null : hitArea }
             Timer { id: guardEnd; interval: Theme.toastGuardMs; onTriggered: win.release(true) }
@@ -208,7 +215,7 @@ Scope {
                 y: 12
                 width: Theme.toastWidth
                 height: Math.max(win.reach, (win.expanded ? win.sizes.expanded : win.sizes.collapsed) + (win.extra > 0 ? Theme.s2 + more.height : 0))
-                opacity: root.handoff
+                opacity: win.name === root.retiring ? root.handoff : 1
                 focus: root.pinnedOpen && win.keys && root.typing === 0
                 Accessible.role: Accessible.List
                 Accessible.name: "Notifications"

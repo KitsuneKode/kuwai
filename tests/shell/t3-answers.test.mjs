@@ -17,22 +17,23 @@ test("the process outlives its output, then goes", () => {
 test("failed and malformed snapshots preserve the good read time without presenting old rows as live", async () => {
   const {functions} = await import("../helpers/qml.mjs");
   let now = 1;
-  const store = functions("shell/services/T3Code.qml", ["applyRead"], {
-    lastText:"", lastGoodAt:0, rawItems:[], unseen:{running:0}, Date:{now:()=>now++}
+  const store = functions("shell/services/T3Code.qml", ["snapshot"], {
+    lastText:"", lastChanged:false, lastGoodAt:0, alive:false, readFailed:false, rawItems:[], unseen:{running:0},
+    byProvider:{}, running:0, waiting:0, allRunning:0, rawFinished:0, env:"", Date:{now:()=>now++}
   });
   const sample = JSON.stringify({alive:true,running:1,items:[{thread:"task"}]});
-  store.applyRead(sample);
-  store.applyRead(sample);
+  store.snapshot(sample);
+  store.snapshot(sample);
   expect(store.lastChanged).toBe(false);
   expect(store.lastGoodAt).toBe(2);
   for (const bad of ["{", "", '{"alive":true,"error":"query"}']) {
-    store.applyRead(bad);
-    expect(store.alive || store.readOk).toBe(false);
+    store.snapshot(bad);
+    expect(store.alive && !store.readFailed).toBe(false);
     expect(store.lastGoodAt).toBe(2);
     expect(store.rawItems).toHaveLength(1);
   }
-  store.applyRead(sample);
-  expect(store.alive && store.readOk).toBe(true);
+  store.snapshot(sample);
+  expect(store.alive && !store.readFailed).toBe(true);
   expect(store.lastGoodAt).toBe(3);
 });
 

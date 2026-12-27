@@ -108,3 +108,29 @@ test("workspace credits are not a timed limit", () => {
     expect(spoken(stopped)).toBe("Workspace out of credits");
     expect(stateOf({...stopped,status:"running"}).key).toBe("working");
 });
+
+import { functions } from "../helpers/qml.mjs";
+
+test("failed T3 reads freeze rows without decisions, identical successful reads restore them", () => {
+  const good = JSON.stringify({alive:true,waiting:1,running:1,items:[{thread:"fixture",request:{id:"example"}}]});
+  const state = functions("shell/services/T3Code.qml", ["snapshot","answer"], {
+    lastText:"", lastGoodAt:0, alive:false, readFailed:false, rawItems:[], unseen:{running:0},
+    byProvider:{}, running:0, waiting:0, allRunning:0, rawFinished:0, env:"", lastChanged:false,
+    get liveItems(){return this.alive && !this.readFailed ? this.rawItems : [];},
+    answers:{}, setAnswer(){throw Error("stale action");}
+  });
+  for (const bad of ['{"alive":true,"error":"query"}', "", "bad", "{}", '{"alive":true}']) {
+    state.snapshot(good);
+    expect(state.liveItems).toHaveLength(1);
+    state.lastGoodAt = 42;
+    state.snapshot(good);
+    expect(state.lastGoodAt).toBeGreaterThan(42);
+    const at = state.lastGoodAt;
+    state.snapshot(bad);
+    expect(state.rawItems).toHaveLength(1);
+    expect(state.lastGoodAt).toBe(at);
+    expect(state.liveItems).toHaveLength(0);
+    expect(state.waiting + state.running).toBe(0);
+    state.answer("fixture","example","accept");
+  }
+});

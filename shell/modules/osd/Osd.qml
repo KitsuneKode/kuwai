@@ -730,6 +730,15 @@ Scope {
         target: Saver
         function onLockedChanged() { if (Saver.locked && hud.mapped) hud.dismiss(); }
     }
+    Connections {
+        target: Screens
+        function onUsableChanged() {
+            if (!hud.mapped) return;
+            const next = Screens.screenNamed(hud.shownScreen?.name);
+            if (next) hud.shownScreen = next;
+            else hud.dismiss();
+        }
+    }
     QtObject {
         id: hud
         property bool mapped: false
@@ -741,8 +750,9 @@ Scope {
             holdMs = hold || 1600;
             const win = hudLoader.item;
             const name = OsdState.hudScreen({ asked: screenName, shown: shownScreen ? shownScreen.name : "", showing: mapped && !(win && win.leaving),
-                                              explicit: !!explicit, focused: Screens.focusedName, screens: Quickshell.screens.map(x => x.name) });
-            const s = Quickshell.screens.find(x => x.name === name) || Screens.focused || Quickshell.screens[0];
+                                              explicit: !!explicit, focused: Screens.focusedName, screens: Screens.usable });
+            const s = Screens.screenNamed(name);
+            if (!s) return;
             if (mapped && s !== shownScreen && win) win.resetForMove();
             shownScreen = s;
             mapped = true;

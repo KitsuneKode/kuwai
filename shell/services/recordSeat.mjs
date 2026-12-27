@@ -60,3 +60,10 @@ export function pauseArgs(want, file, bin) {
     ].join("\n");
     return ["sh", "-c", script, "sh", file, want ? "1" : "0", bin];
 }
+
+export function privacyMarks({awake = false, row = false, cam = false, mic = false, known = false,
+    sharing = false, recording = false, recorded = false, clean = false} = {}) {
+    const corner = awake && !row;
+    return { cam: corner && cam, mic: corner && mic, share: corner && known && sharing,
+        rec: awake && recording && !clean && !recorded };
+}

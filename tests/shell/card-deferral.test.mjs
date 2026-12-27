@@ -215,8 +215,8 @@ describe("the services use it", () => {
   const notifs = read("shell/services/Notifs.qml");
   test("Moments holds cards while the island is covered", () => {
     expect(moments).toContain('import "cardDeferral.mjs" as Defer');
-    expect(moments).toMatch(/covered: Defer\.obscured\(\{ authShowing: Island\.authShowing, panelOpen: Notifs\.islandCovered/);
-    expect(moments).toContain("readonly property bool cardObscured: covered || Alerts.showing || Notifs.peekShowing");
+    expect(moments).toContain("covered: Notifs.coveredOn(momentOn || Screens.focusedName)");
+    expect(moments).toContain("readonly property bool cardObscured: !!card && blocked(card, cardOn)");
     expect(moments).toContain("Defer.hold(");
     expect(moments).toContain("Defer.resume(");
     expect(moments).toContain("Defer.release(");

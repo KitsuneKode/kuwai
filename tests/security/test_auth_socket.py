@@ -237,3 +237,46 @@ def test_a_used_prompt_starts_afresh_only_behind_the_lock_with_nothing_asking():
     prompt = (ROOT / "shell-auth/shell.qml").read_text()
     assert "running: root.used && root.sessionLocked && !root.flow && !root.uiWarm\n        onTriggered: Qt.exit(9)" in prompt
     assert prompt.count("Qt.exit(9)") == 1
+
+
+def test_output_power_observes_modes_and_releases_both_handles_without_setting_power(capsys):
+    import io
+    import runpy
+    import struct
+
+    watch = runpy.run_path(str(ROOT / "shell-auth/output-power.py"))["watch"]
+
+    def uint(*values):
+        return struct.pack("=" + "I" * len(values), *values)
+
+    def event(obj, opcode, payload):
+        return uint(obj, (8 + len(payload)) << 16 | opcode) + payload
+
+    def string(value):
+        raw = value.encode() + b"\0"
+        return uint(len(raw)) + raw.ljust((len(raw) + 3) & ~3, b"\0")
+
+    def announce(key, interface, version):
+        return event(2, 0, uint(key) + string(interface) + uint(version))
+
+    incoming = b"".join([
+        announce(42, "wl_output", 4), announce(43, "zwlr_output_power_manager_v1", 1),
+        event(5, 0, uint(1)), event(4, 4, string("R")),
+        announce(44, "wl_output", 4), event(6, 4, string("L")), event(7, 0, uint(0)),
+        event(5, 0, uint(0)), event(7, 0, uint(1)), event(2, 1, uint(42)),
+    ])
+    sent = []
+
+    class Socket:
+        def makefile(self, mode):
+            return io.BytesIO(incoming)
+
+        def sendall(self, message):
+            sent.append(message)
+
+    watch(Socket())
+    assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
+        ["R", True], ["L", False], ["R", False], ["L", True],
+    ]
+    assert [m for m in sent if m[:4] in (uint(5), uint(7))] == [event(5, 1, b"")]
+    assert sent[-1] == event(4, 0, b"")

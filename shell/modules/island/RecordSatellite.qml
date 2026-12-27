@@ -74,7 +74,7 @@ Item {
     y: seat === "below" ? under + gap * progress - ph * 0.6 * (1 - progress) : topY + Math.round((h - ph) / 2)
     width: w
     height: ph
-    visible: out
+    visible: out && Clipboard.recSince > 0 && !(Clipboard.reaperRecording && (here || follow))
     enabled: shown && progress >= 0.995
     opacity: Theme.reduceMotion ? fade : Math.min(1, sv.value * 2)
     scale: Theme.reduceMotion ? 1 : 0.86 + 0.14 * sv.value

@@ -142,7 +142,7 @@ describe("intentional keyboard access via Super+Alt+I without hover stealing key
             panel: "calendar",
             authShowing: false,
             Saver: { locked: false, showing: false, screensOff: false },
-            Screens: { focusedName: "DP-1", refresh(fn) { fn("DP-2"); }, underPointer(fn) { fn("DP-1"); } },
+            Screens: { focusedName: "DP-1", place: n => n, refresh(fn) { fn("DP-2"); }, underPointer(fn) { fn("DP-1"); } },
             peekTimer: { interval: 0, stop() { stopped++; }, restart() {} },
             closeNotchMenu() { closedNotch++; },
             close() { closedPanel++; scope.panel = ""; },

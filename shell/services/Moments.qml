@@ -33,6 +33,8 @@ Singleton {
     // updates. Only the newest of each kind waits. "Copied" answers a key
     // press, so it cuts in and what it interrupted goes next.
     property var now: null
+    property string momentOn: ""
+    onNowChanged: momentOn = now ? Screens.place(now.screen) : ""
     property int nowMs: 0
     property var queue: []            // [{ m, ms }]
     // Who may grow the notch, in one place (owner, 11-12: approvals must reach
@@ -45,7 +47,7 @@ Singleton {
     //       not under Focus / DND, not over a fullscreen window (the capsule's
     //       ✓ and the Agents panel keep them).
     //   what you just did (copied, a timer you set, a toggle) always.
-    function allowed(m) { return MomentsLogic.allowedMoment(m, { muted: Notifs.muted, fullscreen: Notifs.fullscreenNow }); }
+    function allowed(m) { return MomentsLogic.allowedMoment(m, { muted: Notifs.muted, fullscreen: Notifs.filmOn(m.screen) }); }
     IpcHandler {
         target: "moment"
         function say(text: string): void { root.show({ kind: "note", glyph: "chat-text", label: String(text).slice(0, 80), value: "", ring: -1, tone: Theme.textPrimary }, 1600); }
@@ -68,6 +70,7 @@ Singleton {
         if (now && now.kind === "hint") dismissNow();
     }
     function show(m, ms) {
+        m.screen = Screens.place(m.screen);
         if (!allowed(m)) return;
         if (m.progressKey && gap.running) return;
         if (now?.progressKey && m.kind !== "command") dismissNow();
@@ -106,7 +109,7 @@ Singleton {
     // longer timed out just as you reached it; let go and it stays 2 s more.
     property bool held: false
     onHeldChanged: if (!held && now) { hide.interval = MomentsLogic.nextHideInterval(now, hide.interval, held); hide.restart(); }
-    readonly property bool covered: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Notifs.islandCovered, centerOpen: Notifs.centerOpen })
+    readonly property bool covered: Notifs.coveredOn(momentOn || Screens.focusedName)
     onCoveredChanged: {
         if (covered) return;
         queue = queue.filter(q => MomentsLogic.outlasts(q.m));
@@ -130,7 +133,8 @@ Singleton {
         function onWaitingChanged() { root.settleT3(); }
         function onLiveItemsChanged() { root.settleT3(); }
     }
-    readonly property bool splitOwnsNeeds: Settings.islandSplit && !Settings.islandTucked
+    readonly property bool splitOwnsNeeds: needsPrefs.split && !needsPrefs.tucked && needsPrefs.activities !== "quiet"
+    readonly property var needsPrefs: Settings.islandFor(Screens.focusedName)
     onSplitOwnsNeedsChanged: {
         if (!splitOwnsNeeds) return;
         if (root.now && root.now.sticky) root.dismissNow();
@@ -176,14 +180,33 @@ Singleton {
     // The screen it came up on: it stays there while it shows (it jumped
     // to the other monitor mid-read when focus moved).
     property string cardOn: ""
-    onCardChanged: { cardOn = card ? Screens.focusedName : ""; cardAt = card ? Date.now() : 0; }
+    onCardChanged: {
+        cardOn = card ? Screens.place(card.screen) : "";
+        if (card) card.screen = cardOn;
+        cardAt = card ? card.began || Date.now() : 0;
+    }
+    Connections {
+        target: Screens
+        function onUsableChanged() {
+            if (root.now) root.momentOn = root.now.screen = Screens.place(root.momentOn);
+            if (root.card) root.cardOn = root.card.screen = Screens.place(root.cardOn);
+            for (const q of root.queue) q.m.screen = Screens.place(q.m.screen);
+            root.heldCards = root.heldCards.map(e => {
+                e.payload.screen = Screens.place(e.payload.screen);
+                return e;
+            });
+        }
+    }
     property bool cardHeld: false
     property real cardAt: 0
     property var heldCards: []
-    readonly property bool cardObscured: covered || Alerts.showing || Notifs.peekShowing
-    function filmHides(c) { return !!c.failed && !Notifs.fullscreenCardOk(c, Notifs.fullscreenNow); }
-    readonly property bool filmOver: !Notifs.fullscreenNow
-    onFilmOverChanged: if (filmOver && !card) nextHeldCard()
+    function blocked(c, name = c.screen) {
+        return !name || Notifs.coveredOn(name) || !Notifs.fullscreenCardOk(c, Notifs.filmOn(name))
+            || (!c.first && ((Alerts.showing && Alerts.bannerOn === name) || (Notifs.peekShowing && Notifs.peekOn === name)));
+    }
+    readonly property bool cardObscured: !!card && blocked(card, cardOn)
+    readonly property bool readyCard: heldCards.some(e => !blocked(e.payload))
+    onReadyCardChanged: if (readyCard && !card) Qt.callLater(nextHeldCard)
     function failed(f, ms) { return showCard(MomentsLogic.failedCard(f, Date.now()), ms || 8000); }
     onCardObscuredChanged: {
         if (cardObscured) { cardFor.stop(); return; }
@@ -191,36 +214,43 @@ Singleton {
     }
     function cardEntry(c, at, ms) { return Defer.entry(c.key, Defer.classOfCard(c), at, ms, c, Defer.keeps(c)); }
     function resumeCards() {
-        const r = Defer.resume(card ? cardEntry(card, cardAt || Date.now(), cardFor.interval) : null, heldCards.filter(e => !filmHides(e.payload)), Date.now());
-        heldCards = r.rest.concat(heldCards.filter(e => filmHides(e.payload)));
+        const r = Defer.resume(card ? cardEntry(card, cardAt || Date.now(), cardFor.interval) : null, heldCards.filter(e => !blocked(e.payload)), Date.now());
+        heldCards = r.rest.concat(heldCards.filter(e => blocked(e.payload)));
         if (!r.show) { if (card) { cardHeld = false; card = null; } return; }
         if (r.show.payload !== card) card = r.show.payload;
         cardFor.interval = Defer.dwell(r.show.ms);
+        card.until = Date.now() + cardFor.interval;
         cardFor.restart();
     }
     function nextHeldCard() {
         if (cardObscured || !heldCards.length) return;
-        const r = Defer.release(heldCards.filter(e => !filmHides(e.payload)), Date.now());
-        heldCards = r.rest.concat(heldCards.filter(e => filmHides(e.payload)));
+        const r = Defer.release(heldCards.filter(e => !blocked(e.payload)), Date.now());
+        heldCards = r.rest.concat(heldCards.filter(e => blocked(e.payload)));
         if (r.next) showCard(r.next.payload, Defer.dwell(r.next.ms));
     }
     function showCard(c, ms) {
-        console.info("[moments] card", c.key, c.state || c.title || "", c.detail || c.sub || "");
-        if (cardObscured || filmHides(c)) {
-            if (card && card.key === c.key)
-                card = Object.assign({}, card, c, { battery: c.battery >= 0 ? c.battery : card.battery, detail: c.detail || card.detail });
-            else heldCards = Defer.hold(heldCards, cardEntry(c, Date.now(), ms || 4000), Date.now());
+        const at = Date.now();
+        const same = card && card.key === c.key;
+        const old = same ? card : heldCards.find(e => e.key === c.key)?.payload;
+        const escalation = old && ((!old.critical && c.critical) || (!old.failed && c.failed));
+        if (old && !escalation && (!c.id || old.id === c.id)) {
+            const update = Object.assign({}, old, c, { screen: old.screen, began: old.began, until: old.until,
+                battery: c.battery >= 0 ? c.battery : old.battery, detail: c.detail || old.detail });
+            if (same) card = update;
+            else heldCards = heldCards.map(e => e.key === c.key ? Object.assign({}, e, {payload: update}) : e);
+            return true;
+        }
+        c = Object.assign({}, c, {screen: Screens.place(c.screen), began: at, until: at + (ms || 4000)});
+        if (blocked(c)) {
+            heldCards = Defer.hold(heldCards, cardEntry(c, at, ms || 4000), at);
             return true;
         }
         // Something asking for an answer (an alarm ringing, a reminder) isn't
         // pushed aside by a device coming and going.
         if (card && card.key === "alarm" && c.key !== "alarm" && cardFor.running) return false;
         if (card && card.sticky && !c.sticky && cardFor.running) return false;
-        // The same device again (its link, then its sound): fill in, don't replay.
-        if (card && card.key === c.key && cardFor.running)
-            card = Object.assign({}, card, c, { battery: c.battery >= 0 ? c.battery : card.battery, detail: c.detail || card.detail });
-        else card = c;
-        cardFor.interval = ms || 4000;
+        card = c;
+        cardFor.interval = Math.max(1, c.until - Date.now());
         cardFor.restart();
         return true;
     }

@@ -240,7 +240,11 @@ there does the same. The items leave the list and the history file at once
 and come back where they stood, a toast only as its row; one-time codes are
 never kept for it (`services/notifUndo.mjs`).
 
-## Where a notification goes (2026-12-05)
+## Where a notification goes
+
+Choose an awake screen once. Keep the screen and expiry with the interruption, including when a call takes its place. A disconnected, sleeping or blanked screen hands it over. Reconnecting never pulls it back. The chosen screen’s full-screen window and panels decide what can show there. Focus changes alone only move the quiet waiting mark.
+
+Every awake display keeps its own clock, workspaces and safety marks. A hidden row hands missing marks to a corner layer without input. Reaper’s recorded outputs stay free of recording marks. A displaced password prompt clears the field and offers Resume or Cancel without taking keys.
 
 The phone's model: the notch carries live activities and the few things that
 can't wait; everything else is a toast at the side and stays in the centre,

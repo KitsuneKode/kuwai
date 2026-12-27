@@ -7,4 +7,5 @@ NotchShape 1.0 NotchShape.qml
 PromptControl 1.0 PromptControl.qml
 PromptIcon 1.0 PromptIcon.qml
 RaisedButton 1.0 RaisedButton.qml
+ResumePrompt 1.0 ResumePrompt.qml
 Spring 1.0 Spring.qml

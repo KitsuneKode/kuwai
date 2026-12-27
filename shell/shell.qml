@@ -157,12 +157,14 @@ ShellRoot {
     ClipboardPanel {}
     NotesPanel {}
     IslandBar {}
-    LazyLoader {
-        active: !!ActConfirm.prompt
+    Variants {
+        model: ActConfirm.prompt ? Quickshell.screens.filter(s => s.name === ActConfirm.prompt.screen) : []
         PanelWindow {
             id: confirmationWindow
-            Binding { target: ActConfirm; property: "surface"; value: confirmationWindow }
-            screen: Screens.focused
+            required property ShellScreen modelData
+            screen: modelData
+            Component.onCompleted: ActConfirm.surface = confirmationWindow
+            Component.onDestruction: if (ActConfirm.surface === confirmationWindow) ActConfirm.surface = null
             anchors.top: true
             margins.top: Theme.s5 * 2
             exclusionMode: ExclusionMode.Ignore
@@ -177,7 +179,8 @@ ShellRoot {
                 anchors.fill: parent
                 prompt: ActConfirm.prompt
                 keyboard: ActConfirm.keyboard
-                onAnswer: (id, allow) => ActConfirm.answer(id, allow)
+                revision: ActConfirm.revision
+                onAnswer: (id, allow, press) => ActConfirm.answer(id, allow, press)
             }
         }
     }
@@ -192,7 +195,6 @@ ShellRoot {
     Blank {}
     Overview {}
     VoxtypeHost { id: voxHost; kuu: companion.dock }
-    PrivacyOverFilm {}
     VoxTarget { host: voxHost; kuu: companion.dock }
     VoiceCompanion { id: companion }
     KuuPoint {}

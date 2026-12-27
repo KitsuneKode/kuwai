@@ -53,6 +53,7 @@ Item {
     function beginReply(all) {
         replyingAll = !!all && everyone !== "";
         replying = true;
+        replyField.text = item.draft || "";
         Qt.callLater(() => replyField.forceActiveFocus());
     }
     // Its buttons from the keyboard: the first one takes it (Space on a
@@ -487,6 +488,7 @@ Item {
             Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
             LineInput {
                 id: replyField
+                onTextChanged: if (row.replying && row.item) row.item.draft = text
                 anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.textPrimary

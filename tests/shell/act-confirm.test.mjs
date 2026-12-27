@@ -201,3 +201,34 @@ test("a change on a private desktop shows every step or is refused whole", () =>
         expect(changeTargets({ targets })).toBeNull();
     expect(changeTargets({})).toBeNull();
 });
+
+import { functions } from "../helpers/qml.mjs";
+test("focus never moves a review and a press cannot outlive a screen change", () => {
+    const broker = createBroker();
+    const id = broker.submit(request).id;
+    const s = functions("shell/services/ActConfirm.qml", ["refresh", "answer", "changeScreen"], {
+        broker, blocked:"", keyboard:false, prompt:null, expiry:{}, revision:0,
+        Screens:{ focusedName:"R", place:n => n || "L" }
+    });
+    s.refresh();
+    expect(s.prompt.screen).toBe("R");
+    const press = s.revision;
+    s.Screens.focusedName = "L";
+    s.changeScreen();
+    expect(s.prompt.screen).toBe("R");
+    s.answer(id, true, press);
+    expect(broker.active().id).toBe(id);
+    s.Screens.place = () => "L";
+    s.changeScreen();
+    expect(s.prompt.screen).toBe("L");
+    s.answer(id, true, s.revision);
+    expect(broker.active()).toBeFalsy();
+});
+
+test("a pending review gets a new layer when its original output disappears", async () => {
+    const shell = await Bun.file(new URL("../../shell/shell.qml", import.meta.url)).text();
+    const layer = shell.slice(shell.indexOf("    Variants {", shell.indexOf("    IslandBar {}")), shell.indexOf("    Lock {"));
+    expect(layer).toContain("Quickshell.screens.filter(s => s.name === ActConfirm.prompt.screen)");
+    expect(layer).toContain("screen: modelData");
+    expect(layer).toContain("if (ActConfirm.surface === confirmationWindow) ActConfirm.surface = null");
+});

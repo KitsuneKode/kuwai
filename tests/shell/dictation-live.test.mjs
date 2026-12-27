@@ -191,7 +191,7 @@ describe('wiring', () => {
     expect(read('modules/voxtype/VoxtypeHost.qml')).toContain('sh.state.osdSuppressed || Settings.dictationPill === "island"');
     const live = read('services/DictationLive.qml');
     expect(live).toContain('readonly property bool inIsland: (hosts && onStage) || waking');
-    expect(surface("shell/modules/island/IslandBar.qml")).toContain('readonly property bool voxHere: DictationLive.inIsland && (');
+    expect(surface("shell/modules/island/IslandBar.qml")).toContain('readonly property bool voxHere: DictationLive.inIsland && voxScreen === screenName');
   });
   test('the pill shows on the take\'s screen and asks the host for Sound', () => {
     const host = read('modules/voxtype/VoxtypeHost.qml');
@@ -401,7 +401,7 @@ describe('a command take (the Do key held)', () => {
     expect(D.doEnding({ result: 'did', verb: 'send', at_ms: now - 5000 }, now)).toBeNull();
     expect(D.doEnding({ ...rec, at_ms: now - 13000, until_ms: now + 600000 }, now)).toBeNull();
     const rest = read('modules/island/IslandRest.qml');
-    expect(rest).toContain('readonly property string activity: DictationLive.hosts && DictationLive.phase === "do-ask" ? "vox"\n        : Island.authPending ? "auth"\n        : DictationLive.inIsland');
+    expect(rest).toContain('readonly property string activity: DictationLive.hosts && DictationLive.takeScreen === bar.screenName && DictationLive.phase === "do-ask" ? "vox"\n        : Island.authPending && Island.authScreen === bar.screenName ? "auth"\n        : bar.voxHere');
   });
   test('the panel closes only once the ending has shown, never in the gap before it', () => {
     const live = read('services/DictationLive.qml');

@@ -91,7 +91,7 @@ Row {
             width: 6; height: 6; radius: height / 2
             color: Theme.purple
             HoverHandler { id: shareHover; margin: 6 }
-            Tip { text: "Your screen is being shared or recorded · notifications are held"; shown: shareHover.hovered; below: true }
+            Tip { text: "Your screen is being shared · notifications are held"; shown: shareHover.hovered; below: true }
         }
     }
     readonly property bool statusAny: Settings.restStatus && (
@@ -113,7 +113,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         RestMark {
             id: t3mark
-            visible: rest.activitiesHere && (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !rest.splitHere && rest.shows("t3") && !rest.t3word.visible
+            visible: !Settings.onlyNeeded && rest.activitiesHere && (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !rest.splitHere && rest.shows("t3") && !rest.t3word.visible
                 && (!Settings.onlyNeeded || T3Code.waiting > 0 || Agents.t3FailedCount > 0)
             anchors.verticalCenter: parent.verticalCenter
             wordmark: "T3"
@@ -152,7 +152,7 @@ Row {
         AgentStack {
             id: agents
             waitingOnly: Settings.onlyNeeded
-            visible: rest.activitiesHere && list.length > 0 && !rest.stageTaken && !rest.splitHere
+            visible: Island.panel !== "agents" && rest.activitiesHere && list.length > 0 && !rest.stageTaken && !rest.splitHere
             anchors.verticalCenter: parent.verticalCenter
             bar: rest.bar
         }

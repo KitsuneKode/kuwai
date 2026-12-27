@@ -160,7 +160,7 @@ describe("only the list counts as seeing them", () => {
   test("the Controls and Sound tabs neither read nor swallow notifications", () => {
     const src = read("shell/services/Notifs.qml");
     expect(src).toContain('readonly property bool listOpen: centerOpen && centerTab === "notifications"');
-    expect(src).toContain("centerOpen: listOpen, covered: islandCovered");
+    expect(src).toContain("centerOpen: list, covered: coveredOn(name)");
     expect(read("shell/services/NotifsCenter.qml")).not.toContain("markSeen");
   });
 });
