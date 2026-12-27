@@ -58,7 +58,6 @@ shell/modules/island/IslandStatus.qml#netItem:MouseArea:1 # the notch at rest ne
 shell/modules/island/KeysPanel.qml#editArea:MouseArea:1 # Ctrl+E edits the chosen shortcut
 shell/modules/island/NotifPeek.qml#copy:TapHandler:1 # Down opens it, as the tap does
 shell/modules/island/ThemeCard.qml#starArea:MouseArea:1 # Ctrl+D favourites the chosen theme
-shell/modules/island/UpdatesPanel.qml#fpCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out
 shell/modules/lock/PasswordPill.qml#goPress:MouseArea:1 # Enter submits
 shell/modules/notes/NoteEditor.qml#list:TapHandler:1 # Notes: owned by another job, not audited here
 shell/modules/notes/SlashMenu.qml#entry:MouseArea:1 # Notes: owned by another job, not audited here
