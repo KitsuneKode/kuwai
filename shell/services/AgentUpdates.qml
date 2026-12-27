@@ -13,8 +13,8 @@ Scope {
     readonly property bool unreachable: rows.length > 0 && rows.every(r => r.reached === false)
     readonly property bool busy: reader.running
     readonly property bool isolated: !!Quickshell.env("KUWAI_UI_COMPILE") || !!Quickshell.env("KUWAI_SANDBOX_SESSION")
-    readonly property var available: rows.filter(r => r.ready)
-    readonly property var eligible: Fleet.availableUpdates(rows, Agents.everySession, announced)
+    readonly property var available: rows.filter(r => r.ready && r.canUpdate)
+    readonly property var eligible: Fleet.availableUpdates(available.filter(r => r.reached !== false), Agents.everySession, announced)
     readonly property bool canTell: Moments.armed && !Saver.sessionAway && !Notifs.muted && !Notifs.fullscreenNow && !Moments.now
     onCanTellChanged: if (canTell) announce()
     onEligibleChanged: Qt.callLater(root.announce)
@@ -53,7 +53,7 @@ Scope {
         onLoaded: { try { root.announced = JSON.parse(text()); } catch (e) {} }
     }
     function check(row) {
-        if (busy || isolated || (row && (!row.canUpdate || inUse(row)))) return;
+        if (busy || isolated || (row && (row.reached === false || !row.canUpdate || inUse(row)))) return;
         applying = row ? row.id : "";
         trouble = "";
         reader.command = [Paths.bin + "/kuwai-agent-updates"].concat(row ? ["--apply", row.id, "--expected", row.latest] : []);
