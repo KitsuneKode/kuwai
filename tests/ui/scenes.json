@@ -223,7 +223,7 @@
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
   "light": [
-  "window/settings", "window/settings-narrow", "window/settings-wide", "window/settings-worst", "window/agents", "window/agents-shared", "window/agents-worst", "window/agents-empty", "window/settings-notch", "window/agents-notch", "window/settings-pages", "window/agents-narrow",
+  "window/settings", "window/settings-narrow", "window/settings-wide", "window/settings-worst", "window/agents", "window/agents-shared", "window/agents-worst", "window/agents-empty", "window/settings-notch", "window/agents-notch", "window/settings-pages", "window/agents-narrow", "window/settings-keys", "window/agents-keys",
   "finished/parent-wait", "finished/helpers-open", "finished/two-requests-one-child", "finished/child-recovered", "finished/child-failed", "finished/orphan", "finished/private-tree", "finished/forty-helpers", "finished/long-names", "finished/nested", "finished/unseen-fold", "finished/batch-undo", "finished/empty", "finished/one", "finished/several", "finished/project", "finished/working", "finished/expanded", "finished/failed", "finished/long", "finished/shared", "finished/contrast", "finished/largest", "finished/undo", "finished/approval", "finished/many", "island/moment-password", "settings/account-wrong-password", "updates/updater-password", "auth/layout", "auth/two", "auth/permanent", "auth/update", "auth/source", "updates/log-missing", "updates/log-saved",
   "updates/mixed-behind", "updates/mixed-equal",
   "updates/password-denied", "updates/password-timeout", "updates/password-unavailable", "updates/agent-no-network", "updates/flatpak-check", "updates/flatpak-result", "updates/flatpak-failed", "updates/security-later", "updates/config-unreadable", "updates/arch-allowed", "updates/partial-choice", "updates/password-wait", "updates/recipe-saving", "updates/new-kernel",
@@ -375,6 +375,8 @@
   "settings/sound-bluetooth-order"
  ],
  "scenes": [
+  {"id": "window/settings-keys", "name": "settings", "panel": "PanelPlace", "kind": "typical", "window": true, "props": {"name": "settings", "initialWidth": 520, "initialHeight": 600}, "calls": [["detach", []]], "steps": [{"calls": [["window.host.keys.sheetAsked", []]], "wait": 420}], "expectWindow": {"width": 520, "height": 600}},
+  {"id": "window/agents-keys", "name": "agents", "panel": "PanelPlace", "kind": "typical", "window": true, "props": {"name": "agents", "initialWidth": 520, "initialHeight": 600}, "calls": [["detach", []]], "steps": [{"calls": [["window.host.keys.sheetAsked", []]], "wait": 420}], "expectWindow": {"width": 520, "height": 600}},
   {"id": "window/settings", "name": "settings", "panel": "PanelPlace", "kind": "typical", "window": true, "props": {"name": "settings", "initialWidth": 980, "initialHeight": 600}, "calls": [["detach", []]], "set": [], "expectWindow": {"width": 980, "height": 600}},
   {"id": "window/settings-narrow", "name": "settings", "panel": "PanelPlace", "kind": "typical", "window": true, "props": {"name": "settings", "initialWidth": 460, "initialHeight": 456}, "calls": [["detach", []]], "set": [], "expectWindow": {"width": 460, "height": 456}},
   {"id": "window/settings-wide", "name": "settings", "panel": "PanelPlace", "kind": "typical", "window": true, "props": {"name": "settings", "initialWidth": 1350, "initialHeight": 840}, "calls": [["detach", []]], "set": [], "expectWindow": {"width": 1350, "height": 840}},

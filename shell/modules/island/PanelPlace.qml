@@ -38,6 +38,7 @@ Scope {
         id: panel
         parent: place.window ? place.window.host : place.slot
         active: !!parent
+        opacity: place.window?.keysOpen ? 0 : 1
         anchors.fill: parent
         focus: true
         source: place.name === "settings" ? "SettingsPanel.qml" : "AgentsPanel.qml"
@@ -66,6 +67,7 @@ Scope {
         FloatingWindow {
             id: win
             readonly property alias host: host
+            readonly property alias keysOpen: sheet.open
             title: Island.titleOf(place.name)
             color: Theme.glassSolid
             implicitWidth: place.initialWidth
@@ -81,7 +83,7 @@ Scope {
                 focus: true
                 property PanelKeys keys: PanelKeys { scope: host; surface: panel.item; intercept: e => sheet.key(e); onSheetAsked: sheet.ask() }
                 Keys.forwardTo: [keys]
-                PanelSheet { id: sheet; keys: host.keys; title: win.title + " keys" }
+                PanelSheet { id: sheet; corner: 0; keys: host.keys; title: win.title + " keys" }
             }
         }
     }

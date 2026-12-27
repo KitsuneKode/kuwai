@@ -64,6 +64,7 @@ Item {
         }
         Label {
             anchors { right: parent.right; verticalCenter: head.verticalCenter }
+            visible: head.width + width + Theme.s2 <= parent.width
             text: "any key to close"
             size: Theme.tFootnote
             color: Theme.textTertiary
@@ -113,10 +114,10 @@ Item {
                                         id: caps
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: 3
-                                        Repeater { model: line.modelData.k; KeyCap { required property string modelData; text: modelData } }
+                                        Repeater { model: line.modelData.k; KeyCap { required property string modelData; text: modelData; height: Theme.sp(size + Theme.s2) } }
                                     }
                                     Label {
-                                        anchors { left: parent.left; leftMargin: Theme.sp(sheet.keysW); right: parent.right; verticalCenter: parent.verticalCenter }
+                                        anchors { left: parent.left; leftMargin: Math.max(Theme.sp(sheet.keysW), caps.width + Theme.s2); right: parent.right; verticalCenter: parent.verticalCenter }
                                         elide: Text.ElideRight
                                         text: line.modelData.t
                                         size: Theme.tSub
@@ -130,5 +131,7 @@ Item {
             }
         }
         }
+        ScrollFade { flickable: page }
+        ScrollHint { flickable: page; inside: true }
     }
 }

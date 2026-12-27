@@ -41,7 +41,7 @@ FocusScope {
             corner: host.corner
             inset: Theme.s4
             keysW: 76
-            columns: host.width >= Theme.panelS && Theme.textScale < 1.4 ? 2 : 1
+            columns: host.width >= (host.keys.keyMap?.move ? Theme.panelM : Theme.panelS) && Theme.textScale < 1.4 ? 2 : 1
             sections: [
                 { title: "Move", items: [{ k: ["tab"], t: "Next group" }, { k: ["↑↓←→"], t: "Next to it" },
                     { k: ["↵"], t: "Press it" }, { k: ["esc"], t: "One step back" }] },

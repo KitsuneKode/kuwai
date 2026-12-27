@@ -19,7 +19,13 @@ Item {
 
     property Connections atControl: Connections {
         target: keys.holds ? keys.held.Keys : null
-        function onPressed(event) { if (!event.accepted && keys.tab(event)) event.accepted = true; }
+        function onPressed(event) {
+            if (event.accepted) return;
+            if (event.text === "?" && keys.keyMap?.move && keys.held === keys.keyMap.field && !keys.held.length && !keys.held.inputMethodComposing) {
+                event.accepted = true;
+                keys.sheetAsked();
+            } else if (keys.tab(event)) event.accepted = true;
+        }
     }
 
     function mainFlick() {
