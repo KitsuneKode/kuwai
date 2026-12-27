@@ -192,8 +192,8 @@ FocusScope {
         id: searchBar
         x: Theme.s4; y: 12
         width: parent.width - Theme.s4 * 2; height: 40
-        Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "magnifying-glass"; size: Theme.sp(Theme.glyphM) }
-        FocusRing { focusOf: field }
+        Icon { id: lens; x: Theme.s2; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "magnifying-glass"; size: Theme.sp(Theme.glyphM) }
+        FocusRing { focusOf: field; cornerRadius: Theme.r2 }
         LineInput {
             id: field
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
