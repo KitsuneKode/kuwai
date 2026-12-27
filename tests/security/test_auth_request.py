@@ -180,7 +180,7 @@ def test_firewall_only_exact_local_rules(monkeypatch):
     assert not r.firewall(cmd, ["--zone=home", rule.replace("53317", "22")])
 
 
-def test_verified_service_and_untrusted_program_names(tmp_path, monkeypatch):
+def test_service_names_come_from_polkit_not_the_command_line(tmp_path, monkeypatch):
     process(tmp_path / "6", 1, 2, "/usr/bin/systemctl")
     (tmp_path / "6/cmdline").write_bytes(b"systemctl\x00restart\x00bluetooth.service\x00")
     d = SimpleNamespace(lookup={"polkit.subject-pid": "6"}.get)
@@ -188,6 +188,7 @@ def test_verified_service_and_untrusted_program_names(tmp_path, monkeypatch):
     assert not r.inspect_request(r.SERVICES, d, tmp_path)["unit"]
     monkeypatch.setattr(r, "known", lambda *_: True)
     info = r.inspect_request(r.SERVICES, d, tmp_path)
-    assert info["unit"] == "bluetooth.service" and info["verb"] == "restart"
+    assert not info["unit"] and not info["verb"]
+    assert info["argv"] == ["systemctl", "restart", "bluetooth.service"]
     d.lookup = {"polkit.subject-pid": "6", "unit": "cups.service", "verb": "stop"}.get
     assert r.inspect_request(r.SERVICES, d, tmp_path)["unit"] == "cups.service"

@@ -203,10 +203,7 @@ def inspect_request(action, details, proc=Path("/proc")):
             if cmd:
                 snapshot.update(cmd, caller=caller)
         if snapshot.get("app") == "/usr/bin/systemctl" and action == SERVICES:
-            args = arguments(p)
-            snapshot["argv"] = args
-            if len(args) == 3 and not facts["unit"] and not facts["verb"]:
-                snapshot.update(unit=args[2], verb=args[1])
+            snapshot["argv"] = arguments(p)
         if (parent, start) == identity(p) and exe == executable(p):
             facts.update(snapshot)
         else:
