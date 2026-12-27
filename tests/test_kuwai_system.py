@@ -419,6 +419,7 @@ def test_signed_sync_from_installed_verifier(tmp_path, release_keys, previous, a
     make_stub(tools / "pkexec", """set -eu
 echo call >> "$HOME/prompts"
 [ "$1" = /usr/bin/systemd-run ]
+[ "$2" = --user ]
 while [ "$1" != -- ]; do
     case $1 in --property=ExecStartPost=*) post=${1#*=ExecStartPost=} ;; esac
     shift

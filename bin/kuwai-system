@@ -1010,7 +1010,8 @@ def sync_release(target, drifted, install_release):
                 raise RuntimeError("Invalid system components")
             pieces = ",".join(drifted) or "''"
             post = f"/usr/bin/python3 -I {current}/bin/kuwai-verify sync tag {pieces} --name {name}"
-            cmd = [*as_root_prefix(), "/usr/bin/systemd-run", "--service-type=oneshot", "--wait", "--pipe",
+            manager = ["--user"] if top != Path("/") else []
+            cmd = [*as_root_prefix(), "/usr/bin/systemd-run", *manager, "--service-type=oneshot", "--wait", "--pipe",
                    "--collect", "--quiet", "--expand-environment=no", "--property=ExecStartPost=" + post,
                    "--", "/usr/bin/python3", "-I", str(verifier), "install", *install_release]
             return subprocess.run(cmd, stdout=sys.stderr, check=False).returncode
