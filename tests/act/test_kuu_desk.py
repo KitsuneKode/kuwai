@@ -186,3 +186,24 @@ def test_what_the_pill_is_told(tmp_path):
     assert said["result"] == "did" and len(said["say"]) <= 80 and said["at_ms"] > 1000
     show({"event": "pass", "line": ""})
     assert json.loads((tmp_path / "voxtype/do.json").read_text()) == said
+
+
+@pytest.mark.parametrize("before,now,said", [
+    ({"a": "working"}, {"a": "working"}, ""),
+    ({"a": "working"}, {"a": "done", "b": "working"}, "An agent finished."),
+    ({"a": "working"}, {"a": "needs"}, "An agent needs you."),
+    ({"a": "needs"}, {"a": "needs"}, ""),
+    ({"a": "needs"}, {"b": "needs"}, "An agent needs you."),
+    ({"a": "working"}, {"a": "error"}, "An agent stopped with a problem."),
+    ({"a": "working"}, {"a": "limited"}, "An agent reached its limit."),
+    ({"a": "done"}, {"b": "working"}, ""),
+])
+def test_each_agent_is_followed_by_itself(before, now, said):
+    assert desktop.agent_news(before, now, set())[0] == said
+
+
+def test_an_agent_missing_once_is_not_called_finished():
+    said, gone = desktop.agent_news({"a": "working", "b": "working"}, {"b": "working"}, set())
+    assert (said, gone) == ("", {"a"})
+    assert desktop.agent_news({"a": "working", "b": "working"}, {"a": "working", "b": "working"}, gone) == ("", set())
+    assert desktop.agent_news({"a": "working", "b": "working"}, {"b": "working"}, gone)[0] == "An agent finished."

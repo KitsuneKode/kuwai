@@ -244,6 +244,7 @@ Singleton {
             return JSON.stringify({
                 head: root.head,
                 tally: root.tally,
+                runs: Object.fromEntries(root.sessions.filter(x => x.key).map(x => [String(x.key), x.state || ""])),
                 told: root.told,
                 noticesReady: Moments.armed,
                 noticeVisible: Moments.now?.kind === "agent" && !!Moments.now.go,

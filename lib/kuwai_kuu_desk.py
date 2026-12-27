@@ -369,27 +369,43 @@ class Desk(kuu.Session):
         self.send("watching", "I'll tell you when one is done or needs you.", outcome="tell", speak=not self.muted)
 
     async def agents(self, turn):
-        def tally():
+        def read():
             doc = facts.doc(self.ex.b, "agents", "state")
-            return (doc.get("tally") or {}) if isinstance(doc, dict) else {}
+            runs = doc.get("runs") if isinstance(doc, dict) else None
+            return runs if isinstance(runs, dict) else None
         try:
             async with asyncio.timeout(self.watch_seconds * 3):
-                before = await self.off(tally)
+                before, gone = await self.off(read), set()
                 while True:
                     await asyncio.sleep(3)
-                    now = await self.off(tally)
-                    if now.get("needs", 0) > before.get("needs", 0):
-                        self.send("found", "An agent needs you.", outcome="tell", speak=not self.muted)
+                    now = await self.off(read)
+                    if now is None:
+                        continue
+                    said, gone = agent_news(before or {}, now, gone)
+                    if said:
+                        self.send("found", said, outcome="tell", speak=not self.muted)
                         return
-                    if now.get("working", 0) < before.get("working", 0):
-                        self.send("found", "An agent finished.", outcome="tell", speak=not self.muted)
-                        return
-                    before = now
+                    before = {**now, **{k: "working" for k in gone}}
         except TimeoutError:
             self.send("expired", "I stopped watching your agents.")
         finally:
             if self.tracker is asyncio.current_task():
                 self.tracker = None
+
+
+def agent_news(before, now, gone):
+    """What to say about runs that moved since the last look, and the ones missing for the first time."""
+    if any(state == "needs" and before.get(key) != "needs" for key, state in now.items()):
+        return "An agent needs you.", set()
+    working = {key for key, state in before.items() if state == "working"}
+    if any(now.get(key) == "error" for key in working):
+        return "An agent stopped with a problem.", set()
+    if any(now.get(key) == "limited" for key in working):
+        return "An agent reached its limit.", set()
+    missing = {key for key in working if key not in now}
+    if any(now.get(key) not in ("working", None) for key in working) or missing & gone:
+        return "An agent finished.", set()
+    return "", missing
 
 
 clip = facts.clip

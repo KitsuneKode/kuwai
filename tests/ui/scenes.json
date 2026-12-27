@@ -55643,6 +55643,11 @@
    "set": [
     [
      "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
      "armed",
      false
     ],
@@ -55701,6 +55706,11 @@
    "settle": 1600,
    "id": "island/caffeine-stay",
    "set": [
+    [
+     "Moments",
+     "now",
+     null
+    ],
     [
      "Moments",
      "armed",
@@ -57183,6 +57193,273 @@
    ]
   },
   {
+   "id": "island/calm-working",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     true
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "w2",
+       "status": "running",
+       "provider": "devin",
+       "title": "Execute PR checks"
+      },
+      {
+       "thread": "w3",
+       "status": "running",
+       "provider": "antigravity",
+       "title": "Audit tokens"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/calm-finished",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     true
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     3
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "completed",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      },
+      {
+       "thread": "w2",
+       "status": "completed",
+       "provider": "codex",
+       "title": "Export invoices"
+      },
+      {
+       "thread": "w3",
+       "status": "running",
+       "provider": "codex",
+       "title": "Load tests"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
    "id": "island/agents-one",
    "name": "island",
    "panel": "IslandBar",
@@ -57190,6 +57467,11 @@
    "kind": "typical",
    "settle": 1400,
    "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     false
+    ],
     [
      "@setting",
      "islandRest",
@@ -57298,6 +57580,11 @@
    "kind": "typical",
    "settle": 1400,
    "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     false
+    ],
     [
      "@setting",
      "islandRest",
@@ -57418,6 +57705,11 @@
    "kind": "typical",
    "settle": 1400,
    "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     false
+    ],
     [
      "@setting",
      "islandRest",
@@ -60365,6 +60657,11 @@
    "kind": "typical",
    "settle": 1400,
    "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     false
+    ],
     [
      "@setting",
      "islandRest",
@@ -63376,6 +63673,11 @@
    "kind": "typical",
    "settle": 1400,
    "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     false
+    ],
     [
      "@setting",
      "islandRest",
@@ -77852,6 +78154,11 @@
    "kind": "typical",
    "settle": 1400,
    "set": [
+    [
+     "@setting",
+     "onlyNeeded",
+     false
+    ],
     [
      "@setting",
      "islandRest",
