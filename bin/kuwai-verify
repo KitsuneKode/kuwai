@@ -44,6 +44,7 @@ caller standing in for root as the owner everything must have.
 """
 import argparse
 import base64
+import ctypes
 import hashlib
 import json
 import os
@@ -476,6 +477,17 @@ def on_disk():
         os.sync()
 
 
+def publish_directory(src, dest):
+    if not os.path.lexists(dest):
+        os.rename(src, dest)
+    else:
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.renameat2(-100, os.fsencode(src), -100, os.fsencode(dest), 2):
+            error = ctypes.get_errno()
+            raise OSError(error, os.strerror(error), dest)
+    on_disk()
+
+
 def copy_file(src, dst):
     fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
     with os.fdopen(fd, "rb") as r:
@@ -697,9 +709,7 @@ def install(src, tag_file, name, digest, asked, allow_older):
         root_folder(releases, top)
         dest = os.path.join(releases, name)
         on_disk()
-        if os.path.lexists(dest):
-            os.rename(dest, os.path.join(work, "old"))
-        os.rename(tree, dest)
+        publish_directory(tree, dest)
         write_atomic(dest + ".tag", raw, 0o644)
         root_folder(signers, top)
         if not older:
@@ -707,7 +717,9 @@ def install(src, tag_file, name, digest, asked, allow_older):
         write_atomic(os.path.join(signers, "fingerprints"), ("\n".join(sorted(adopted)) + "\n").encode(), 0o644)
         link = os.path.join(base, f".current-{secrets.token_hex(6)}")
         os.symlink(f"releases/{name}", link)
+        on_disk()
         os.replace(link, os.path.join(base, "current"))
+        on_disk()
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return {"name": name, "digest": digest, "signer": signer, "path": dest}
@@ -793,13 +805,7 @@ def place(what):
         if os.path.isfile(ctl_src) and not os.path.islink(ctl_src):
             write_atomic(os.path.join(new, "kuwai-auth-ctl"), read_small(ctl_src, 1 << 20), 0o755)
         on_disk()
-        if os.path.lexists(dest):
-            old = f"{dest}.{secrets.token_hex(6)}.old"
-            os.rename(dest, old)
-            os.rename(new, dest)
-            shutil.rmtree(old, ignore_errors=True)
-        else:
-            os.rename(new, dest)
+        publish_directory(new, dest)
     finally:
         shutil.rmtree(new, ignore_errors=True)
     unit_src = os.path.join(tree, "systemd/kuwai-auth.service")
