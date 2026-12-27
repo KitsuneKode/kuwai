@@ -34,6 +34,7 @@ SECURITY = WIFI + "-security"
 MARKER = "org.kuwai.hotspot"
 AP_RSN_CCMP = 64 | 32 | 8
 UNSAVED_VOLATILE = 1 | 4
+TO_DISK = 1
 DISCONNECTED, ACTIVATED = 30, 100
 INFRA_MODE, AP_MODE = 2, 3
 ACTIVE_STATE = 2
@@ -390,6 +391,16 @@ def join_profile(request):
     return config
 
 
+def remember(nm, saved, config):
+    keep = {**config, "connection": {k: v for k, v in config["connection"].items() if k != "interface-name"}}
+    keep["connection"]["autoconnect"] = GLib.Variant("b", True)
+    try:
+        nm.call(saved, PROFILE, "Update2", "(a{sa{sv}}ua{sv})", keep, TO_DISK, {})
+    except Exception:
+        return False
+    return True
+
+
 def join(nm, request):
     try:
         config = join_profile(request)
@@ -412,7 +423,7 @@ def join(nm, request):
         if not ap:
             return Status().result("changed")
     config["connection"]["interface-name"] = GLib.Variant("s", request["interface"])
-    _, active, _ = nm.call(ROOT, NM, "AddAndActivateConnection2", "(a{sa{sv}}ooa{sv})",
+    saved, active, _ = nm.call(ROOT, NM, "AddAndActivateConnection2", "(a{sa{sv}}ooa{sv})",
                            config, path, ap, {"persist": GLib.Variant("s", "volatile")})
     deadline = time.monotonic() + 35
     while time.monotonic() < deadline:
@@ -420,7 +431,7 @@ def join(nm, request):
         if ac.get("Uuid") != config["connection"]["uuid"].unpack() or ac.get("Devices") != [path]:
             return Status().result("changed")
         if ac["State"] == ACTIVE_STATE:
-            return Status().result()
+            return Status().result(remembered=request.get("remember") is True and remember(nm, saved, config))
         if ac["State"] > ACTIVE_STATE:
             break
         time.sleep(0.5)

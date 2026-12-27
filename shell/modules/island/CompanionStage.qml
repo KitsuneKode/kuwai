@@ -40,7 +40,7 @@ Item {
     }
     onAnimatingNowChanged: syncAnim()
     onStillChanged: {
-        if (!still) return;
+        if (!still || (!body.out && !moving)) return;
         moving = false;
         if (!body.out) {
             fade.stop();

@@ -154,7 +154,8 @@ def invoke(nm, capsys):
         assert out == json.dumps(response, separators=(",", ":")) + "\n"
         assert response["code"] == code
         assert response["ok"] == (code == "ok") == (exit_code == 0)
-        assert set(response) == (FIELDS | {"png"} if code == "ok" and args[0] == "qr" else FIELDS)
+        extra = {"qr": {"png"}, "join": {"remembered"}}.get(args[0], set()) if code == "ok" else set()
+        assert set(response) == FIELDS | extra
         for key in nm.keys.values():
             if key:
                 assert json.dumps(key)[1:-1] not in out
@@ -527,6 +528,34 @@ def test_join_only_the_chosen_adapter_and_enterprise_ap_via_stdin(nm, method, mo
     monkeypatch.setattr(sys, "stdin", StringIO(json.dumps(credentials(hidden=hidden, method=method))))
     invoke("join")
     assert calls == [CLIENT] and not nm.methods("DeactivateConnection") and not nm.qrs
+
+
+@pytest.mark.parametrize("wish,refused,state,saved", [
+    (True, False, 2, True), (True, True, 2, False), (False, False, 2, False), (None, False, 2, False), (True, False, 4, None)])
+def test_a_network_is_saved_only_after_it_worked_and_only_when_asked(nm, monkeypatch, wish, refused, state, saved):
+    original = nm.call_sync
+    updates = []
+    def connect(owner, path, iface, name, params, *rest):
+        if name == "AddAndActivateConnection2":
+            config = params.unpack()[0]
+            nm.objects[HOT] = {share.ACTIVE: dict(State=state, Devices=[CLIENT], Uuid=config["connection"]["uuid"])}
+            return SimpleNamespace(unpack=lambda: (TEMP, HOT, {}))
+        if name == "Update2":
+            assert path == TEMP and iface == share.PROFILE
+            updates.append(params.unpack())
+            if refused:
+                raise PermissionError(PASSWORD)
+            return SimpleNamespace(unpack=lambda: ({},))
+        return original(owner, path, iface, name, params, *rest)
+    monkeypatch.setattr(nm, "call_sync", connect)
+    result = share.join(share.NetworkManager(), credentials(hidden=True, remember=wish))
+    assert result.get("remembered") is saved and PASSWORD not in str(result)
+    assert len(updates) == (1 if wish and state == 2 else 0)
+    for config, flags, extra in updates:
+        assert flags == share.TO_DISK and extra == {}
+        assert config["connection"]["autoconnect"] and "interface-name" not in config["connection"]
+        assert config["connection"]["permissions"] == ["user:fixture:"]
+        assert config["802-1x"]["password"] == PASSWORD and config["802-1x"]["domain-match"] == "login.example.edu"
 
 
 def test_enterprise_refuses_changed_security_adapter_and_hotspot(nm):

@@ -19,7 +19,7 @@ Choose the network in Wi-Fi, or choose **Hidden network** and enter its exact na
 
 For work or school, get the sign-in server name from your organization. Choose **PEAP** for MSCHAPv2 or **TTLS** for PAP. Enter your username and the full server name, then your password. kuwai requires both a matching certificate name and a trusted certificate chain. Use **Advanced** for a private certificate authority, client certificate or another method. If you can’t verify the server name, stop and ask IT.
 
-These new connections last until you disconnect. Use **Advanced** to save a connection with the system editor.
+**Remember this network** is on when you start. kuwai saves the connection only after it works, so a mistyped password is never kept. Turn it off on a shared computer, and the sign-in is gone after you disconnect. If the computer won’t save it, kuwai says so and you stay connected.
 
 ## Start a hotspot without dropping work
 

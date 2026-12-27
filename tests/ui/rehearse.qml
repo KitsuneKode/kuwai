@@ -405,6 +405,7 @@ ShellRoot {
             for (const k in (s.expectWindow || {})) {
                 if (win[k] !== s.expectWindow[k]) { sceneFault(s.id + ": expected " + k + " = " + s.expectWindow[k] + ", got " + win[k]); return false; }
             }
+            if (s.expectKind && !ofKind(win.contentItem, s.expectKind)) { sceneFault(s.id + ": expected " + s.expectKind + " on screen, found none"); return false; }
             return true;
         }
         function settled() {
@@ -550,6 +551,7 @@ ShellRoot {
         }
         Component.onCompleted: {
             Alerts.quiet = true;
+            Wellbeing.sleepLast = Infinity;
             Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1));
             // A service starts when it is first named, and reads its files a
             // moment later: every service a scene sets is woken now, so what a
