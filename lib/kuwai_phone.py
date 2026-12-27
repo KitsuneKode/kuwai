@@ -233,11 +233,12 @@ def qr(url):
 
 
 class Progress:
-    def __init__(self, state, total):
+    def __init__(self, state, total, **description):
         self.state, self.total = state, total
+        self.description = description
         self.start = time.monotonic()
         self.last = self.count = 0
-        emit(state, total=total, count=0, speed=0)
+        emit(state, total=total, count=0, speed=0, **description)
 
     def add(self, n):
         self.count += n
@@ -246,7 +247,7 @@ class Progress:
             raise Stop("size")
         if now - self.last >= .15 or self.count == self.total:
             self.last = now
-            emit(self.state, total=self.total, count=self.count, speed=round(self.count / max(.001, now - self.start)))
+            emit(self.state, total=self.total, count=self.count, speed=round(self.count / max(.001, now - self.start)), **self.description)
 
 
 async def chunks(source, meter=None):
@@ -545,6 +546,19 @@ def store_phones(items):
     remember(pairing(), list(items.values()))
 
 
+def remember_phone(items, ip, pin, name):
+    if len(items) >= 4:
+        raise Stop("full")
+    name = clean(name)
+    if not isinstance(pin, str) or not re.fullmatch("[a-f0-9]{64}", pin) or str(ipaddress.IPv4Address(ip)) != ip:
+        raise Stop("identity")
+    if len(name) > 18 or pin in items or any(p["name"].casefold() == name.casefold() for p in items.values()):
+        raise Stop("duplicate")
+    items[pin] = dict(ip=ip, pin=pin, name=name, auto=False)
+    store_phones(items)
+    return dict(state="changed", name=name, enabled=True)
+
+
 def choices_for(items):
     return [dict(name=p["name"], auto=p["auto"]) for p in items.values()]
 
@@ -581,8 +595,14 @@ async def transfer(job, source, local, answer):
         raise Stop("file")
     items = phones()
     known = None
+    if job.get("target") and not items:
+        raise Stop("device")
     if job["mode"] != "add" and items:
-        if len(items) == 1:
+        if job.get("target"):
+            known = next((item for item in items.values() if item["name"] == job["target"]), None)
+            if not known:
+                raise Stop("device")
+        elif len(items) == 1:
             known = next(iter(items.values()))
         else:
             emit("picker", phones=choices_for(items))
@@ -600,13 +620,9 @@ async def transfer(job, source, local, answer):
         reply = await answer()
         if reply.get("action") != "pair":
             return {"state": "refused"}
-        name = clean(reply.get("name") or f"Phone {len(items) + 1}")
-        if len(name) > 18 or pin in items or any(p["name"].casefold() == name.casefold() for p in items.values()):
-            raise Stop("duplicate")
-        items[pin] = dict(ip=ip, pin=pin, name=name, auto=False)
-        store_phones(items)
+        paired = remember_phone(items, ip, pin, reply.get("name") or f"Phone {len(items) + 1}")
         if job["mode"] == "add":
-            return dict(state="changed", name=name, enabled=True)
+            return paired
     else:
         pin = known["pin"]
         try:
@@ -692,6 +708,9 @@ async def plugins(answer):
 
 async def run(job, answer):
     mode = job["mode"]
+    if mode == "remember":
+        target = job["target"]
+        return remember_phone(phones(), target["ip"], target["pin"], target["name"])
     if mode == "disable":
         readiness().unlink(missing_ok=True)
         return dict(state="changed", name="Always ready", enabled=False)
@@ -707,6 +726,8 @@ async def run(job, answer):
         item["auto"] = not item["auto"]
         store_phones(items)
         return dict(state="changed", name="Auto-accept from " + item["name"], enabled=item["auto"])
+    if mode == "list":
+        return dict(state="choose", phones=choices_for(phones()))
     if mode == "options":
         return dict(state="options", phones=choices_for(phones()), ready=bool(enabled_wifi()), kde=bool(shutil.which("kdeconnect-cli")),
                     settings=bool(shutil.which("kdeconnect-settings")))

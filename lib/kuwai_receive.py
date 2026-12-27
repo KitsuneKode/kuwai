@@ -41,6 +41,7 @@ class Receiver:
         self.tickets = {}
         self.active = set()
         self.completed = []
+        self.offer = None
 
     async def broadcast(self):
         with multicast(self.ip) as sock:
@@ -107,11 +108,14 @@ class Receiver:
             name = "Text"
         if not req.pin or req.pin not in self.trusted:
             emit("ask", sender=self.paired.get(req.pin, who), paired=req.pin in self.paired,
-                 ip=req.ip, name=name, total=total, countFiles=len(items), message=text)
+                 ip=req.ip, name=name, total=total, countFiles=len(items), message=text, fingerprint=req.pin)
             if (await asyncio.wait_for(self.answer(), 90)).get("action") != "accept":
                 await req.reply(403)
                 self.done.set_result(dict(state="refused"))
                 return
+            if req.pin not in self.paired and len(self.paired) < 4:
+                self.offer = (who, body["info"].get("fingerprint"), body["info"].get("port", PORT))
+        self.description = dict(sender=self.paired.get(req.pin, who), item=name)
         if text and len(item["preview"].encode()) == total:
             try:
                 value = message(item["preview"])
@@ -121,7 +125,7 @@ class Receiver:
                 await req.reply(422)
                 self.done.set_exception(exc)
                 return
-            Progress("receiving", total).add(total)
+            Progress("receiving", total, **self.description).add(total)
             await req.reply(204)
             self.done.set_result(dict(state="done", text=value))
             return
@@ -135,7 +139,7 @@ class Receiver:
         self.session = secrets.token_urlsafe(24)
         self.tickets = {fid: secrets.token_urlsafe(32) for fid in items}
         self.deadline = asyncio.get_running_loop().time() + 45
-        self.meter = Progress("receiving", total)
+        self.meter = Progress("receiving", total, **self.description)
         await req.reply(200, dict(sessionId=self.session, files=self.tickets))
 
     async def handle(self, req):
@@ -223,7 +227,7 @@ class Receiver:
                 if not self.active and left <= 0:
                     raise Stop("expired" if not self.claimed else "incomplete")
                 await asyncio.wait([self.done], timeout=1)
-            return await self.done
+            result = await self.done
         finally:
             server.close()
             await listener.close()
@@ -231,6 +235,31 @@ class Receiver:
             if announce:
                 announce.cancel()
                 await asyncio.gather(announce, return_exceptions=True)
+
+        if result["state"] == "done":
+            result.update(self.description)
+            if self.offer:
+                candidate = await self.candidate()
+                if candidate:
+                    result["candidate"] = candidate
+        return result
+
+    async def candidate(self):
+        from kuwai_phone import identify
+        alias, claimed, port = self.offer
+        ip, pin = self.peer
+        if not pin:
+            if port != PORT or not isinstance(claimed, str) or not re.fullmatch("[0-9a-fA-F]{64}", claimed):
+                return None
+            try:
+                pin = await asyncio.wait_for(identify(peer_ip(ip, self.local), PORT, local_addr=(self.ip, 0)), 2)
+            except (OSError, TimeoutError, Stop, subprocess.SubprocessError):
+                return None
+            if not secrets.compare_digest(pin, claimed.lower()):
+                return None
+        if pin in self.paired:
+            return None
+        return dict(ip=ip, pin=pin, name=alias[:18].strip())
 
 
 async def discover(local, expected, seconds=4, announce=None):

@@ -539,3 +539,58 @@ def test_token_reuse_and_cancel_by_stranger(tmp_path, monkeypatch):
         assert (await task)["state"] == "done"
         assert (receiver.folder / "from-phone.png").read_bytes() == b"hello"
     exercise(tmp_path, monkeypatch, run)
+
+
+def test_remember_uses_only_peer_certificate(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+
+    async def run(post, task, receiver, events):
+        claimed = "d" * 64
+        body = offer()
+        body["info"]["fingerprint"] = claimed
+        reply = await (await post("prepare-upload", json=body)).json()
+        assert not phone.phones()
+        assert (await post("upload", data=b"hello", params=params(reply))).status == 200
+        result = await task
+        candidate = result["candidate"]
+        assert claimed != candidate["pin"] == receiver.peer[1]
+        assert candidate["name"] == "Phone" and candidate["ip"] == "127.0.0.2"
+        assert not phone.phones()
+        await phone.run(dict(mode="remember", target=dict(candidate, name="iPhone")), None)
+        before = phone.phones()
+        assert list(before) == [receiver.peer[1]] and not before[receiver.peer[1]]["auto"]
+        with pytest.raises(phone.Stop, match="duplicate"):
+            await phone.run(dict(mode="remember", target=dict(candidate, pin=claimed, name="IPHONE")), None)
+        assert phone.phones() == before
+    exercise(tmp_path, monkeypatch, run)
+
+
+@pytest.mark.parametrize("match", [True, False])
+def test_remember_without_client_cert(tmp_path, monkeypatch, match):
+    from aiohttp import web
+    import ssl
+
+    async def run(post, task, receiver, events):
+        ctx, pin = phone.certificate("127.0.0.2")
+        runner = web.AppRunner(web.Application(), access_log=None)
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, "127.0.0.2", 0, ssl_context=ctx).start()
+            port = runner.addresses[0][1]
+            monkeypatch.setattr("kuwai_receive.PORT", port)
+            client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            client.check_hostname = False
+            client.verify_mode = ssl.CERT_NONE
+            body = offer()
+            body["info"].update(fingerprint=pin.upper() if match else "c" * 64, port=port)
+            reply = await (await post("prepare-upload", json=body, ssl=client)).json()
+            assert (await post("upload", data=b"hello", params=params(reply), ssl=client)).status == 200
+            result = await task
+            assert not receiver.peer[1]
+            assert result["state"] == "done"
+            assert ("candidate" in result) is match
+            if match:
+                assert result["candidate"]["pin"] == pin
+        finally:
+            await runner.cleanup()
+    exercise(tmp_path, monkeypatch, run)
