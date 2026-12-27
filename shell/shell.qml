@@ -158,11 +158,11 @@ ShellRoot {
     NotesPanel {}
     IslandBar {}
     LazyLoader {
-        active: !!ActConfirm.prompt
+        active: !!ActConfirm.prompt?.screen
         PanelWindow {
             id: confirmationWindow
             Binding { target: ActConfirm; property: "surface"; value: confirmationWindow }
-            screen: Screens.focused
+            screen: Screens.screenNamed(ActConfirm.prompt?.screen)
             anchors.top: true
             margins.top: Theme.s5 * 2
             exclusionMode: ExclusionMode.Ignore
@@ -177,7 +177,8 @@ ShellRoot {
                 anchors.fill: parent
                 prompt: ActConfirm.prompt
                 keyboard: ActConfirm.keyboard
-                onAnswer: (id, allow) => ActConfirm.answer(id, allow)
+                revision: ActConfirm.revision
+                onAnswer: (id, allow, press) => ActConfirm.answer(id, allow, press)
             }
         }
     }

@@ -15,6 +15,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import "../modules/notifications/toastLanes.mjs" as Seats
 
 Singleton {
     id: root
@@ -85,23 +86,23 @@ Singleton {
             }
         }
     }
-    // (Guarded: while a hot reload tears the old copy down, Hyprland can be
-    // briefly unavailable.)
-    // Only a screen that still exists: after unplugging (or DPMS dropping)
-    // the focused monitor, its name stayed, and no screen counted as focused.
-    function present(n) { return !!n && Quickshell.screens.some(s => s.name === n); }
+    function eligible() {
+        return Quickshell.screens.map(s => s.name).filter(n => n && !Saver.isOutputOff(n));
+    }
+    readonly property var usable: eligible()
+    function present(n) { return !!n && usable.includes(n); }
+    function place(n) { return Seats.placeOn(n, focusedName, usable); }
     readonly property string focusedName: {
         if (present(tracked)) return tracked;
         const m = typeof Hyprland !== "undefined" && Hyprland ? Hyprland.focusedMonitor : null;
         if (m && present(m.name)) return m.name;
         if (present(probed)) return probed;
-        const first = Quickshell.screens.length ? Quickshell.screens[0] : null;
-        return first && first.name ? first.name : "";
+        return usable[0] || "";
     }
-    readonly property var focused: Quickshell.screens.find(s => s.name === focusedName) || Quickshell.screens[0]
+    readonly property var focused: Quickshell.screens.find(s => s.name === focusedName) || null
 
     function screenNamed(name) {
-        return Quickshell.screens.find(s => s.name === name) || focused;
+        return Quickshell.screens.find(s => s.name === place(name)) || null;
     }
 
     Component.onCompleted: probe.running = true
