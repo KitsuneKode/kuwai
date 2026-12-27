@@ -61,12 +61,9 @@ export function pauseArgs(want, file, bin) {
     return ["sh", "-c", script, "sh", file, want ? "1" : "0", bin];
 }
 
-export function privacyMarks(o) {
-    const corner = o.awake && !o.row;
-    return {
-        cam: !!(corner && o.cam),
-        mic: !!(corner && o.mic),
-        share: !!(corner && o.known && o.sharing),
-        rec: !!(o.awake && o.recording && !o.clean && !o.recorded)
-    };
+export function privacyMarks({awake = false, row = false, cam = false, mic = false, known = false,
+    sharing = false, recording = false, recorded = false, clean = false} = {}) {
+    const corner = awake && !row;
+    return { cam: corner && cam, mic: corner && mic, share: corner && known && sharing,
+        rec: awake && recording && !clean && !recorded };
 }

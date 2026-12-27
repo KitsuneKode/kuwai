@@ -15,7 +15,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import "../modules/notifications/toastLanes.mjs" as Seats
+import "placement.mjs" as Seats
 
 Singleton {
     id: root
@@ -51,9 +51,6 @@ Singleton {
     }
     Timer { id: giveUp; interval: 150; onTriggered: root.flush() }
 
-    // The screen under the pointer (where you're looking, usually), for
-    // things that arrive on their own (toasts): cb(name), focused screen if
-    // Hyprland doesn't answer in 150 ms.
     property var pointerWaiting: []
     function underPointer(cb) {
         pointerWaiting.push(cb);
@@ -102,7 +99,8 @@ Singleton {
     readonly property var focused: Quickshell.screens.find(s => s.name === focusedName) || null
 
     function screenNamed(name) {
-        return Quickshell.screens.find(s => s.name === place(name)) || null;
+        const host = place(name);
+        return Quickshell.screens.find(s => s.name === host) || null;
     }
 
     Component.onCompleted: probe.running = true

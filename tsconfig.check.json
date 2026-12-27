@@ -60,6 +60,7 @@
     "shell/modules/notes/code.mjs",
     "shell/services/notes.mjs",
     "shell/modules/notifications/toastLanes.mjs",
+    "shell/services/placement.mjs",
     "shell/modules/osd/state.mjs",
     "shell/modules/screensaver/saverEvent.mjs",
     "shell/modules/screensaver/saverPhotos.mjs",
