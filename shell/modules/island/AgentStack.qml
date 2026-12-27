@@ -22,7 +22,8 @@ Item {
     property var stagedList: null
     readonly property var all: (stagedList !== null ? stagedList : (only === "error" ? Agents.stack("error") : Agents.stack(""))).filter(a => (withT3 || a.src !== "t3") && (withDesktop || a.src !== "desktop"))
         .map(a => Object.assign({}, a, { title: a.title || (a.src === "t3" ? "T3 thread" : Kittymux.agentLabel(a.agent)), desktop: a.hook }))
-    readonly property var list: only === "needs" ? all.filter(a => a.needs) : only === "work" ? all.filter(a => !a.needs) : all
+    property bool waitingOnly: false
+    readonly property var list: waitingOnly && only === "" ? all.filter(a => a.needs || a.failed) : only === "needs" ? all.filter(a => a.needs) : only === "work" ? all.filter(a => !a.needs) : all
     readonly property var t3Rows: all.filter(a => a.src === "t3")
     readonly property var tuiRows: all.filter(a => a.src === "kitty")
     readonly property var desktopRows: all.filter(a => a.src === "desktop")

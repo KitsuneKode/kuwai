@@ -83,7 +83,7 @@ Item {
                 spacing: 2
                 property int tick: 0
                 Timer {
-                    running: musicPill.visible && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && !Theme.reduceMotion && (!split.bar || split.bar.screenName === Screens.focusedName)
+                    running: !split.calm && musicPill.visible && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && !Theme.reduceMotion && (!split.bar || split.bar.screenName === Screens.focusedName)
                     interval: 90
                     repeat: true
                     onTriggered: musicPillBars.tick = (musicPillBars.tick + 1) % 12
@@ -95,7 +95,7 @@ Item {
                         readonly property var phases: [[0.45, 0.9, 0.6], [0.85, 0.5, 0.95], [0.55, 1.0, 0.4], [0.95, 0.65, 0.8], [0.4, 0.85, 0.55], [0.75, 0.45, 0.9], [0.6, 0.95, 0.5], [0.9, 0.55, 0.75], [0.5, 0.8, 0.95], [0.8, 0.4, 0.65], [0.45, 0.9, 0.85], [0.7, 0.6, 0.45]]
                         anchors.verticalCenter: parent.verticalCenter
                         width: 2
-                        height: Theme.reduceMotion ? [6, 10, 7][index] : Math.round(4 + 8 * phases[musicPillBars.tick][index])
+                        height: Theme.reduceMotion || split.calm ? [6, 10, 7][index] : Math.round(4 + 8 * phases[musicPillBars.tick][index])
                         radius: 1
                         color: Media.artAt(index / 2)
                         Behavior on color { ColorAnimation { duration: Theme.artMs } }
@@ -121,7 +121,7 @@ Item {
             else agentsPill.openPanel();
         }
         stateKey: split.agentsStatus + ":" + split.agentsSummary.total + ":" + split.agentsSummary.avatars.map(a => a.agent).join(",")
-        tone: split.agentsStatus === "working" ? "transparent" : split.agentsDotColor
+        tone: split.agentsStatus === "working" || (split.calm && split.agentsStatus === "done") ? "transparent" : split.agentsDotColor
         attention: split.agentsStatus === "needs" || split.agentsStatus === "error"
         readonly property bool fanned: agentsPill.hovered || Island.rehearseHover === "agents" || Island.rehearseHover === "ask"
         Spring { id: fanSpring; tier: Theme.springFast; target: agentsPill.fanned ? 1 : 0; epsilon: 0.005; Component.onCompleted: settle() }
@@ -139,7 +139,16 @@ Item {
                     edge: a.state === "needs" ? Theme.orange : a.state === "error" ? Theme.red : ""
                 }))
             }
+            Label {
+                visible: split.calm && split.agentsStatus === "done"
+                anchors.verticalCenter: parent.verticalCenter
+                text: String(split.agentsSummary.done)
+                size: Theme.tSub; weight: Theme.wMedium
+                rounded: true; tabular: true
+                color: Theme.textSecondary
+            }
             Rectangle {
+                visible: !(split.calm && split.agentsStatus === "done")
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.sp(7)
                 height: width

@@ -137,6 +137,34 @@ export function agentStackSummary(sessions, doneCount, keepDone = false) {
 }
 
 /**
+ * What waits for the person: asked, failed or finished. Work under way is left out.
+ * @param {ReturnType<typeof agentStackSummary>} sum
+ * @returns {ReturnType<typeof agentStackSummary>}
+ */
+export function waitingSummary(sum) {
+    const items = sum.items.filter(x => x.state !== "working");
+    const extraDone = Math.max(0, sum.done - items.filter(x => x.state === "done").length);
+    const avatars = distinctMarks(items, 3);
+    if (avatars.length === 0 && extraDone > 0) avatars.push({ agent: "agent", state: "done", key: "done:0", count: extraDone });
+    const status = sum.needs > 0 ? "needs" : sum.error > 0 ? "error" : sum.done > 0 ? "done" : "";
+    return { avatars, total: items.length + extraDone, status, needs: sum.needs, error: sum.error, working: 0, done: sum.done, items };
+}
+
+/**
+ * Which pills may stand beside the clock when only what needs you shows there.
+ * @param {Record<string, boolean>} demand
+ * @param {{ updating: boolean, reviewRestart: boolean, chosenAwake: boolean, awakeNews: boolean }} facts
+ * @returns {Record<string, boolean>}
+ */
+export function onlyNeeded(demand, facts) {
+    return Object.assign({}, demand, {
+        updates: !!demand.updates && (facts.updating || facts.reviewRestart),
+        limits: false,
+        caffeine: !!demand.caffeine && (facts.chosenAwake || facts.awakeNews),
+    });
+}
+
+/**
  * @param {any[]} sessions
  * @param {number} nowMs
  * @param {number} [maxRows]

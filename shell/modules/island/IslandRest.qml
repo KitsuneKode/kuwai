@@ -113,28 +113,29 @@ Item {
     readonly property bool marksHovered: rightGroup.hovered || leadSys.hovered || t3centre.hovered || t3word.hovered || (actHover.hovered && !rest.compact && rest.activity !== "" && rest.activity !== "media")
     readonly property bool mini: compact && activity === ""
     readonly property int markBudget: 2
-    readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse)
+    readonly property bool privacyOn: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (!Settings.onlyNeeded && DictationLive.warm && !Activities.micInUse)
     readonly property var miniMarks: {
         if (!mini || helloFocus) return [];
         const want = [];
         if (privacyOn) want.push("privacy");
         if (activitiesHere && Caffeine.holdsUnlocked && !splitHere) want.push("caffeine");
-        if (activitiesHere && AgentDesktops.count > 0) want.push("desk");
+        const calm = Settings.onlyNeeded;
+        if (!calm && activitiesHere && AgentDesktops.count > 0) want.push("desk");
         if (activitiesHere) {
             const t3 = T3Code.total > 0 && !musicSides && !splitHere;
             if (t3 && T3Code.waiting > 0) want.push("t3");
             if (leadSys.any && !splitHere) want.push("sys");
-            if (t3 && T3Code.waiting === 0) want.push("t3");
+            if (!calm && t3 && T3Code.waiting === 0) want.push("t3");
             if (Meeting.active) want.push("meet");
             if (soonText !== "") want.push("soon");
             if (Notifs.missed.length > 0) want.push("missed");
         }
-        if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
+        if (!calm && !!Display.hdrOn[bar.screenName]) want.push("hdr");
         if (activitiesHere && Caffeine.on && Caffeine.news && !splitHere && !Caffeine.holdsUnlocked) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)
-    readonly property var miniHeld: miniMarks.slice(markBudget)
+    readonly property var miniHeld: Settings.onlyNeeded ? [] : miniMarks.slice(markBudget)
     function shows(mark) { return !mini || miniShown.indexOf(mark) >= 0; }
     readonly property real clockW: compact && !mini ? 0 : clock.width
     readonly property real gaps: mini ? (rightW > 0 ? 12 : 0)

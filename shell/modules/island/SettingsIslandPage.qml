@@ -38,6 +38,11 @@ Column {
             }
         }
         SettingsRow {
+            key: "onlyNeeded"
+            label: "Only what needs you"; detail: "Working agents, limits and updates wait inside until you open it."
+            Toggle { on: Settings.onlyNeeded; label: "Only what needs you"; onToggled: Settings.set("onlyNeeded", !Settings.onlyNeeded) }
+        }
+        SettingsRow {
             key: "restWorkspaces"
             label: "Workspaces at rest"; detail: "Capsules beside the clock"
             Toggle { on: Settings.restWorkspaces; onToggled: Settings.set("restWorkspaces", !Settings.restWorkspaces) }

@@ -44,7 +44,7 @@ Row {
     }
     Row {
         id: privacyRow
-        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (DictationLive.warm && !Activities.micInUse) || (rest.recDot && rest.activity !== "rec")
+        visible: Activities.micInUse || Activities.camInUse || (Notifs.shareKnown && Notifs.dndMute) || (!Settings.onlyNeeded && DictationLive.warm && !Activities.micInUse) || (rest.recDot && rest.activity !== "rec")
         spacing: 7
         anchors.verticalCenter: parent.verticalCenter
         Rectangle {
@@ -68,7 +68,7 @@ Row {
             Tip { text: "Microphone in use" + (Activities.micUseSummary ? " · " + Activities.micUseSummary : Activities.micName ? " · " + Activities.micName : ""); shown: micHover.hovered; below: true }
         }
         Rectangle {
-            visible: DictationLive.warm && !Activities.micInUse
+            visible: !Settings.onlyNeeded && DictationLive.warm && !Activities.micInUse
             anchors.verticalCenter: parent.verticalCenter
             width: 6; height: 6; radius: height / 2
             readonly property bool wordless: true
@@ -114,6 +114,7 @@ Row {
         RestMark {
             id: t3mark
             visible: rest.activitiesHere && (T3Code.total > 0 || Agents.t3FailedCount > 0) && !rest.stageTaken && !rest.splitHere && rest.shows("t3") && !rest.t3word.visible
+                && (!Settings.onlyNeeded || T3Code.waiting > 0 || Agents.t3FailedCount > 0)
             anchors.verticalCenter: parent.verticalCenter
             wordmark: "T3"
             tone: T3Code.waiting > 0 ? Theme.orange : Agents.t3FailedCount > 0 && T3Code.running === 0 ? Theme.red : Theme.cyan
@@ -142,6 +143,7 @@ Row {
         }
         AgentStack {
             id: agents
+            waitingOnly: Settings.onlyNeeded
             visible: rest.activitiesHere && list.length > 0 && !rest.stageTaken && !rest.splitHere
             anchors.verticalCenter: parent.verticalCenter
             bar: rest.bar
@@ -293,13 +295,7 @@ Row {
                         readonly property bool done: !!p && (index + 1 < p.round || (index + 1 === p.round && p.phase !== "work"))
                         readonly property bool now: !!p && index + 1 === p.round && p.phase === "work"
                         width: 5; height: 5; radius: 2.5
-                        color: done ? Theme.red : now ? Theme.red : Theme.platter
-                        SequentialAnimation on opacity {
-                            running: rest.onScreen && pomoDot.now && !Theme.reduceMotion
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 0.35; duration: Theme.breatheMs * 2; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                            NumberAnimation { to: 1; duration: Theme.breatheMs * 2; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                        }
+                        color: done ? Theme.red : now ? Qt.alpha(Theme.red, 0.55) : Theme.platter
                     }
                 }
             }
@@ -373,7 +369,7 @@ Row {
                 }
                 MusicTap { rest: rightGroup.rest }
                 PwObjectTracker { objects: restPeak.enabled && PwState.defaultSink ? [PwState.defaultSink] : [] }
-                PwNodePeakMonitor { id: restPeak; node: PwState.defaultSink; enabled: restMediaWave.visible && (rest.activity === "media" || rest.restMusic) && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && rest.visible && !Theme.reduceMotion && (!rest.bar || (rest.bar.screenName === Screens.focusedName && !rest.bar.screenFullscreen)) }
+                PwNodePeakMonitor { id: restPeak; node: PwState.defaultSink; enabled: restMediaWave.visible && !Settings.onlyNeeded && (rest.activity === "media" || rest.restMusic) && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && rest.visible && !Theme.reduceMotion && (!rest.bar || (rest.bar.screenName === Screens.focusedName && !rest.bar.screenFullscreen)) }
                 readonly property real level: restPeak.enabled ? (restPeak.peaks && restPeak.peaks.length ? Math.max(...restPeak.peaks) : (restPeak.peak || 0)) : 0
                 property real shown: 0
                 property var jitter: [1, 1, 1, 1, 1]
@@ -404,7 +400,7 @@ Row {
                             width: 3; radius: 1.5
                             readonly property real liveH: Math.round(Math.max(3, 3 + 12 * Math.min(1, Math.sqrt(restMediaWave.shown) * shape * jitter * 0.95)))
                             readonly property real pauseH: Math.max(4, 13 * shape * 0.48)
-                            height: Media.playing ? liveH : pauseH
+                            height: Media.playing && !Settings.onlyNeeded ? liveH : pauseH
                             color: Media.artAt(index / 4)
                             opacity: Media.playing ? 1 : 0.55
                             Behavior on height { enabled: !Media.playing; NumberAnimation { duration: Theme.waveSettleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

@@ -27,6 +27,15 @@ UNSURE = (
     ("bin/kuwai-ui-test", "the rehearsal's sandbox changed"),
     ("lib/kuwai_leftovers.py", "the rehearsal's run folders changed"),
 )
+FIXTURES = {
+    "tests/ui/fixtures/phone-peer.py": ("PhoneTransfer", "PhoneShare"),
+    "tests/ui/fixtures/meeting/": ("Meeting", "MeetingPanel"),
+    "tests/ui/fixtures/voxhost/": ("VoxtypeHost",),
+    "tests/ui/fixtures/BucketBench.qml": ("BucketBench",),
+}
+SCHEMA = "shell/config/settings-schema.json"
+SETTINGS = "shell/config/Settings.qml"
+SETTING = re.compile(r'readonly property \w+ (\w+): value\("(\w+)"\)')
 SOURCES = (".qml", ".mjs", ".js")
 
 
@@ -186,11 +195,55 @@ def scene_moves(root, base, scenes):
     return [s["id"] for s in scenes if before.get(s["id"]) != s]
 
 
+def fixture_types(path):
+    """The QML types a fixture stands behind, or None when it may reach any frame."""
+    return next((types for prefix, types in FIXTURES.items() if path == prefix or (prefix.endswith("/") and path.startswith(prefix))), None)
+
+
+def settings_moved(root, base, files):
+    """The preferences whose entry differs from base, or None when more than single entries changed."""
+    keys = set()
+    try:
+        if SCHEMA in files:
+            old, now = json.loads(git(root, "show", f"{base}:{SCHEMA}")), json.loads((Path(root) / SCHEMA).read_text())
+            lists = [k for k in now if isinstance(now[k], list) and now[k] and isinstance(now[k][0], dict) and "key" in now[k][0]]
+            if len(lists) != 1 or {k: v for k, v in old.items() if k != lists[0]} != {k: v for k, v in now.items() if k != lists[0]}:
+                return None
+            before, after = ({one["key"]: one for one in doc[lists[0]]} for doc in (old, now))
+            keys |= {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+        if SETTINGS in files:
+            for line in git(root, "diff", "-U0", base, "--", SETTINGS).splitlines():
+                if line[:1] not in "+-" or line.startswith(("+++", "---")):
+                    continue
+                m = SETTING.fullmatch(line[1:].strip())
+                if not m or m[1] != m[2]:
+                    return None
+                keys.add(m[1])
+    except (subprocess.CalledProcessError, ValueError, KeyError, OSError):
+        return None
+    return keys
+
+
+def readers(root, keys):
+    """Shell files that name one of these preferences."""
+    wanted = re.compile(r"\bSettings\.(?:" + "|".join(map(re.escape, keys)) + r")\b|[\"'](?:" + "|".join(map(re.escape, keys)) + r")[\"']")
+    root = Path(root)
+    return {str(p.relative_to(root)) for p in (root / "shell").rglob("*")
+            if p.suffix in SOURCES and str(p.relative_to(root)) != SETTINGS and wanted.search(code(p.read_text(errors="replace")))}
+
+
 def plan(root, scenes, base, files):
     root = Path(root)
     out = Plan(base=base, files=list(files))
+    prefs = {f for f in files if f in (SCHEMA, SETTINGS)}
+    moved_keys = settings_moved(root, base, prefs) if prefs else set()
+    behind = set()
     for f in files:
-        if f in (SCENES, KNOWN):
+        if f in (SCENES, KNOWN, "lib/rehearse/changed.py") or (f in prefs and moved_keys is not None):
+            continue
+        types = fixture_types(f)
+        if types:
+            behind |= {str(p.relative_to(root)) for p in (root / "shell").rglob("*.qml") if p.stem in types}
             continue
         for prefix, why in UNSURE:
             if f == prefix or f.startswith(prefix):
@@ -205,7 +258,10 @@ def plan(root, scenes, base, files):
             out.ids = [s["id"] for s in scenes]
             return out
         picked |= set(moved)
-    shell = {f for f in files if f.startswith(("shell/", "shell-auth/components/"))}
+    shell = {f for f in files if f.startswith(("shell/", "shell-auth/components/"))} - prefs | behind
+    if moved_keys:
+        shell |= readers(root, moved_keys)
+        picked |= {s["id"] for s in scenes if any(json.dumps(k) in json.dumps(s.get("set", []) + s.get("late", [])) for k in moved_keys)}
     if shell:
         names, cache = index(root), {}
         for s in scenes:

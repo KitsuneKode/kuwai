@@ -103,18 +103,18 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 1
-            color: Qt.alpha(assistGlow.tone, assistGlow.done || OllamaService.pendingRequest ? 0.75 : 0.16)
+            color: Qt.alpha(assistGlow.tone, assistGlow.done || OllamaService.pendingRequest ? 0.75 : Settings.onlyNeeded ? 0.45 : 0.16)
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         }
         Rectangle {
-            visible: !assistGlow.done && !OllamaService.pendingRequest && !Theme.reduceMotion
+            visible: !Settings.onlyNeeded && !assistGlow.done && !OllamaService.pendingRequest && !Theme.reduceMotion
             width: parent.width * 0.4
             height: parent.height
             radius: 1
             property real pos: 0
             x: -width + pos * (parent.width + width)
             NumberAnimation on pos {
-                running: assistGlow.visible && !assistGlow.done && !OllamaService.pendingRequest && !Saver.locked && !Saver.screensOff && !Theme.reduceMotion
+                running: !Settings.onlyNeeded && assistGlow.visible && !assistGlow.done && !OllamaService.pendingRequest && !Saver.locked && !Saver.screensOff && !Theme.reduceMotion
                 from: 0; to: 1; duration: Theme.shimmerMs; loops: Animation.Infinite; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine
             }
             gradient: Gradient {

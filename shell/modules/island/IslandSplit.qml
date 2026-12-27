@@ -77,7 +77,7 @@ Item {
     readonly property var agentsDone: Kittymux.attention.filter(e => e.kind === "done")
     property int agentsDoneWas: -1
     onAgentsDoneChanged: {
-        if (agentsDoneWas >= 0 && agentsDone.length > agentsDoneWas) agentsPill.celebrate();
+        if (!calm && agentsDoneWas >= 0 && agentsDone.length > agentsDoneWas) agentsPill.celebrate();
         agentsDoneWas = agentsDone.length;
     }
     function goDone() {
@@ -87,7 +87,7 @@ Item {
     property int t3Finished: T3Code.finished
     property int t3FinishedWas: -1
     onT3FinishedChanged: {
-        if (t3FinishedWas >= 0 && T3Code.finished > t3FinishedWas) agentsPill.celebrate();
+        if (!calm && t3FinishedWas >= 0 && T3Code.finished > t3FinishedWas) agentsPill.celebrate();
         t3FinishedWas = T3Code.finished;
     }
 
@@ -95,7 +95,7 @@ Item {
     Connections {
         target: Agents
         function onDoneDesktopChanged() {
-            if (Agents.doneDesktop > split.doneByHookWas) agentsPill.celebrate();
+            if (!split.calm && Agents.doneDesktop > split.doneByHookWas) agentsPill.celebrate();
             split.doneByHookWas = Agents.doneDesktop;
         }
     }
@@ -133,7 +133,9 @@ Item {
         }
         return true;
     }
-    readonly property var agentsSummaryNow: IslandCarousel.agentStackSummary(Agents.sessions, agentsHead.done)
+    readonly property bool calm: Settings.onlyNeeded
+    readonly property var agentsEvery: IslandCarousel.agentStackSummary(Agents.sessions, agentsHead.done)
+    readonly property var agentsSummaryNow: calm ? IslandCarousel.waitingSummary(agentsEvery) : agentsEvery
     property var lastAgentsSummary: ({ avatars: [], total: 0, status: "", needs: 0, error: 0, working: 0, done: 0, items: [] })
     onAgentsSummaryNowChanged: if (agentsSummaryNow.total > 0) lastAgentsSummary = agentsSummaryNow
     readonly property var agentsSummary: agentsSummaryNow.total > 0 ? agentsSummaryNow : lastAgentsSummary
@@ -151,16 +153,6 @@ Item {
         || Island.rehearseHiddenMarks.indexOf("agents") >= 0
         || Island.rehearseHiddenMarks.indexOf("ask") >= 0
     readonly property bool agentsLive: agentsPresent && !agentsMasked
-    Timer {
-        id: askReminderTimer
-        interval: 90000
-        repeat: true
-        running: split.agentsLive && split.agentsStatus === "needs" && !Saver.showing && !Saver.locked && !Saver.screensOff
-        onTriggered: {
-            if (!split.agentsLive || split.agentsStatus !== "needs") return;
-            agentsPill.celebrate();
-        }
-    }
     readonly property bool sysPresent: sysMarks.warns
     onSysPresentChanged: if (!sysPresent) sysHidden = ""
     readonly property string sysKey: Alerts.active.map(a => a.id + ":" + a.level).join()
@@ -453,7 +445,11 @@ Item {
     Timer { id: sysLinger; interval: 2000 }
     Timer { id: updatesLinger; interval: 2000 }
     Timer { id: limitsLinger; interval: 2000 }
-    readonly property var demand: ({
+    readonly property var demand: calm ? IslandCarousel.onlyNeeded(everything, {
+        updating: Updates.running, reviewRestart: Updates.restartPending && !!Updates.restartReview,
+        chosenAwake: Caffeine.holdsUnlocked && !Caffeine.jobActive, awakeNews: Caffeine.holdsUnlocked && !caffeineHidden
+    }) : everything
+    readonly property var everything: ({
         music: on && musicLive,
         min: on && minimized.length > 0,
         agents: on && !agentsMasked && (agentsLive || agentsLinger.running),
@@ -601,7 +597,7 @@ Item {
     StackRotation {
         id: rotation
         host: split
-        available: IslandCarousel.stackTurns({ on: split.on, atRest: split.atRest,
+        available: IslandCarousel.stackTurns({ on: split.on && !split.calm, atRest: split.atRest,
             hovered: split.hovered || !!split.engagedPill || split.bar.near || split.bar.hovered,
             card: split.hoverCardOut || Live.up || split.pinnedHoverKind !== "",
             locked: Saver.locked, off: Saver.screensOff, saver: Saver.showing,

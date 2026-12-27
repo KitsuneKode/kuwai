@@ -192,6 +192,19 @@
       "restartScope": "live"
     },
     {
+      "key": "onlyNeeded",
+      "type": "boolean",
+      "default": true,
+      "section": "island",
+      "label": "Only what needs you",
+      "detail": "Working agents, limits and updates wait inside until you open it.",
+      "group": "At rest",
+      "searchTerms": "only what needs you quiet calm focus distraction attention adhd motion minimal notch pills working agents limits updates",
+      "requires": [],
+      "restartScope": "live",
+      "asks": ["make the notch quieter"]
+    },
+    {
       "key": "quietPills",
       "type": "boolean",
       "default": true,

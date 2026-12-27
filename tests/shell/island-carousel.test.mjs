@@ -7,6 +7,8 @@ import {
     shortAgent,
     formatWait,
     agentStackSummary,
+    waitingSummary,
+    onlyNeeded,
     agentFanRows,
     asksGrew
 } from "../../shell/modules/island/islandCarousel.mjs";
@@ -15,6 +17,43 @@ import { pillAct } from "../../shell/modules/island/islandGestures.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
 const ROOT = resolve(import.meta.dir, "../..");
+
+describe("only what needs you", () => {
+    const sess = (key, agent, state) => ({ key, agent, state, t: 1 });
+    test("work under way is left out, and a finished run is counted behind it", () => {
+        const every = agentStackSummary([sess("a", "claude", "working"), sess("b", "codex", "done"), sess("c", "devin", "working")], 3);
+        expect(every.status).toBe("working");
+        const calm = waitingSummary(every);
+        expect(calm).toMatchObject({ status: "done", done: 3, total: 3, working: 0 });
+        expect(calm.avatars.map(a => a.agent)).toEqual(["codex"]);
+    });
+    test("nothing shows while agents only work", () => {
+        expect(waitingSummary(agentStackSummary([sess("a", "claude", "working")], 0))).toMatchObject({ status: "", total: 0, avatars: [] });
+    });
+    test("a question comes before a failure and a finish", () => {
+        const s = [sess("a", "claude", "done"), sess("b", "codex", "error"), sess("c", "devin", "needs")];
+        expect(waitingSummary(agentStackSummary(s, 1)).status).toBe("needs");
+        expect(waitingSummary(agentStackSummary(s.slice(0, 2), 1)).status).toBe("error");
+    });
+    test("finished runs without a session still count", () => {
+        expect(waitingSummary(agentStackSummary([], 2))).toMatchObject({ status: "done", total: 2, done: 2 });
+    });
+    test("limits and plain update news wait inside, warnings and your own things stay", () => {
+        const all = { music: true, agents: true, sys: true, updates: true, limits: true, shelf: true, caffeine: true };
+        const idle = { updating: false, reviewRestart: false, chosenAwake: false, awakeNews: false };
+        expect(onlyNeeded(all, idle)).toEqual({ music: true, agents: true, sys: true, updates: false, limits: false, shelf: true, caffeine: false });
+        expect(onlyNeeded(all, { ...idle, updating: true }).updates).toBe(true);
+        expect(onlyNeeded(all, { ...idle, reviewRestart: true }).updates).toBe(true);
+        expect(onlyNeeded(all, { ...idle, chosenAwake: true }).caffeine).toBe(true);
+        expect(onlyNeeded({ ...all, updates: false, caffeine: false }, { updating: true, reviewRestart: true, chosenAwake: true, awakeNews: true })).toMatchObject({ updates: false, caffeine: false });
+    });
+    test("at rest nothing beside the clock repeats a movement", () => {
+        const split = surface("shell/modules/island/IslandSplit.qml");
+        expect(split).not.toContain("askReminderTimer");
+        expect(split).toContain("on: split.on && !split.calm");
+        expect(readFileSync(resolve(ROOT, "shell/modules/island/IslandRestRight.qml"), "utf8")).not.toContain("Animation.Infinite");
+    });
+});
 
 describe("islandCarousel", () => {
     test("clampIndex and stepIndex wrap cleanly across bounds", () => {

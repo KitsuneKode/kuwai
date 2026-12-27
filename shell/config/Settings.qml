@@ -40,6 +40,7 @@ Singleton {
     readonly property bool desktopCompanion: value("desktopCompanion")
     readonly property bool islandSplit: value("islandSplit")
     readonly property string pillRotation: value("pillRotation")
+    readonly property bool onlyNeeded: value("onlyNeeded")
     readonly property bool quietPills: value("quietPills")
     readonly property int workspaceCount: value("workspaceCount")
     readonly property int notifKeepSeenHours: value("notifKeepSeenHours")
