@@ -42,6 +42,6 @@ test('discarded turns cannot accept an obsolete question answer',()=>{
 });
 
 test('forking a stopped conversation preserves queued work owned by existing chats',()=>{
- const s=functions('shell/services/OllamaService.qml',['forkAt'],{streaming:false,activeSessionId:'A',sessions:[{id:'A',title:'Original'}],messages:[{role:'user',text:'hi'}],summaryUpTo:0,model:'fixture',mode:'chat',queue:[{id:'keep',session:'A'}],syncCurrentSession(){},saveDelay:{restart(){}},ChatStore,leave(){},markDirty(){}});
+ const s=functions('shell/services/OllamaService.qml',['forkAt','nextSessionId'],{streaming:false,activeSessionId:'A',sessions:[{id:'A',title:'Original'}],messages:[{role:'user',text:'hi'}],summaryUpTo:0,model:'fixture',mode:'chat',queue:[{id:'keep',session:'A'}],syncCurrentSession(){},saveDelay:{restart(){}},ChatStore,leave(){},markDirty(){}});
  s.forkAt(-1);expect(s.queue.map(q=>q.id)).toEqual(['keep']);
 });
