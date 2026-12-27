@@ -158,7 +158,13 @@ FocusScope {
         pageReady = true;
         Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); });
     }
-    Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
+    function reopened() { goTo(Island.settingsPage); }
+    Connections {
+        target: Island
+        function onSettingsPageChanged() {
+            if (Island.panel === "settings" && settings.enabled) settings.goTo(Island.settingsPage);
+        }
+    }
 
     // ↑ ↓ choose a section from the search or the sidebar; → or ↵ goes into
     // the page, where arrows go to the nearest control. PgUp / PgDn scroll the

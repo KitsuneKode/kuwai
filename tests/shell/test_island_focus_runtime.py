@@ -336,3 +336,41 @@ Item {
     }
 }
 """ % arms.replace("ActConfirm.keyboard", "approval.keyboard").replace("keyUse.Window.active", "win.received"))
+
+
+def test_settings_leaving_cannot_consume_the_next_destination(tmp_path):
+    source = (ROOT / "shell/modules/island/SettingsPanel.qml").read_text()
+    ready = block(source, source.index("function reopened()"))
+    changed = block(source, source.index("function onSettingsPageChanged()"))
+    run_qml(tmp_path, "destination", """
+import QtQuick
+import QtTest
+Item {
+    id: settings
+    property string current: "island"
+    QtObject { id: island; property string panel; property string settingsPage }
+    function goTo(page) {
+        if (!page) return;
+        current = page;
+        island.settingsPage = "";
+    }
+    %s
+    Connections { target: island; %s }
+    TestCase {
+        name: "SettingsDestination"
+        when: windowShown
+        function test_reopen() {
+            settings.enabled = false;
+            island.settingsPage = "lock";
+            compare(island.settingsPage, "lock");
+            island.panel = "settings";
+            settings.enabled = true;
+            settings.reopened();
+            compare(settings.current, "lock");
+            compare(island.settingsPage, "");
+            island.settingsPage = "power";
+            compare(settings.current, "power");
+        }
+    }
+}
+""" % (ready.replace("Island.", "island."), changed.replace("Island.", "island.")))
