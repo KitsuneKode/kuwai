@@ -53,19 +53,19 @@ No mouse needed: press `Super+A` and type **Send to phone** or **Send newest scr
 
 Install [LocalSend](https://localsend.org) on the phone. Allow local network access, keep encryption on and leave the app open. Close any separate copy of LocalSend running on the computer.
 
-1. Press **Super+A** and choose **Receive from phone**. Pick the right network and **Trust once**. The computer is visible as **kuwai** for ten minutes or until the first transfer. You can close the panel.
+1. Press **Super+A** and choose **Receive from phone**. Pick the right network and **Trust once**. The computer is visible as **kuwai** for ten minutes or until you accept a transfer. You can close the panel.
 2. On iPhone, select photos or files, tap **Share** and choose **LocalSend**. On Android, choose LocalSend from the share menu. Select **kuwai**. If it is missing, open LocalSend and select the items there.
-3. Click **Review** in the notch. Check the sender, address, number of files and size before **Accept**. A stranger can choose any name. If you weren’t expecting it, choose **Refuse**.
+3. Click **Review** in the notch. Check the sender, address, number of files and size before **Accept**. A stranger can choose any name. If you weren’t expecting it, choose **Refuse**. The computer stays ready for your own phone.
 
 Files go to **Downloads → kuwai**. A repeated name gets a number. Choose **Show in folder** to find them. Text stays in the panel until you choose **Copy** or dismiss it. A web link also offers **Open**. Nothing opens by itself.
 
-**Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → More → Turn off always ready** removes this permission for all networks. The choice to accept files automatically is separate.
+**Always ready on this Wi-Fi** is optional. Use it only on a private network you trust. It isn’t offered on Wi-Fi without a password, where anyone could set up a network with the same name. It makes the computer available again on that saved Wi-Fi connection while you are using it. **Phone controls → More → Turn off always ready** removes this permission for all networks. The choice to accept files automatically is separate.
 
 ## Pair and send
 
 Send a photo from your phone and accept it on the computer. Check that it is the photo you just chose. Edit the suggested name if needed and select **Remember this phone**. You can remember up to four phones. Every new transfer still asks permission.
 
-A stranger can use the same name. Don’t remember a sender if you’re unsure. If you remember the wrong phone, it could get files you later choose to send to that name. **Details** shows the address and certificate fingerprint when available. If remembering is unavailable, open **Phone controls → Pair a phone** and enter the address in LocalSend. Only continue if you can compare the whole certificate fingerprint independently.
+If another device tried to send at the same moment, kuwai says so and doesn’t offer to remember. Check what arrived and send again. A stranger can use the same name. Don’t remember a sender if you’re unsure. If you remember the wrong phone, it could get files you later choose to send to that name. **Details** shows the address and certificate fingerprint when available. If remembering is unavailable, open **Phone controls → Pair a phone** and enter the address in LocalSend. Only continue if you can compare the whole certificate fingerprint independently.
 
 - **Send to phone** shows what you’re sending. Choose a phone by name or **Someone nearby**. With one remembered phone, press Enter to send. Without a selection, choose **Newest screenshot** or **Receive**.
 - Drop files on **My phone**, or use **Send newest screenshot** or **Send clipboard to phone** in the launcher. On a network marked always ready, these can send immediately to your only paired phone. Otherwise check the network or pick the phone when asked. Keep LocalSend open and accept there.
