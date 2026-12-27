@@ -4,7 +4,7 @@ pragma Singleton
 //
 // History is cliphist's: kuwai-clipboard.service's two wl-paste watchers
 // store every copy, text and images (no HyDE needed). kuwai adds what cliphist doesn't keep: when each
-// entry was copied (a wl-paste watcher of our own stamps new ones), and
+// entry was copied, and
 // pins, saved as files of their own so they outlive the 750-entry cap.
 // bin/kuwai-clip does the decoding, pasting and opening.
 //
@@ -295,19 +295,10 @@ Singleton {
     function looksSecret(t) { return ClipMatch.looksSecret(t); }
 
     // ── When things were copied ──────────────────────────────────────────
-    // wl-paste prints a line on every clipboard change; the next list says
-    // which id that was. Entries from before the shell started have no time.
-    // A copy appends a line to times.tsv (kuwai-clip stamp): that's our cue
-    // to re-read the list (no clipboard watcher of the shell's own: one per
-    // reload was being left behind).
     Timer { id: stampSoon; interval: 400; onTriggered: root.refresh() }
     property bool firstList: true
     signal copied(var entry)
     property real copiedAt: 0
-    // Copy times live in times.tsv ("id<TAB>ms" lines), written by
-    // `kuwai-clip stamp` from its own wl-paste watcher at the moment of every
-    // copy, whether or not this shell is running. Re-copying something moves
-    // it to the top under the same id; its latest time wins.
     property bool primed: false
     property string lastTop: ""
     function stampNew(list) {

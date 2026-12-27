@@ -253,3 +253,40 @@ def test_eviction_falls_back_for_single_line_cliphist(tmp_path, monkeypatch):
         (db / key).touch()
     assert cs.delete_entries(["1", "2"]) == {"1", "2"}
     assert [p.name for p in db.iterdir()] == ["3"]
+
+
+def test_store_stamps_only_successful_copies_and_retries_after_failure(tmp_path):
+    env, db = stubs(tmp_path)
+    tool = tmp_path / "bin/cliphist"
+    body = tool.read_text()
+    tool.write_text("#!/bin/sh\nexit 1\n")
+    history = tmp_path / "home/.local/share/kuwai-data/clipboard/times.tsv"
+    store(env, b"demo")
+    assert not history.exists()
+    tool.write_text(body)
+    store(env, b"demo")
+    store(env, b"demo")
+    store(env, b"private", state="sensitive")
+    store(env, PNG)
+    assert len(list(db.iterdir())) == 2
+    stamps = [row.split("\t") for row in history.read_text().splitlines()]
+    assert [k for k, _ in stamps] == ["1", "2"]
+    assert all(t.isdigit() and len(t) == 13 for _, t in stamps)
+    assert history.stat().st_mode & 0o777 == 0o600
+    unit = (ROOT / "systemd/kuwai-clipboard.service").read_text()
+    assert unit.count("--watch") == 2 and '" stamp' not in unit
+
+
+def test_two_stores_cannot_stamp_the_same_head(tmp_path):
+    env, db = stubs(tmp_path)
+    tool = tmp_path / "bin/cliphist"
+    tool.write_text(tool.read_text().replace('list) ls', 'list) sleep 0.15; ls'))
+    copies = [subprocess.Popen([ROOT / "bin/kuwai-clip", "store"], stdin=subprocess.PIPE, env=env) for _ in range(2)]
+    for p, data in zip(copies, (b"one", PNG)):
+        p.stdin.write(data)
+        p.stdin.close()
+    assert all(p.wait(timeout=10) == 0 for p in copies)
+    folder = tmp_path / "home/.local/share/kuwai-data/clipboard"
+    assert {row.split("\t")[0] for row in (folder / "times.tsv").read_text().splitlines()} == {"1", "2"}
+    assert {k: v[0] for k, v in cs.read_ledger(folder / "sizes.tsv").items()} == {
+        file.name: cs.kind_of(file.read_bytes()) for file in db.iterdir()}

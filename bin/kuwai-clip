@@ -315,20 +315,7 @@ for p in paths[:50]:
     out.append(e)
 print(json.dumps(out))
 ' ;;
-    stamp)
-        cat > /dev/null
-        case "${CLIPBOARD_STATE:-}" in sensitive|clear) exit 0 ;; esac
-        now=$(date +%s%3N)
-        sleep 0.4
-        id=$(cliphist list 2>/dev/null | head -1 | cut -f1)
-        [ -n "$id" ] || exit 0
-        times="$(dirname "$pins")/times.tsv"
-        if ! grep -q "^$id	" < <(tail -1 "$times" 2>/dev/null); then
-            printf '%s\t%s\n' "$id" "$now" >> "$times"
-            if [ "$(wc -l < "$times" 2>/dev/null || echo 0)" -gt 1200 ]; then
-                tmp_t=$(mktemp "$times.XXXXXX") && tail -n 1000 "$times" > "$tmp_t" && mv -- "$tmp_t" "$times" || rm -f -- "$tmp_t"
-            fi
-        fi ;;
+    stamp) cat > /dev/null ;;
     edit)
         dir="$cache/edit"; mkdir -p "$dir"
         find "$dir" -maxdepth 1 -name 'clip-*' -type f -mtime +7 -delete 2>/dev/null || true
@@ -398,7 +385,7 @@ print(json.dumps(out))
         rm -f -- "${files[@]}" ;;
     wipe)
         cliphist wipe
-        rm -f -- "$(dirname "$pins")/sizes.tsv"
+        rm -f -- "$(dirname "$pins")/sizes.tsv" "$(dirname "$pins")/times.tsv" "$cache/last.sha256"
         rm -f -- "$cache"/thumbs/* "$cache"/open/* "$cache"/open/.[!.]* "$cache"/edit/* "$cache"/edit/.[!.]* 2>/dev/null
         rm -f -- "$cache"/render/mermaid-* 2>/dev/null ;;
     pin)
