@@ -142,7 +142,7 @@ describe('one palette for the island, the ring and the pill', () => {
     const ring = read('modules/voxtype/VoxTarget.qml');
     expect(ring).toContain('Theme.dictationGlow[VoxRing.RING_TONE[shownKind]]');
     expect(ring).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
-    expect(ring).toContain('Theme.dictationGlow, { hide: Notifs.sharing');
+    expect(ring).toContain('Theme.dictation, { hide: Notifs.sharing');
     const mark = read('modules/island/DictationMark.qml');
     expect(mark).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
     expect(read('services/DictationLive.qml')).not.toMatch(/Theme\.(red|orange|green|accent)\b/);

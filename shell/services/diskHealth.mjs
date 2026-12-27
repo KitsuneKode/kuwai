@@ -8,6 +8,7 @@ export const FULL_FREE = 1e9;
 export const CALM_GAP = 5;
 export const SHOWN = 3;
 export const GLYPH = "\u{f02ca}";
+const TEMPORARY = "/tmp";
 export const STEP = { soon: 1, over: 2, loud: 3, critical: 4, full: 5 };
 
 /** @typedef {{ mount: string, name: string, total: number, used: number, free: number, pct: number, limit: number | null, perWeek: number, days: number | null, state: string }} Disk */
@@ -244,7 +245,7 @@ export function notices(list, loud) {
             if (d.pct < (d.limit ?? LOUD_PCT)) continue;
             const free = d.name === "Temporary file count" ? d.free + " files" : bytes(d.free);
             out.push(Object.assign({}, base, { title: d.name + " at " + d.pct + "%", action: "Review",
-                level: d.pct >= CRIT_PCT ? "crit" : "warn", step: STEP.loud,
+                level: d.pct >= CRIT_PCT ? "crit" : "warn", step: d.pct >= 100 ? STEP.full : d.pct >= CRIT_PCT ? STEP.critical : STEP.loud,
                 detail: d.free ? free + " left" : "New files may fail" }));
         } else if (d.state === "critical") {
             out.push(Object.assign({}, base, { level: "crit", step: STEP.critical, detail: words + " · " + bytes(d.free) + " free" }));
@@ -324,7 +325,6 @@ export function reserved(d) {
     return kept >= count(d && d.total) * 0.01 ? kept : 0;
 }
 
-const TEMPORARY = "/tmp";
 /** @param {{kind: string}} t */
 export function temporary(t) {
     return Object.assign({}, t, { mount: TEMPORARY, limit: 90, name: t.kind.endsWith("files") ? "Temporary file count" : "Temporary space" });
