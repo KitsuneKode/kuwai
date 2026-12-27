@@ -370,18 +370,17 @@ Singleton {
     readonly property bool answererLive: root.asksReady && (root.available || root.live || root.tabsLive) && !Saver.locked && !Saver.showing && !Saver.sessionAway
     property bool markerReady: false
     function heartbeat() {
-        if (!answererLive || answererBeat.running || answererCreate.running || answererDrop.running) return;
-        if (markerReady) answererBeat.running = true;
+        if (!answererLive || answererCreate.running || answererDrop.running) return;
+        if (markerReady) answererMark.setText(String(Date.now()));
         else answererCreate.running = true;
     }
-    Process {
-        id: answererBeat
-        command: ["touch", "-h", "--", root.asksDir + "/.answerer"]
-        stderr: StdioCollector {}
-        onExited: code => {
-            if (root.answererLive && code !== 0) answererCreate.running = true;
-            else if (!root.answererLive) answererDrop.running = true;
-        }
+    FileView {
+        id: answererMark
+        path: root.asksReady ? root.asksDir + "/.answerer" : ""
+        preload: false
+        printErrors: false
+        atomicWrites: false
+        onSaveFailed: { root.markerReady = false; if (root.answererLive && !answererCreate.running) answererCreate.running = true; }
     }
     Process {
         id: answererCreate
