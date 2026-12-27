@@ -19,6 +19,8 @@ Column {
     readonly property bool selected: !!job.text || !!job.paths?.length
     readonly property bool saved: stage === "done" && !!detail.path
     readonly property bool received: stage === "done" && !!detail.text
+    readonly property var batch: detail.bucket || null
+    readonly property var pictures: saved ? (detail.paths || [detail.path]).filter(p => /\.(png|jpe?g|webp)$/i.test(p)) : []
     readonly property bool link: received && /^https?:\/\//i.test(detail.text) && Links.safeLink(detail.text)
     readonly property bool ready: stage === "choose" || stage === "empty"
     readonly property bool options: stage === "options"
@@ -41,7 +43,7 @@ Column {
     })[detail.reason] || (backToList ? "Other ways to send" : "Start over")
     readonly property bool tools: options && !managing && !!detail.kde
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
-    readonly property string title: detail.remembered ? "Remembered " + detail.remembered : ({
+    readonly property string title: batch ? batch.label : detail.remembered ? "Remembered " + detail.remembered : ({
         trusted: "Connecting…", selected: "Screenshot selected", empty: "Send to phone", choose: summary || "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
         picker: "Choose a phone", finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
         ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
@@ -265,6 +267,29 @@ Column {
         width: parent.width
         spacing: Theme.s2
         Ui.Button {
+            id: bucketChoice
+            visible: !!card.batch?.ids
+            text: "Change bucket"
+            agentHidden: true
+            onClicked: choices.popup()
+            Ui.ContextMenu {
+                id: choices
+                target: bucketChoice
+                bounds: menuSlot
+                items: Object.keys(card.batch?.names || {}).map(key => ({
+                    text: card.batch.names[key], triggered: () => PhoneTransfer.saveBucket({
+                        op: "move", from: card.batch.key, ids: card.batch.ids, key
+                    })
+                }))
+            }
+        }
+        Ui.Button {
+            visible: card.pictures.length > 0 && !card.batch?.ids
+            text: "Save to bucket"
+            agentHidden: true
+            onClicked: PhoneTransfer.saveBucket({ op: "save", paths: card.pictures, source: card.detail.sender || "Phone" })
+        }
+        Ui.Button {
             id: firstPhone
             visible: (card.picking || (card.options && !card.managing)) && !!card.devices.length
             text: card.devices[0]?.name || ""
@@ -379,7 +404,7 @@ Column {
     Item {
         id: menuSlot
         width: parent.width
-        height: more.open ? Math.min(Theme.panelMaxH - Theme.sp(Theme.rowMin * 2) - Theme.s5,
+        height: choices.open ? Math.min(Theme.panelMaxH / 2, Theme.sp(Theme.rowMark) * choices.entries.length + Theme.s5) : more.open ? Math.min(Theme.panelMaxH - Theme.sp(Theme.rowMin * 2) - Theme.s5,
             Theme.sp(Theme.rowMark) * more.entries.length + Theme.s5) : 0
     }
 }

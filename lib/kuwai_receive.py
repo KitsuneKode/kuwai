@@ -237,7 +237,7 @@ class Receiver:
                 await asyncio.gather(announce, return_exceptions=True)
 
         if result["state"] == "done":
-            result.update(self.description)
+            result.update(self.description, paths=self.completed)
             if self.offer:
                 candidate = await self.candidate()
                 if candidate:

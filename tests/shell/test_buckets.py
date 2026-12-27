@@ -66,3 +66,30 @@ def test_5000(store):
     assert len(store.read()["items"]) == 5000
     with pytest.raises(ValueError), store.edit() as s:
         b.add(s, "inbox", [{"text": "a" * 65537}], "Computer")
+
+
+def test_arrival(store):
+    import kuwai_bucket_job as job
+    sent = job.run(dict(op="save", text="See https://a.test, (https://b.test) https://a.test", source="iPhone"), store)
+    assert sent["label"] == "2 links → Inbox"
+    job.run({"op": "move", "from": "inbox", "key": "replicate", "ids": sent["ids"]}, store)
+    job.run(dict(op="save", text="A note"), store)
+    items = store.read()["items"]
+    assert all(i["bucket"] == "replicate" for i in items)
+    assert items[0]["text"] == "A note" and items[-1]["source"] == "iPhone"
+    with pytest.raises(ValueError):
+        job.run({"op": "move", "from": "inbox", "key": "templates", "ids": sent["ids"]}, store)
+
+
+def test_picture(store, tmp_path):
+    from PIL import Image
+    import kuwai_bucket_job as job
+    p = tmp_path / "a.png"
+    Image.new("RGBA", (20, 10)).save(p)
+    job.run(dict(op="save", paths=[str(p)]), store)
+    row, = store.read()["items"]
+    path = store.picture(row["picture"])
+    assert Image.open(path).format == "JPEG"
+    assert path.stat().st_mode & 0o777 == 0o600
+    with pytest.raises(ValueError):
+        store.picture("../secret")

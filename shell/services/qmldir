@@ -17,6 +17,7 @@ singleton AudioRoute 1.0 AudioRoute.qml
 singleton Battery 1.0 Battery.qml
 singleton BluetoothState 1.0 BluetoothState.qml
 singleton Boot 1.0 Boot.qml
+singleton Buckets 1.0 Buckets.qml
 singleton Caffeine 1.0 Caffeine.qml
 singleton Calendar 1.0 Calendar.qml
 singleton Clipboard 1.0 Clipboard.qml
