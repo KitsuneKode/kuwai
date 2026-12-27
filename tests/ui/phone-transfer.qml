@@ -95,6 +95,28 @@ ShellRoot {
             PhoneTransfer.cancel();
             shelf.close();
             expect(() => PhoneTransfer.idle, "no worker or timers");
+            for (const lock of [false, true]) {
+                PhoneTransfer.start("receive", "firewall");
+                Island.phoneShow("test", "resume");
+                expect(() => shelf.phone && PhoneTransfer.stage === "trust", "firewall network");
+                shelf.phone.answer("trust");
+                expect(() => shelf.phone.blocked && PhoneTransfer.label === "Blocked", "blocked");
+                if (shelf.phone.title.includes("Ready")) throw new Error("blocked receiver says ready");
+                if (lock) {
+                    Saver.locked = true;
+                    expect(() => PhoneTransfer.idle && !shelf.open, "lock closes permission");
+                    Saver.locked = false;
+                    break;
+                }
+                shelf.phone.answer("firewall");
+                expect(() => shelf.phone.authorizing, "password");
+                expect(() => PhoneTransfer.detail.permission === "cancelled" && shelf.phone.blocked, "declined");
+                shelf.phone.answer("firewall");
+                expect(() => PhoneTransfer.detail.permission === "allowed" && !shelf.phone.blocked && PhoneTransfer.running, "allowed");
+                PhoneTransfer.cancel();
+                shelf.close();
+                expect(() => PhoneTransfer.idle, "receiver stopped");
+            }
             clock.wait(200);
             expect(() => PhoneTransfer.idle && !PhoneTransfer.stage, "stays idle");
         }

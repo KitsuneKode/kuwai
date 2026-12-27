@@ -26,6 +26,7 @@ Singleton {
     readonly property bool marked: !hidden && ((running && !standby) || busy || unread || stage === "ask" || linger.running)
     readonly property real fraction: busy && detail.total ? detail.count / detail.total : 0
     readonly property string label: busy ? (stage === "sending" ? "Sending " : "Receiving ") + Math.floor(fraction * 100) + "%"
+        : detail.permission === "asking" ? "Waiting" : detail.firewall ? "Blocked"
         : stage === "listening" ? "Ready · " + detail.minutes + "m"
         : stage === "done" ? detail.text ? "Text" : detail.path ? "Saved" : "Sent"
         : stage === "failed" ? "Stopped" : stage === "refused" ? "Declined"

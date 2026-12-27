@@ -178,7 +178,7 @@ export function phoneStep(state, next) {
         selected: ["trust", "trusted"], trusted: ["picker", "finding", "waiting"],
         loading: ["selected", "trusted", "trust", "kept", "choose", "forgot", "options", "changed", "offline", "listening"],
         trust: ["trust", "scan", "listening", "picker", "finding", "pair", "waiting", "requested", "battery", "plugins"],
-        picker: ["finding", "waiting"], finding: ["waiting"], plugins: ["changed"], listening: ["listening", "ask", "receiving"],
+        picker: ["finding", "waiting"], finding: ["waiting", "blocked"], blocked: ["blocked", "finding"], plugins: ["changed"], listening: ["listening", "ask", "receiving"],
         pair: ["verify"], verify: ["waiting", "changed"], waiting: ["pin", "sending"],
         pin: ["waiting"], scan: ["ask", "allow"], ask: ["receiving", "listening"],
         allow: ["sending"], sending: ["sending", "done"], receiving: ["receiving", "done"]

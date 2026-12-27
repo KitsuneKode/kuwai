@@ -31,7 +31,13 @@ Column {
     readonly property var devices: detail.phones || []
     readonly property bool picking: (stage === "choose" && selected) || stage === "picker"
     readonly property bool many: devices.length > 2
-    readonly property bool moreControls: options && !managing && (tools || detail.ready || devices.length)
+    readonly property bool blocked: !!detail.firewall
+    readonly property bool authorizing: detail.permission === "asking" || (stage === "loading" && job.mode === "revoke")
+    readonly property string outcome: ({
+        cancelled: "Password request canceled.", failed: "Couldn’t confirm the firewall change.",
+        removed: "Firewall permission removed.", allowed: "LocalSend is allowed."
+    })[detail.permission] || ""
+    readonly property bool moreControls: options && !managing && (tools || detail.ready || devices.length || !!detail.rules?.length)
     readonly property bool showDetails: ask || !!candidate
     readonly property string pin: candidate?.pin || detail.fingerprint || ""
     readonly property string knownAs: detail.sender && detail.item ? detail.sender + " · " + detail.item : ""
@@ -43,7 +49,8 @@ Column {
     })[detail.reason] || (backToList ? "Other ways to send" : "Start over")
     readonly property bool tools: options && !managing && !!detail.kde
     readonly property string summary: job.text ? "Text" : Shelf.title(job.paths || [])
-    readonly property string title: batch ? batch.label : detail.remembered ? "Remembered " + detail.remembered : ({
+    readonly property string title: authorizing ? "Waiting for your password" : blocked ? "Firewall blocks LocalSend"
+        : batch ? batch.label : detail.remembered ? "Remembered " + detail.remembered : ({
         trusted: "Connecting…", selected: "Screenshot selected", empty: "Send to phone", choose: summary || "Send to phone", trust: "Trust this network?", listening: "Ready for LocalSend",
         picker: "Choose a phone", finding: "Finding your phone…", pair: "Pair my phone", verify: "Check your phone’s fingerprint", scan: "Scan with the phone camera",
         ask: "Accept this transfer?", allow: "Share with this person?", waiting: "Waiting for your phone",
@@ -54,7 +61,7 @@ Column {
     })[stage] || ""
     readonly property string problem: ({
         setup: "Install the phone sharing packages listed in Help.",
-        port: "Close LocalSend on this computer, then start receiving again.",
+        port: "Close LocalSend on this computer, then try again.",
         checksum: "The file didn’t match. Ask the sender to send it again.",
         network: "Join a private Wi-Fi or Ethernet network and try again.",
         shot: "Take a screenshot first.", name: "Choose a plain file name without hidden characters.",
@@ -74,6 +81,16 @@ Column {
         identity: "Your phone didn’t answer. Open LocalSend on it and check that it uses this Wi-Fi. If the app was reinstalled, receive from the phone again to remember it."
     })[detail.reason] || "Couldn’t connect. Check the phone, network and free space."
     function description() {
+        if (authorizing) return "Approve or cancel in the password window.";
+        if (blocked) {
+            const change = detail.subnet ? "Allow incoming TCP and UDP on port 53317 from " + detail.subnet
+                + (detail.temporary ? " until the firewall restarts." : " until you remove the rule.")
+                + "\nOther networks using this address range may also match."
+                : "Check the firewall on a trusted network. LocalSend needs TCP and UDP on port 53317.";
+            return (outcome ? outcome + "\n" : "") + change;
+        }
+        if (options && outcome && !managing) return outcome;
+        if (options && detail.rules?.length && !managing) return "To remove LocalSend’s firewall permission, choose More.";
         if (stage === "failed") return problem;
         if (stage === "empty") return "Drop files or text on the notch to send them.";
         if (stage === "choose") return "";
@@ -89,8 +106,9 @@ Column {
             const position = detail.connections > 1 ? "Network " + detail.position + " of " + detail.connections + " · " : "";
             return position + detail.network + "\n" + (purpose || (summary + " · " + Sizes.bytes(detail.total))) + "\nOnly continue on a network you trust.";
         }
-        if (stage === "listening") return "On the phone, open the LocalSend app and choose kuwai · " + detail.minutes + " min left\n" + detail.ip + (detail.unfit ? " · That couldn’t be received. Send single files, not folders or empty files, up to 200 at once." : detail.firewall ? " · Your firewall blocks this. Allow TCP and UDP port 53317 on this network." : " · Not listed? Use the same Wi-Fi, not a guest one, and allow TCP and UDP port 53317 on this computer.");
-        if (stage === "finding") return "Keep LocalSend open while the certificate is checked.";
+        if (stage === "listening" && outcome && !detail.unfit) return outcome + " Open LocalSend on the phone and choose kuwai.\n" + detail.ip + " · " + detail.minutes + " min left";
+        if (stage === "listening") return "On the phone, open the LocalSend app and choose kuwai · " + detail.minutes + " min left\n" + detail.ip + (detail.unfit ? " · That couldn’t be received. Send single files, not folders or empty files, up to 200 at once." : " · Not listed? Use the same Wi-Fi, not a guest one, and allow TCP and UDP port 53317 on this computer.");
+        if (stage === "finding") return (outcome ? outcome + " " : "") + "Keep LocalSend open while the certificate is checked.";
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
         if (stage === "scan") return "Use the same Wi-Fi. Check the phone browser’s SHA-256 fingerprint. Cancel if you can’t verify it.";
@@ -144,7 +162,7 @@ Column {
     function focusFirst() {
         if (!visible) return;
         if (picking && devices.length === 1) firstPhone.forceActiveFocus(Qt.TabFocusReason);
-        else if (stage === "trust" || stage === "verify" || stage === "plugins" || saved || received) cancel.forceActiveFocus(Qt.TabFocusReason);
+        else if (blocked || stage === "trust" || stage === "verify" || stage === "plugins" || saved || received) cancel.forceActiveFocus(Qt.TabFocusReason);
         else if (!nav.path.enter(true)) card.forceActiveFocus();
     }
     onStageChanged: {
@@ -168,8 +186,8 @@ Column {
         Icon {
             id: mark
             anchors.verticalCenter: parent.verticalCenter
-            name: card.batch?.error ? "warning-circle" : card.stage === "done" ? "check-circle" : card.stage === "failed" ? "warning-circle" : "device-mobile"
-            color: card.batch?.error ? Theme.orange : card.stage === "done" ? Theme.green : card.stage === "failed" ? Theme.orange : Theme.textSecondary
+            name: card.batch?.error || card.blocked ? "warning-circle" : card.stage === "done" ? "check-circle" : card.stage === "failed" ? "warning-circle" : "device-mobile"
+            color: card.batch?.error || card.blocked ? Theme.orange : card.stage === "done" ? Theme.green : card.stage === "failed" ? Theme.orange : Theme.textSecondary
             size: Theme.sp(Theme.glyphL)
         }
         Label {
@@ -368,6 +386,9 @@ Column {
                     }));
                     const list = card.devices.slice(1).map(p => ({ text: p.name, triggered: () => card.choose(p.name) }));
                     if (card.options) {
+                        for (const rule of card.detail.rules || [])
+                            list.push({ text: "Remove rule · " + rule.subnet,
+                                triggered: () => card.start("revoke", rule) });
                         if (card.devices.length) list.push({ text: "New identity", triggered: () => card.start("rotate") });
                         if (card.detail.ready) list.push({ text: "Turn off always ready", triggered: () => card.start("disable") });
                         if (card.tools) {
@@ -407,6 +428,21 @@ Column {
             enabled: !card.submitted
             agentHidden: true
             onClicked: card.answer("always")
+        }
+        Ui.Button {
+            visible: card.blocked && !!card.detail.subnet && !card.authorizing && !PhoneTransfer.hidden
+            enabled: !card.submitted
+            agentHidden: true
+            text: "Allow on this network"
+            kind: "primary"
+            onClicked: card.answer("firewall")
+        }
+        Ui.Button {
+            visible: card.stage === "blocked" && !card.authorizing
+            enabled: !card.submitted
+            agentHidden: true
+            text: "Find again"
+            onClicked: card.answer("find")
         }
         Ui.Button { visible: card.ask; text: "Refuse"; enabled: !card.submitted; agentHidden: true; onClicked: card.answer("refuse") }
         Ui.Button {
