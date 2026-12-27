@@ -223,6 +223,10 @@
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
  "light": [
+  "launcher/phone-share",
+  "launcher/phone-phone",
+  "launcher/phone-airdrop",
+  "launcher/phone-iphone",
   "dropshelf/phone-automatic", "dropshelf/phone-manual", "dropshelf/phone-verify", "dropshelf/phone-choose", "dropshelf/phone-empty",
   "dropshelf/phone-unsafe",
   "dropshelf/phone-link",
@@ -4389,6 +4393,10 @@
     ]
    ]
   },
+  {"id": "launcher/phone-iphone", "name": "launcher", "panel": "LauncherPanel", "kind": "typical", "props": {"query": "send to iphone"}, "set": [["Island", "prefill", "send to iphone"]]},
+  {"id": "launcher/phone-airdrop", "name": "launcher", "panel": "LauncherPanel", "kind": "typical", "props": {"query": "airdrop"}, "set": [["Island", "prefill", "airdrop"]]},
+  {"id": "launcher/phone-phone", "name": "launcher", "panel": "LauncherPanel", "kind": "typical", "props": {"query": "phone"}, "set": [["Island", "prefill", "phone"]]},
+  {"id": "launcher/phone-share", "name": "launcher", "panel": "LauncherPanel", "kind": "typical", "props": {"query": "share"}, "set": [["Island", "prefill", "share"]]},
   {
    "id": "launcher/screentime",
    "name": "launcher",

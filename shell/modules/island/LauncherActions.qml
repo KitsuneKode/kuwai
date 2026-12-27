@@ -37,7 +37,7 @@ QtObject {
         { name: "Screenshot window", sub: "Capture the active window", also: "shot active window capture", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "window"]) },
         ...(PhoneTransfer.running && !PhoneTransfer.standby ? [{ name: "Cancel phone transfer", sub: "Stop sharing", also: "stop phone airdrop localsend", run: () => PhoneTransfer.cancel() }] : []),
         { name: "Phone controls", sub: "Pair or forget a phone", also: "iphone android localsend always ready", run: () => Island.phoneShow(Island.screen, "options") },
-        { name: "Send to phone", sub: "From the shelf or a screenshot", also: "send to iphone nearby share android phone transfer airdrop localsend", run: () => Island.phoneShow(Island.screen, "") },
+        { name: "Send to phone", power: "phone", sub: "From the shelf or a screenshot", also: "send to iphone nearby share android phone transfer airdrop localsend", run: () => Island.phoneShow(Island.screen, "") },
         { name: "Send clipboard to phone", sub: "Text or a link with LocalSend", also: "send to iphone share android link text", run: () => Island.phoneShow(Island.screen, "paste") },
         { name: "Send newest screenshot", sub: "Send to your paired phone", also: "send to iphone latest shot transfer share phone airdrop", run: () => Island.phoneShow(Island.screen, "shot") },
         { name: "Receive by QR", sub: "One file from a phone browser", also: "nearby share receive phone code", run: () => Island.phoneShow(Island.screen, "browser") },

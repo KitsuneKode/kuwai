@@ -165,4 +165,3 @@ def multicast(ip):
     except Exception:
         sock.close()
         raise
-
