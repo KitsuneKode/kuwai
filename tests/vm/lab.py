@@ -411,5 +411,5 @@ if __name__ == "__main__":
     sys.modules["lab"] = sys.modules[__name__]
     from scenarios import KEPT, SCENARIOS
     if sys.argv[1:2] == ["list"] or any(name.startswith(("proof-", "shell-")) for name in sys.argv[2:]):
-        import proof
+        import recovery
     main()

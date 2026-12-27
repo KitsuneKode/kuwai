@@ -171,6 +171,12 @@ def verify_sync(m, facts):
 def proof_command(lab, facts):
     """Upgrade root with one terminal authorization."""
     m = start_locked(lab, "proof-pending", "proof-command", facts)
+    terminal_sync(m, facts)
+    m.shutdown()
+    publish(lab, "proof-command", "proof-new")
+
+
+def terminal_sync(m, facts):
     m.ssh("printf '%%wheel ALL=(ALL:ALL) ALL\\n' >/etc/sudoers.d/10-lab", root=True)
     m.ssh("sudo -k")
     m.send((HERE / "guest/authorize.py").read_bytes(), "/home/ada/.lab/authorize.py")
@@ -181,8 +187,21 @@ def proof_command(lab, facts):
     expect(result.returncode == 0 and facts["sudo prompts"] == 1, "command sync or prompt count failed")
     m.ssh("printf '%%wheel ALL=(ALL:ALL) NOPASSWD: ALL\\n' >/etc/sudoers.d/10-lab", root=True)
     verify_sync(m, facts)
+
+
+@scenario
+def proof_recheck(lab, facts):
+    """Update from a new copy of 0.5.0 and measure the current commit after a cold boot."""
+    m = start_locked(lab, "proof-old", "proof-recheck", facts)
+    candidate(m)
+    update_desktop(m, facts)
+    terminal_sync(m, facts)
     m.shutdown()
-    publish(lab, "proof-command", "proof-new")
+    keep_before_boot(m, facts)
+    boot_locked(m, facts)
+    memory(m, facts)
+    verify_sync(m, facts)
+    m.shutdown()
 
 
 @scenario
@@ -208,9 +227,12 @@ def picture(m, name):
 def click_sync(m):
     screen = picture(m, "software-update")
     expect(screen, "no Software Update picture")
-    layout = sh("tesseract", screen, "stdout", "--psm", "11", "tsv")
-    rows = [line.split("\t") for line in layout.splitlines()[1:]]
-    matches = [row for row in rows if row[-1].strip().lower() == "sync"]
+    for mode in ("12", "11"):
+        layout = sh("tesseract", screen, "stdout", "--psm", mode, "tsv")
+        rows = [line.split("\t") for line in layout.splitlines()[1:]]
+        matches = [row for row in rows if row[-1].strip().lower() == "sync"]
+        if matches:
+            break
     expect(len(matches) == 1, "expected a single Sync button")
     left, top, width, height = map(int, matches[0][6:10])
     pixels = (int(rows[0][8]), int(rows[0][9]))
@@ -244,12 +266,16 @@ def proof_button(lab, facts):
     m.wait("pieces", "kuwai system status --json | jq -e '.in_sync and (.syncing | not)'", 90, session=True)
     time.sleep(3)
     verify_sync(m, facts)
+    keep_before_boot(m, facts)
+    m.shutdown()
+    boot_locked(m, facts)
+    verify_sync(m, facts)
+    m.shutdown()
+
+
+def keep_before_boot(m, facts):
     for name in ("lock", "unlocked", "synced"):
         path = m.evidence / (name + ".png")
         if path.exists():
             path.rename(path.with_name("before-reboot-" + path.name))
-    m.shutdown()
-    facts["before"] = {"power to lock (seconds)": facts.pop("power to lock (seconds)")}
-    boot_locked(m, facts)
-    verify_sync(m, facts)
-    m.shutdown()
+    facts["baseline lock (seconds)"] = facts.pop("power to lock (seconds)")
