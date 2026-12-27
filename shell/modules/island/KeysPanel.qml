@@ -197,6 +197,7 @@ FocusScope {
         LineInput {
             id: field
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
+            height: Math.max(implicitHeight, hint.implicitHeight)
             focus: true
             activeFocusOnTab: true
             font.family: Theme.fontText
@@ -233,6 +234,7 @@ FocusScope {
                 event.accepted = true;
             }
             Label {
+                id: hint
                 visible: !field.text && !field.inputMethodComposing
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Search shortcuts and actions"
