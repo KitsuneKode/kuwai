@@ -2047,6 +2047,9 @@ def _inner_main(sid, worktree_str):
                         cx = (float(req["x"]) - min_x) if req.get("x") is not None else None
                         cy = (float(req["y"]) - min_y) if req.get("y") is not None else None
                         vp.click(cx, cy, bbox_w, bbox_h, button_name=req.get("button", "left"))
+                    elif kind == "push":
+                        return vp.push(float(req["dx"]), float(req.get("dy", 0.0)), duration_ms=int(req.get("ms", 200)),
+                                       button_name=req.get("button"), stop=taken_over)
                     elif kind == "drag":
                         return vp.drag(
                             float(req["x1"]) - min_x,
@@ -2070,14 +2073,14 @@ def _inner_main(sid, worktree_str):
                                         extent_w=bbox_w, extent_h=bbox_h, lift=not req.get("rest"))
                     return None
 
-                if kind not in ("move", "click", "drag", "scroll", "swipe"):
+                if kind not in ("move", "push", "click", "drag", "scroll", "swipe"):
                     return {"ok": False, "code": "bad_input", "message": f"unknown input kind: {kind}"}
                 try:
                     steps = seat_pointer.run(pointer_action)
                     if taken_over():
                         return dict(TAKEN_OVER)
                     reply = {"ok": True, "via": "virtual-pointer", "ms": round((time.monotonic() - t0) * 1000)}
-                    if kind in ("drag", "swipe"):
+                    if kind in ("push", "drag", "swipe"):
                         reply["steps"] = steps
                     return reply
                 except (OSError, vinput.VirtualPointerError) as exc:
@@ -3024,6 +3027,11 @@ def build_parser():
     p_move = in_sub.add_parser("move", help="move virtual pointer to global X Y")
     p_move.add_argument("x", type=float)
     p_move.add_argument("y", type=float)
+    p_push = in_sub.add_parser("push", help="move by DX DY as a mouse does, optionally with a button held")
+    p_push.add_argument("dx", type=float)
+    p_push.add_argument("dy", type=float, nargs="?", default=0.0)
+    p_push.add_argument("--ms", type=int, default=200)
+    p_push.add_argument("--button", choices=sorted(vinput.BUTTON_CODES), default=None)
     p_click = in_sub.add_parser("click", help="click virtual pointer at optional X Y")
     p_click.add_argument("coords", nargs="*", type=float)
     p_click.add_argument("--button", choices=sorted(vinput.BUTTON_CODES), default="left")
@@ -3227,7 +3235,7 @@ def dispatch(argv=None, env=None):
 
         if args.cmd == "input":
             if not args.kind:
-                raise SandboxError("usage", "input requires an action (key|text|move|click|drag|scroll|swipe)", "kuwai-sandbox-session input --help", exit_code=64)
+                raise SandboxError("usage", "input requires an action (key|text|move|push|click|drag|scroll|swipe)", "kuwai-sandbox-session input --help", exit_code=64)
             _, _, _, ctl_sock = load_live_sandbox(base, args.id)
             req = {"op": "input", "kind": args.kind}
             if args.kind == "key":
@@ -3237,6 +3245,8 @@ def dispatch(argv=None, env=None):
                 req["text"] = args.text
             elif args.kind == "move":
                 req.update(x=args.x, y=args.y)
+            elif args.kind == "push":
+                req.update(dx=args.dx, dy=args.dy, ms=args.ms, button=args.button)
             elif args.kind == "click":
                 if len(args.coords) not in (0, 2):
                     raise SandboxError("usage", "click takes either 0 or 2 coordinates (X Y)", "kuwai-sandbox-session input <id> click [X Y]", exit_code=64)

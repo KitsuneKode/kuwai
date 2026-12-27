@@ -234,3 +234,26 @@ def test_a_two_finger_swipe_is_a_touchpads_and_adds_up(monkeypatch):
         raw = raw[size:]
     assert moved == 160
     assert ops == [3, 5, 4, 3, 5, 4, 6, 5, 4], "it ends with the fingers lifted"
+
+
+def test_a_push_moves_by_distance_and_lets_the_button_go():
+    sent = []
+
+    class Sock:
+        def sendall(self, data):
+            sent.append(data)
+
+    pointer = vinput.VirtualPointer.__new__(vinput.VirtualPointer)
+    pointer.sock, pointer.vp_id = Sock(), 7
+    pointer._roundtrip = lambda: None
+    assert pointer.push(-300, 40, duration_ms=20, button_name="left") == 5
+    moves, buttons = [], []
+    for data in sent:
+        opcode = struct.unpack("<I", data[4:8])[0] & 0xFFFF
+        if opcode == 0:
+            _, dx, dy = struct.unpack("<Iii", data[8:20])
+            moves.append((dx / 256, dy / 256))
+        elif opcode == 2:
+            buttons.append(struct.unpack("<III", data[8:20])[2])
+    assert moves == [(-60, 8)] * 5
+    assert buttons == [1, 0]

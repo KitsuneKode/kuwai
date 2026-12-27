@@ -183,6 +183,26 @@ class VirtualPointer(_WaylandClient):
         )
         self._roundtrip()
 
+    def push(self, dx, dy=0.0, duration_ms=200, button_name=None, stop=None):
+        n = max(1, min(960, int(duration_ms) // 4))
+        if button_name:
+            self.button(button_name, True)
+        start = time.monotonic()
+        for i in range(1, n + 1):
+            delay = start + (duration_ms / 1000.0) * (i / n) - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            if stop and stop():
+                break
+            self.sock.sendall(
+                _wl_msg(self.vp_id, 0, struct.pack("<Iii", _now_ms(), _wl_fixed(dx / n), _wl_fixed(dy / n)))
+                + _wl_msg(self.vp_id, 4, b"")
+            )
+            self._roundtrip()
+        if button_name:
+            self.button(button_name, False)
+        return n
+
     def button(self, button_name, pressed):
         code = BUTTON_CODES.get(button_name)
         if code is None:
