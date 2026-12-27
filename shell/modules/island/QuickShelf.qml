@@ -21,7 +21,6 @@
 // side (not its centre), the switches following 25 ms apart; it closes in
 // 120 ms, all together. Reduced motion: it just appears and goes.
 import QtQuick
-import QtQuick.Effects
 import qs.config
 import qs.components
 
@@ -84,7 +83,7 @@ Item {
             xScale: 0.9 + 0.1 * panel.reveal; yScale: 0.94 + 0.06 * panel.reveal
         }
 
-        RectangularShadow {
+        SoftShadow {
             anchors.fill: bg; radius: bg.radius
             offset.y: 8; blur: 24; spread: -6
             color: Theme.shadow(0.45 * panel.reveal)

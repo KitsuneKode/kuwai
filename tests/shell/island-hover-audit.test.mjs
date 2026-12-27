@@ -179,7 +179,7 @@ describe("intentional keyboard access via Super+Alt+I without hover stealing key
         expect(kbLine).not.toContain("hovered");
         expect(kbLine).not.toContain("hoverFull");
         expect(barSrc).toMatch(/readonly property bool peekKeysHere: peeked && Island\.peekKeys/);
-        expect(barSrc).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.peekKeysHere && win\.peekArmed/);
+        expect(barSrc).toMatch(/PanelGrab \{\s*windows: \[win\]\s*active: win\.peekKeysHere && win\.peekArmed/);
         expect(barSrc).toMatch(/!win\.hovered && win\.menus === 0 && !win\.notchMenuOpen && !win\.peeked/);
         expect(bodySrc).toMatch(/id: hoverLoader[\s\S]*focus: win\.peekKeysHere[\s\S]*hoverLoader\.item\.focusFirst\(\)/);
         expect(hoverSrc).toMatch(/FocusScope \{\s*id: hover\s*focus: hover\.bar\.peekKeysHere/);

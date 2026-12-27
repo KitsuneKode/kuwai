@@ -7,7 +7,6 @@ import QtQuick.Effects
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -140,7 +139,7 @@ Scope {
 
             mask: Region { item: win.up || tug.leaving ? frame : null }
 
-            HyprlandFocusGrab {
+            PanelGrab {
                 windows: [win]
                 active: win.up && root.armed && tug.claims && !Assistant.sniping && !Assistant.yielded && !Island.authShowing
                 onCleared: Assistant.hide()

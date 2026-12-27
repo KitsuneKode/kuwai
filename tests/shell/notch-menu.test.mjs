@@ -15,11 +15,11 @@ const rest = surface("shell/modules/island/IslandRest.qml");
 const island = read("shell/services/Island.qml");
 
 describe("in-notch context menu lifecycle and disappearing-bug fixes", () => {
-    test("HyprlandFocusGrab for notchMenuOpen uses a sequence-guarded 160 ms arm timer", () => {
+    test("PanelGrab for notchMenuOpen uses a sequence-guarded 160 ms arm timer", () => {
         expect(bar).toMatch(/property bool menuArmed: false/);
         expect(bar).toMatch(/property int menuArmSeq: 0/);
         expect(bar).toMatch(/Timer \{ id: menuArm; property int seq: 0; interval: 160; onTriggered: if \(win\.notchMenuOpen && seq === win\.menuArmSeq\) win\.menuArmed = true \}/);
-        expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && drag\.claims && !win\.panelHere && !Island\.authShowing\s*onCleared: if \(win\.notchMenuOpen\) Island\.closeNotchMenu\(\)/);
+        expect(bar).toMatch(/PanelGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && drag\.claims && !win\.panelHere && !Island\.authShowing\s*onCleared: if \(win\.notchMenuOpen\) Island\.closeNotchMenu\(\)/);
     });
 
     test("opening notchMenuOpen stops hover timers, clears grown, and closing lands at rest cleanly", () => {

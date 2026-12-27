@@ -74,7 +74,7 @@ Scope {
                     if (reused && !pullGesture.catching && typeof panelLoader.item.reopened === "function") panelLoader.item.reopened();
                     grown = false;
                     pushed = false;
-                    armPanel();
+                    armPanel(keyed);
                     win.touchIdle();
                 } else {
                     markExit();
@@ -307,15 +307,21 @@ Scope {
 
             property bool armed: false
             property int armSeq: 0
-            Timer { id: arm; property int seq: 0; interval: 160; onTriggered: if (win.panelHere && seq === win.armSeq) win.armed = true }
+            Timer { id: arm; property bool byKey: false; property int seq: 0; interval: 160; onTriggered: if (win.panelHere && seq === win.armSeq) win.armed = true }
             readonly property bool approvalKeys: ActConfirm.keyboard
-            onApprovalKeysChanged: if (panelHere) armPanel()
-            function armPanel() {
-                armed = false;
-                arm.seq = ++armSeq;
-                if (approvalKeys) arm.stop(); else arm.restart();
+            onApprovalKeysChanged: if (panelHere) armPanel(false)
+            readonly property bool hasKeyboard: keyUse.Window.active
+            onHasKeyboardChanged: if (hasKeyboard && arm.running && arm.byKey && panelHere && !approvalKeys) {
+                arm.stop();
+                armed = true;
             }
-            HyprlandFocusGrab {
+            function armPanel(byKey) {
+                arm.byKey = byKey;
+                armed = byKey && hasKeyboard && !approvalKeys;
+                arm.seq = ++armSeq;
+                if (approvalKeys || armed) arm.stop(); else arm.restart();
+            }
+            PanelGrab {
                 windows: ActConfirm.surface ? [win, ActConfirm.surface] : [win]
                 active: win.panelHere && win.armed && drag.claims && !Island.keyless && !Island.authShowing && !ActConfirm.keyboard
                 onCleared: if (win.panelHere && win.armed && !ActConfirm.keyboard) Island.close()
@@ -323,7 +329,7 @@ Scope {
             property bool menuArmed: false
             property int menuArmSeq: 0
             Timer { id: menuArm; property int seq: 0; interval: 160; onTriggered: if (win.notchMenuOpen && seq === win.menuArmSeq) win.menuArmed = true }
-            HyprlandFocusGrab {
+            PanelGrab {
                 windows: [win]
                 active: win.notchMenuOpen && win.menuArmed && drag.claims && !win.panelHere && !Island.authShowing
                 onCleared: if (win.notchMenuOpen) Island.closeNotchMenu()
@@ -331,12 +337,12 @@ Scope {
             property bool peekArmed: false
             property int peekArmSeq: 0
             Timer { id: peekArm; property int seq: 0; interval: 160; onTriggered: if (win.peekKeysHere && seq === win.peekArmSeq) win.peekArmed = true }
-            HyprlandFocusGrab {
+            PanelGrab {
                 windows: [win]
                 active: win.peekKeysHere && win.peekArmed && !win.panelHere && !win.notchMenuOpen && !Island.authShowing && win.menus === 0
                 onCleared: if (win.peekKeysHere && win.menus === 0) win.closePeekKeys()
             }
-            HyprlandFocusGrab {
+            PanelGrab {
                 windows: [win]
                 active: split.pinnedHoverKind !== "" && !win.panelHere && !win.notchMenuOpen && !Island.authShowing
                 onCleared: split.closeHoverCard()
@@ -581,6 +587,7 @@ Scope {
             onPanelSizeChanged: if (panelHere && shownPanel === Island.panel && !!panelLoader.item && panelLoader.item.implicitHeight > 0 && panelLoader.item.implicitWidth > 0) panelSizes[shownPanel] = Qt.size(panelSize.width, panelSize.height)
             function knownPanelSize(name) {
                 if (panelSizes[name]) return panelSizes[name];
+                if (name === "power") return Qt.size(PanelSize.fit(Theme.panelM, maxWinW), panelSize.height);
                 if (name === "launcher") return Qt.size(PanelSize.fit(Theme.panelM, maxWinW), PanelSize.fit(PanelSize.launcherHeight(Theme.sp(50), Theme.sp(52)), maxWinH));
                 return null;
             }

@@ -158,6 +158,33 @@ fire("window.open", window("0xn", "kitty"))
 check("with no panel up nothing is refused", A.refused, nil)
 fire("window.active", a, NEW_WINDOW)
 
+A = setup()
+a = window("0xa", "kitty")
+local b = window("0xb", "kitty")
+world.active = a
+panel(true)
+fire("window.close", b)
+check("unfocused exit leaves the grab alone", #sent, 0)
+fire("window.close", a)
+check("the focused window is being unmapped under the layer", only(), "global:kuwai:unmapping")
+sent = {}
+fire("window.active", nil, 1 << 18)
+check("the focus reset ends the unmap immediately", only(), "global:kuwai:unmapped")
+sent = {}
+fire("window.destroy", a)
+check("destroy does not signal a second reset", #sent, 0)
+fire("window.close", a)
+sent = {}
+fire("window.destroy", a)
+check("destroy ends an unmap with no focus signal", only(), "global:kuwai:unmapped")
+sent = {}
+panel(false)
+fire("window.close", a)
+check("no layer holding the keyboard", #sent, 0)
+world.layers = { { namespace = "other", keyboard_interactivity = 1 } }
+fire("window.close", a)
+check("foreign layer", #sent, 0)
+
 if failed > 0 then
 	print(failed .. " failed")
 	os.exit(1)

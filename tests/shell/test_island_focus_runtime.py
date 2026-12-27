@@ -254,3 +254,155 @@ Item {
     }
 }
 """ % binding)
+
+
+def test_panel_grab_rearms_only_while_still_wanted(tmp_path):
+    src = (ROOT / "shell/components/PanelGrab.qml").read_text()
+    (tmp_path / "PanelGrab.qml").write_text(src.replace("import Quickshell.Hyprland", "").replace("WindowUnmap.active", "host.unmapping"))
+    (tmp_path / "HyprlandFocusGrab.qml").write_text("""
+import QtQuick
+QtObject {
+    property bool active
+    property list<QtObject> windows
+    signal cleared()
+}
+""")
+    run_qml(tmp_path, "grab", """
+import QtQuick
+import QtTest
+Item {
+    id: host
+    property bool unmapping: false
+    property bool open: true
+    PanelGrab { id: panel; windows: [host]; active: host.open; onCleared: host.open = false }
+    TestCase {
+        name: "UnmapGrab"
+        when: windowShown
+        function test_unmap_then_click() {
+            host.open = true;
+            verify(panel.grab.active);
+            host.unmapping = true;
+            panel.grab.cleared();
+            verify(host.open && !panel.grab.active);
+            host.unmapping = false;
+            verify(panel.grab.active);
+            panel.grab.cleared();
+            verify(!host.open && !panel.grab.active);
+        }
+        function test_leave_during_unmap() {
+            host.open = true;
+            host.unmapping = true;
+            panel.grab.cleared();
+            host.open = false;
+            host.unmapping = false;
+            verify(!panel.grab.active);
+        }
+    }
+}
+""")
+
+
+def test_key_opening_does_not_leave_an_unprotected_interval(tmp_path):
+    source = (ROOT / "shell/modules/island/IslandBar.qml").read_text()
+    assert "armPanel(keyed);" in source
+    arms = source[source.index("property bool armed:"):source.index("PanelGrab {")]
+    run_qml(tmp_path, "opening", """
+import QtQuick
+import QtTest
+Item {
+    id: win
+    property bool keyed: true
+    property bool received: false
+    property bool panelHere: true
+    QtObject { id: approval; property bool keyboard: false }
+    %s
+    TestCase {
+        name: "PanelOpening"
+        when: windowShown
+        function test_arm() {
+            win.armPanel(true);
+            verify(!win.armed);
+            win.received = true;
+            verify(win.armed);
+            approval.keyboard = true;
+            verify(!win.armed);
+            approval.keyboard = false;
+            verify(!win.armed);
+            win.keyed = false;
+            win.armPanel(false);
+            verify(!win.armed);
+            tryCompare(win, "armed", true);
+        }
+    }
+}
+""" % arms.replace("ActConfirm.keyboard", "approval.keyboard").replace("keyUse.Window.active", "win.received"))
+
+
+def test_settings_leaving_cannot_consume_the_next_destination(tmp_path):
+    source = (ROOT / "shell/modules/island/SettingsPanel.qml").read_text()
+    ready = block(source, source.index("function reopened()"))
+    changed = block(source, source.index("function onSettingsPageChanged()"))
+    run_qml(tmp_path, "destination", """
+import QtQuick
+import QtTest
+Item {
+    id: settings
+    property string current: "island"
+    QtObject { id: island; property string panel; property string settingsPage }
+    function goTo(page) {
+        if (!page) return;
+        current = page;
+        island.settingsPage = "";
+    }
+    %s
+    Connections { target: island; %s }
+    TestCase {
+        name: "SettingsDestination"
+        when: windowShown
+        function test_reopen() {
+            settings.enabled = false;
+            island.settingsPage = "lock";
+            compare(island.settingsPage, "lock");
+            island.panel = "settings";
+            settings.enabled = true;
+            settings.reopened();
+            compare(settings.current, "lock");
+            compare(island.settingsPage, "");
+            island.settingsPage = "power";
+            compare(settings.current, "power");
+        }
+    }
+}
+""" % (ready.replace("Island.", "island."), changed.replace("Island.", "island.")))
+
+
+def test_dropping_a_resolved_banner_does_not_reenter_its_wait_binding(tmp_path):
+    source = (ROOT / "shell/services/Alerts.qml").read_text()
+    logic = source[source.index("    onWaitsChanged:"):source.index("    function say(b)")]
+    out = run_qml(tmp_path, "resolved", """
+import QtQuick
+import QtTest
+Item {
+    id: root
+    property bool covered: true
+    property var banner: ({ live: true, id: "ended" })
+    property var active: []
+    readonly property bool waits: covered || (!!banner && banner.hidden === true)
+    %s
+    TestCase {
+        name: "ResolvedBanner"
+        when: windowShown
+        function test_clear() {
+            root.covered = false;
+            tryCompare(root, "banner", null);
+            root.covered = true;
+            root.banner = { live: true, id: "ended" };
+            root.covered = false;
+            root.banner = { live: false, id: "replacement" };
+            wait(10);
+            compare(root.banner.id, "replacement");
+        }
+    }
+}
+""" % logic)
+    assert "Binding loop" not in out

@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Widgets
 import qs.config
 import qs.components
@@ -79,7 +78,7 @@ PanelWindow {
         }
     }
 
-    HyprlandFocusGrab {
+    PanelGrab {
         windows: [win]
         active: win.up && panel.expanded && panel.surfaceOut.grabActive && pull.claims && !Island.authShowing
         onCleared: panel.dispatchSurface({ type: "grabCleared" })

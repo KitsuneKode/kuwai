@@ -46,6 +46,7 @@ MeltPull 1.0 MeltPull.qml
 NotchShape 1.0 NotchShape.qml
 OnceLoader 1.0 OnceLoader.qml
 OtpChip 1.0 OtpChip.qml
+PanelGrab 1.0 PanelGrab.qml
 PanelKeys 1.0 PanelKeys.qml
 PanelSheet 1.0 PanelSheet.qml
 PressKeys 1.0 PressKeys.qml
@@ -74,6 +75,7 @@ Skeleton 1.0 Skeleton.qml
 SkeletonRows 1.0 SkeletonRows.qml
 Slider 1.0 Slider.qml
 SliderKeys 1.0 SliderKeys.qml
+SoftShadow 1.0 SoftShadow.qml
 Spoken 1.0 Spoken.qml
 Spring 1.0 Spring.qml
 SpringCaret 1.0 SpringCaret.qml
@@ -91,3 +93,4 @@ TrayMenu 1.0 TrayMenu.qml
 UndoPill 1.0 UndoPill.qml
 VoiceLine 1.0 VoiceLine.qml
 WheelPicker 1.0 WheelPicker.qml
+singleton WindowUnmap 1.0 WindowUnmap.qml

@@ -105,7 +105,17 @@ function A.on_open(w)
 	end
 end
 
+local unmapping
+
+local function end_unmap()
+	if unmapping then
+		unmapping = nil
+		dsp(hl.dsp.global("kuwai:unmapped"))
+	end
+end
+
 function A.on_active(w, reason)
+	end_unmap()
 	if w and (w.address == A.refused or ((reason or 0) & DELIBERATE_FOCUS) ~= 0) then
 		A.refused = nil
 	end
@@ -553,8 +563,22 @@ end
 
 hl.on("window.open", A.on_open)
 hl.on("window.active", A.on_active)
-hl.on("window.close", A.on_gone)
-hl.on("window.destroy", A.on_gone)
+hl.on("window.close", function(w)
+	A.on_gone(w)
+	local active = hl.get_active_window()
+	if not w or not active or active.address ~= w.address then
+		return
+	end
+	local holder = A.keyboard_holder()
+	if holder and (holder.namespace or ""):match("^kuwai%-") then
+		unmapping = w.address
+		dsp(hl.dsp.global("kuwai:unmapping"))
+	end
+end)
+hl.on("window.destroy", function(w)
+	A.on_gone(w)
+	if w and w.address == unmapping then end_unmap() end
+end)
 
 _G.kuwai = _G.kuwai or {}
 _G.kuwai.actions = A
