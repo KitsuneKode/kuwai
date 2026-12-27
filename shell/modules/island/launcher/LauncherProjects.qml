@@ -51,9 +51,15 @@ Scope {
         }
         return list;
     }
+    function returnWindow(toplevel) {
+        const addr = owner.hands.windowAddress({ toplevel });
+        if (!addr) { owner.say("That window is no longer open"); return; }
+        Island.close();
+        Island.giveFocus(addr);
+    }
     function prepare(row) {
         if (!live || review || !trees?.some(t => t.path === row.path)) return;
-        if (row.projectWindow && owner.hands.focusWindow({ toplevel: row.projectWindow })) { Island.close(); return; }
+        if (row.projectWindow) { returnWindow(row.projectWindow); return; }
         const request = { serial: ++serial, path: row.path, name: row.name, branch: row.branch };
         review = request;
         reader.createObject(projects, { request }).running = true;
@@ -187,7 +193,7 @@ Scope {
             return;
         }
         if (current.tabAction) { Island.close(); Kittymux.act(current.tabAction); return; }
-        if (current.toplevel && owner.hands.focusWindow(current)) { Island.close(); return; }
+        if (current.toplevel) { returnWindow(current.toplevel); return; }
         owner.say("That session is no longer open");
     }
     LazyLoader {

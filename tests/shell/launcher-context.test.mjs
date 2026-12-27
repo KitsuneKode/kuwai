@@ -166,9 +166,9 @@ test("worktrees match the deepest checkout and focus the waiting session without
 test("project approval stays with the reviewed checkout and installed agent", () => {
     const path = "/work/$(bad); echo", name = "<img> · branch", calls = [];
     const plan = { digest:"one", ready:true, agents:["codex"], tools:["Node 22"] };
-    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["reviewRows","choose","prepare"], {
+    const scope = functions("shell/modules/island/launcher/LauncherProjects.qml", ["reviewRows","choose","prepare","returnWindow"], {
         review:{ path, name, plan }, live:true, trees:[{path}], Paths:{bin:"/bin"}, Saver:{sessionAway:false},
-        Apps:{run: args => calls.push(args)}, Island:{close(){}}, owner:{hands:{focusWindow:() => { calls.push("focus"); return true; }}}
+        Apps:{run: args => calls.push(args)}, Island:{close(){}, giveFocus(addr){calls.push(addr);}}, owner:{hands:{windowAddress:r => r.toplevel.address}}
     });
     const rows = scope.rows = scope.reviewRows(scope.review);
     expect(rows[0].kind).toBe("projectBack");
@@ -181,8 +181,8 @@ test("project approval stays with the reviewed checkout and installed agent", ()
     scope.choose(row);
     expect(calls).toEqual([["/bin/kuwai-dev","-C",path,"start","--notify","--approved","one","--agent","codex"]]);
     scope.review = null;
-    scope.prepare({path, projectWindow:{}});
-    expect(calls.at(-1)).toBe("focus");
+    scope.prepare({path, projectWindow:{address:"face"}});
+    expect(calls.at(-1)).toBe("face");
 });
 
 test("worktrees route the oldest ask, preserve tab attention and never retarget a stale choice", () => {
