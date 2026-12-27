@@ -22,6 +22,17 @@ export function change(keys, key, done) {
     return done ? next.concat([key]).slice(-512) : next;
 }
 
+export function changeAll(keys, all, done) {
+    return all.reduce((left, key) => change(left, key, done), keys);
+}
+
+export function fresh(sessions, lookedAt) {
+    return sessions.filter(s => {
+        const t = s.t > 0 && s.t < 1e12 ? s.t * 1000 : s.t || 0;
+        return ended(s) && s.state !== "error" && (t ? t > lookedAt : !lookedAt);
+    });
+}
+
 export function unread(sessions, keys) {
     const hidden = new Set(keys);
     return sessions.filter(s => !hidden.has(runKey(s)));
@@ -89,6 +100,26 @@ function section(row) {
     return row.state === "needs" ? "Needs you" : ended(row) ? "Finished" : "Working";
 }
 
+export function groupOf(row, grouped) {
+    return grouped ? (row.item?.projectId || row.project || "No project") : "";
+}
+
+export function clearable(rows, grouped, group) {
+    return rows.filter(r => r.runKey && ended(r) && groupOf(r, grouped) === group).map(r => r.runKey);
+}
+
+const FOLDS = { Finished: { keep: 4, over: 5 }, Working: { keep: 0, over: 2 } };
+
+function folded(items, name, group, expanded) {
+    const list = items.filter(r => r.section === name), rule = FOLDS[name];
+    if (!rule || list.length <= rule.over) return list;
+    const foldId = name + ":" + group, open = expanded.includes(foldId), more = list.length - rule.keep;
+    const bar = { key: "fold:" + foldId, foldId, group, project: list[0].project, section: name, fold: true,
+        title: name === "Working" ? (open ? "Hide work" : "Show work") : open ? "Hide earlier" : "Show " + more + " earlier",
+        state: name === "Working" ? "working" : "done", agent: "", src: "fold", open };
+    return list.slice(0, rule.keep).concat([bar], open ? list.slice(rule.keep) : []);
+}
+
 export function arrange(rows, grouped, expanded) {
     const order = ["Needs you", "Finished", "Working"];
     const sorted = rows.filter(r => r.state !== "idle" || r.stateKey === "blocked").sort((a, b) =>
@@ -97,19 +128,13 @@ export function arrange(rows, grouped, expanded) {
     const groups = new Map();
     for (const r of sorted) {
         const project = r.project || "No project";
-        const id = grouped ? (r.item?.projectId || project) : "";
+        const id = groupOf(r, grouped);
         if (!groups.has(id)) groups.set(id, []);
         groups.get(id).push(Object.assign({}, r, { project, group: id, section: section(r) }));
     }
     const out = [];
     for (const [id, items] of groups) {
-        const work = items.filter(r => r.section === "Working");
-        if (work.length <= 2) { out.push(...items); continue; }
-        out.push(...items.slice(0, -work.length));
-        const open = expanded.includes(id);
-        out.push({ key: "fold:" + id, group: id, project: work[0].project, section: "Working", fold: true,
-            title: open ? "Hide work" : "Show work", state: "working", agent: "", src: "fold", open });
-        if (open) out.push(...work);
+        for (const name of order) out.push(...folded(items, name, id, expanded));
     }
     return out;
 }

@@ -22,9 +22,12 @@ describe("Agents panel", () => {
   });
   test("Done is always per run and reversible", () => {
     expect(panel).not.toContain("Mark all read");
-    expect(panel).toContain("Agents.remember(r.runKey, true)");
+    expect(panel).toContain("Agents.remember(r.runKey)");
     expect(panel).toContain("onClicked: Agents.undo()");
-    expect(read("services/Agents.qml")).not.toContain("agents-looked");
+    const agents = read("services/Agents.qml");
+    const look = agents.slice(agents.indexOf("function look()"), agents.indexOf("id: lookedFile"));
+    expect(look).toContain("lookedAt = Date.now()");
+    expect(look).not.toMatch(/doneKeys|finish\(|remember\(/);
   });
   test("radii come from Theme", () => {
     expect(panel).not.toMatch(NUM_RADIUS);

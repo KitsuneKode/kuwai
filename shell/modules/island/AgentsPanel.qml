@@ -106,7 +106,8 @@ FocusScope {
     function on(model, effort) { const n = modelName(model); return n ? n + (effort ? " " + effort : "") : ""; }
     readonly property string phase: hidden ? "private" : rows.length > 0 ? "content"
         : (Kittymux.available && !Kittymux.loaded) || (T3Code.alive && T3Code.lastGoodAt === 0) ? "loading" : "empty"
-    readonly property var rows: {
+    readonly property var rows: Inbox.arrange(every, grouped, expanded)
+    readonly property var every: {
         const out = [];
         if (hidden) return [];
         for (const x of Agents.inbox) {
@@ -137,7 +138,7 @@ FocusScope {
                 t: x.t, thread: x.thread, item: i, raw: r || d
             });
         }
-        return Inbox.arrange(out, grouped, expanded);
+        return out;
     }
     onRowsChanged: {
         const same = rows.findIndex(r => r.key === picked);
@@ -152,13 +153,14 @@ FocusScope {
     }
     readonly property bool crowded: askN > 0 && Theme.textScale >= 1.5
     function dismiss(r) {
-        if (r?.runKey && !hidden) Agents.remember(r.runKey, true);
+        if (r?.runKey && !hidden) Agents.remember(r.runKey);
     }
+    function clear(group) { if (!hidden) Agents.finish(Inbox.clearable(every, grouped, group)); }
     function go(r) {
         if (!r || hidden) return;
         if (r.fold) {
             picked = r.key;
-            expanded = r.open ? expanded.filter(g => g !== r.group) : expanded.concat([r.group]);
+            expanded = r.open ? expanded.filter(f => f !== r.foldId) : expanded.concat([r.foldId]);
             return;
         }
         if (r.src === "t3" && (!T3Code.env || !r.thread)) {
@@ -208,7 +210,7 @@ FocusScope {
         onActivated: i => ap.go(ap.rows[i])
     }
     readonly property var keyMap: ({ home: list, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Open" }, { k: ["⌫"], t: "Done" },
-        { k: ["G"], t: "Group by project" }, { k: ["Ctrl", "Z"], t: "Undo Done" }, { k: ["Ctrl", "↵"], t: "Allow what it asks" }, { k: ["Ctrl", "⌫"], t: "Deny it" }] })
+        { k: ["Ctrl", "Shift", "⌫"], t: "Clear finished" }, { k: ["G"], t: "Group by project" }, { k: ["Ctrl", "Z"], t: "Undo Done" }, { k: ["Ctrl", "↵"], t: "Allow what it asks" }, { k: ["Ctrl", "⌫"], t: "Deny it" }] })
     Keys.onReleased: e => { if (askKey(e, true)) e.accepted = true; }
     Keys.onPressed: e => {
         Island.noteKey();
@@ -218,6 +220,11 @@ FocusScope {
         if (ap.hidden) return;
         if (e.key === Qt.Key_G && !e.modifiers) { if (!e.isAutoRepeat) ap.regroup(); e.accepted = true; return; }
         if (e.key === Qt.Key_Z && e.modifiers === Qt.ControlModifier) { if (!e.isAutoRepeat) Agents.undo(); e.accepted = true; return; }
+        if (e.key === Qt.Key_Backspace && e.modifiers === (Qt.ControlModifier | Qt.ShiftModifier)) {
+            if (!e.isAutoRepeat && rows[sel]) clear(rows[sel].group);
+            e.accepted = true;
+            return;
+        }
         if (askKey(e, false)) { e.accepted = true; return; }
         // Menu / Shift+F10: the chosen row's menu (what a right-click shows).
         if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) {
@@ -372,10 +379,20 @@ FocusScope {
                 readonly property alias plate: plate
                 width: list.width
                 height: headH + lrow.implicitHeight + Theme.s2 * 2
+                Button {
+                    id: clearAll
+                    visible: row.headH > 0 && row.modelData.section === "Finished" && Inbox.clearable(ap.every, ap.grouped, row.modelData.group).length > 1
+                    anchors.right: parent.right
+                    y: (row.headH - height) / 2
+                    text: "Clear all"
+                    label: "Clear all finished"
+                    kind: "quiet"; size: Theme.tSub
+                    onClicked: ap.clear(row.modelData.group)
+                }
                 Label {
                     visible: row.headH > 0
                     x: Theme.s1
-                    width: parent.width - Theme.s2
+                    width: parent.width - Theme.s2 - (clearAll.visible ? clearAll.width : 0)
                     y: (row.headH - height) / 2
                     text: row.modelData.section + (ap.grouped ? "  ·  " + row.modelData.project : "")
                     elide: Text.ElideRight

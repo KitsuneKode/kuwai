@@ -144,15 +144,42 @@ Singleton {
         printErrors: false
         blockLoading: true
     }
-    function remember(key, done) {
-        if (!key || privateView) return;
-        doneKeys = Inbox.change(doneKeys, key, done);
-        undoKeys = Inbox.change(undoKeys, key, done);
+    function finish(keys) {
+        if (!keys.length || privateView) return;
+        doneKeys = Inbox.changeAll(doneKeys, keys, true);
+        undoKeys = undoKeys.concat([keys]).slice(-32);
+        save();
+    }
+    function remember(key) { if (key) finish([key]); }
+    function undo() {
+        if (!undoKeys.length || privateView) return;
+        doneKeys = Inbox.changeAll(doneKeys, undoKeys[undoKeys.length - 1], false);
+        undoKeys = undoKeys.slice(0, -1);
+        save();
+    }
+    function save() {
         pending = true;
         if (!writer.running) writer.running = true;
     }
-    function undo() {
-        if (undoKeys.length) remember(undoKeys[undoKeys.length - 1], false);
+    property real lookedAt: 0
+    property string lookedOn: ""
+    function look() {
+        if (privateView) return;
+        lookedAt = Date.now();
+        lookedFile.setText(JSON.stringify({ at: lookedAt }));
+    }
+    FileView {
+        id: lookedFile
+        path: Paths.stateHome + "/kuwai/agents-looked.json"
+        printErrors: false
+        onLoaded: { try { const d = JSON.parse(text()); if (d && d.at > root.lookedAt) root.lookedAt = d.at; } catch (e) {} }
+    }
+    Connections {
+        target: Island
+        function onPanelChanged() {
+            if (Island.panel === "agents" || root.lookedOn === "agents") root.look();
+            root.lookedOn = Island.panel;
+        }
     }
     Process {
         id: writer
@@ -171,7 +198,7 @@ Singleton {
     }
     readonly property var inbox: Inbox.requests(sessions, T3Code.liveItems)
     readonly property int t3FailedCount: sessions.filter(s => s.src === "t3" && s.state === "error").length
-    readonly property int finished: sessions.filter(s => Inbox.ended(s)).length
+    readonly property int finished: Inbox.fresh(sessions, lookedAt).length
     readonly property var head: A.headlineOf(sessions, finished, 0, 0)
     readonly property var next: A.targetOf(sessions)
     readonly property var failedList: A.failedOf(sessions)
@@ -221,10 +248,10 @@ Singleton {
         if (it.src === "t3") T3Code.openThread(it.thread);
         else if (it.src === "desktop") {
             if (!focusDesktop(it)) return false;
-            remember(Inbox.runKey(it), true);
+            remember(Inbox.runKey(it));
         }
         else if (it.event) Kittymux.jumpEvent(it.event);
-        else if (it.action) { Kittymux.act(it.action); remember(Inbox.runKey(it), true); }
+        else if (it.action) { Kittymux.act(it.action); remember(Inbox.runKey(it)); }
         else return false;
         return true;
     }

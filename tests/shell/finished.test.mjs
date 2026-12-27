@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { arrange, unread, change, restore, runKey, lastWords, plain, evidence, paneResults, requests } from "../../shell/services/finished.mjs";
+import { arrange, unread, change, changeAll, clearable, fresh, restore, runKey, lastWords, plain, evidence, paneResults, requests } from "../../shell/services/finished.mjs";
 import { sessions } from "../../shell/services/agents.mjs";
 
 const run = (id, at = "2099-01-01") => sessions([], [{ thread: "work", status: "completed", at, run: id }])[0];
@@ -22,12 +22,15 @@ test("all finished runs stay reachable, working folds and regrouping keeps the o
     const work = [1,2,3].map(id => ({ key: id, state: "working", project: "Lab" }));
     const ask = { state: "needs", project: "Office" };
     const all = [...work, ...rows, ask, { state: "idle" }];
-    const sorted = arrange(all, false, []);
+    const short = arrange(all, false, []);
+    expect(short.filter(i => i.section === "Finished")).toHaveLength(5);
+    expect(short.find(i => i.section === "Finished" && i.fold).title).toBe("Show 36 earlier");
+    const sorted = arrange(all, false, ["Finished:"]).filter(i => !i.fold || i.section === "Working");
     expect(sorted[0].section).toBe("Needs you");
     expect(sorted.filter(i => i.section === "Finished")).toHaveLength(40);
     expect(sorted.at(-1).fold).toBe(true);
-    expect(arrange(all, true, ["Lab"]).slice(-3).map(i => i.key)).toEqual([1,2,3]);
-    expect(arrange(all, true, [])[21].project).toBe("Lab");
+    expect(arrange(all, true, ["Working:Lab", "Finished:Lab"]).slice(-3).map(i => i.key)).toEqual([1,2,3]);
+    expect(arrange(all, true, []).filter(i => i.project === "Lab" && !i.fold)).toHaveLength(4);
     expect(arrange(work.slice(0,2), false, [])).toHaveLength(2);
 });
 
@@ -53,4 +56,18 @@ test("plain bounded content, bidirectional titles, no test inference from prose"
     expect(evidence({reply:"All tests passed."})).toBe("");
     expect(evidence({files:{count:2,additions:6,deletions:3},testExit:1})).toBe("2 files  +6 −3 · Test command failed");
     expect(evidence({testExit:0})).toBe("Test command passed");
+});
+
+test("the count covers only what finished since the last look, and Clear all can be undone", () => {
+    const old = run("old", "2026-01-01T00:00:00Z"), later = run("new", "2026-01-03T00:00:00Z");
+    const looked = Date.parse("2026-01-02T00:00:00Z");
+    expect(fresh([old, later], looked)).toEqual([later]);
+    expect(fresh([old, later], 0)).toHaveLength(2);
+    expect(fresh([{ ...later, state: "error" }, { ...later, state: "working" }], looked)).toEqual([]);
+    const rows = [old, later].map((s, i) => ({ ...s, runKey: runKey(s), project: i ? "Lab" : "Office" }));
+    expect(clearable(rows, false, "")).toHaveLength(2);
+    expect(clearable(rows, true, "Lab")).toEqual([runKey(later)]);
+    const cleared = changeAll([], clearable(rows, false, ""), true);
+    expect(unread([old, later], cleared)).toEqual([]);
+    expect(unread([old, later], changeAll(cleared, clearable(rows, false, ""), false))).toHaveLength(2);
 });
