@@ -15,6 +15,7 @@ FocusScope {
     function claim() { if (current && place) place.slot = slot; }
     function reopened() { claim(); if (view?.reopened) view.reopened(); }
     onCurrentChanged: claim()
+    onPlaceChanged: claim()
     Component.onCompleted: claim()
     Component.onDestruction: if (place?.slot === slot) place.slot = null
 }

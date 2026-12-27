@@ -145,7 +145,7 @@ def main():
         for original in (root/'bin').iterdir():
             if original.is_file():
                 stub=helpers/original.name
-                stub.write_text('#!/bin/sh\nexit 99\n')
+                stub.write_text('#!/bin/sh\n' + ('exec sleep infinity\n' if original.name == 'kuwai-t3' else 'exit 99\n'))
                 stub.chmod(0o755)
         shutil.copy2(root/'bin/kuwai-settings', helpers/'kuwai-settings')
         if args.case == 'buckets':

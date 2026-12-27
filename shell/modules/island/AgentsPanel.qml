@@ -321,6 +321,7 @@ FocusScope {
             }
         }
         Label {
+            id: staleNote
             visible: !ap.hidden && T3Code.stale
             width: parent.width
             wrapMode: Text.Wrap
@@ -395,7 +396,7 @@ FocusScope {
             Accessible.name: "Agents"
             opacity: visible ? 1 : 0
             width: parent.width
-            readonly property real others: (saveNote.visible ? saveNote.height + col.spacing : 0) + (head.visible ? head.height + col.spacing : 0) + (footRow.visible ? footRow.height + col.spacing : 0)
+            readonly property real others: (staleNote.visible ? staleNote.height + col.spacing : 0) + (saveNote.visible ? saveNote.height + col.spacing : 0) + (head.visible ? head.height + col.spacing : 0) + (footRow.visible ? footRow.height + col.spacing : 0)
                 + (keyHints.visible ? keyHints.height + col.spacing : 0) + (health.visible ? health.height + col.spacing : 0)
                 + (budgetNote.visible ? budgetNote.height + col.spacing : 0)
             readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5

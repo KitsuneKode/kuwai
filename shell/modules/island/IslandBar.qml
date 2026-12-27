@@ -609,11 +609,11 @@ Scope {
                           glanceLoader.item ? Math.min(glanceLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(52))
                 : Qt.size(hoverLoader.item ? Math.min(hoverLoader.item.implicitWidth, maxWinW - 40) : Math.min(720, maxWinW - 40),
                           hoverLoader.item ? Math.min(hoverLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(148) + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0))
-            readonly property bool bannerHere: Alerts.showing && screenName === Alerts.bannerOn && !panelHere && !notchMenuOpen && !grown
+            readonly property bool bannerHere: Alerts.showing && Notifs.fullscreenLevelOk(Alerts.banner?.level, screenFullscreen) && screenName === Alerts.bannerOn && !panelHere && !notchMenuOpen && !grown
             Spring { id: bv; tier: win.bannerHere ? win.grow : win.shrink; epsilon: 0.001; target: win.bannerHere ? 1 : 0 }
-            readonly property bool peekHere: Notifs.peek !== null && Notifs.peekShowing && !Notifs.peek.discard && screenName === Notifs.peekOn && !panelHere && !notchMenuOpen && !grown && !bannerHere
+            readonly property bool peekHere: Notifs.peek !== null && Notifs.peekShowing && Notifs.fullscreenRankOk(Notifs.peek, screenFullscreen) && !Notifs.peek.discard && screenName === Notifs.peekOn && !panelHere && !notchMenuOpen && !grown && !bannerHere
             Spring { id: nv; tier: win.peekHere ? win.grow : win.shrink; epsilon: 0.001; target: win.peekHere ? 1 : 0 }
-            readonly property bool deviceHere: Moments.card !== null && screenName === Moments.cardOn && !Moments.cardObscured && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere
+            readonly property bool deviceHere: Moments.card !== null && Notifs.fullscreenCardOk(Moments.card, screenFullscreen) && screenName === Moments.cardOn && !Moments.cardObscured && !panelHere && !notchMenuOpen && !grown && !bannerHere && !peekHere
             Spring { id: dv; tier: win.deviceHere ? win.grow : win.shrink; epsilon: 0.001; target: win.deviceHere ? 1 : 0 }
 
             // ── Pushing a card back ──────────────────────────────────────
