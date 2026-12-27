@@ -613,7 +613,7 @@ def test_an_update_is_on_the_disk_before_its_note_and_before_it_goes_on(tmp_path
     shim.write_text(f'#!/bin/sh\n[ -e "{pending}" ] && p=noted || p=before\necho "$p $(git -C "{stable}" rev-parse HEAD)" >>"{calls}"\n')
     shim.chmod(0o755)
     assert ctl(env, "update-self", "--ref", "origin/main").returncode == 0
-    assert calls.read_text().splitlines() == [f"before {a}", f"noted {b}"]
+    assert calls.read_text().splitlines() == [f"before {a}", f"noted {a}", f"noted {b}"]
 
 
 def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
@@ -705,3 +705,15 @@ def test_git_stalls_end_at_the_connection_or_transfer_deadline(tmp_path, connect
     elapsed = time.monotonic() - started
     assert r.returncode and b"timed out" in r.stderr
     assert (0.55 <= elapsed < 2) if connected else (0.12 <= elapsed < 0.55)
+
+
+def test_a_damaged_update_note_does_not_stash_local_changes(tmp_path):
+    env, dev, stable, a, _ = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    path = stable / "hypr/init.lua"
+    path.write_text("owner's edit")
+    journal = Path(git(stable, "rev-parse", "--absolute-git-dir")) / "kuwai-update-pending"
+    journal.write_text(f"{a} truncated\n")
+    assert ctl(env, "update-self").returncode
+    assert path.read_text() == "owner's edit"
+    assert not git(stable, "stash", "list")

@@ -214,11 +214,6 @@ drop_empty_objects() {
     found=$(find "$objects" -type f -empty -regextype posix-extended -regex '.*/[0-9a-f]{2}/[0-9a-f]{38}' -print -delete 2>/dev/null)
     [ -n "$found" ]
 }
-half_written() {
-    local from to _
-    [ -f "$1" ] && [ ! -L "$1" ] && read -r from to _ <"$1" || return 1
-    case $(git -C "$STABLE" rev-parse HEAD) in "$from"|"$to") ;; *) return 1 ;; esac
-}
 fetch_release() {
     local spec="+refs/tags/$1:refs/kuwai/release/$1"
     net_git fetch --quiet --no-tags origin "$spec" && return 0
@@ -723,15 +718,8 @@ PY
         exec {update_lock}<"$git_dir" || exit 1
         flock -n "$update_lock" || { echo "kuwai: another update is running" >&2; exit 1; }
         pending="$git_dir/kuwai-update-pending"
-        dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null) || exit 1
-        if [ -n "$dirty" ] && half_written "$pending"; then
-            echo "kuwai: the last update was cut off while it wrote its files; setting those aside" >&2
-            git -C "$STABLE" -c user.name=kuwai -c user.email=kuwai@localhost stash push --quiet --include-untracked -m "kuwai: files of an update that was cut off"
-            dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null) || exit 1
-        fi
-        [ -z "$dirty" ] || { echo "kuwai: stable has uncommitted changes; refusing update-self" >&2; exit 1; }
-        git -C "$STABLE" remote get-url origin >/dev/null 2>&1 || { echo "kuwai: no origin remote configured in $STABLE" >&2; exit 1; }
         prev=$(git -C "$STABLE" rev-parse HEAD) || exit 1
+        interrupted=0
         if [ -e "$pending" ] || [ -L "$pending" ]; then
             if [ -L "$pending" ] || [ ! -f "$pending" ] || ! read -r prior target old_prev < "$pending" ||
                [[ ! $prior =~ ^[a-f0-9]{40}$ || ! $target =~ ^[a-f0-9]{40}$ || ! $old_prev =~ ^(-|[a-f0-9]{40})$ ]] ||
@@ -739,6 +727,18 @@ PY
                 echo "kuwai: couldn't verify the interrupted update. Stable was left alone." >&2
                 exit 1
             fi
+            [ "$prev" = "$prior" ] || [ "$prev" = "$target" ] || { echo "kuwai: stable changed since the interrupted update. Left it alone." >&2; exit 1; }
+            interrupted=1
+        fi
+        dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null) || exit 1
+        if [ -n "$dirty" ] && [ "$interrupted" = 1 ]; then
+            echo "kuwai: the last update was cut off while it wrote its files; setting those aside" >&2
+            git -C "$STABLE" -c user.name=kuwai -c user.email=kuwai@localhost stash push --quiet --include-untracked -m "kuwai: files of an update that was cut off" || exit 1
+            dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null) || exit 1
+        fi
+        [ -z "$dirty" ] || { echo "kuwai: stable has uncommitted changes; refusing update-self" >&2; exit 1; }
+        git -C "$STABLE" remote get-url origin >/dev/null 2>&1 || { echo "kuwai: no origin remote configured in $STABLE" >&2; exit 1; }
+        if [ "$interrupted" = 1 ]; then
             if [ "$prev" = "$target" ]; then
                 prev=$prior
                 [ "$old_prev" != - ] || old_prev=""
@@ -747,7 +747,6 @@ PY
                 finish_update
                 exit 0
             fi
-            [ "$prev" = "$prior" ] || { echo "kuwai: stable changed since the interrupted update. Left it alone." >&2; exit 1; }
             rm -f -- "$pending" || exit 1
         fi
         follow=""
@@ -809,7 +808,7 @@ PY
         old_prev=$(git -C "$STABLE" rev-parse --verify -q refs/heads/stable-prev)
         git -C "$STABLE" merge-base --is-ancestor "$prev" "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
         receipt=$(mktemp "$pending.XXXXXXXX") || exit 1
-        if ! printf '%s %s %s\n' "$prev" "$target" "${old_prev:--}" > "$receipt" || ! on_disk || ! mv -fT -- "$receipt" "$pending"; then
+        if ! printf '%s %s %s\n' "$prev" "$target" "${old_prev:--}" > "$receipt" || ! on_disk || ! mv -fT -- "$receipt" "$pending" || ! sync -- "$git_dir"; then
             rm -f -- "$receipt"
             echo "kuwai: couldn't save the rollback point. The update hasn't started." >&2
             exit 1
