@@ -241,6 +241,17 @@ ShellRoot {
     }
 
     property bool lost: false
+    Process {
+        running: !!root.currentFlow && !!Quickshell.env("WAYLAND_DISPLAY")
+        command: ["setpriv", "--pdeathsig", "TERM", "--", "/usr/bin/python3", "-ISB", Quickshell.shellDir + "/output-power.py"]
+        stdout: SplitParser {
+            onRead: line => {
+                const [name, on] = JSON.parse(line);
+                if (on === root.dark.includes(name))
+                    root.dark = on ? root.dark.filter(n => n !== name) : root.dark.concat([name]);
+            }
+        }
+    }
     property var dark: []
     property var blanked: []
     readonly property var usable: Quickshell.screens.map(s => s.name).filter(n => n && !dark.includes(n) && !blanked.includes(n))
