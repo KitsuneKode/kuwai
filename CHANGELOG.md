@@ -11,6 +11,20 @@ is listed here.
 - Put a screen above or below the other in Displays. Push past an uneven edge to cross it, or turn off **Slide onto the next screen** in Mouse & Trackpad.
 - Floating windows keep their size when they fit and recover it on the way back. Screenshots keep the original pixels at fractional scales. A region recording stays on the screen showing most of the selection.
 
+### Wi-Fi
+- **Share Wi-Fi** in Controls shows a code a phone can scan to join. It disappears while you
+  share your screen.
+- With a second, unused Wi-Fi adapter you can start a hotspot. We haven't tried that on real
+  hardware yet.
+- Join work and school networks, and hidden ones, without a terminal. kuwai asks for the
+  sign-in server's name, checks it, and can remember the network.
+
+### Faster and steadier
+- Settings opens about three times sooner.
+- Opening Controls and Notifications again and again no longer adds memory each time, or much less.
+- Settings are saved safely when the disk is full.
+- Search finds the Git worktrees of your projects.
+
 ### kuwai can be used without seeing it, and without a mouse
 - kuwai now speaks to the screen reader Orca. Search results, notifications, the assistant's
   answers, errors and progress are read out, once each. We tried 13 everyday tasks with Orca
